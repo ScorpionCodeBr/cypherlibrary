@@ -42,6 +42,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .sharedstate import LockedDict
 from .statefile import read_state_json
 from .work import is_valid_work_id
 
@@ -122,7 +123,9 @@ class ReadingState:
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else None
-        self.entries: dict[str, ReadingEntry] = {}
+        # Locked: a progress POST mutates it while the home page
+        # lists continue-reading on another thread.
+        self.entries: dict[str, ReadingEntry] = LockedDict()
         if self.path:
             self._load()
 

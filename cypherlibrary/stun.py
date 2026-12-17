@@ -163,7 +163,9 @@ def parse_server_spec(spec: str) -> tuple[str, int]:
                 raise StunError(
                     f"not a valid STUN server host: {spec!r}"
                 ) from None
-    if not port_text.isdigit() or not 1 <= int(port_text) <= 65535:
+    if not port_text.isascii() or not port_text.isdigit() \
+            or len(port_text) > 5 \
+            or not 1 <= int(port_text) <= 65535:
         raise StunError(
             f"a STUN server needs a port 1-65535: {spec!r}")
     return host, int(port_text)

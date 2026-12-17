@@ -361,7 +361,9 @@ def download_work(entry: FetchEntry, *, allow_http: bool = False,
                 raise FetchListError(f"server answered HTTP {status}")
             declared = response.headers.get("Content-Length") \
                 if getattr(response, "headers", None) else None
-            if declared and declared.isdigit() and int(declared) > max_bytes:
+            if declared and declared.isascii() and declared.isdigit() \
+                    and (len(declared) > 15
+                         or int(declared) > max_bytes):
                 raise FetchListError(
                     f"declared size {declared} exceeds the per-work "
                     f"cap of {max_bytes} bytes")

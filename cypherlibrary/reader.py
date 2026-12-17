@@ -75,6 +75,7 @@ from .i18n import format_date, format_number, translate
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
     BoundedThreadingHTTPServer,
+    CleanFailure,
     display_url,
 )
 # The EPUB/PDF text extractors are large (CSS normalization tables);
@@ -9853,7 +9854,7 @@ def make_reader_server(
     reader = Reader(node, data_dir=data_dir)
     loopback_only = _is_loopback_bind(host)
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(CleanFailure, BaseHTTPRequestHandler):
         timeout = HANDLER_TIMEOUT_SECONDS
 
         def log_message(self, *args):  # keep output clean
@@ -9894,7 +9895,31 @@ def make_reader_server(
                 return False
             return True
 
+        def _send_500(self):
+            # Plain language, no traceback, no internals: the
+            # exception was already named on this machine's stderr
+            # by the guard. Built from constants and the display
+            # class only, so the state that just failed is not
+            # asked to render its own apology.
+            body = _page(
+                reader._t("Something went wrong"),
+                reader._t(
+                    "<h1>Something went wrong</h1>"
+                    "<p>This shelf hit an internal error answering "
+                    "you. Your books are untouched. Please go back "
+                    "and try again; if it keeps happening, closing "
+                    "and reopening LIV is safe.</p>"),
+                reader.display.body_class(), reader.lang)
+            self._send(body, "text/html; charset=utf-8", status=500,
+                       extra={"Content-Security-Policy": _PAGE_CSP})
+
         def do_POST(self):
+            self.run_guarded(self._post, self._send_500)
+
+        def do_GET(self):
+            self.run_guarded(self._get, self._send_500)
+
+        def _post(self):
             if not self._host_ok():
                 return
             path = urlparse(self.path).path
@@ -9973,12 +9998,24 @@ def make_reader_server(
                             status=400)
                         return
                 else:
-                    fields = {
-                        key: values[0] for key, values in parse_qs(
-                            body.decode("utf-8", "replace"),
-                            keep_blank_values=True,
-                            max_num_fields=32).items()
-                    }
+                    try:
+                        fields = {
+                            key: values[0]
+                            for key, values in parse_qs(
+                                body.decode("utf-8", "replace"),
+                                keep_blank_values=True,
+                                max_num_fields=32).items()
+                        }
+                    except ValueError:
+                        # parse_qs raises past max_num_fields; the
+                        # write form already answered that cleanly,
+                        # this one cut the connection (reproduced
+                        # with 33 fields). A form nobody honest
+                        # sends still gets an answer.
+                        self._send(
+                            reader._t("form too large").encode("utf-8"),
+                            "text/plain; charset=utf-8", status=413)
+                        return
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
@@ -10454,7 +10491,7 @@ def make_reader_server(
             self._send(b"", "text/plain; charset=utf-8", status=303,
                        extra={"Location": f"/{target}/{quote(work_id)}"})
 
-        def do_GET(self):
+        def _get(self):
             if not self._host_ok():
                 return
             parsed = urlparse(self.path)
@@ -10644,7 +10681,15 @@ def make_reader_server(
                 rest = path.removeprefix("/image/")
                 work_id, _, index_text = rest.partition("/")
                 result = None
-                if is_valid_work_id(work_id) and index_text.isdigit():
+                # ASCII digits only, and few of them: a superscript
+                # two passes isdigit() while int() raises on it, and
+                # a 5,000-digit index trips int()'s own digit limit
+                # -- both cut the connection for what is simply no
+                # such image. No book embeds a billion images.
+                if is_valid_work_id(work_id) \
+                        and index_text.isascii() \
+                        and index_text.isdigit() \
+                        and len(index_text) <= 9:
                     result = reader.epub_image(work_id, int(index_text)) \
                         or reader.pdf_image(work_id, int(index_text))
                 if result is None:

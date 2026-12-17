@@ -49,6 +49,7 @@ import re
 import secrets
 import stat
 import tempfile
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -324,17 +325,28 @@ class FullTextIndex:
         # Insertion order is eviction order (oldest first).
         self.entries: dict[str, tuple[str, list[tuple[str, str]]]] = {}
         self._dirty = False
+        # A full-text search (reader thread) puts and evicts while
+        # a sync's save serializes the same entries (network
+        # thread): every method below runs under this lock, except
+        # the disk write itself, which works on a snapshot. The
+        # generation tells that write whether newer entries landed
+        # while it ran, so it never clears their dirty flag.
+        self._lock = threading.RLock()
+        self._generation = 0
         self._key: bytes | None = None
         if self.path:
             self._load()
 
     def __len__(self) -> int:
-        return len(self.entries)
+        with self._lock:
+            return len(self.entries)
 
     @property
     def total_chars(self) -> int:
-        return sum(len(text) for _, segments in self.entries.values()
-                   for _, text in segments)
+        with self._lock:
+            return sum(len(text)
+                       for _, segments in self.entries.values()
+                       for _, text in segments)
 
     def _file(self) -> Path:
         assert self.path is not None
@@ -469,7 +481,8 @@ class FullTextIndex:
             self.entries[work_id] = (fmt, segments)
 
     def get(self, work_id: str, fmt: str) -> list[tuple[str, str]] | None:
-        entry = self.entries.get(work_id)
+        with self._lock:
+            entry = self.entries.get(work_id)
         if entry is None or entry[0] != fmt:
             return None
         return entry[1]
@@ -486,41 +499,53 @@ class FullTextIndex:
         chars = sum(len(text) for _, text in segments)
         if chars > MAX_INDEX_CHARS:
             return
-        self.entries.pop(work_id, None)
-        self.entries[work_id] = (fmt, list(segments))
-        while len(self.entries) > MAX_INDEX_WORKS or \
-                self.total_chars > MAX_INDEX_CHARS:
-            oldest = next(iter(self.entries))
-            if oldest == work_id:
-                break
-            del self.entries[oldest]
-        self._dirty = True
+        with self._lock:
+            self.entries.pop(work_id, None)
+            self.entries[work_id] = (fmt, list(segments))
+            while len(self.entries) > MAX_INDEX_WORKS or \
+                    self.total_chars > MAX_INDEX_CHARS:
+                oldest = next(iter(self.entries))
+                if oldest == work_id:
+                    break
+                del self.entries[oldest]
+            self._dirty = True
+            self._generation += 1
 
     def discard(self, work_id: str) -> None:
-        if self.entries.pop(work_id, None) is not None:
-            self._dirty = True
+        with self._lock:
+            if self.entries.pop(work_id, None) is not None:
+                self._dirty = True
+                self._generation += 1
 
     def retain(self, held_work_ids: set[str]) -> None:
         """Drop entries for works no longer held: extracted text must
         not outlive the copy it was extracted from."""
-        stale = [w for w in self.entries if w not in held_work_ids]
-        for work_id in stale:
-            del self.entries[work_id]
-        if stale:
-            self._dirty = True
+        with self._lock:
+            stale = [w for w in self.entries
+                     if w not in held_work_ids]
+            for work_id in stale:
+                del self.entries[work_id]
+            if stale:
+                self._dirty = True
+                self._generation += 1
 
     def save_if_dirty(self) -> None:
-        if not self.path or not self._dirty:
-            return
+        with self._lock:
+            if not self.path or not self._dirty:
+                return
+            entries = dict(self.entries)
+            generation = self._generation
+        # Disk work on the snapshot, lock released: a search
+        # putting entries meanwhile waits for nothing here.
         self.path.mkdir(parents=True, exist_ok=True)
-        key = self._ensure_key() if self.entries else None
+        key = self._ensure_key() if entries else None
         payload = json.dumps({
             "format": INDEX_FORMAT,
             "entries": [
                 {"work_id": work_id, "format": fmt,
                  "segments": [list(segment) for segment in segments],
                  "mac": _entry_mac(key, work_id, fmt, segments)}
-                for work_id, (fmt, segments) in self.entries.items()
+                for work_id, (fmt, segments) in entries.items()
             ],
         }, ensure_ascii=False)
         # Write-then-replace through an exclusively created
@@ -529,4 +554,6 @@ class FullTextIndex:
         # load would have to guess at, and a symlink planted at a
         # predictable temporary name is never followed.
         write_state_text(self._file(), payload)
-        self._dirty = False
+        with self._lock:
+            if self._generation == generation:
+                self._dirty = False

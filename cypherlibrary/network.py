@@ -197,7 +197,8 @@ def _parse_host_port(text: object) -> tuple[str, int] | None:
     if any(ord(c) <= 0x20 or ord(c) == 0x7F for c in text):
         return None
     host, sep, port_text = text.rpartition(":")
-    if not sep or not host or not port_text.isdigit():
+    if not sep or not host or not port_text.isascii() \
+            or not port_text.isdigit() or len(port_text) > 5:
         return None
     port = int(port_text)
     if not 1 <= port <= 65535:

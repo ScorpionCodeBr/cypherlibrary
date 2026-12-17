@@ -776,7 +776,8 @@ def _volume_number(stated_title: str,
         if len(rest) < 2 or rest[0] not in _VOLUME_WORDS:
             continue
         number = _ROMAN.get(rest[1])
-        if number is None and rest[1].isdigit():
+        if number is None and rest[1].isascii() \
+                and rest[1].isdigit() and len(rest[1]) <= 9:
             number = int(rest[1])
         if number is not None and 1 <= number <= entry.volumes:
             return number

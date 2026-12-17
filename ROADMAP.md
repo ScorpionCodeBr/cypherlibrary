@@ -4886,6 +4886,27 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.2.6 (2026-12-17): syncing no longer crashes the
+  pages you are looking at. Network threads mutated the same
+  dictionaries /catalog and the reader home were iterating
+  (RuntimeError, cut connection); node state now lives in locked
+  containers -- one reentrant lock per node, every listing a
+  snapshot taken under it, no network or disk I/O while held --
+  and any unexpected failure answers cleanly instead of cutting:
+  a plain-Portuguese error page in the reader, a short JSON 500
+  to peers, never a traceback. Malformed requests (oversized
+  forms, 5000-digit or non-ASCII numbers) get clean 404/413
+  answers; redirects carrying credentials or an impossible port
+  are refused. Gossip still accepts signed announcements on
+  80/443 on purpose: a shelf behind a reverse proxy is a
+  documented, legitimate address (the DHT filter stays, its
+  entries are unsigned). On the site, reading pages remember
+  where you stopped -- in your own browser only, nothing leaves
+  the machine -- and offer "Continuar" without ever scrolling on
+  their own; the classics search answers Portuguese titles
+  (Guerra e Paz, Crime e Castigo, Dom Quixote...), the
+  how-it-works cards finally have style, and the shelf counters
+  say exactly what they count (27 classics, 28 cards, 32 files).
 - [x] Release 0.2.5 (2026-12-17): the command line stops loading
   every command module (node, sync, NAT, TLS, drills, relay,
   rendezvous) just to answer --version, and its helpers now work

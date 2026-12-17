@@ -471,7 +471,7 @@ budgets, unpinning, and backups.
 
 ## Help wanted — this is a message in a bottle
 
-Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.2.5 is published, with the opt-in network described above.
+Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.2.6 is published, with the opt-in network described above.
 The core loop works and is tested — add a work, catalogue it with a
 signed record, replicate it to another node, switch the origin off,
 and the work is still there, hash-verifiable. The first human-use

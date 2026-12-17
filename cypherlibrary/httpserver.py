@@ -43,6 +43,7 @@ from __future__ import annotations
 import json
 import socket
 import ssl
+import sys
 import threading
 from http.server import ThreadingHTTPServer
 
@@ -161,3 +162,67 @@ class BoundedThreadingHTTPServer(ThreadingHTTPServer):
         if isinstance(error, (OSError, ssl.SSLError)):
             return
         super().handle_error(request, client_address)
+
+
+# The client going away, in its several spellings. Deliberately
+# not all of OSError: a disk that refuses a save is an OSError too,
+# and the person who asked deserves a 500, not a cut connection.
+_CLIENT_GONE = (BrokenPipeError, ConnectionResetError,
+                ConnectionAbortedError, TimeoutError, ssl.SSLError)
+
+
+class CleanFailure:
+    """Handler mixin: a bug answers 500, it never cuts the wire.
+
+    Mix in before ``BaseHTTPRequestHandler`` and run the real work
+    through :meth:`run_guarded`, naming what a clean 500 looks like
+    for that server (a plain-language page for the reader, short
+    JSON for peers). Before this, any unexpected exception in a
+    handler -- reproduced with a catalog listing racing a sync, and
+    with malformed requests a parser choked on -- escaped
+    ``do_GET``, the socket closed mid-conversation, and the browser
+    or peer got no answer at all: indistinguishable from the shelf
+    dying, and impossible to report usefully.
+
+    Three endings, kept apart:
+
+    * the client vanished or stalled past the timeout -- close
+      quietly; answering a broken pipe only raises again;
+    * the response already started (headers flushed) -- close
+      cleanly without a second response spliced into the first;
+      the declared Content-Length will not be met, which clients
+      already treat as a truncated answer;
+    * anything else, before any bytes left -- drop whatever headers
+      were buffered and send the server's 500. The exception is
+      named on this machine's stderr (the operator's to see) and
+      never in the response: no traceback, no paths, no internals
+      for whoever asked.
+    """
+
+    _headers_flushed = False
+
+    def end_headers(self):
+        self._headers_flushed = True
+        super().end_headers()
+
+    def run_guarded(self, work, send_500):
+        self._headers_flushed = False  # per request, keep-alive too
+        try:
+            work()
+        except _CLIENT_GONE:
+            self.close_connection = True
+        except Exception as error:  # a bug: answer, never cut
+            print(f"handler failed on {getattr(self, 'command', '?')} "
+                  f"{str(getattr(self, 'path', ''))[:120]}: "
+                  f"{type(error).__name__}: {error}"[:300],
+                  file=sys.stderr, flush=True)
+            self.close_connection = True
+            if self._headers_flushed:
+                return
+            # Headers buffered but never flushed belong to the
+            # answer that failed; the 500 starts from nothing.
+            self._headers_buffer = []
+            try:
+                send_500()
+            except _CLIENT_GONE:
+                pass

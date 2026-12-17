@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .sharedstate import LockedSet
 from .statefile import loads_bounded_json
 from .work import is_hex
 
@@ -69,7 +70,10 @@ class TrustList:
         # without scanning them all first.
         if len(self.blocked) > MAX_BLOCKED_CURATORS:
             raise ValueError("too many blocked curators")
-        self.blocked = {normalize_curator_key(key) for key in self.blocked}
+        # Locked: the reader blocks a curator on one thread while
+        # a sync checks and a save lists the same set on others.
+        self.blocked = LockedSet(
+            normalize_curator_key(key) for key in self.blocked)
 
     def is_blocked(self, curator: object) -> bool:
         return isinstance(curator, str) and curator.lower() in self.blocked

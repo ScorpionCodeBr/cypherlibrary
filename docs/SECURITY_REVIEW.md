@@ -78,7 +78,13 @@ the local network), `node.py`, `notes.py`, `pdf_text.py`, `peers.py`, `pledges.p
 `reader.py`, `reading.py`, `relay.py`, `release.py`, `rendezvous.py`, `repair.py`,
 `reputation.py`, `search.py`, `socks.py`, `starter.py`, `channel.py`, `showcase.py`,
 `classics_bundled.py`,
-`statefile.py`, `stun.py`, `tls.py`, `trust.py`,
+`sharedstate.py` (the node's locked containers: one reentrant lock
+per node, every listing a snapshot taken under it, no network or
+disk I/O while held, so a syncing thread can no longer crash a
+page being rendered; atomicity is per operation, not logical --
+a work unpinned between listing and click is simply absent at
+the click, and unexpected failures answer a clean 500, never a
+traceback), `statefile.py`, `stun.py`, `tls.py`, `trust.py`,
 `winlauncher.py` (windowless Windows launch: loopback-only reader,
 state file trusted only after an HTTP probe proves it, failures
 logged to the shelf and shown, never silent), `winpackage.py`,

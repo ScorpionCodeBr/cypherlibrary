@@ -456,6 +456,8 @@ _PT_BR: dict[str, str] = {
     'Reason given:': 'Motivo declarado:',
     '<h2>Catalogued works</h2>': '<h2>Obras catalogadas</h2>',
     'Not found': 'Não encontrado',
+    'Something went wrong': 'Algo deu errado',
+    '<h1>Something went wrong</h1><p>This shelf hit an internal error answering you. Your books are untouched. Please go back and try again; if it keeps happening, closing and reopening LIV is safe.</p>': '<h1>Algo deu errado</h1><p>Esta prateleira encontrou um erro interno ao responder a você. Seus livros não foram tocados. Volte e tente de novo; se continuar acontecendo, você pode fechar e reabrir o LIV sem risco.</p>',
     '<h1>Not found</h1><p>That is not on this shelf.</p>': '<h1>Não encontrado</h1><p>Isso não está nesta prateleira.</p>',
     'forbidden host': 'endereço proibido',
     'bad form token': 'token de formulário inválido',

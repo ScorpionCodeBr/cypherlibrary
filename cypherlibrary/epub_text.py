@@ -5635,7 +5635,7 @@ def _list_int(value) -> int | None:
         return None
     text = str(value).strip()
     digits = text[1:] if text[:1] in ("+", "-") else text
-    if not digits.isdigit() or len(digits) > 7:
+    if not digits.isascii() or not digits.isdigit() or len(digits) > 7:
         return None
     number = int(text)
     return number if -1_000_000 <= number <= 1_000_000 else None
@@ -26029,7 +26029,8 @@ def _orphans_widows_declaration(
             digits = value[1:] if value[:1] in ("+", "-") \
                 else value
             digits = digits.lstrip("0")
-            if not digits.isdigit() or len(digits) > 2:
+            if not digits.isascii() or not digits.isdigit() \
+                    or len(digits) > 2:
                 continue
             count = int(digits)
             if value.startswith("-") or not 1 <= count <= 10:
@@ -31214,7 +31215,7 @@ def _span(value, cap: int) -> int:
     if value is None:
         return 1
     text = str(value).strip()
-    if not text.isdigit():
+    if not text.isascii() or not text.isdigit():
         return 1
     if len(text) > 10:
         return cap

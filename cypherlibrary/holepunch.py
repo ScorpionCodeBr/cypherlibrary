@@ -191,7 +191,9 @@ def parse_peer_spec(spec: str) -> tuple[str, int]:
             if not _HOSTNAME_RE.match(host):
                 raise PunchError(
                     f"not a valid peer host: {spec!r}") from None
-    if not port_text.isdigit() or not 1 <= int(port_text) <= 65535:
+    if not port_text.isascii() or not port_text.isdigit() \
+            or len(port_text) > 5 \
+            or not 1 <= int(port_text) <= 65535:
         raise PunchError(f"a peer needs a port 1-65535: {spec!r}")
     return host, int(port_text)
 

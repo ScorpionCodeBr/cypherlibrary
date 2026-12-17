@@ -25,6 +25,7 @@ import math
 import os
 import ssl
 import stat
+import sys
 import threading
 import time
 import urllib.error
@@ -61,6 +62,7 @@ from .holders import HolderStatement
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
     BoundedThreadingHTTPServer,
+    CleanFailure,
     display_url,
 )
 from .identity import Identity
@@ -74,6 +76,7 @@ from .ratelimit import CHUNK as RATE_CHUNK
 from .ratelimit import RateLimiter
 from .reputation import ReputationBook, sanitize_reputation
 from .search import SearchFilters, search_records
+from .sharedstate import LockedDict, LockedSet, locked
 from .statefile import (
     loads_bounded_json,
     read_state_json_with_digest,
@@ -537,6 +540,26 @@ class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
         new = urllib.parse.urlparse(newurl)
         old_host = (old.hostname or "").lower()
         new_host = (new.hostname or "").lower()
+        # Embedded credentials and an out-of-range port are refused
+        # before the origin judgement: a shelf address never carries
+        # a userinfo (peer addresses refuse one for the same reason
+        # -- it leaks to whoever copies the URL and invites
+        # look-alikes), and the http-to-https upgrade branch below
+        # never compared ports, so ``https://host:99999/`` sailed
+        # through it to fail later, deeper in the HTTP stack, with
+        # an error naming neither the peer nor the redirect.
+        # ``.port`` itself raises ValueError past 65535; port 0
+        # parses and names no shelf.
+        try:
+            new_port = new.port
+        except ValueError:
+            new_port = -1
+        if new.username is not None or new.password is not None or (
+                new_port is not None
+                and not 1 <= new_port <= 65535):
+            raise IntegrityError(
+                "peer redirect refused: it carries embedded "
+                "credentials or a port no shelf can listen on")
 
         def effective_port(parsed):
             if parsed.port is not None:
@@ -586,7 +609,20 @@ class _RateLimitGate:
         with self._lock:
             yield
 
-class _RecordsByWork(dict):
+def _plain_mapping(*args, **kwargs) -> dict:
+    """``dict(*args, **kwargs)`` with locked arguments snapshotted.
+
+    ``dict(locked)`` walks the keys() snapshot and then looks each
+    key up live, so a key another thread deleted in between raises
+    KeyError out of an update that should simply have copied one
+    coherent moment.
+    """
+    args = tuple(arg.snapshot() if isinstance(arg, LockedDict)
+                 else arg for arg in args)
+    return dict(*args, **kwargs)
+
+
+class _RecordsByWork(LockedDict):
     """The catalog dict, keeping work/edition/curator indexes current.
 
     ``records_for`` and ``editions_of`` are asked on every reader
@@ -612,7 +648,7 @@ class _RecordsByWork(dict):
     edited.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, lock=None, **kwargs):
         self._by_work: dict[str, dict[str, CatalogRecord]] = {}
         self._by_edition: dict[str, dict[str, CatalogRecord]] = {}
         self._by_curator: dict[str, dict[str, CatalogRecord]] = {}
@@ -622,7 +658,7 @@ class _RecordsByWork(dict):
         # with the version it last wrote to skip re-serializing and
         # rewriting an unchanged catalog (see _save).
         self.version = 0
-        super().__init__()
+        super().__init__(lock=lock)
         if args or kwargs:
             self.update(*args, **kwargs)
 
@@ -654,6 +690,7 @@ class _RecordsByWork(dict):
                    record_id)
         self._sequence.pop(record_id, None)
 
+    @locked
     def __setitem__(self, record_id, record):
         old = self.get(record_id)
         if old is not None:
@@ -670,12 +707,14 @@ class _RecordsByWork(dict):
         self.version += 1
         self._index(record_id, record)
 
+    @locked
     def __delitem__(self, record_id):
         record = self[record_id]
         super().__delitem__(record_id)
         self.version += 1
         self._unindex(record_id, record)
 
+    @locked
     def pop(self, record_id, *default):
         if record_id not in self:
             if default:
@@ -685,12 +724,14 @@ class _RecordsByWork(dict):
         del self[record_id]
         return record
 
+    @locked
     def popitem(self):
         record_id, record = super().popitem()
         self.version += 1
         self._unindex(record_id, record)
         return record_id, record
 
+    @locked
     def clear(self):
         super().clear()
         self.version += 1
@@ -699,6 +740,7 @@ class _RecordsByWork(dict):
         self._by_curator.clear()
         self._sequence.clear()
 
+    @locked
     def setdefault(self, record_id, default=None):
         if record_id in self:
             return self[record_id]
@@ -706,7 +748,10 @@ class _RecordsByWork(dict):
         return default
 
     def update(self, *args, **kwargs):
-        for record_id, record in dict(*args, **kwargs).items():
+        # Not locked whole: arguments are snapshotted first (two
+        # nodes' locks are never taken in opposite orders), and
+        # each assignment below locks itself.
+        for record_id, record in _plain_mapping(*args, **kwargs).items():
             self[record_id] = record
 
     def __ior__(self, other):
@@ -717,22 +762,27 @@ class _RecordsByWork(dict):
         return [record for _id, record in sorted(
             group.items(), key=lambda item: self._sequence[item[0]])]
 
+    @locked
     def for_work(self, work_id):
         group = self._by_work.get(work_id)
         return self._in_catalog_order(group) if group else []
 
+    @locked
     def for_curator(self, curator):
         group = self._by_curator.get(curator)
         return self._in_catalog_order(group) if group else []
 
+    @locked
     def ids_for_curator(self, curator):
         """Record IDs signed by ``curator``, without scanning."""
         return list(self._by_curator.get(curator, ()))
 
+    @locked
     def curators(self):
         """Every curator key with a record here, without scanning."""
         return set(self._by_curator)
 
+    @locked
     def editions(self, work_id):
         """``Node.editions_of`` from the indexes, in the naive
         scan's exact order: walking the catalog, a record naming
@@ -754,7 +804,7 @@ class _RecordsByWork(dict):
         return linked
 
 
-class _CollectionsByCurator(dict):
+class _CollectionsByCurator(LockedDict):
     """The collections dict, keeping a curator index current.
 
     Purging one curator (block, revocation, rotation) scanned every
@@ -772,7 +822,7 @@ class _CollectionsByCurator(dict):
     not edited.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, lock=None, **kwargs):
         self._by_curator: dict[str, dict[str, Collection]] = {}
         # First-insertion sequence, as in _RecordsByWork, so a
         # curator's collections list in catalog order even after a
@@ -780,7 +830,7 @@ class _CollectionsByCurator(dict):
         self._sequence: dict[str, int] = {}
         self._next_sequence = 0
         self.version = 0  # mutation counter, as in _RecordsByWork
-        super().__init__()
+        super().__init__(lock=lock)
         if args or kwargs:
             self.update(*args, **kwargs)
 
@@ -791,10 +841,12 @@ class _CollectionsByCurator(dict):
             if not group:
                 del self._by_curator[curator]
 
+    @locked
     def ids_for_curator(self, curator):
         """Collection IDs signed by ``curator``, without scanning."""
         return list(self._by_curator.get(curator, ()))
 
+    @locked
     def items_for_curator(self, curator):
         """``(collection ID, collection)`` pairs signed by
         ``curator``, in catalog order, without scanning."""
@@ -805,10 +857,12 @@ class _CollectionsByCurator(dict):
             group.items(),
             key=lambda item: self._sequence[item[0]])
 
+    @locked
     def curators(self):
         """Every curator key with a collection here, no scanning."""
         return set(self._by_curator)
 
+    @locked
     def __setitem__(self, collection_id, collection):
         old = self.get(collection_id)
         if old is not None:
@@ -824,6 +878,7 @@ class _CollectionsByCurator(dict):
         self._by_curator.setdefault(curator, {})[collection_id] = \
             collection
 
+    @locked
     def __delitem__(self, collection_id):
         collection = self[collection_id]
         super().__delitem__(collection_id)
@@ -831,6 +886,7 @@ class _CollectionsByCurator(dict):
         self._sequence.pop(collection_id, None)
         self._drop(getattr(collection, "curator", ""), collection_id)
 
+    @locked
     def pop(self, collection_id, *default):
         if collection_id not in self:
             if default:
@@ -840,6 +896,7 @@ class _CollectionsByCurator(dict):
         del self[collection_id]
         return collection
 
+    @locked
     def popitem(self):
         collection_id, collection = super().popitem()
         self.version += 1
@@ -847,12 +904,14 @@ class _CollectionsByCurator(dict):
         self._drop(getattr(collection, "curator", ""), collection_id)
         return collection_id, collection
 
+    @locked
     def clear(self):
         super().clear()
         self.version += 1
         self._by_curator.clear()
         self._sequence.clear()
 
+    @locked
     def setdefault(self, collection_id, default=None):
         if collection_id in self:
             return self[collection_id]
@@ -860,7 +919,10 @@ class _CollectionsByCurator(dict):
         return default
 
     def update(self, *args, **kwargs):
-        for collection_id, collection in dict(
+        # Not locked whole: arguments are snapshotted first (two
+        # nodes' locks are never taken in opposite orders), and
+        # each assignment below locks itself.
+        for collection_id, collection in _plain_mapping(
                 *args, **kwargs).items():
             self[collection_id] = collection
 
@@ -869,7 +931,7 @@ class _CollectionsByCurator(dict):
         return self
 
 
-class _ChunkCountedManifests(dict):
+class _ChunkCountedManifests(LockedDict):
     """A manifest dict (held or pending) counting chunk references.
 
     ``Node._prune_unreferenced`` is asked by single-operation
@@ -893,10 +955,10 @@ class _ChunkCountedManifests(dict):
     the codebase does that -- manifests are replaced, not edited.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, lock=None, **kwargs):
         self._chunk_counts: dict[str, int] = {}
         self.version = 0  # mutation counter, as in _RecordsByWork
-        super().__init__()
+        super().__init__(lock=lock)
         if args or kwargs:
             self.update(*args, **kwargs)
 
@@ -908,11 +970,13 @@ class _ChunkCountedManifests(dict):
             else:
                 self._chunk_counts.pop(cid, None)
 
+    @locked
     def chunk_references(self, cid) -> int:
         """How many manifests here reference ``cid`` (a manifest
         naming it twice still counts once)."""
         return self._chunk_counts.get(cid, 0)
 
+    @locked
     def __setitem__(self, work_id, manifest):
         # Read the new manifest's chunk IDs before mutating, so a
         # value without them fails here, not at prune time.
@@ -924,12 +988,14 @@ class _ChunkCountedManifests(dict):
         self.version += 1
         self._count(manifest, 1)
 
+    @locked
     def __delitem__(self, work_id):
         manifest = self[work_id]
         super().__delitem__(work_id)
         self.version += 1
         self._count(manifest, -1)
 
+    @locked
     def pop(self, work_id, *default):
         if work_id not in self:
             if default:
@@ -939,17 +1005,20 @@ class _ChunkCountedManifests(dict):
         del self[work_id]
         return manifest
 
+    @locked
     def popitem(self):
         work_id, manifest = super().popitem()
         self.version += 1
         self._count(manifest, -1)
         return work_id, manifest
 
+    @locked
     def clear(self):
         super().clear()
         self.version += 1
         self._chunk_counts.clear()
 
+    @locked
     def setdefault(self, work_id, default=None):
         if work_id in self:
             return self[work_id]
@@ -957,7 +1026,10 @@ class _ChunkCountedManifests(dict):
         return default
 
     def update(self, *args, **kwargs):
-        for work_id, manifest in dict(*args, **kwargs).items():
+        # Not locked whole: arguments are snapshotted first (two
+        # nodes' locks are never taken in opposite orders), and
+        # each assignment below locks itself.
+        for work_id, manifest in _plain_mapping(*args, **kwargs).items():
             self[work_id] = manifest
 
     def __ior__(self, other):
@@ -1215,31 +1287,50 @@ class Node:
         self.max_items_per_curator_per_sync = (
             max_items_per_curator_per_sync)
         self.max_fetch_bytes_per_sync = max_fetch_bytes_per_sync
-        self.records: dict[str, CatalogRecord] = _RecordsByWork()
+        # One reentrant lock for every container below (see
+        # sharedstate.py): background sync mutates them while the
+        # reader and the peer server list them, and a plain dict
+        # answered that with "dictionary changed size during
+        # iteration" in the reading thread. The lock is only ever
+        # held for in-memory container work -- a listing snapshots
+        # under it and renders/serializes after releasing it, and
+        # no network or disk I/O runs under it -- so a sync round
+        # can delay a page by a copy, never by a download. Holding
+        # it directly is for the few places that need several
+        # containers at the same moment (the /catalog snapshot, the
+        # nested holdings dicts); everything else just uses the
+        # containers.
+        self._state_lock = threading.RLock()
+        state = self._state_lock
+        self.records: dict[str, CatalogRecord] = _RecordsByWork(
+            lock=state)
         self.collections: dict[str, Collection] = \
-            _CollectionsByCurator()
+            _CollectionsByCurator(lock=state)
         # Signed comments/reviews by note ID (see notes.py).
-        self.notes: dict[str, SignedNote] = {}
+        self.notes: dict[str, SignedNote] = LockedDict(lock=state)
         # Curator keys this reader follows: local-only highlighting
         # and replication preference, never published.
-        self.followed_curators: set[str] = set()
-        self.manifests: dict[str, Manifest] = _ChunkCountedManifests()
+        self.followed_curators: set[str] = LockedSet(lock=state)
+        self.manifests: dict[str, Manifest] = _ChunkCountedManifests(
+            lock=state)
         # Incomplete works: manifest kept, some chunks held, never
         # pinned or served as held until assembly verifies.
-        self.pending: dict[str, Manifest] = _ChunkCountedManifests()
-        self.chunks: dict[str, bytes] = {}
-        self.pinned: set[str] = set()
+        self.pending: dict[str, Manifest] = _ChunkCountedManifests(
+            lock=state)
+        self.chunks: dict[str, bytes] = LockedDict(lock=state)
+        self.pinned: set[str] = LockedSet(lock=state)
         # Works the operator explicitly unpinned: sync must not
         # quietly re-pin them next round. ``allow_work`` lifts this.
-        self.declined: set[str] = set()
-        self.peers: dict[str, PeerAnnouncement] = {}
+        self.declined: set[str] = LockedSet(lock=state)
+        self.peers: dict[str, PeerAnnouncement] = LockedDict(lock=state)
         # Signed curator key statements learned so far, by curator
         # key: at most one per key, the one supersedes() kept.
-        self.key_statements: dict[str, KeyStatement] = {}
+        self.key_statements: dict[str, KeyStatement] = LockedDict(
+            lock=state)
         # Replication-health sightings of other shelves, gathered
         # during sync: work ID -> source label -> served/claimed
         # timestamps (see health.py for why they stay separate).
-        self.holdings: dict = {}
+        self.holdings: dict = LockedDict(lock=state)
         # Local peer reputation: outcomes this shelf observed at
         # each peer address (catalog ok/failed, verified/corrupt
         # chunks), used only to order dialing and back off dead
@@ -1248,9 +1339,10 @@ class Node:
         # Signed holder statements learned so far, by node key: at
         # most one per key, the newest. Claims only — see holders.py
         # for why they never count as copies.
-        self.holder_statements: dict[str, HolderStatement] = {}
+        self.holder_statements: dict[str, HolderStatement] = \
+            LockedDict(lock=state)
         # Preservation pledges by target (follow ID or version ID).
-        self.pledges: dict[str, Pledge] = {}
+        self.pledges: dict[str, Pledge] = LockedDict(lock=state)
         # Extracted-text cache for full-text search: derived, local,
         # never synced or bundled (see fulltext.py). Loaded with the
         # node and pruned to held works at the end of _load.
@@ -1267,8 +1359,9 @@ class Node:
         # The reader's network service syncs and serves from
         # background threads while the reader itself adds works:
         # saves are serialized so two writers never interleave
-        # state files. (Mutation itself stays the callers' care;
-        # a save racing a mutation may snapshot either side.)
+        # state files. (The containers above carry the state lock;
+        # a save racing a mutation snapshots either side of it,
+        # never a torn listing.)
         self._save_lock = threading.RLock()
         if self.path:
             self.path.mkdir(parents=True, exist_ok=True)
@@ -1544,10 +1637,10 @@ class Node:
             self._saved_state["pending.json"] = (
                 stamp, None, self.pending.version, digest)
         entries, stamp, digest = load_list("pinned.json")
-        self.pinned = {
+        self.pinned = LockedSet((
             work_id for work_id in entries
             if is_valid_work_id(work_id)
-        }
+        ), lock=self._state_lock)
         seed("pinned.json", stamp, digest)
         entries, stamp, digest = load_list("peers.json")
         seed("peers.json", stamp, digest)
@@ -1573,7 +1666,9 @@ class Node:
                 self.peers.values(),
                 key=lambda a: a.created_at, reverse=True,
             )[:MAX_KNOWN_PEERS]
-            self.peers = {a.node_key: a for a in newest}
+            self.peers = LockedDict(
+                {a.node_key: a for a in newest},
+                lock=self._state_lock)
         entries, stamp, digest = load_list("holder_statements.json")
         if stamp is None:
             seed_absent("holder_statements.json")
@@ -1605,7 +1700,9 @@ class Node:
                     holdings_file)
             except (OSError, ValueError):
                 raw_holdings, digest = None, None
-            self.holdings = sanitize_holdings(raw_holdings, int(time.time()))
+            self.holdings = LockedDict(
+                sanitize_holdings(raw_holdings, int(time.time())),
+                lock=self._state_lock)
             seed("holdings.json", stamp, digest)
         # Reputation is derived local state like holdings: a corrupt
         # file loads empty (ordering is lost, books are not), and
@@ -1735,7 +1832,8 @@ class Node:
                     f"delete the file; deleting it means sync may "
                     f"re-pin works you unpinned."
                 )
-            self.declined = set(declined)
+            self.declined = LockedSet(declined,
+                                      lock=self._state_lock)
             seed("declined.json", stamp, digest)
         # Follows fail closed like the policy: a corrupt file must
         # stop the node, never silently drop who the reader chose
@@ -1750,8 +1848,9 @@ class Node:
                     raise ValueError("follows must be a JSON list")
                 if len(raw_follows) > MAX_FOLLOWED_CURATORS:
                     raise ValueError("too many followed curators")
-                self.followed_curators = {
-                    normalize_curator_key(key) for key in raw_follows}
+                self.followed_curators = LockedSet((
+                    normalize_curator_key(key) for key in raw_follows),
+                    lock=self._state_lock)
                 seed("follows.json", stamp, digest)
             except (OSError, ValueError) as error:
                 raise ValueError(
@@ -1968,7 +2067,7 @@ class Node:
                 self.holder_statements.values(),
                 key=lambda s: s.node_key)],
             False)
-        write_json("holdings.json", lambda: self.holdings, False)
+        write_json("holdings.json", self._holdings_snapshot, False)
         write_or_remove(
             "reputation.json",
             lambda: self.reputation.to_list()
@@ -2779,8 +2878,9 @@ class Node:
         sightings) among the listed works, the number that says how
         close the weakest work is to vanishing."""
         when = int(time.time()) if now is None else now
-        if prune_holdings(self.holdings, when):
+        if self._prune_holdings(when):
             self._save()
+        holdings = self._holdings_snapshot()
         forked = {
             f"{leaders[0].series}@{leaders[0].curator}"
             for leaders in self.collection_forks()
@@ -2822,7 +2922,7 @@ class Node:
                 if not is_held_work and w not in self.pending]
             known = [
                 (1 if is_held_work else 0) + sum(
-                    1 for entry in self.holdings.get(w, {}).values()
+                    1 for entry in holdings.get(w, {}).values()
                     if entry.get("served_at") is not None)
                 for w, is_held_work in zip(works, held_flags)
             ]
@@ -3633,6 +3733,28 @@ class Node:
         }
 
     # -- replication health ----------------------------------------------
+    def _prune_holdings(self, when: int) -> bool:
+        """prune_holdings under the state lock (it deletes from the
+        plain per-work dicts inside holdings)."""
+        with self._state_lock:
+            return prune_holdings(self.holdings, when)
+
+    def _holdings_snapshot(self) -> dict:
+        """Holdings copied all the way down, at one moment.
+
+        The outer dict is locked like every container, but the
+        per-work holder dicts inside it are plain (health.py owns
+        their shape), so serializing or reporting them while a sync
+        records a sighting could still meet a dict changing size
+        mid-iteration one level down. Every holdings mutation runs
+        under the state lock, so this copy -- also under it -- is
+        coherent; the caller works on the copy, lock released.
+        """
+        with self._state_lock:
+            return {work_id: {label: dict(entry)
+                              for label, entry in holders.items()}
+                    for work_id, holders in self.holdings.items()}
+
     def _record_holdings(self, sightings: dict, *, served: bool,
                          now: int | None = None) -> None:
         """Store sync sightings, but only for works this shelf knows
@@ -3642,12 +3764,17 @@ class Node:
         known = {record.work_id for record in self.records.values()}
         known |= set(self.manifests) | set(self.pending)
         when = int(time.time()) if now is None else now
-        for work_id, labels in sightings.items():
-            if work_id not in known:
-                continue
-            for label in labels:
-                record_observation(
-                    self.holdings, work_id, label, served=served, now=when)
+        # Under the state lock: record_observation mutates the
+        # plain per-work dicts inside holdings (see
+        # _holdings_snapshot). In-memory only, no I/O.
+        with self._state_lock:
+            for work_id, labels in sightings.items():
+                if work_id not in known:
+                    continue
+                for label in labels:
+                    record_observation(
+                        self.holdings, work_id, label,
+                        served=served, now=when)
 
     def replication_health(self, min_copies: int = 3,
                            now: int | None = None) -> list[dict]:
@@ -3668,11 +3795,15 @@ class Node:
         if min_copies < 1:
             raise ValueError("min_copies must be at least 1")
         when = int(time.time()) if now is None else now
-        if prune_holdings(self.holdings, when):
+        if self._prune_holdings(when):
             self._save()
+        # One coherent copy for the whole report: the per-work
+        # dicts are plain, and a sync may record sightings while
+        # this lists them.
+        holdings = self._holdings_snapshot()
         work_ids = {record.work_id for record in self.records.values()}
         work_ids |= set(self.manifests) | set(self.pending)
-        work_ids |= set(self.holdings)
+        work_ids |= set(holdings)
         pledged = self._pledged_works(now=when)
         # Holder-statement claims are derived from the statements
         # themselves, not copied into holdings: expiry, a newer
@@ -3686,7 +3817,7 @@ class Node:
         by_work = self.records_by_work()
         report = []
         for work_id in work_ids:
-            holders = self.holdings.get(work_id, {})
+            holders = holdings.get(work_id, {})
             served = sorted(
                 label for label, entry in holders.items()
                 if entry.get("served_at") is not None)
@@ -3841,11 +3972,12 @@ class Node:
         scheduling hint only — verification, pinning policy, and
         budgets are unchanged, and a stale sighting can at worst
         fetch a common work early."""
-        prune_holdings(self.holdings, int(time.time()))
+        self._prune_holdings(int(time.time()))
+        holdings = self._holdings_snapshot()
 
         def key(work_id):
             served = sum(
-                1 for entry in self.holdings.get(work_id, {}).values()
+                1 for entry in holdings.get(work_id, {}).values()
                 if entry.get("served_at") is not None)
             return (
                 0 if work_id in pledged_works else 1,
@@ -4491,7 +4623,23 @@ class Node:
         below and the relay client (relay.py) both call this, so a
         relayed shelf can serve nothing a direct shelf would not,
         and no transport can invent an answer.
+
+        An unexpected failure answers a short 500 here, at the one
+        source, so every transport -- HTTP, relay, punch -- tells
+        the peer "this shelf hit a bug" instead of cutting the
+        connection (or, on the relay, never answering at all). The
+        exception is named on this machine's stderr only; the peer
+        learns no traceback, path, or internal.
         """
+        try:
+            return self._handle_get(path)
+        except Exception as error:
+            print(f"shelf failed answering {str(path)[:120]}: "
+                  f"{type(error).__name__}: {error}"[:300],
+                  file=sys.stderr, flush=True)
+            return 500, {"error": "internal error"}
+
+    def _handle_get(self, path: str):
         node = self
         if path == "/info":
             return 200, {"name": node.name, "protocol": "cypherlibrary/0.1", **node.stats()}
@@ -4512,19 +4660,34 @@ class Node:
             # unknown, never guessed. (This reveals partial
             # holdings of works whose manifests are already in the
             # catalog; the chunk endpoint was always probeable.)
+            # One moment for the whole answer: every container is
+            # snapshotted under the state lock (a sync landing
+            # mid-answer must not pair a manifest with a catalog
+            # that never held its record, or a bitmap with chunks
+            # from another minute), and the validating and
+            # serializing -- the actual work -- runs after the lock
+            # is released, so serving a large catalog never stalls
+            # a sync for more than the copies.
+            with node._state_lock:
+                records = list(node.records.values())
+                collections = list(node.collections.values())
+                notes = list(node.notes.values())
+                manifests = list(node.manifests.values())
+                statements = list(node.key_statements.values())
+                chunk_ids = set(node.chunks)
             availability = {}
             budget = MAX_AVAILABILITY_CHARS
-            for m in node.manifests.values():
+            for m in manifests:
                 if not m.validate() or len(m.chunk_ids) > budget:
                     continue
                 budget -= len(m.chunk_ids)
-                availability[m.work_id] = _availability_bitmap(m, node.chunks)
+                availability[m.work_id] = _availability_bitmap(m, chunk_ids)
             return 200, {
-                "records": [r.to_dict() for r in node.records.values() if r.validate()],
-                "collections": [c.to_dict() for c in node.collections.values() if c.validate()],
-                "notes": [n.to_dict() for n in node.notes.values() if n.validate()],
-                "manifests": [m.to_dict() for m in node.manifests.values() if m.validate()],
-                "key_statements": [s.to_dict() for s in node.key_statements.values() if s.validate()],
+                "records": [r.to_dict() for r in records if r.validate()],
+                "collections": [c.to_dict() for c in collections if c.validate()],
+                "notes": [n.to_dict() for n in notes if n.validate()],
+                "manifests": [m.to_dict() for m in manifests if m.validate()],
+                "key_statements": [s.to_dict() for s in statements if s.validate()],
                 "availability": availability,
             }
         if path.startswith("/chunk/"):
@@ -4566,7 +4729,7 @@ class Node:
         node = self
         limiter = RateLimiter() if rate_limiter is None else rate_limiter or None
 
-        class Handler(BaseHTTPRequestHandler):
+        class Handler(CleanFailure, BaseHTTPRequestHandler):
             # A client that stops sending or reading loses its
             # thread after this much socket inactivity.
             timeout = HANDLER_TIMEOUT_SECONDS
@@ -4600,7 +4763,13 @@ class Node:
                 )
                 return True
 
+            def _send_500(self):
+                self._json({"error": "internal error"}, status=500)
+
             def do_GET(self):
+                self.run_guarded(self._get, self._send_500)
+
+            def _get(self):
                 kind = (
                     RATE_CHUNK
                     if self.path.startswith("/chunk/")
@@ -4612,6 +4781,9 @@ class Node:
                 self._json(payload, status=status)
 
             def _method_not_allowed(self):
+                self.run_guarded(self._refuse_method, self._send_500)
+
+            def _refuse_method(self):
                 # The shelf is read-only.  Answer other methods
                 # ourselves, inside the rate limit, instead of the
                 # stock 501 that bypassed it.
