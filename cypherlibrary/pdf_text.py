@@ -86,7 +86,13 @@ MAX_OBJECT_BODY_BYTES = 1024 * 1024
 MAX_RAW_STREAM_BYTES = 2 * MAX_STREAM_BYTES + 64 * 1024
 MAX_TOTAL_OBJECT_BYTES = 128 * 1024 * 1024
 MAX_TOTAL_STREAM_BYTES = 32 * 1024 * 1024
-MAX_TEXT_CHARS = 2_000_000
+# Eight million characters: the longest real novels and
+# scriptures run three to five million, and the reader now
+# splits a long showing into capped parts instead of cutting
+# the book -- so the extraction bound must not be the thing
+# that loses an ending. Still a hard bound on hostile input;
+# past it the showing says so honestly.
+MAX_TEXT_CHARS = 8_000_000
 MAX_CMAP_ENTRIES = 65_536
 MAX_ARRAY_ITEMS = 10_000
 MAX_STRING_BYTES = 1024 * 1024

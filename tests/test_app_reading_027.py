@@ -65,7 +65,7 @@ def chapter(title, body):
 
 
 def read(data, *, title="Meu Livro", author="Ana Autora",
-         progress=None):
+         progress=None, **ask):
     node = Node(name="reading-027")
     record = node.add_work(
         data, Identity.generate(), title=title, author=author,
@@ -73,7 +73,7 @@ def read(data, *, title="Meu Livro", author="Ana Autora",
     reader = Reader(node)
     if progress is not None:
         reader.reading.set(record.work_id, *progress)
-    return reader.read_page(record.work_id).decode()
+    return reader.read_page(record.work_id, **ask).decode()
 
 
 SOURCE_BOOK = make_book([
@@ -289,7 +289,7 @@ def test_source_edition_with_too_few_headings_gets_no_fake_list():
     assert page.index("O-LIVRO-CURTO") < page.index("LICENCA-CURTA")
 
 
-def test_the_display_budget_serves_the_book_first(monkeypatch):
+def test_a_long_book_serves_the_book_first_in_parts(monkeypatch):
     monkeypatch.setattr(reader_module, "MAX_READ_CHARS", 4000)
     body = ("<p>This eBook is for the use of anyone anywhere.</p>"
             "<p>*** START OF THE PROJECT GUTENBERG EBOOK "
@@ -302,14 +302,21 @@ def test_the_display_budget_serves_the_book_first(monkeypatch):
               "<p>LICENCA-LONGA</p>")
     data = make_book([("c1", "longo.xhtml", chapter("Longo", body))])
     page = read(data, title="Longo")
-    # The budget cut the book, so it says so, the license waits for
-    # the download instead of eating the book's room, and the index
-    # promises only headings the page actually reaches.
-    assert "Shown in part" in page
+    # Since 0.4.11 the cap bounds the page, not the book: the book
+    # reads in parts, the license closes the last part instead of
+    # eating the first page's room or being lost, and every index
+    # entry leads to a part that carries its heading.
+    total = int(re.search(r"Part 1 of (\d+)", page).group(1))
+    assert total > 1 and "Shown in part" not in page
     assert "LICENCA-LONGA" not in page
+    assert "LICENCA-LONGA" in read(data, title="Longo", part=total)
     index = _region(page, '<details class="book-index">')
     for anchor in re.findall(r'href="#(titulo-[0-9]+)"', index):
         assert f'id="{anchor}"' in page
+    for where, anchor in re.findall(
+            r'href="/read/[^"]+\?parte=(\d+)#(titulo-[0-9]+)"', index):
+        assert f'id="{anchor}"' in read(
+            data, title="Longo", part=int(where))
 
 
 def test_the_new_chrome_speaks_portuguese(monkeypatch):

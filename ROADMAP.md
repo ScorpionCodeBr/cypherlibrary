@@ -4886,6 +4886,38 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.11 (2026-12-17): a long book can be read to
+  the end. Reproduced on the exact published 0.4.10 as a user: a
+  1,470,021-byte TXT stopped at about a million characters with
+  only "shown in part; download..." under it, an eight-chapter
+  EPUB of some three million characters never showed its eighth
+  chapter, and a full-text search that found a word near the end
+  led to the cut page without it -- the per-page character cap was
+  bounding the book instead of the page, and the extractors' own
+  two-million-character bound lost endings before the reader even
+  saw them. Now the whole showing renders (extraction bounds
+  raised to eight million characters, past the longest real
+  novels, still hard bounds on hostile input) and splits into
+  reading parts under the same per-page cap, at the book's own
+  boundaries (paragraphs, chapters, PDF pages, table rows), with
+  plain previous/next navigation and the part count said out loud.
+  The chapter index, the book's own links, a saved place, the
+  chapter form, and a searched passage all lead to the part that
+  really carries them; a book that fits one page is unchanged; a
+  part asked for badly clamps instead of erroring; no script, words
+  escaped as before. Honest limits: a book past an extractor's
+  bound still says "shown in part" at the end of its last part; a
+  searched passage opens the first part carrying the most specific
+  word typed, not a highlighted exact spot; a kept showing is
+  rebuilt once because the old one was the cut book; no live
+  volunteer network exists, the network is opt-in and off by
+  default; Wine emulation does not prove real SmartScreen,
+  antivirus or Edge, and the author's Windows 11 retest is the
+  final proof.
+- [ ] Next hidden-client findings, recorded not yet fixed: a new
+  edition of an article loses its kind and its text, and a blank
+  author becomes "unknown" instead of being asked for plainly.
+
 - [x] Release 0.4.10 (2026-12-17): a book's record page speaks
   to its reader. Reproduced on the exact published 0.4.9: Dom
   Casmurro's page said language "pt", format "epub", "227.279

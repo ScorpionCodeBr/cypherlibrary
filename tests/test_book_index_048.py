@@ -167,7 +167,7 @@ def test_a_sloppy_html_chapter_keeps_its_places():
     assert no_link(page, "o nada")
 
 
-def test_a_target_past_the_display_budget_is_not_promised(monkeypatch):
+def test_a_target_past_one_page_leads_to_its_part(monkeypatch):
     from cypherlibrary import reader as reader_module
     monkeypatch.setattr(reader_module, "MAX_READ_CHARS", 600)
     data = make_book([("c1", "cap1.xhtml", chapter(
@@ -182,11 +182,18 @@ def test_a_target_past_the_display_budget_is_not_promised(monkeypatch):
     assert "ALVO-TARDE" not in page
     assert "ALVO-CEDO" in at_anchor(
         page, link_href(page, "cedo")[1:])
-    # The cut is reported, and the link past it is words only --
-    # never an anchor the page does not carry.
-    assert no_link(page, "tarde")
-    for anchor in re.findall(r'href="#(alvo-[0-9]+)"', page):
-        assert f'id="{anchor}"' in page
+    # Since 0.4.11 the cap bounds the page, not the book: the late
+    # target lives in a later part and the book's own link leads
+    # there -- never an anchor the part does not carry, and never
+    # words only for a place the book really has.
+    href = link_href(page, "tarde")
+    where, anchor = re.fullmatch(
+        r"/read/[^?]+\?parte=(\d+)#(alvo-[0-9]+)", href).groups()
+    landed = reader.read_page(
+        record.work_id, part=int(where)).decode()
+    assert "ALVO-TARDE" in at_anchor(landed, anchor)
+    for same in re.findall(r'href="#(alvo-[0-9]+)"', page):
+        assert f'id="{same}"' in page
 
 
 INDEXED = make_book([("c1", "livro.xhtml", chapter(
@@ -335,8 +342,8 @@ def test_the_old_showing_is_never_served_again(tmp_path):
     # reads differently -- so the renderer stamp moved, and a
     # showing kept by the old renderer (or by a release that
     # rendered it) is rebuilt, never served with its wrong links.
-    assert rendercache.RENDERER_VERSION == "renderer/2"
-    for stamp in ("renderer/1", "0.4.4", "0.4.5", "0.4.6"):
+    assert rendercache.RENDERER_VERSION == "renderer/3"
+    for stamp in ("renderer/1", "renderer/2", "0.4.4", "0.4.5", "0.4.6"):
         path = tmp_path / stamp.replace("/", "-")
         cache = RenderCache(path)
         work = "cl1-" + "a" * 64

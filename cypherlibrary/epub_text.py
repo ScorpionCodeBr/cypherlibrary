@@ -92,7 +92,13 @@ from .metadata import (
 MAX_CHAPTERS = 500
 MAX_CHAPTER_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_CHAPTER_BYTES = 32 * 1024 * 1024
-MAX_TEXT_CHARS = 2_000_000
+# Eight million characters: the longest real novels and
+# scriptures run three to five million, and the reader now
+# splits a long showing into capped parts instead of cutting
+# the book -- so the extraction bound must not be the thing
+# that loses an ending. Still a hard bound on hostile input;
+# past it the showing says so honestly.
+MAX_TEXT_CHARS = 8_000_000
 MAX_CHAPTER_TITLE = 500
 MAX_IMAGES = 200
 MAX_IMAGE_BYTES = 8 * 1024 * 1024

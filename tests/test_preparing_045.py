@@ -123,9 +123,12 @@ def test_continue_destination_survives_and_hostile_one_is_ignored():
         status, _, page = fetch(
             base, f"/read/{record.work_id}?to=continuar")
         assert status == 200 and "está preparando" in page
-        assert (f'url=/read/{record.work_id}?open=1#continuar">'
-                in page)
-        assert f'href="/read/{record.work_id}?open=1#continuar">' in page
+        # The saved place rides in the query too, not only the
+        # fragment, so a long book opens in the part that carries it.
+        assert (f'url=/read/{record.work_id}?open=1&amp;to=continuar'
+                f'#continuar">' in page)
+        assert (f'href="/read/{record.work_id}?open=1&amp;to=continuar'
+                f'#continuar">' in page)
         # Anything else in the query is dropped, never reflected.
         for hostile in ("https%3A%2F%2Fevil.example%2Fx",
                         "%22%3E%3Cscript%3Ex()%3C%2Fscript%3E",

@@ -71,7 +71,11 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # wrong links and all, is rebuilt and never served again. The
 # preparation page already says a book can be prepared again
 # when the way books are shown changes; this is that change.
-RENDERER_VERSION = "renderer/2"
+# renderer/3: the kept showing is the whole book, split into
+# capped reading parts when served, instead of the first million
+# characters with the ending cut off -- a showing kept by
+# renderer/2 would serve that cut book forever, so it is rebuilt.
+RENDERER_VERSION = "renderer/3"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.
@@ -83,9 +87,9 @@ KINDS = ("epub", "pdf")
 # the per-entry cap is rendered every time and never kept.
 MAX_ENTRIES = 24
 MAX_SCANNED_ENTRIES = 10_000
-MAX_ENTRY_CHARS = 6_000_000
-MAX_TOTAL_CHARS = 16_000_000
-MAX_CACHE_FILE_BYTES = 64 * 1024 * 1024
+MAX_ENTRY_CHARS = 24_000_000
+MAX_TOTAL_CHARS = 48_000_000
+MAX_CACHE_FILE_BYTES = 192 * 1024 * 1024
 MAX_INDEX_ENTRIES = 5_000
 MAX_HEADING_CHARS = 1_000
 MAX_TOTAL_BOOK_CHARS = 20_000_000

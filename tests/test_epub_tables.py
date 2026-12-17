@@ -223,17 +223,18 @@ def test_reader_groups_consecutive_rows_into_one_table():
     assert ".tablewrap{overflow-x:auto" in rendered
 
 
-def test_reader_budget_cut_never_leaves_a_table_open(monkeypatch):
+def test_a_part_boundary_never_leaves_a_table_open(monkeypatch):
     first = "Ano | Cidade | Obra"
     monkeypatch.setattr(
         reader_module, "MAX_READ_CHARS", len("Edições guardadas")
         + len(first) + 5)
     rendered = page(TABLE)
-    assert rendered.count("<table>") == 1
-    assert rendered.count("</table></div>") == 1
-    # The row the budget cuts reads as escaped plain text.
-    assert "<p>1900 </p>" in rendered
-    assert "Shown in part" in rendered
+    # Since 0.4.11 a page cap splits a long showing into parts at
+    # the book's own boundaries instead of cutting it: every table
+    # a part opens, that part closes, and no row is lost to a cut.
+    assert rendered.count("<table>") == rendered.count("</table></div>")
+    assert "Part 1 of" in rendered
+    assert "Shown in part" not in rendered
 
 
 def test_spans_in_xhtml_and_html_fallback():

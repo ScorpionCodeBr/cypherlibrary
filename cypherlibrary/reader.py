@@ -147,9 +147,179 @@ WRITE_LICENSES = (
     "CC0 1.0 (public domain dedication)",
     "All rights reserved",
 )
-# In-place reading is for comfort, not bulk transfer: a huge text work
-# shows its beginning and offers the verified download for the rest.
+# In-place reading is for comfort, not bulk transfer: one page
+# carries at most this many characters of the book. A longer book
+# is read whole, part by part, under the same per-page cap -- the
+# cap bounds a page, never the book, so no ending is cut off and
+# the download is a choice, not the only way to finish reading.
 MAX_READ_CHARS = 1_000_000
+# The whole showing one book may render before it is split into
+# parts: comfortably past the extractors' own text caps (headings
+# and notes ride along), still a hard bound on one rendering. A
+# book past an extractor's cap keeps its honest "shown in part"
+# note at the end of its last part.
+MAX_SHOWING_CHARS = 16_000_000
+
+_TAG_MARKUP = re.compile(r"<[^>]+>")
+_VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr",
+                        "img", "input", "link", "meta", "source",
+                        "track", "wbr"})
+
+
+def _visible_chars(markup: str) -> int:
+    """Characters a reader sees in this reader's own markup. Every
+    word in it was escaped before it arrived, so a raw ``<`` is
+    always a tag this reader wrote, never the book's."""
+    return len(_TAG_MARKUP.sub("", markup))
+
+
+def _top_elements(markup: str) -> list[str]:
+    """The markup's top-level elements and text runs, in order,
+    each element whole. Only this reader's generated markup is
+    ever split here: escaped words, balanced tags, void tags
+    known by name."""
+    pieces: list[str] = []
+    depth = 0
+    start = 0
+    for match in _TAG_MARKUP.finditer(markup):
+        tag = match.group()
+        name = re.match(r"</?([a-zA-Z][\w-]*)", tag)
+        if name is None:
+            continue
+        if depth == 0 and match.start() > start:
+            pieces.append(markup[start:match.start()])
+            start = match.start()
+        if tag.startswith("</"):
+            depth = max(0, depth - 1)
+        elif name.group(1).lower() not in _VOID_TAGS \
+                and not tag.endswith("/>"):
+            depth += 1
+        if depth == 0:
+            pieces.append(markup[start:match.end()])
+            start = match.end()
+    if start < len(markup):
+        pieces.append(markup[start:])
+    return [piece for piece in pieces if piece]
+
+
+def _split_text(text: str, cap: int) -> list[str]:
+    """Plain (or escaped) text in pieces of at most ``cap``
+    characters, cut at a paragraph, line, or word boundary when
+    one is near, hard only for a single run longer than a page.
+    A hard cut never lands inside an escaped entity."""
+    if len(text) <= cap:
+        return [text] if text else []
+    pieces = []
+    while len(text) > cap:
+        window = text[:cap]
+        cut = 0
+        for boundary in ("\n\n", "\n", " "):
+            found = window.rfind(boundary)
+            if found > cap // 2:
+                cut = found + len(boundary)
+                break
+        if not cut:
+            cut = cap
+            amp = text.rfind("&", 0, cut)
+            if amp > cut - 12 and ";" not in text[amp:cut]:
+                cut = amp or cap
+        pieces.append(text[:cut])
+        text = text[cut:]
+    if text:
+        pieces.append(text)
+    return pieces
+
+
+def _expand_element(element: str, cap: int) -> list[str]:
+    """One oversized element as pieces a page can carry: its
+    children grouped under the same wrapper (a long table stays
+    tables, a long chapter section stays sections; only the
+    first piece keeps the element's ``id``, so an anchor names
+    one place), or its words split when it holds only words."""
+    outer = re.match(
+        r"^<([a-zA-Z][\w-]*)((?:\s[^>]*)?)>(.*)</\1>$",
+        element, re.DOTALL)
+    if outer is None:
+        if element.startswith("<"):
+            return [element]  # a void tag: one image, however captioned
+        return _split_text(element, cap)
+    name, attrs, inner = outer.groups()
+    groups = _group_parts(_top_elements(inner), cap)
+    if len(groups) <= 1:
+        return [element]
+    plain_attrs = re.sub(r'\s id="[^"]*"', "", attrs)
+    return [f"<{name}{attrs if number == 0 else plain_attrs}>"
+            f"{group}</{name}>"
+            for number, group in enumerate(groups)]
+
+
+def _group_parts(elements: list[str], cap: int) -> list[str]:
+    """Elements grouped in order into parts of at most ``cap``
+    visible characters; an element past the cap on its own is
+    expanded first, so no part is a giant page in disguise."""
+    parts: list[str] = []
+    current: list[str] = []
+    used = 0
+    for element in elements:
+        pieces = ([element] if _visible_chars(element) <= cap
+                  else _expand_element(element, cap))
+        for piece in pieces:
+            size = _visible_chars(piece)
+            if current and used + size > cap:
+                parts.append("".join(current))
+                current, used = [], 0
+            current.append(piece)
+            used += size
+    if current:
+        parts.append("".join(current))
+    return parts
+
+
+def _split_showing(markup: str, cap: int) -> list[str]:
+    """A whole rendered showing as reading parts. A book that
+    fits one page is that page, byte for byte as before."""
+    if _visible_chars(markup) <= cap:
+        return [markup]
+    return _group_parts(_top_elements(markup), cap) or [markup]
+
+
+def _anchor_parts(parts: list[str]) -> dict[str, int]:
+    """Which part (1-based) carries each generated anchor, so an
+    index entry, a book's own link, or a saved place can lead to
+    the part that really holds it."""
+    found: dict[str, int] = {}
+    for number, part in enumerate(parts, 1):
+        for anchor in re.findall(r' id="([^"]+)"', part):
+            found.setdefault(anchor, number)
+    return found
+
+
+def _fold_for_find(text: str) -> str:
+    return "".join(
+        ch for ch in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(ch)).lower()
+
+
+def _part_with_text(parts: list[str], query: str,
+                    plain: bool = False) -> int | None:
+    """The first part carrying the searched words, accent- and
+    case-insensitively, longest word first -- the most specific
+    word the reader typed. ``None`` when no part carries any, so
+    the caller opens the book normally instead of guessing. The
+    query is only ever searched for, never reflected."""
+    tokens = sorted(set(re.findall(r"\w+", query)),
+                    key=len, reverse=True)
+    if not tokens:
+        return None
+    folded = [_fold_for_find(
+        part if plain else html.unescape(_TAG_MARKUP.sub(" ", part)))
+        for part in parts]
+    for token in tokens:
+        wanted = _fold_for_find(token)
+        for number, text in enumerate(folded, 1):
+            if wanted and wanted in text:
+                return number
+    return None
 
 _READABLE_FORMATS = {"txt", "md", "epub", "pdf"}
 # Places inside a reading page a link may ask for by name. A
@@ -387,6 +557,11 @@ max-height:60vh;overflow:auto}
 .reading-strip{background:var(--wash);border:1px solid var(--rule);
 border-left:3px solid var(--gold);border-radius:.9rem;
 padding:.75rem 1rem;margin:1rem 0}
+.reading-parts{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center;
+background:var(--wash);border:1px solid var(--rule);border-radius:.9rem;
+padding:.65rem 1rem;margin:1rem 0}
+.reading-parts strong{color:var(--ink)}
+.reading-parts a{font-weight:600}
 figure{margin:1rem 0}
 figcaption{color:var(--caption);font-size:.95rem;margin:.4rem 0}
 code{font-family:ui-monospace,monospace;font-size:.92em;background:var(--wash);
@@ -5802,7 +5977,7 @@ def _book_index(split, book: str, author: str):
 
 def _shown_link_anchors(book, split) -> dict:
     """Generated anchor numbers by block identity, for the places
-    the display budget actually reaches -- and every link past
+    the showing actually reaches -- and every link past
     it settled as words only.
 
     The walk is the rendering's own order and charge: the book
@@ -5822,21 +5997,21 @@ def _shown_link_anchors(book, split) -> dict:
     def note(blocks) -> None:
         for block in blocks:
             if isinstance(block, EpubDetails):
-                if offset[0] < MAX_READ_CHARS:
+                if offset[0] < MAX_SHOWING_CHARS:
                     shown.add(id(block))
                 note(block.summary_blocks)
                 note(block.blocks)
             elif isinstance(block, EpubFigure):
-                if offset[0] < MAX_READ_CHARS:
+                if offset[0] < MAX_SHOWING_CHARS:
                     shown.add(id(block))
                 note(block.ordered_blocks)
             elif isinstance(block, str):
-                if offset[0] < MAX_READ_CHARS:
+                if offset[0] < MAX_SHOWING_CHARS:
                     shown.add(id(block))
                 offset[0] += len(block)
 
     for position, (book_blocks, _source) in enumerate(split):
-        if offset[0] < MAX_READ_CHARS:
+        if offset[0] < MAX_SHOWING_CHARS:
             chapters.add(position)
         note(book_blocks)
     for _book_blocks, source_blocks in split:
@@ -6629,6 +6804,93 @@ class Reader:
             "</button></form>"
         )
 
+    def _parts_nav(self, work_id: str, part: int, total: int,
+                   opening: bool = False) -> str:
+        """Where you are in a long book, and the way on: part
+        current/total, previous and next, every part by number.
+        A book that fits one page gets no chrome it never had."""
+        if total <= 1:
+            return ""
+        links = []
+        if part > 1:
+            links.append(
+                f'<a href="/read/{quote(work_id)}?parte={part - 1}">'
+                + self._t("← Previous part") + "</a>")
+        links.append("<strong>"
+                     + self._tf("Part {0} of {1}", part, total)
+                     + "</strong>")
+        if part < total:
+            links.append(
+                f'<a href="/read/{quote(work_id)}?parte={part + 1}">'
+                + self._t("Next part →") + "</a>")
+        numbers = " ".join(
+            f"<strong>{number}</strong>" if number == part else
+            f'<a href="/read/{quote(work_id)}?parte={number}">'
+            f"{number}</a>"
+            for number in range(1, total + 1))
+        note = ('<p class="meta">' + self._t(
+            "This book is long, so you read it in parts here: the "
+            "whole book is here, part by part, with nothing cut "
+            "off at the end. You do not need to download anything "
+            "to finish it.") + "</p>" if opening else "")
+        return (note + '<nav class="reading-parts" aria-label="'
+                + _esc(self._t("Parts of this book")) + '">'
+                + " · ".join(links)
+                + f'<span class="meta">{numbers}</span></nav>')
+
+    @staticmethod
+    def _choose_part(parts: list[str], part: int | None,
+                     destination: str = "", find: str = "",
+                     plain: bool = False) -> int:
+        """The part to open: the one asked for, clamped with
+        grace (a part past the end is the last part, never an
+        error page); else the part a saved place or a searched
+        passage really sits in; else the first."""
+        if part is not None:
+            return min(max(part, 1), len(parts))
+        if destination == "continuar":
+            found = _anchor_parts(parts).get("continuar")
+            if found:
+                return found
+        if find:
+            found = _part_with_text(parts, find, plain=plain)
+            if found:
+                return found
+        return 1
+
+    @staticmethod
+    def _rewrite_anchor_links(markup: str, work_id: str, part: int,
+                              anchors: dict[str, int]) -> str:
+        """An in-book link leads to the part that carries its
+        place: the index, the book's own cross-references, and a
+        saved chapter keep working across parts. A link to this
+        very part stays a plain fragment; an anchor no part
+        carries is left exactly as it was."""
+        def lead(match):
+            anchor = match.group(1)
+            where = anchors.get(anchor)
+            if where is None or where == part:
+                return match.group(0)
+            return (f'href="/read/{quote(work_id)}'
+                    f'?parte={where}#{anchor}"')
+        return re.sub(r'href="#([^"]+)"', lead, markup)
+
+    def read_part_for_anchor(self, work_id: str,
+                             anchor: str) -> int | None:
+        """Which reading part carries one indexed anchor, so the
+        chapter form's redirect lands in the right part of a
+        long book. ``None`` when the book or anchor is not here."""
+        records = self.node.records_for(work_id)
+        if not any(r.format == "epub" for r in records):
+            return None
+        try:
+            data = self.node.get_work(work_id)
+        except (KeyError, IntegrityError):
+            return None
+        showing, _entries, _total = self._epub_body(data, work_id)
+        return _anchor_parts(
+            _split_showing(showing, MAX_READ_CHARS)).get(anchor)
+
     def _reading_strip(self, entry, target=None, exact=False) -> str:
         """Saved progress at the top of the reading page, where the
         reader lands, instead of only in the form at the bottom of
@@ -6752,7 +7014,7 @@ class Reader:
             data = self.node.get_work(work_id)
         except (KeyError, IntegrityError):
             return None
-        _, entries, _total = self._epub_body(data, work_id)
+        showing, entries, _total = self._epub_body(data, work_id)
         asked = " ".join((query or "").split())[:80]
         folded = _fold_heading(asked)
         declared = _chapter_declaration(asked)
@@ -6778,6 +7040,8 @@ class Reader:
         if len(matches) == 1:
             return matches[0][0], None
         title = records[0].title
+        anchors = _anchor_parts(
+            _split_showing(showing, MAX_READ_CHARS))
         if matches:
             body = (
                 f"<h1>{_esc(title)}</h1><p>"
@@ -6785,7 +7049,10 @@ class Reader:
                            "match “{0}”.", _esc(asked))
                 + "</p><ul>"
                 + "".join(
-                    f'<li><a href="/read/{quote(work_id)}#{anchor}">'
+                    f'<li><a href="/read/{quote(work_id)}'
+                    + (f'?parte={anchors[anchor]}'
+                       if anchors.get(anchor, 1) > 1 else "")
+                    + f'#{anchor}">'
                     f"{_esc(heading)}</a></li>"
                     for anchor, heading, _ in matches)
                 + "</ul>")
@@ -9086,6 +9353,12 @@ class Reader:
                     + self._tf("{0} matching [[0:word|words]]",
                                self._num(hit.occurrences))
                     + f"{where}</div><div>{_esc(hit.snippet)}</div>"
+                    + f'<div><a href="/read/'
+                      f'{quote(hit.record.work_id)}?'
+                      + _esc(urlencode({"achar": query[:80]}))
+                      + '">' + self._t(
+                          "Read in the part with this passage")
+                      + "</a></div>"
                 )
             if not hits:
                 parts.append(self._t("<p>No matches inside held works.</p>"))
@@ -9755,7 +10028,9 @@ class Reader:
         return ""
 
     def preparation_page(self, work_id: str,
-                         destination: str = "") -> bytes | None:
+                         destination: str = "",
+                         part: int | None = None,
+                         find: str = "") -> bytes | None:
         """An honest page at once, when opening would be slow.
 
         A first opening rebuilds a whole EPUB/PDF showing --
@@ -9783,7 +10058,19 @@ class Reader:
                 is not None:
             return None
         fragment = _READ_DESTINATIONS.get(destination, "")
-        opening = f"/read/{quote(work_id)}?open=1{fragment}"
+        # The real opening keeps the ask whole -- the saved place,
+        # the part, or the searched passage -- so preparing a long
+        # book never drops the reader back at its first page. The
+        # passage rides URL-encoded and is only searched for.
+        ask = {"open": "1"}
+        if destination in _READ_DESTINATIONS:
+            ask["to"] = destination
+        if part is not None:
+            ask["parte"] = str(part)
+        if find:
+            ask["achar"] = find[:80]
+        opening = (f"/read/{quote(work_id)}?"
+                   + urlencode(ask) + fragment)
         title = records[0].title
         body = (
             f"<h1>{_esc(title)}</h1>"
@@ -9804,17 +10091,29 @@ class Reader:
                 "kept showing was cleared or made room for other "
                 "books.")
             + "</p>"
-            f'<p><a class="work-action" href="{opening}">'
+            f'<p><a class="work-action" href="{_esc(opening)}">'
             + self._t("Open now") + "</a></p>")
         return self._render(title, body, refresh_url=opening)
 
-    def read_page(self, work_id: str) -> bytes | None:
+    def read_page(self, work_id: str, part: int | None = None,
+                  destination: str = "", find: str = "") -> bytes | None:
         """TXT/MD in place, escaped; EPUB/PDF in place as extracted
         plain text. Returns None when the work is not held or no
         record claims a readable format. A work claimed as EPUB or
         PDF whose bytes do not parse as one gets an honest page and
         the download, never a rendering of whatever the bytes
-        actually are."""
+        actually are.
+
+        A book longer than one page is read whole in parts, each
+        part under the same per-page character cap, with plain
+        previous/next navigation: the cap bounds a page, never the
+        book. ``part`` clamps with grace; without it, a saved place
+        (``destination``) or a searched passage (``find``, searched
+        for and never reflected) opens the part that carries it. A
+        book that fits one page renders exactly as it always did.
+        The kept showing is the whole book, split here, so progress,
+        the chapter index, and the book's own links keep their
+        anchors and simply lead to the right part."""
         records = self.node.records_for(work_id)
         if not any(r.format in _READABLE_FORMATS for r in records):
             return None
@@ -9859,28 +10158,57 @@ class Reader:
                 epub = re.sub(
                     rf'(<(?:h[1-6]|p) id="{re.escape(target[0])}")',
                     r'<span id="continuar"></span>\1', epub, count=1)
+            parts = _split_showing(epub, MAX_READ_CHARS)
+            chosen = self._choose_part(parts, part, destination, find)
+            anchors = _anchor_parts(parts)
+            strip = self._rewrite_anchor_links(
+                self._reading_strip(entry, target, exact),
+                work_id, chosen, anchors)
             return self._render(
-                title, header + self._reading_strip(entry, target, exact)
+                title, header + strip
                 + self._chapter_mark_form(work_id, entries, entry)
-                + f"<article{lang}>" + epub + "</article>" + footer)
+                + self._parts_nav(work_id, chosen, len(parts),
+                                  opening=True)
+                + f"<article{lang}>"
+                + self._rewrite_anchor_links(
+                    parts[chosen - 1], work_id, chosen, anchors)
+                + "</article>"
+                + self._parts_nav(work_id, chosen, len(parts))
+                + footer)
         if any(r.format == "pdf" for r in records):
+            # A PDF already reads page by page inside the showing;
+            # a long one now also splits into reading parts at its
+            # own page boundaries, outline and page links leading
+            # to the part that carries their page.
+            parts = _split_showing(self._pdf_body(data, work_id),
+                                   MAX_READ_CHARS)
+            chosen = self._choose_part(parts, part, destination, find)
             return self._render(
                 title, header + self._reading_strip(entry)
-                + f"<article{lang}>" + self._pdf_body(data, work_id)
-                + "</article>" + footer)
+                + self._parts_nav(work_id, chosen, len(parts),
+                                  opening=True)
+                + f"<article{lang}>"
+                + self._rewrite_anchor_links(
+                    parts[chosen - 1], work_id, chosen,
+                    _anchor_parts(parts))
+                + "</article>"
+                + self._parts_nav(work_id, chosen, len(parts))
+                + footer)
         # In the encoding it was saved in: a legacy Windows-1252
         # or BOM-marked UTF-16 text reads as its words, not as
         # replacement characters. Text keeps no kept showing, so
         # no cache holds the old decoding either.
         text = decode_plain_text(data)
-        truncated = len(text) > MAX_READ_CHARS
+        parts = _split_text(text, MAX_READ_CHARS) or [""]
+        chosen = self._choose_part(parts, part, destination, find,
+                                   plain=True)
         body = (
             header
             + self._reading_strip(entry)
-            + f"<article{lang}><pre>{_esc(text[:MAX_READ_CHARS])}</pre></article>"
-            + (self._t("<p class=\"meta\">Shown in part; download "
-                       "for the full verified text.</p>")
-               if truncated else "")
+            + self._parts_nav(work_id, chosen, len(parts),
+                              opening=True)
+            + f"<article{lang}><pre>{_esc(parts[chosen - 1])}</pre></article>"
+            + self._parts_nav(work_id, chosen, len(parts))
             + footer
         )
         return self._render(title, body)
@@ -10617,11 +10945,12 @@ class Reader:
         found, total = _book_index(
             split, folded_title, folded_author)
         target_anchors = _shown_link_anchors(book, split)
-        # The index only promises headings the display budget
-        # actually reaches: the book renders first, so a heading
-        # starting inside the budget is on the page.
+        # The index promises every heading the showing reaches:
+        # the whole book renders here and is split into reading
+        # parts by the caller, so a late chapter is in the index
+        # and its entry leads to its part.
         shown = [entry for entry in found
-                 if entry[3] < MAX_READ_CHARS]
+                 if entry[3] < MAX_SHOWING_CHARS]
         entries = shown if len(shown) >= 3 else []
         heading_ids = {id(entry[0]): f"titulo-{number}"
                        for number, entry in enumerate(entries, 1)}
@@ -10669,7 +10998,7 @@ class Reader:
             )
             parts.append(
                 f"<h2>{self._t('Contents')}</h2><ol>{items}</ol>")
-        state = {"budget": MAX_READ_CHARS,
+        state = {"budget": MAX_SHOWING_CHARS,
                  "truncated": book.truncated, "cut": False,
                  "heading_ids": heading_ids,
                  "target_anchors": target_anchors}
@@ -10813,7 +11142,7 @@ class Reader:
                 for entry in book.outline
             )
             parts.append(f"<h2>{self._t('Contents')}</h2><ol>{items}</ol>")
-        budget = MAX_READ_CHARS
+        budget = MAX_SHOWING_CHARS
         shown_truncated = book.truncated
         for page in book.pages:
             if budget <= 0:
@@ -12464,10 +12793,14 @@ def make_reader_server(
                 if result is None:
                     self._html(None)
                 elif result[0] is not None:
+                    where = reader.read_part_for_anchor(
+                        work_id, result[0]) or 1
                     self._send(
                         b"", "text/plain; charset=utf-8", status=303,
                         extra={"Location":
-                               f"/read/{quote(work_id)}#{result[0]}"})
+                               f"/read/{quote(work_id)}"
+                               + (f"?parte={where}" if where > 1 else "")
+                               + f"#{result[0]}"})
                 else:
                     self._html(result[1])
             elif path.startswith("/read/"):
@@ -12479,11 +12812,23 @@ def make_reader_server(
                     wanted = params.get("to", [""])[0]
                     destination = (wanted if wanted
                                    in _READ_DESTINATIONS else "")
+                    # A part asked for badly (words, zero, a huge
+                    # number) is still a person trying to read:
+                    # words open the book, numbers clamp in
+                    # read_page -- never an error page for a page
+                    # number.
+                    raw_part = params.get("parte", [""])[0].strip()
+                    part = None
+                    if raw_part.isascii() and raw_part.isdigit():
+                        part = (10 ** 9 if len(raw_part) > 9
+                                else int(raw_part))
+                    find = params.get("achar", [""])[0][:80]
                     preparing = (None if params.get("open") == ["1"]
                                  else reader.preparation_page(
-                                     work_id, destination))
+                                     work_id, destination, part, find))
                     self._html(preparing if preparing is not None
-                               else reader.read_page(work_id))
+                               else reader.read_page(
+                                   work_id, part, destination, find))
             elif path.startswith("/download/"):
                 work_id = path.removeprefix("/download/")
                 result = reader.download(work_id) if is_valid_work_id(work_id) else None
