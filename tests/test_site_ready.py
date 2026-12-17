@@ -219,7 +219,7 @@ def test_download_button_and_how_it_works():
     # failed him twice); no Python prerequisite, honestly unsigned.
     assert "instalador, passo a passo" in html
     assert "ícone do LIV na sua área de trabalho" in html
-    assert "10 MB" in html
+    assert "15 MB" in html
     assert "assinatura digital" in html
 
 

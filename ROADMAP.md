@@ -4886,6 +4886,13 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.2.0 (2026-12-17): interactive article library
+  (opinion/legal/academic kinds, tabs, portal cards, signed
+  likes and comments, relevance ranking, author inbox),
+  showcase home (Machado de Assis), 14 new Portuguese
+  public-domain classics (27 classics / 32 works), Portuguese
+  classics bundled in the starter shelf, labelled shelves,
+  and the signed collection channel for new books.
 - [x] Release 0.1.4 (2026-12-17): recursive self-improvement,
   second cycle, rigorous-technician focus on the opt-in network.
   Two grave flaws fixed: connecting with a damaged node identity
