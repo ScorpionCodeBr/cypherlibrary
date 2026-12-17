@@ -4886,6 +4886,19 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.1.4 (2026-12-17): recursive self-improvement,
+  second cycle, rigorous-technician focus on the opt-in network.
+  Two grave flaws fixed: connecting with a damaged node identity
+  file failed yet left the shelf server serving while the page
+  said the network was off (identity is now validated before
+  anything binds, any failed start stops whatever started, and
+  the error is plain Portuguese); and a hostile public peer could
+  redirect an automatic sync to loopback/LAN or downgrade HTTPS
+  (sync redirects now stay on the named origin, environment
+  proxies never reroute a sync). Sisters: hostile network
+  settings are read under their cap with counters clamped, and
+  search-filter errors keep what was typed, open, with a
+  "Limpar filtros" path and an honest empty-results message.
 - [x] Release 0.1.3 (2026-12-17): recursive self-improvement,
   first cycle. Judged from real screenshots as the hurried user:
   six empty search-filter boxes pushed the books below the fold.

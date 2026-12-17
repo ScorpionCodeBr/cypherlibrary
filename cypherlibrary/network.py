@@ -92,7 +92,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-from .identity import Identity, load_or_create_identity_file
+from .identity import (
+    Identity, KeyFileError, load_or_create_identity_file)
 from .peers import (
     MAX_DIRECTORY_BYTES,
     PeerAnnouncement,
@@ -104,7 +105,7 @@ from .peers import (
     publish_directory,
     serialize_directory,
 )
-from .statefile import loads_bounded_json, write_state_text
+from .statefile import read_state_json, write_state_text
 
 SETTINGS_FILENAME = "network.json"
 SETTINGS_FORMAT = "cypherlibrary-network/1"
@@ -234,6 +235,12 @@ class NetworkSettings:
         file must never switch the network on."""
         if not isinstance(data, dict):
             return cls()
+        # A format marker naming something else is not our
+        # settings file; a missing marker (hand-written minimal
+        # file) is judged field by field below.
+        marker = data.get("format")
+        if marker is not None and marker != SETTINGS_FORMAT:
+            return cls()
         settings = cls()
         # Only the exact boolean true enables; a truthy string in a
         # hand-edited or planted file does not.
@@ -257,14 +264,22 @@ class NetworkSettings:
             data.get("entry_points"))
         settings.discovered_peers = _checked_address_list(
             data.get("discovered_peers"), MAX_DISCOVERED_PEERS)
+        # Counters are clamped to sane maxima: a planted file
+        # with absurd integers must not crash the network page
+        # (fromtimestamp overflow) or print a 400-digit limit.
         cap = data.get("download_cap_bytes")
         if _is_int(cap) and cap >= 0:
-            settings.download_cap_bytes = cap
-        for name in ("downloaded_bytes", "last_sync_at",
-                     "last_new_works", "total_new_works"):
+            settings.download_cap_bytes = min(cap, 10**15)
+        ceilings = {
+            "downloaded_bytes": 10**15,
+            "last_sync_at": 4102444800,  # 2100-01-01 UTC
+            "last_new_works": 10**9,
+            "total_new_works": 10**9,
+        }
+        for name, ceiling in ceilings.items():
             value = data.get(name)
             if _is_int(value) and value >= 0:
-                setattr(settings, name, value)
+                setattr(settings, name, min(value, ceiling))
         return settings
 
     def to_dict(self) -> dict:
@@ -293,17 +308,13 @@ def load_settings(data_dir: str | Path | None) -> NetworkSettings:
         return NetworkSettings()
     path = Path(data_dir) / SETTINGS_FILENAME
     try:
-        if path.is_symlink() or not path.is_file():
-            return NetworkSettings()
-        raw = path.read_bytes()
-    except OSError:
+        # Bounded read: the cap applies while reading, so a huge
+        # planted file is refused without being loaded whole;
+        # symlinks and non-regular files are refused too.
+        data = read_state_json(path, MAX_SETTINGS_BYTES)
+    except (OSError, ValueError):
         return NetworkSettings()
-    if len(raw) > MAX_SETTINGS_BYTES:
-        return NetworkSettings()
-    try:
-        return NetworkSettings.from_dict(loads_bounded_json(raw))
-    except ValueError:
-        return NetworkSettings()
+    return NetworkSettings.from_dict(data)
 
 
 def save_settings(data_dir: str | Path | None,
@@ -1018,11 +1029,15 @@ class NetworkService:
             self.settings.enabled = True
             try:
                 self._start()
-            except Exception:
-                self.settings.enabled = False
                 save_settings(self.data_dir, self.settings)
+            except Exception:
+                self._stop()
+                self.settings.enabled = False
+                try:
+                    save_settings(self.data_dir, self.settings)
+                except Exception:
+                    pass
                 raise
-            save_settings(self.data_dir, self.settings)
         else:
             self.settings.enabled = False
             save_settings(self.data_dir, self.settings)
@@ -1031,6 +1046,29 @@ class NetworkService:
     def _start(self) -> None:
         if self.running:
             return
+        # Validate (or mint) the node identity BEFORE binding
+        # anything: a corrupt node.key must fail with nothing
+        # serving. Previously the server bound first and the
+        # identity error escaped past it, leaving the catalog
+        # served while the page said the network was off.
+        try:
+            self._node_identity()
+        except (KeyFileError, OSError) as error:
+            raise NetworkError(
+                "this shelf's network identity file (node.key) "
+                "is damaged, so the network was not switched on "
+                "and nothing is being served; restore that file "
+                "from a backup, or remove it to start with a new "
+                "network identity") from error
+        try:
+            self._start_inner()
+        except Exception:
+            # Any failure partway (bind, announcement, threads)
+            # stops whatever did start: off must mean off.
+            self._stop()
+            raise
+
+    def _start_inner(self) -> None:
         from .ratelimit import RateLimiter as _Limiter
 
         limiter = _Limiter(

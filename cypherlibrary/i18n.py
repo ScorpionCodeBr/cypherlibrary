@@ -172,6 +172,11 @@ _PT_BR: dict[str, str] = {
     "Search title, author, tags…": "Buscar título, autor, etiquetas…",
     "Search": "Buscar",
     "Filters": "Filtros",
+    "Clear filters": "Limpar filtros",
+    "year range is backwards: year_from is after year_to":
+        "os anos estão invertidos: o ano inicial é depois do ano final",
+    '<p>No matches with these filters. The filters above may be hiding works this shelf already has — clear the filters to see everything, or sync from more peers to widen the catalog.</p>':
+        '<p>Nenhum resultado com esses filtros. Os filtros acima podem estar escondendo obras que esta prateleira já tem — limpe os filtros para ver tudo, ou sincronize de mais prateleiras para ampliar o catálogo.</p>',
     "inside held works": "dentro dos livros guardados aqui",
     "Narrow by ": "Filtrar por ",
     "language": "idioma",
@@ -540,6 +545,7 @@ _PT_BR: dict[str, str] = {
     'Invite imported: {0} shelf address(es) learned.': 'Convite importado: {0} endereço(s) de prateleira aprendido(s).',
     'Options saved.': 'Opções salvas.',
     'could not open the shelf port on this machine; another program may be using it — choose another port on the network page': 'não foi possível abrir a porta da prateleira nesta máquina; outro programa pode estar usando ela — escolha outra porta na página da rede',
+    "this shelf's network identity file (node.key) is damaged, so the network was not switched on and nothing is being served; restore that file from a backup, or remove it to start with a new network identity": 'o arquivo de identidade de rede desta prateleira (node.key) está danificado, então a rede não foi ligada e nada está sendo servido; restaure esse arquivo de um backup, ou apague ele para começar com uma identidade de rede nova',
     'the network is off; connect to the network first': 'a rede está desligada; conecte à rede primeiro',
     'the network is off; connect to the network first, then download this work': 'a rede está desligada; conecte à rede primeiro, depois baixe esta obra',
     'this download would pass the network download limit set on the network page; raise the limit there and try again': 'este download passaria do limite de download da rede definido na página da rede; aumente o limite lá e tente de novo',
