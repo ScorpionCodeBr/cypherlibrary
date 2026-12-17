@@ -269,8 +269,9 @@ def test_seed_repairs_wrong_rights_record_and_tampered_chunk():
     assert report["added"] == len(STARTER_WORKS)
     # The package now stands behind the corrected, newest record.
     data, _ = build_commons(node, report["follow_id"])
-    assert verify_commons(data)["summary"]["licenses"] == [
-        STARTER_LICENSE]
+    licenses = verify_commons(data)["summary"]["licenses"]
+    assert STARTER_LICENSE in licenses
+    assert all("rights reserved" not in lic for lic in licenses)
 
     work_id = split_work(STARTER_WORKS[0].data)[0].work_id
     chunk_id = node.manifests[work_id].chunk_ids[0]

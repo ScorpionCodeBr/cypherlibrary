@@ -5,7 +5,9 @@ import os
 
 import pytest
 
-os.environ["CYPHERLIBRARY_READER_LANGUAGE"] = "pt-BR"
+@pytest.fixture(autouse=True)
+def _pt_br(monkeypatch):
+    monkeypatch.setenv("CYPHERLIBRARY_READER_LANGUAGE", "pt-BR")
 
 from cypherlibrary import Identity, Node, seed_starter
 from cypherlibrary.channel import (

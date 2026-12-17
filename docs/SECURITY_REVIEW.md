@@ -76,7 +76,8 @@ the local network), `node.py`, `notes.py`, `pdf_text.py`, `peers.py`, `pledges.p
 `ratelimit.py`,
 `reachability.py`,
 `reader.py`, `reading.py`, `relay.py`, `release.py`, `rendezvous.py`, `repair.py`,
-`reputation.py`, `search.py`, `socks.py`, `starter.py`,
+`reputation.py`, `search.py`, `socks.py`, `starter.py`, `channel.py`, `showcase.py`,
+`classics_bundled.py`,
 `statefile.py`, `stun.py`, `tls.py`, `trust.py`,
 `winlauncher.py` (windowless Windows launch: loopback-only reader,
 state file trusted only after an HTTP probe proves it, failures

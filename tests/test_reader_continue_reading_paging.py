@@ -91,7 +91,7 @@ def test_first_page_links_to_second_and_states_its_range():
             "reading that are in this shelf's catalog, most "
             "recently read first (page 1 of 2); reading entries "
             "with no catalog record here are skipped.") in section
-    assert '<a href="/?reading_page=2">Next page</a>' in section
+    assert '<a href="/shelf?reading_page=2">Next page</a>' in section
     assert "Previous page" not in section
     assert section.count("% read") == MAX_RESULTS
     # Most recent first: the newest work leads, the 101st newest
@@ -106,7 +106,7 @@ def test_second_page_shows_the_partial_rest():
     assert (f"Showing {MAX_RESULTS + 1}–{TOTAL} of {TOTAL} works "
             "you are reading") in section
     assert "(page 2 of 2)" in section
-    assert '<a href="/?reading_page=1">Previous page</a>' in section
+    assert '<a href="/shelf?reading_page=1">Previous page</a>' in section
     assert "Next page" not in section
     assert section.count("% read") == TOTAL - MAX_RESULTS
     assert "Work 0000" in section
@@ -128,8 +128,8 @@ def test_middle_page_has_both_links():
     assert (f"Showing {MAX_RESULTS + 1}–{2 * MAX_RESULTS} of "
             f"{count} works you are reading") in section
     assert "(page 2 of 3)" in section
-    assert '<a href="/?reading_page=1">Previous page</a>' in section
-    assert '<a href="/?reading_page=3">Next page</a>' in section
+    assert '<a href="/shelf?reading_page=1">Previous page</a>' in section
+    assert '<a href="/shelf?reading_page=3">Next page</a>' in section
 
 
 def test_exactly_at_cap_has_no_note_and_no_next_link():
@@ -218,9 +218,9 @@ def test_catalog_and_reading_pages_move_independently():
     assert "Work 0000" in section
     assert f"Work {TOTAL - 1:04d}" in catalog
     # Each pager carries the other listing's page.
-    assert ('<a href="/?page=2&amp;reading_page=1">'
+    assert ('<a href="/shelf?page=2&amp;reading_page=1">'
             "Previous page</a>") in section
-    assert ('<a href="/?page=1&amp;reading_page=2">'
+    assert ('<a href="/shelf?page=1&amp;reading_page=2">'
             "Previous page</a>") in catalog
 
 
@@ -231,15 +231,15 @@ def test_paging_one_listing_preserves_the_other():
     # Previous link needs no reading_page (page 1 is the absent
     # parameter, exactly as its hrefs always were).
     page = reader.home(page=2).decode()
-    assert ('<a href="/?page=2&amp;reading_page=2">'
+    assert ('<a href="/shelf?page=2&amp;reading_page=2">'
             "Next page</a>") in _section(page)
-    assert '<a href="/?page=1">Previous page</a>' in _catalog(page)
+    assert '<a href="/shelf?page=1">Previous page</a>' in _catalog(page)
     # Reading on page 2, catalog on page 1: the catalog Next
     # link keeps the reading page.
     page = reader.home(reading_page=2).decode()
-    assert ('<a href="/?page=2&amp;reading_page=2">'
+    assert ('<a href="/shelf?page=2&amp;reading_page=2">'
             "Next page</a>") in _catalog(page)
-    assert ('<a href="/?reading_page=1">Previous page</a>'
+    assert ('<a href="/shelf?reading_page=1">Previous page</a>'
             ) in _section(page)
 
 
@@ -341,7 +341,7 @@ def test_malformed_reading_page_keeps_the_catalog_page(served):
     assert status == 200
     section = _section(body)
     assert "That page number does not work" in section
-    assert ('<a href="/?page=2">go to the first page of '
+    assert ('<a href="/shelf?page=2">go to the first page of '
             "Continue reading</a>") in section
     assert "(page 2 of 2)" in _catalog(body)
 

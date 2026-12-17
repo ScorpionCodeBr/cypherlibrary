@@ -46,7 +46,7 @@ def test_home_search_and_work_pages(shelf):
     node, curator, record, _ = shelf
     server, base = serve_reader_in_thread(node)
     try:
-        status, headers, body = fetch(base, "/")
+        status, headers, body = fetch(base, "/shelf")
         assert status == 200
         assert "Biblioteca Livre" in body.decode()
         assert "on your shelf" in body.decode()

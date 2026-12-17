@@ -53,7 +53,7 @@ def test_first_page_links_to_second_and_states_its_range():
     page = Reader(_node_with_works(TOTAL)).home().decode()
     assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} works in this "
             "shelf's catalog, by title (page 1 of 2).") in page
-    assert '<a href="/?page=2">Next page</a>' in page
+    assert '<a href="/shelf?page=2">Next page</a>' in page
     assert "Previous page" not in page
     catalog = _catalog(page)
     assert catalog.count('class="work work-card"') == MAX_RESULTS
@@ -65,7 +65,7 @@ def test_second_page_shows_the_partial_rest():
     assert (f"Showing {MAX_RESULTS + 1}–{TOTAL} of {TOTAL} works "
             "in this shelf's catalog, by title (page 2 of 2).") \
         in page
-    assert '<a href="/?page=1">Previous page</a>' in page
+    assert '<a href="/shelf?page=1">Previous page</a>' in page
     assert "Next page" not in page
     catalog = _catalog(page)
     assert catalog.count('class="work work-card"') == TOTAL - MAX_RESULTS
@@ -86,8 +86,8 @@ def test_middle_page_has_both_links():
     assert (f"Showing {MAX_RESULTS + 1}–{2 * MAX_RESULTS} of "
             f"{count} works") in page
     assert "(page 2 of 3)" in page
-    assert '<a href="/?page=1">Previous page</a>' in page
-    assert '<a href="/?page=3">Next page</a>' in page
+    assert '<a href="/shelf?page=1">Previous page</a>' in page
+    assert '<a href="/shelf?page=3">Next page</a>' in page
 
 
 def test_exactly_at_cap_has_no_note_and_no_next_link():

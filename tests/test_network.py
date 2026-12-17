@@ -463,7 +463,7 @@ def test_reader_network_flow_in_portuguese(tmp_path):
             {"token": _token(page)})
         assert "Sincronização pronta" in page
         # The work appears in B's catalog, marked available.
-        status, page = _http(base_b, "GET", "/")
+        status, page = _http(base_b, "GET", "/shelf")
         assert "Obra da Rede" in page
         assert "disponível na rede" in page
         assert "Conectado à rede" in page

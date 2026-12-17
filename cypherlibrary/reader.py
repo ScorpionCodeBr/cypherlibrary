@@ -6121,7 +6121,7 @@ class Reader:
         collections up).
         """
         if error:
-            href = (f"/?page={catalog_page}"
+            href = (f"/shelf?page={catalog_page}"
                     if catalog_page > 1 else "/")
             return (
                 f"<h2>{self._t('Continue reading')}</h2><p>"
@@ -6187,9 +6187,9 @@ class Reader:
                     (reading_page + 1, "Next page")):
                 if not 1 <= target <= last_page:
                     continue
-                href = f"/?reading_page={target}"
+                href = f"/shelf?reading_page={target}"
                 if catalog_page > 1:
-                    href = (f"/?page={catalog_page}"
+                    href = (f"/shelf?page={catalog_page}"
                             f"&amp;reading_page={target}")
                 links.append(f"<a href=\"{href}\">{self._t(label)}</a>")
             pager = ("<p class=\"meta\">" + " · ".join(links)
@@ -7557,6 +7557,8 @@ class Reader:
                 self._num(stats["records"]))
             + "</p>"
             + self._network_strip()
+            + (self._first_run_guide()
+               if not self.node.manifests else "")
             + self._showcase_html()
             + _search_form(language=self.display.language)
             + _kind_tabs(self.node, "", self.display.language)
@@ -10393,7 +10395,7 @@ def make_reader_server(
                 return
             parsed = urlparse(self.path)
             path = parsed.path
-            if path == "/" and not parse_qs(parsed.query):
+            if path == "/" and not parsed.query:
                 # The software always opens on the showcase.
                 self._html(reader.vitrine_page())
             elif path in ("/", "/shelf"):

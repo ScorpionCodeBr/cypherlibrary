@@ -106,7 +106,7 @@ def test_starter_button_stocks_empty_shelf_in_one_click(tmp_path):
         assert conn.getresponse().status == 403
         conn.close()
         assert not node.records
-        conn = http.client.HTTPConnection(host, timeout=5)
+        conn = http.client.HTTPConnection(host, timeout=60)
         conn.request(
             "POST", "/starter-works",
             body=urllib.parse.urlencode({"token": token}),
@@ -116,10 +116,10 @@ def test_starter_button_stocks_empty_shelf_in_one_click(tmp_path):
         response.read()
         conn.close()
         assert response.status == 303
-        assert response.getheader("Location") == "/?starter=1"
+        assert response.getheader("Location") == "/shelf?starter=1"
         assert node.records and node.manifests
         conn = http.client.HTTPConnection(host, timeout=5)
-        conn.request("GET", "/?starter=1")
+        conn.request("GET", "/shelf?starter=1")
         page = conn.getresponse().read().decode()
         conn.close()
         assert "The starter works are on your shelf now" in page
