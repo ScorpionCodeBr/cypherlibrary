@@ -41,7 +41,7 @@ def _node_with_works(count):
 
 
 def _catalog(page_html):
-    return page_html.split("<h2>Catalog</h2>")[1]
+    return page_html.split("<h2>Books</h2>")[1]
 
 
 def _work_ids(page_html):
@@ -117,7 +117,7 @@ def test_catalog_page_does_not_move_continue_reading():
         "cl1-%064x" % 0, "reading", 10, "", updated=1)
     page = Reader(node, reading=reading).home(page=2).decode()
     section = page.split("<h2>Continue reading</h2>")[1] \
-        .split("<h2>Catalog</h2>")[0]
+        .split("<h2>Books</h2>")[0]
     assert "Work 0000" in section
     assert "reading_page=" not in section
 
@@ -165,7 +165,7 @@ def test_malformed_page_is_reported_not_served_as_first(
         # page asked for.
         assert "That page number does not work" in body
         assert "page must be a whole number, 1 or more" in body
-        assert "<h2>Catalog</h2>" not in body
+        assert "<h2>Books</h2>" not in body
 
 
 def test_huge_page_number_clamps_instead_of_crashing(served):

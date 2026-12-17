@@ -62,7 +62,7 @@ def test_home_catalog_caps_with_distinct_work_count():
     page = Reader(node).home().decode()
     assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} works "
             "in this shelf's catalog") in page
-    catalog = page.split("<h2>Catalog</h2>")[1]
+    catalog = page.split("<h2>Books</h2>")[1]
     assert catalog.count('class="work work-card"') == MAX_RESULTS
     assert f"Work {MAX_RESULTS - 1:04d}" in catalog
     assert f"Work {MAX_RESULTS:04d}" not in catalog
@@ -140,7 +140,7 @@ def test_continue_reading_caps_with_resolvable_count():
         [("cl1-%064x" % i, i) for i in range(TOTAL)])
     page = Reader(node, reading=reading).home().decode()
     section = page.split("<h2>Continue reading</h2>")[1] \
-        .split("<h2>Catalog</h2>")[0]
+        .split("<h2>Books</h2>")[0]
     assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} works "
             "you are reading") in section
     assert section.count("% read") == MAX_RESULTS
@@ -151,7 +151,7 @@ def test_continue_reading_under_cap_shows_no_note():
     reading = _reading([("cl1-%064x" % i, i) for i in range(3)])
     page = Reader(node, reading=reading).home().decode()
     section = page.split("<h2>Continue reading</h2>")[1] \
-        .split("<h2>Catalog</h2>")[0]
+        .split("<h2>Books</h2>")[0]
     assert "Showing the first" not in section
     assert section.count("% read") == 3
 
@@ -168,7 +168,7 @@ def test_continue_reading_denominator_skips_unresolvable():
                 for i in range(25)]
     page = Reader(node, reading=_reading(entries)).home().decode()
     section = page.split("<h2>Continue reading</h2>")[1] \
-        .split("<h2>Catalog</h2>")[0]
+        .split("<h2>Books</h2>")[0]
     assert "Showing" not in section
     assert section.count("% read") == MAX_RESULTS
 
@@ -183,7 +183,7 @@ def test_continue_reading_all_recent_unresolvable_still_shows():
                 for i in range(MAX_RESULTS)]
     page = Reader(node, reading=_reading(entries)).home().decode()
     section = page.split("<h2>Continue reading</h2>")[1] \
-        .split("<h2>Catalog</h2>")[0]
+        .split("<h2>Books</h2>")[0]
     assert "Showing" not in section
     assert section.count("% read") == 5
 

@@ -73,11 +73,11 @@ def _reader(count=TOTAL, reading=None):
 
 def _section(page_html):
     return page_html.split("<h2>Continue reading</h2>")[1] \
-        .split("<h2>Catalog</h2>")[0]
+        .split("<h2>Books</h2>")[0]
 
 
 def _catalog(page_html):
-    return page_html.split("<h2>Catalog</h2>")[1]
+    return page_html.split("<h2>Books</h2>")[1]
 
 
 def _work_ids(section_html):
@@ -356,7 +356,7 @@ def test_malformed_catalog_page_still_lists_nothing(served):
         assert status == 200
         assert "That page number does not work" in body
         assert "page must be a whole number, 1 or more" in body
-        assert "<h2>Catalog</h2>" not in body
+        assert "<h2>Books</h2>" not in body
         assert "<h2>Continue reading</h2>" not in body
 
 
