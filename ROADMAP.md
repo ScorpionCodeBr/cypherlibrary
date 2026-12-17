@@ -4886,6 +4886,23 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.3 (2026-12-17): a removed book stays removed.
+  Doors found by the hidden rigorous client and reproduced on
+  0.4.2: the signed channel listed a removed book as new again
+  (with automatic download on, it came back with no click; the
+  automatic round now also rechecks mid-round), the app's starter
+  button re-pinned every removed classic, a sync round could pin
+  a work removed after its wanted list was computed or while its
+  chunks were in flight, and unpin accepted any string, so one
+  terminal typo in declined.json made the fail-closed load refuse
+  the whole shelf. Semantics decided: removing is the reader's
+  decision -- the starter button stocks what is missing, never
+  resurrects what was removed, and says on screen, with real
+  plurals, how many removals it respected, pointing at Books you
+  removed as the individual way back. Only the reader's own click
+  undoes a removal; the showcase Read still works even when a
+  removal outlived its catalog record. The operator CLI seed
+  keeps its explicit restore-everything meaning.
 - [x] Release 0.4.2 (2026-12-17): counts on screen speak real
   Portuguese, never programmer plural. The app showed "0 obra(s)
   guardada(s)": a parenthesised suffix doing the work of grammar in

@@ -312,7 +312,7 @@ def _starter_record_matches(record, work) -> bool:
     )
 
 
-def seed_starter(node, identity) -> dict:
+def seed_starter(node, identity, respect_declined: bool = False) -> dict:
     """Pin the bundled starter works and publish their collection.
 
     Returns a report: works added vs already recorded by this
@@ -379,9 +379,18 @@ def seed_starter(node, identity) -> dict:
     work_ids: list[str] = []
     added = 0
     already = 0
+    skipped_removed = 0
     for work in _starter_works():
         manifest, _ = split_work(work.data)
         work_ids.append(manifest.work_id)
+        if respect_declined and manifest.work_id in node.declined:
+            # The app's starter button stocks a shelf; it does not
+            # undo removals. Bringing one back is its own click,
+            # in Books you removed. The collection still lists
+            # the whole starter commons: the list is what ships,
+            # the shelf is what this reader keeps.
+            skipped_removed += 1
+            continue
         own = [
             record for record in node.records_for(manifest.work_id)
             if record.curator == own_key and record.verify()
@@ -457,6 +466,7 @@ def seed_starter(node, identity) -> dict:
 
     return {
         "works": len(work_ids),
+        "skipped_removed": skipped_removed,
         "added": added,
         "already": already,
         "total_bytes": sum(len(work.data) for work in _starter_works()),
@@ -465,6 +475,14 @@ def seed_starter(node, identity) -> dict:
         "follow_id": collection.follow_id,
         "name": collection.name,
     }
+
+
+def starter_work_id_for_title(title: str) -> str | None:
+    """The bundled starter work ID carrying this exact title."""
+    for work in _starter_works():
+        if work.title == title:
+            return split_work(work.data)[0].work_id
+    return None
 
 
 def restore_starter_work(node, work_id: str) -> bool:

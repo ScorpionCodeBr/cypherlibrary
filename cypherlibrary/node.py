@@ -3008,6 +3008,17 @@ class Node:
         explicit act, so a pledged work cannot be pruned by a stray
         unpin and then silently re-fetched — or worse, not.
         """
+        if not is_valid_work_id(work_id):
+            # Refused before anything is written: declined.json is
+            # loaded fail-closed, so one typo persisted here would
+            # refuse to start the whole shelf.
+            raise ValueError(
+                f"{work_id!r} is not a work ID (cl1-<64 hex>); "
+                "nothing was unpinned")
+        if (work_id not in self.declined
+                and len(self.declined) >= MAX_DECLINED_WORKS):
+            raise ValueError(
+                "the declined list is full; allow a work first")
         if work_id in self._pledged_works():
             raise ValueError(
                 f"{work_id} is covered by an active preservation "
@@ -4034,6 +4045,17 @@ class Node:
         automatic sync runs tighter budgets than an operator's
         explicit round.
         """
+        # Works removed before this round are the standing state
+        # (an explicit download may still ask for one); a work
+        # removed *during* the round must win over a wanted list
+        # computed before the click.
+        declined_before = set(self.declined)
+
+        def removed_mid_round(work_id, pledged):
+            return (work_id in self.declined
+                    and work_id not in declined_before
+                    and work_id not in pledged)
+
         sources = [chunk_source] if callable(chunk_source) else list(chunk_source)
         labels = list(source_labels) if source_labels else [None] * len(sources)
         # Per-source stated chunk availability (see
@@ -4236,6 +4258,8 @@ class Node:
         first_choice = _FirstChoiceScheduler()
         poisoned_works: set[str] = set()
         for work_id in self._fetch_order(wanted, pledged_works):
+            if removed_mid_round(work_id, pledged_works):
+                continue
             candidates = wanted[work_id]
             if self._holds_verified(work_id):
                 stale_pending = self.pending.pop(work_id, None)
@@ -4460,6 +4484,10 @@ class Node:
                     continue
                 completed = (manifest, staged)
                 break
+            if removed_mid_round(work_id, pledged_works):
+                # Removed while its chunks were in flight: the
+                # click wins over the download, whole or partial.
+                continue
             if completed is not None:
                 manifest, staged = completed
                 new_bytes = sum(len(c) for c in staged.values())

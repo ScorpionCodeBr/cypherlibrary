@@ -1608,6 +1608,11 @@ class NetworkService:
                 if cap > 0 and self.settings.downloaded_bytes \
                         + book.size > cap:
                     continue
+                # Removed (or shelved) since the list was made:
+                # automatic download never undoes a removal that
+                # landed mid-round either.
+                if not new_books(self.node, [book]):
+                    continue
                 result = download_book(
                     self.node, self._node_identity(), book)
                 self.settings.downloaded_bytes += result["size"]

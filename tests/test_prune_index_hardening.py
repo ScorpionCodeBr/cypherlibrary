@@ -23,6 +23,9 @@ from cypherlibrary import Node
 from cypherlibrary.catalog import CatalogRecord
 from cypherlibrary.work import Manifest
 
+# Real-shaped IDs: unpin refuses anything else since 0.4.3.
+WA, WB, WC = "cl1-" + "a" * 64, "cl1-" + "b" * 64, "cl1-" + "c" * 64
+
 
 def _manifest(work, cids):
     return Manifest(work_id=f"cl1-{work:064x}", size=len(cids),
@@ -120,13 +123,13 @@ def _shelf_with_shared_chunk():
     node = Node("shelf")
     shared, only_a, only_b = (f"{i:064x}" for i in (1, 2, 3))
     node.chunks = {shared: b"s" * 10, only_a: b"a" * 4, only_b: b"b" * 6}
-    node.manifests["cl1-a"] = Manifest(
-        work_id="cl1-a", size=14, chunk_size=10,
+    node.manifests[WA] = Manifest(
+        work_id=WA, size=14, chunk_size=10,
         chunk_ids=[shared, only_a])
-    node.manifests["cl1-b"] = Manifest(
-        work_id="cl1-b", size=16, chunk_size=10,
+    node.manifests[WB] = Manifest(
+        work_id=WB, size=16, chunk_size=10,
         chunk_ids=[shared, only_b])
-    node.pinned = {"cl1-a", "cl1-b"}
+    node.pinned = {WA, WB}
     return node, shared, only_a, only_b
 
 
@@ -134,18 +137,18 @@ def test_unpin_keeps_chunks_other_works_reference():
     node, shared, only_a, only_b = _shelf_with_shared_chunk()
     # A pending partial referencing the shared chunk protects it
     # even after both held works are unpinned.
-    node.pending["cl1-c"] = Manifest(
-        work_id="cl1-c", size=10, chunk_size=10, chunk_ids=[shared])
-    report = node.unpin("cl1-a")
+    node.pending[WC] = Manifest(
+        work_id=WC, size=10, chunk_size=10, chunk_ids=[shared])
+    report = node.unpin(WA)
     assert report["chunks_removed"] == 1
     assert report["bytes_freed"] == 4
     assert set(node.chunks) == {shared, only_b}
-    report = node.unpin("cl1-b")
+    report = node.unpin(WB)
     assert report["chunks_removed"] == 1
     assert report["bytes_freed"] == 6
     assert set(node.chunks) == {shared}
     # Dropping the pending partial finally frees the shared chunk.
-    report = node.unpin("cl1-c")
+    report = node.unpin(WC)
     assert report["chunks_removed"] == 1
     assert report["bytes_freed"] == 10
     assert node.chunks == {}
@@ -156,20 +159,20 @@ def test_block_curator_purge_keeps_shared_chunks():
     spammer, honest = "aa" * 32, "bb" * 32
     # The spammer's work is only pending (never pinned); the honest
     # curator's held work shares a chunk with it.
-    del node.manifests["cl1-a"]
-    node.pending["cl1-a"] = Manifest(
-        work_id="cl1-a", size=14, chunk_size=10,
+    del node.manifests[WA]
+    node.pending[WA] = Manifest(
+        work_id=WA, size=14, chunk_size=10,
         chunk_ids=[shared, only_a])
-    node.pinned = {"cl1-b"}
+    node.pinned = {WB}
     node.records["r1"] = CatalogRecord(
-        work_id="cl1-a", title="Junk", curator=spammer)
+        work_id=WA, title="Junk", curator=spammer)
     node.records["r2"] = CatalogRecord(
-        work_id="cl1-b", title="Kept", curator=honest)
+        work_id=WB, title="Kept", curator=honest)
     report = node.block_curator(spammer)
     assert report["pending_dropped"] == 1
     assert report["bytes_freed"] == 4  # only_a; shared survives
     assert set(node.chunks) == {shared, only_b}
-    assert node.pending == {} and "cl1-b" in node.manifests
+    assert node.pending == {} and WB in node.manifests
 
 
 def test_plain_dict_swapped_in_is_scanned_not_trusted_stale():
@@ -178,16 +181,16 @@ def test_plain_dict_swapped_in_is_scanned_not_trusted_stale():
     # new dicts, not the old index. The plain pending dict is the
     # only thing referencing `only_a` now.
     node.manifests = {}
-    node.pending = {"cl1-c": Manifest(
-        work_id="cl1-c", size=4, chunk_size=4, chunk_ids=[only_a])}
+    node.pending = {WC: Manifest(
+        work_id=WC, size=4, chunk_size=4, chunk_ids=[only_a])}
     assert node._prune_unreferenced([shared, only_a, only_b]) == 16
     assert set(node.chunks) == {only_a}
     # Mixed: one indexed dict, one plain -- still scanned, so a
     # chunk the plain dict references survives.
     node, shared, only_a, only_b = _shelf_with_shared_chunk()
-    node.pending = {"cl1-c": Manifest(
-        work_id="cl1-c", size=4, chunk_size=4, chunk_ids=[only_a])}
-    del node.manifests["cl1-a"]
+    node.pending = {WC: Manifest(
+        work_id=WC, size=4, chunk_size=4, chunk_ids=[only_a])}
+    del node.manifests[WA]
     assert node._prune_unreferenced([only_a, only_b]) == 0
     assert set(node.chunks) == {shared, only_a, only_b}
 
@@ -196,19 +199,19 @@ def test_duplicate_chunk_ids_in_one_manifest_count_once():
     node = Node("shelf")
     cid = f"{7:064x}"
     node.chunks[cid] = b"x" * 5
-    node.manifests["cl1-a"] = Manifest(
-        work_id="cl1-a", size=15, chunk_size=5,
+    node.manifests[WA] = Manifest(
+        work_id=WA, size=15, chunk_size=5,
         chunk_ids=[cid, cid, cid])
     assert node.manifests.chunk_references(cid) == 1
-    node.pending["cl1-b"] = Manifest(
-        work_id="cl1-b", size=10, chunk_size=5, chunk_ids=[cid, cid])
+    node.pending[WB] = Manifest(
+        work_id=WB, size=10, chunk_size=5, chunk_ids=[cid, cid])
     assert node.pending.chunk_references(cid) == 1
     # Duplicate candidates free the bytes once, not per mention --
     # and only once nothing references the chunk.
     assert node._prune_unreferenced([cid, cid]) == 0
-    del node.manifests["cl1-a"]
+    del node.manifests[WA]
     assert node._prune_unreferenced([cid, cid]) == 0
-    del node.pending["cl1-b"]
+    del node.pending[WB]
     assert node._prune_unreferenced([cid, cid]) == 5
     assert node.chunks == {}
 

@@ -174,9 +174,20 @@ def new_books(node, books: list[ChannelBook]) -> list[ChannelBook]:
         (r.title.strip().lower(), r.author.strip().lower())
         for r in node.records.values()
         if node.has_work(r.work_id)}
+    # A book the reader removed is never "new" again: not by its
+    # exact bytes, and not as another edition of the same
+    # title+author. With automatic download on, offering it here
+    # would fetch it back with no click at all.
+    removed_titles = {
+        (r.title.strip().lower(), r.author.strip().lower())
+        for r in node.records.values()
+        if r.work_id in node.declined}
     return [b for b in books
-            if (b.title.strip().lower(),
-                b.author.strip().lower()) not in held_titles]
+            if f"cl1-{b.sha256}" not in node.declined
+            and (b.title.strip().lower(),
+                 b.author.strip().lower()) not in held_titles
+            and (b.title.strip().lower(),
+                 b.author.strip().lower()) not in removed_titles]
 
 
 def _fetch(url: str, max_bytes: int, timeout: float = 30.0) -> bytes:

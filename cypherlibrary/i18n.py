@@ -638,6 +638,7 @@ _PT_BR: dict[str, str] = {
     'Bring it back': 'Trazer de volta',
     'Books you removed': 'Livros que você removeu',
     'Books you removed ({0})': 'Livros que você removeu ({0})',
+    '{0} [[0:book|books]] you had removed [[0:stays|stay]] removed — removing is your decision, and this button does not undo it. To bring [[0:it|one of them]] back, open ': '{0} [[0:livro|livros]] que você tinha removido [[0:continua|continuam]] [[0:removido|removidos]] — remover é decisão sua, e este botão não desfaz isso. Para trazer [[0:ele|um deles]] de volta, abra ',
     '<h1>Books you removed</h1>': '<h1>Livros que você removeu</h1>',
     '<h1>Remove this book?</h1>': '<h1>Remover este livro?</h1>',
     'Remove this book?': 'Remover este livro?',

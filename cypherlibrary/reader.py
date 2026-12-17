@@ -109,7 +109,8 @@ from .node import Node
 from .notes import MAX_NOTE_TEXT
 from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
-from .starter import restore_starter_work, seed_starter
+from .starter import (restore_starter_work, seed_starter,
+                       starter_work_id_for_title)
 from .search import SearchFilters
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
@@ -6493,7 +6494,8 @@ class Reader:
         cannot honestly finish (nothing is half-seeded).
         """
         with self._add_lock:
-            report = seed_starter(self.node, self._curator_identity())
+            report = seed_starter(self.node, self._curator_identity(),
+                                  respect_declined=True)
         self.network.note_local_change()
         return report
 
@@ -7944,6 +7946,13 @@ class Reader:
                     restore_starter_work(self.node, record.work_id):
                 self.network.note_local_change()
                 return record.work_id
+        # Clicking Read is consent for this one book, even when
+        # its removal outlived its catalog record (so the restore
+        # above had nothing to restore under); every other removed
+        # classic stays removed.
+        showcase_id = starter_work_id_for_title(SHOWCASE_TITLE)
+        if showcase_id:
+            self.node.declined.discard(showcase_id)
         self.seed_starter_works()
         for record in self.node.records.values():
             if record.title == SHOWCASE_TITLE and \
@@ -8058,6 +8067,7 @@ class Reader:
              reading_page: int = 1,
              reading_error: str = "",
              starter_notice: bool = False,
+             starter_skipped_removed: int = 0,
              starter_error: str = "",
              kind: str = "", sort: str = "") -> bytes:
         if kind not in KIND_TABS:
@@ -8167,6 +8177,16 @@ class Reader:
                 "now.</strong> Open one below and read — they are "
                 "yours to keep, copy, and hand on.</p>")
                if starter_notice else "")
+            + (("<p>" + self._tf(
+                    "{0} [[0:book|books]] you had removed "
+                    "[[0:stays|stay]] removed — removing is your "
+                    "decision, and this button does not undo it. "
+                    "To bring [[0:it|one of them]] back, open ",
+                    self._num(starter_skipped_removed))
+                + '<a href="/removed">'
+                + self._t("Books you removed") + "</a>.</p>")
+               if starter_notice and starter_skipped_removed > 0
+               else "")
             + (("<p>" + self._t("That did not work:")
                 + " " + _esc(starter_error) + "</p>")
                if starter_error else "")
@@ -10718,15 +10738,19 @@ def make_reader_server(
                                status=403)
                     return
                 try:
-                    reader.seed_starter_works()
+                    report = reader.seed_starter_works()
                 except ValueError as error:
                     self._html(reader.home(
                         starter_error=reader._friendly(error)),
                         status=400)
                     return
+                skipped = int(report.get("skipped_removed", 0))
                 self._send(b"", "text/plain; charset=utf-8",
                            status=303,
-                           extra={"Location": "/shelf?starter=1"})
+                           extra={"Location":
+                                  "/shelf?starter=1"
+                                  + (f"&kept-removed={skipped}"
+                                     if skipped > 0 else "")})
                 return
             if path == "/write":
                 # Publishing signs a work onto this shelf, so it
@@ -11154,6 +11178,15 @@ def make_reader_server(
                             page, reading_page=reading_page,
                             starter_notice=params.get(
                                 "starter", [""])[0] == "1",
+                            starter_skipped_removed=(
+                                int(params.get(
+                                    "kept-removed", ["0"])[0])
+                                if params.get(
+                                    "kept-removed", ["0"])[0]
+                                .isdigit()
+                                and len(params.get(
+                                    "kept-removed", ["0"])[0]) <= 6
+                                else 0),
                             kind=params.get("kind", [""])[0],
                             sort=params.get("sort", [""])[0]))
             elif path == "/favicon.svg":
