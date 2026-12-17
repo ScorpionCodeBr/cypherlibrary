@@ -129,4 +129,4 @@ def test_hostile_snippet_escaped_in_reader_and_clean():
     assert "inside held works" in page and "checked" in page
     # Catalog search still works and does not claim the text match.
     catalog = Reader(node).search("farol").decode()
-    assert "0 work(s) match in the local catalog" in catalog
+    assert "0 works match in the local catalog" in catalog

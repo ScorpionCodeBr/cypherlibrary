@@ -4,7 +4,7 @@ Reproduced before the fix: with 125 works on a shelf the home
 catalog, a collection's works, a curator's catalogued works, the
 collections list, "Continue reading", and both searches each
 showed the first 100 and presented it as the whole answer -- the
-catalog search header even claimed "100 work(s) match" when 125
+catalog search header even claimed "100 works match" when 125
 did. The work, curator-collections, and fork listings already
 carried an honest shown-of-total note; these now do too, with
 the denominator of what is actually listed (distinct works where
@@ -190,7 +190,7 @@ def test_continue_reading_all_recent_unresolvable_still_shows():
 
 def test_catalog_search_header_counts_all_matches():
     page = Reader(_node_with_works(TOTAL)).search("Work").decode()
-    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} work(s) that "
+    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} works that "
             "match in the local catalog (page 1 of 2).") in page
     assert page.count('class="work work-card"') == MAX_RESULTS
 
@@ -206,13 +206,13 @@ def test_catalog_search_duplicate_records_shown_below_cap():
     page = Reader(node).search("Work").decode()
     shown = page.count('class="work work-card"')
     assert shown == MAX_RESULTS
-    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} work(s) that "
+    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} works that "
             "match in the local catalog (page 1 of 2).") in page
 
 
 def test_catalog_search_under_cap_header_unchanged():
     page = Reader(_node_with_works(3)).search("Work").decode()
-    assert "3 work(s) match in the local catalog." in page
+    assert "3 works match in the local catalog." in page
     assert "Showing" not in page
 
 
@@ -228,7 +228,7 @@ def test_full_text_search_header_counts_all_matches():
     assert report.total_hits == TOTAL
     page = Reader(node).search("farol", full_text=True).decode()
     assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} held "
-            "work(s) that match inside their text "
+            "works that match inside their text "
             "(page 1 of 2)") in page
     assert page.count('class="work work-card"') == MAX_RESULTS
 
@@ -241,5 +241,5 @@ def test_full_text_search_under_cap_header_unchanged():
             title=f"Work {i:04d}", author="An Author",
             language="en", license="Public domain", format="txt")
     page = Reader(node).search("farol", full_text=True).decode()
-    assert "3 held work(s) match inside their text" in page
+    assert "3 held works match inside their text" in page
     assert "Showing the first" not in page

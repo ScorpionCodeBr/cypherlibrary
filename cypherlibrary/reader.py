@@ -72,7 +72,8 @@ from .display import (
     TYPEFACES,
     DisplaySettings,
 )
-from .i18n import format_date, format_number, translate
+from .i18n import (format_date, format_number, format_template,
+                   translate)
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
     BoundedThreadingHTTPServer,
@@ -5928,8 +5929,10 @@ def _record_line(node: Node, record: CatalogRecord,
             when = " · " + format_date(language, record.created_at)
         counters = (
             f'<div class="counters"><strong>♥ {likes}</strong> '
-            f"{t('likes')} · <strong>{comments}</strong> "
-            f"{t('comments')}{when}</div>")
+            f"{format_template(language, '[[0:like|likes]]', likes)}"
+            f" · <strong>{comments}</strong> "
+            f"{format_template(language, '[[0:comment|comments]]', comments)}"
+            f"{when}</div>")
     return (
         "<div class=\"work work-card"
         + (" article-card" if kind in KIND_SINGULAR else "")
@@ -6116,8 +6119,8 @@ class Reader:
         return translate(self.lang, source)
 
     def _tf(self, source: str, *args: object) -> str:
-        """A chrome template, translated first, then formatted."""
-        return self._t(source).format(*args)
+        """A chrome template, translated first, plurals agreeing."""
+        return format_template(self.lang, source, *args)
 
     def _num(self, value: int) -> str:
         return format_number(self.lang, value)
@@ -6640,8 +6643,8 @@ class Reader:
             return (
                 "<div class=\"net-strip\"><p>"
                 + self._tf(
-                    "Connected to the network · {0} peer shelf(s) "
-                    "known · last sync {1} · {2} new work(s) from "
+                    "Connected to the network · {0} peer [[0:shelf|shelves]] "
+                    "known · last sync {1} · {2} new [[2:work|works]] from "
                     "the network on the last sync.",
                     self._num(status["peers_known"]),
                     self._datetime(status["last_sync_at"]),
@@ -6734,9 +6737,9 @@ class Reader:
                 + self._t("Connected to the network.")
                 + "</strong> "
                 + self._tf(
-                    "{0} peer shelf(s) known; the last round "
+                    "{0} peer [[0:shelf|shelves]] known; the last round "
                     "reached {1} of {2} tried; last sync {3}; "
-                    "{4} new work(s) arrived on the last sync "
+                    "{4} new [[4:work|works]] arrived on the last sync "
                     "({5} since you connected).",
                     self._num(status["peers_known"]),
                     self._num(status["peers_reached_last"]),
@@ -6950,8 +6953,8 @@ class Reader:
                         "shows the result when it finishes.")
             report = self.network.sync_now()
             return self._tf(
-                "Sync done: reached {0} shelf(s), {1} new "
-                "work(s) in the catalog.",
+                "Sync done: reached {0} [[0:shelf|shelves]], {1} new "
+                "[[1:work|works]] in the catalog.",
                 self._num(report["peers_reached"]),
                 self._num(report["new_works"]))
         if action == "add-peer":
@@ -6974,7 +6977,7 @@ class Reader:
                 raise NetworkError("choose an invite file first")
             report = self.network.import_invite(file_data)
             return self._tf(
-                "Invite imported: {0} shelf address(es) learned.",
+                "Invite imported: {0} shelf [[0:address|addresses]] learned.",
                 self._num(report["learned"]))
         if action == "options":
             try:
@@ -7626,7 +7629,7 @@ class Reader:
                     self.node, record, self.lang,
                     available_on_network=self.network.running)
                 + '<p class="meta">'
-                + self._tf("{0} comment(s) from readers so far.",
+                + self._tf("{0} [[0:comment|comments]] from readers so far.",
                            self._num(count))
                 + "</p>")
         return self._render(self._t("My articles"), "".join(parts))
@@ -7847,7 +7850,7 @@ class Reader:
             self._t("<h1>Showcase</h1>")
             + "<p class=\"meta\">"
             + self._tf(
-                "{0} work(s) held here, {1} catalog record(s). "
+                "{0} [[0:work|works]] held here, {1} catalog [[1:record|records]]. "
                 "Search runs locally; nothing leaves this "
                 "machine unless you connect to the network.",
                 self._num(stats["works_held"]),
@@ -8000,7 +8003,7 @@ class Reader:
             else:
                 parts.append(
                     "<h2>" + self._tf(
-                        "{0} new book(s) in the catalog",
+                        "{0} new [[0:book|books]] in the catalog",
                         self._num(len(fresh))) + "</h2>")
                 for book in fresh:
                     size_kb = max(1, round(book.size / 1000))
@@ -8147,12 +8150,12 @@ class Reader:
             self._t("<h1>Your shelf</h1>")
             + "<p class=\"meta\">"
             + self._tf(
-                "{0} catalog record(s), {1} work(s) held here, "
-                "{2} collection(s). Search runs locally; nothing "
+                "{0} catalog [[0:record|records]], {1} [[1:work|works]] held here, "
+                "{2} [[2:collection|collections]]. Search runs locally; nothing "
                 "leaves this machine."
                 if not self.network.running else
-                "{0} catalog record(s), {1} work(s) held here, "
-                "{2} collection(s). Search runs locally.",
+                "{0} catalog [[0:record|records]], {1} [[1:work|works]] held here, "
+                "{2} [[2:collection|collections]]. Search runs locally.",
                 self._num(stats["records"]),
                 self._num(stats["works_held"]),
                 self._num(stats["collections"]))
@@ -8252,20 +8255,20 @@ class Reader:
             hits = report.hits[start:start + MAX_RESULTS]
             matched = (
                 self._tf(
-                    "Showing {0}–{1} of {2} held work(s) that "
-                    "match inside their text (page {3} of {4})",
+                    "Showing {0}–{1} of {2} held [[2:work|works]] that "
+                    "[[2:matches|match]] inside [[2:its|their]] text (page {3} of {4})",
                     self._num(start + 1),
                     self._num(start + len(hits)),
                     self._num(total), page, last_page)
                 if last_page > 1 else
-                self._tf("{0} held work(s) match inside their text",
+                self._tf("{0} held [[0:work|works]] [[0:matches|match]] inside [[0:its|their]] text",
                          self._num(len(hits))))
             parts = [
                 self._t("<h1>Search</h1>")
                 + _search_form(query, full_text=True,
                                language=self.lang),
                 f"<p class=\"meta\">{matched}; "
-                + self._tf("{0} held work(s) searched",
+                + self._tf("{0} held [[0:work|works]] searched",
                            self._num(report.scanned))
                 + (self._tf(
                     ", {0} skipped (unparseable as claimed, "
@@ -8284,7 +8287,7 @@ class Reader:
                     _record_line(self.node, hit.record, self.display.language,
                              available_on_network=self.network.running)
                     + "<div class=\"meta\">"
-                    + self._tf("{0} matching word(s)",
+                    + self._tf("{0} matching [[0:word|words]]",
                                self._num(hit.occurrences))
                     + f"{where}</div><div>{_esc(hit.snippet)}</div>"
                 )
@@ -8327,14 +8330,14 @@ class Reader:
         results = works[start:start + MAX_RESULTS]
         if last_page > 1:
             header = self._tf(
-                "Showing {0}–{1} of {2} work(s) that match in the "
+                "Showing {0}–{1} of {2} [[2:work|works]] that [[2:matches|match]] in the "
                 "local catalog (page {3} of {4}).",
                 self._num(start + 1),
                 self._num(start + len(results)),
                 self._num(total), page, last_page)
         else:
             header = self._tf(
-                "{0} work(s) match in the local catalog.",
+                "{0} [[0:work|works]] [[0:matches|match]] in the local catalog.",
                 self._num(total))
         pager = ""
         if last_page > 1:
@@ -8476,9 +8479,13 @@ class Reader:
                           else "♥ Like this article")
                 + "</button></form>"
                 f'<span class="counters"><strong>{len(likers)}'
-                f"</strong> {self._t('likes')} · "
-                f"<strong>{self.node.comment_count(work_id)}"
-                f"</strong> {self._t('comments')}</span></div>"
+                f"</strong> "
+                + self._tf("[[0:like|likes]]", len(likers))
+                + f" · <strong>{self.node.comment_count(work_id)}"
+                + "</strong> "
+                + self._tf("[[0:comment|comments]]",
+                           self.node.comment_count(work_id))
+                + "</span></div>"
                 + self._t(
                     "<p class=\"meta\">A like is signed with "
                     "your shelf key, one per key, and travels by "
@@ -8584,7 +8591,7 @@ class Reader:
                     ("DOI", record.doi), ("License / rights", record.license),
                     ("Provenance", record.provenance),
                     ("Tags", ", ".join(record.tags)),
-                    ("Size", self._tf("{0} bytes",
+                    ("Size", self._tf("{0} [[0:byte|bytes]]",
                                       self._num(record.size))
                      if record.size else ""),
                 ]
@@ -9609,7 +9616,7 @@ class Reader:
             )
             parts.append(
                 '<details class="book-index"><summary>'
-                + self._tf("Book index · {0} parts and chapters",
+                + self._tf("Book index · {0} [[0:part or chapter|parts and chapters]]",
                            self._num(len(entries)))
                 + "</summary><p class=\"meta\">"
                 + self._t(
@@ -9919,7 +9926,7 @@ class Reader:
             "<div class=\"work\">"
             f"<a href=\"/collection/{quote(cid)}\">{_esc(c.name)}</a>"
             f" <span class=\"meta\">"
-            + self._tf("{0} work(s)", self._num(len(c.work_ids)))
+            + self._tf("{0} [[0:work|works]]", self._num(len(c.work_ids)))
             + (self._tf(", version {0}", c.version)
                if c.series else "")
             + ", " + self._t("by") + " "
@@ -9940,7 +9947,7 @@ class Reader:
             links = ", ".join(
                 f"<a href=\"/collection/{quote(cid)}\">"
                 f"v{c.version} ("
-                + self._tf("{0} work(s)",
+                + self._tf("{0} [[0:work|works]]",
                            self._num(len(c.work_ids)))
                 + ")</a>"
                 for cid, c in leaders[:MAX_RESULTS]
@@ -9970,7 +9977,7 @@ class Reader:
         if page > 1 and forks:
             items += (
                 "<p class=\"meta\">"
-                + self._tf("{0} forked series are listed on the ",
+                + self._tf("{0} forked series [[0:is|are]] listed on the ",
                            self._num(len(forks)))
                 + "<a href=\"/collections\">"
                 + self._t("first page") + "</a>.</p>")
@@ -9999,7 +10006,7 @@ class Reader:
             f"<p class=\"meta\">{self._t('by')} "
             f"<a href=\"/curator/{quote(collection.curator)}\">"
             f"{_esc(collection.curator_pseudonym)}</a> · "
-            + self._tf("{0} work(s)",
+            + self._tf("{0} [[0:work|works]]",
                        self._num(len(collection.work_ids)))
             + f"{version}</p>"
         )

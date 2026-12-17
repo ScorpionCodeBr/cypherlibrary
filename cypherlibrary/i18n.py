@@ -27,6 +27,7 @@ output is quoted in documentation and scripts.
 from __future__ import annotations
 
 import datetime
+import re
 
 DEFAULT_LANGUAGE = "pt-BR"
 LANGUAGES = ("pt-BR", "en")
@@ -37,6 +38,51 @@ def translate(language: str, source: str) -> str:
     if language == "pt-BR":
         return _PT_BR.get(source, source)
     return source
+
+
+_PLURAL = re.compile(r"\[\[(\d+):([^|\]]+)\|([^\]]+)\]\]")
+
+
+def _count(value: object) -> int | None:
+    """The integer a template argument counts, if it counts one.
+
+    Counts arrive either as ints or already written for the reader
+    ("1.234" / "1,234"); anything else is not a count.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        digits = value.strip().replace(".", "").replace(",", "")
+        if digits.isdigit():
+            return int(digits)
+    return None
+
+
+def format_template(language: str, source: str, *args: object) -> str:
+    """A chrome template in ``language``, with real plurals.
+
+    Counts agree with their words — never programmer plural like
+    "0 obra(s) guardada(s)". A template marks each agreeing stretch
+    as ``[[N:singular|plural]]``, where N is the placeholder that
+    carries the count: ``"{0} [[0:obra guardada|obras guardadas]]"``
+    reads "1 obra guardada", "0 obras guardadas", "2 obras
+    guardadas". Nouns, adjectives, and verbs can share one stretch
+    or carry their own, in either language, so irregular forms
+    (coleção/coleções, shelf/shelves, chegou/chegaram) are written
+    out where a reader can see them, not derived by suffix rules.
+    A marker whose argument is not a count falls back to the plural,
+    the form Portuguese and English both use for an unknown amount.
+    """
+    template = translate(language, source)
+
+    def agree(match: "re.Match[str]") -> str:
+        index = int(match.group(1))
+        count = _count(args[index]) if index < len(args) else None
+        return match.group(2) if count == 1 else match.group(3)
+
+    return _PLURAL.sub(agree, template).format(*args)
 
 
 def format_number(language: str, value: int) -> str:
@@ -81,8 +127,8 @@ _PT_BR: dict[str, str] = {
     "A book or other work": "Um livro ou outra obra",
     "What are you publishing?": "O que você vai publicar?",
     "Block": "Bloquear",
-    "likes": "curtidas",
-    "comments": "comentários",
+    "[[0:like|likes]]": "[[0:curtida|curtidas]]",
+    "[[0:comment|comments]]": "[[0:comentário|comentários]]",
     "Most relevant": "Mais relevantes",
     "Most recent": "Mais recentes",
     "♥ Like this article": "♥ Curtir este artigo",
@@ -109,8 +155,8 @@ _PT_BR: dict[str, str] = {
     "<h2>My published articles</h2>":
         "<h2>Meus artigos publicados</h2>",
     "on ": "em ",
-    "{0} comment(s) from readers so far.":
-        "{0} comentário(s) de leitores até agora.",
+    "{0} [[0:comment|comments]] from readers so far.":
+        "{0} [[0:comentário|comentários]] de leitores até agora.",
     "choose what you are publishing: a book, or an opinion, legal, or academic article":
         "escolha o que você vai publicar: um livro, ou um artigo de opinião, jurídico ou acadêmico",
     "<p class=\"meta\">Articles travel like books: the catalog record spreads by gossip so everyone sees the article exists, and the text downloads from whoever is online holding it. If only the author holds it and goes offline, it waits in the catalog until a copy returns — download or follow the author and your shelf becomes a new source.</p>":
@@ -130,8 +176,8 @@ _PT_BR: dict[str, str] = {
     "<p class=\"meta\">You have not published an article yet. <a href=\"/write\">Write one</a> — opinion, legal, or academic — and it appears under its tab for every shelf that syncs the catalog.</p>":
         "<p class=\"meta\">Você ainda não publicou um artigo. <a href=\"/write\">Escreva um</a> — de opinião, jurídico ou acadêmico — e ele aparece na aba dele para toda prateleira que sincronizar o catálogo.</p>",
     "<h1>Showcase</h1>": "<h1>Vitrine</h1>",
-    "{0} work(s) held here, {1} catalog record(s). Search runs locally; nothing leaves this machine unless you connect to the network.":
-        "{0} obra(s) guardada(s) aqui, {1} registro(s) no catálogo. A busca roda localmente; nada sai desta máquina, a menos que você conecte à rede.",
+    "{0} [[0:work|works]] held here, {1} catalog [[1:record|records]]. Search runs locally; nothing leaves this machine unless you connect to the network.":
+        "{0} [[0:obra guardada|obras guardadas]] aqui, {1} [[1:registro|registros]] no catálogo. A busca roda localmente; nada sai desta máquina, a menos que você conecte à rede.",
     "<p class=\"meta\">Open a shelf above: books organised as public-domain classics, your own shelf, and what the network can bring; articles by kind, highlighted by likes and comments. New public-domain books arrive through <a href=\"/channel\">Check for new books</a>; the opt-in network lives on the <a href=\"/network\">network page</a>.</p>":
         "<p class=\"meta\">Abra uma prateleira acima: livros organizados em clássicos de domínio público, a sua prateleira e o que a rede pode trazer; artigos por tipo, em destaque por curtidas e comentários. Livros novos de domínio público chegam por <a href=\"/channel\">Verificar livros novos</a>; a rede opt-in fica na <a href=\"/network\">página da rede</a>.</p>",
     "Showcase": "Vitrine",
@@ -153,7 +199,7 @@ _PT_BR: dict[str, str] = {
     "Save": "Salvar",
     "Download new catalog classics automatically while the network is on":
         "Baixar clássicos novos do catálogo automaticamente enquanto a rede estiver ligada",
-    "{0} new book(s) in the catalog": "{0} livro(s) novo(s) no catálogo",
+    "{0} new [[0:book|books]] in the catalog": "{0} [[0:livro novo|livros novos]] no catálogo",
     "{0} is on your shelf now, verified against the signed catalog.":
         "{0} já está na sua prateleira, conferido contra o catálogo assinado.",
     "<p>Your shelf already holds every book in the signed catalog. Nothing new.</p>":
@@ -353,18 +399,18 @@ _PT_BR: dict[str, str] = {
     'That page number does not work: {0}. Nothing was listed; ': 'Esse número de página não funciona: {0}. Nada foi listado; ',
     'go to the first page of the catalog': 'ir para a primeira página do catálogo',
     "Showing {0}–{1} of {2} works in this shelf's catalog, by title (page {3} of {4}).": 'Mostrando {0}–{1} de {2} obras no catálogo desta prateleira, por título (página {3} de {4}).',
-    '{0} catalog record(s), {1} work(s) held here, {2} collection(s). Search runs locally; nothing leaves this machine.': '{0} ficha(s) no catálogo, {1} obra(s) guardada(s) aqui, {2} coleção(ões). A busca roda localmente; nada sai desta máquina.',
+    '{0} catalog [[0:record|records]], {1} [[1:work|works]] held here, {2} [[2:collection|collections]]. Search runs locally; nothing leaves this machine.': '{0} [[0:ficha|fichas]] no catálogo, {1} [[1:obra guardada|obras guardadas]] aqui, {2} [[2:coleção|coleções]]. A busca roda localmente; nada sai desta máquina.',
     'That search does not work: {0}. Nothing was searched; fix it and try again.': 'Essa busca não funciona: {0}. Nada foi buscado; corrija e tente de novo.',
-    'Showing {0}–{1} of {2} held work(s) that match inside their text (page {3} of {4})': 'Mostrando {0}–{1} de {2} obra(s) guardada(s) aqui que combinam dentro do texto (página {3} de {4})',
-    '{0} held work(s) match inside their text': '{0} obra(s) guardada(s) aqui combina(m) dentro do texto',
-    '{0} held work(s) searched': '{0} obra(s) guardada(s) aqui buscada(s)',
-    ', {0} skipped (unparseable as claimed, oversized, or unverifiable)': ', {0} pulada(s) (ilegível como declarada, grande demais ou não verificável)',
+    'Showing {0}–{1} of {2} held [[2:work|works]] that [[2:matches|match]] inside [[2:its|their]] text (page {3} of {4})': 'Mostrando {0}–{1} de {2} [[2:obra guardada|obras guardadas]] aqui que [[2:combina|combinam]] dentro do texto (página {3} de {4})',
+    '{0} held [[0:work|works]] [[0:matches|match]] inside [[0:its|their]] text': '{0} [[0:obra guardada|obras guardadas]] aqui [[0:combina|combinam]] dentro do texto',
+    '{0} held [[0:work|works]] searched': '{0} [[0:obra guardada|obras guardadas]] aqui [[0:buscada|buscadas]]',
+    ', {0} skipped (unparseable as claimed, oversized, or unverifiable)': ', {0} [[0:pulada|puladas]] ([[0:ilegível como declarada|ilegíveis como declaradas]], [[0:grande|grandes]] demais ou não [[0:verificável|verificáveis]])',
     '; the scan stopped at its cap, so not every held work was searched': '; a varredura parou no limite, então nem toda obra guardada aqui foi buscada',
     '. Catalog-only works are never fetched to search them.</p>': '. Obras só no catálogo nunca são buscadas em outra prateleira para a pesquisa.</p>',
-    '{0} matching word(s)': '{0} palavra(s) combinando',
+    '{0} matching [[0:word|words]]': '{0} [[0:palavra|palavras]] combinando',
     '<p>No matches inside held works.</p>': '<p>Nenhum resultado dentro das obras guardadas aqui.</p>',
-    'Showing {0}–{1} of {2} work(s) that match in the local catalog (page {3} of {4}).': 'Mostrando {0}–{1} de {2} obra(s) que combina(m) no catálogo local (página {3} de {4}).',
-    '{0} work(s) match in the local catalog.': '{0} obra(s) combina(m) no catálogo local.',
+    'Showing {0}–{1} of {2} [[2:work|works]] that [[2:matches|match]] in the local catalog (page {3} of {4}).': 'Mostrando {0}–{1} de {2} [[2:obra|obras]] que [[2:combina|combinam]] no catálogo local (página {3} de {4}).',
+    '{0} [[0:work|works]] [[0:matches|match]] in the local catalog.': '{0} [[0:obra|obras]] [[0:combina|combinam]] no catálogo local.',
     '<p>No matches. You only find what this shelf has seen — sync from more peers to widen the catalog.</p>': '<p>Nenhum resultado. Você só encontra o que esta prateleira já viu — sincronize de mais prateleiras para ampliar o catálogo.</p>',
     '{0} must be a whole number, 1 or more': '{0} precisa ser um número inteiro, 1 ou mais',
     '{0} must be a year': '{0} precisa ser um ano',
@@ -389,7 +435,7 @@ _PT_BR: dict[str, str] = {
     "go to the first page of this work's other editions": 'ir para a primeira página das outras edições desta obra',
     'Showing {0}–{1} of {2} catalog records for this work (page {3} of {4}).': 'Mostrando {0}–{1} de {2} fichas desta obra no catálogo (página {3} de {4}).',
     'Showing {0}–{1} of {2} other editions (page {3} of {4}).': 'Mostrando {0}–{1} de {2} outras edições (página {3} de {4}).',
-    '{0} bytes': '{0} bytes',
+    '{0} [[0:byte|bytes]]': '{0} [[0:byte|bytes]]',
     '<h2>Your reading</h2>': '<h2>Sua leitura</h2>',
     '<h2>Other editions</h2>': '<h2>Outras edições</h2>',
     'Work ID:': 'ID da obra:',
@@ -402,7 +448,7 @@ _PT_BR: dict[str, str] = {
     'Size': 'Tamanho',
     'About this work': 'Sobre esta obra',
     'Contents': 'Sumário',
-    'Book index · {0} parts and chapters': 'Índice do livro · {0} partes e capítulos',
+    'Book index · {0} [[0:part or chapter|parts and chapters]]': 'Índice do livro · {0} [[0:parte ou capítulo|partes e capítulos]]',
     'Built from the headings this edition carries; some old editions mark only part of the chapters.': 'Montado dos títulos que esta edição traz; algumas edições antigas marcam só parte dos capítulos.',
     'Source and rights': 'Fonte e direitos',
     "The source edition's opening notes and license, moved to the end so the book itself comes first; nothing was removed from the verified copy.": 'As notas de abertura e a licença da edição de origem, movidas para o fim para o livro vir primeiro; nada foi tirado da cópia verificada.',
@@ -445,16 +491,16 @@ _PT_BR: dict[str, str] = {
     'Showing {0}–{1} of {2} collections by name (page {3} of {4}).': 'Mostrando {0}–{1} de {2} coleções por nome (página {3} de {4}).',
     'Showing {0}–{1} of {2} works in this collection, in the order the curator listed them (page {3} of {4}).': 'Mostrando {0}–{1} de {2} obras nesta coleção, na ordem em que o curador as listou (página {3} de {4}).',
     'Showing {0}–{1} of {2} works catalogued by this curator, by title (page {3} of {4}).': 'Mostrando {0}–{1} de {2} obras catalogadas por este curador, por título (página {3} de {4}).',
-    '{0} work(s)': '{0} obra(s)',
+    '{0} [[0:work|works]]': '{0} [[0:obra|obras]]',
     ', version {0}': ', versão {0}',
     ' · version {0}': ' · versão {0}',
     'Version {0}': 'A versão {0}',
     'is current.': 'é a atual.',
     '<p class="meta">This is an older version. ': '<p class="meta">Esta é uma versão antiga. ',
     ' · unversioned (signed before collection updates)': ' · sem versão (assinada antes das atualizações de coleções)',
-    ', and {0} more signed at this version': ', e mais {0} assinadas nesta versão',
+    ', and {0} more signed at this version': ', e mais {0} [[0:assinada|assinadas]] nesta versão',
     'Showing the first {0} of {1} forked series.': 'Mostrando as primeiras {0} de {1} séries bifurcadas.',
-    '{0} forked series are listed on the ': '{0} séries bifurcadas estão listadas na ',
+    '{0} forked series [[0:is|are]] listed on the ': '{0} [[0:série bifurcada está listada|séries bifurcadas estão listadas]] na ',
     'first page': 'primeira página',
     '<p class="meta">This list is <strong>forked</strong>: another signed version claims the same newest version, so neither counts as current.</p>': '<p class="meta">Esta lista está <strong>bifurcada</strong>: outra versão assinada alega ser a versão mais nova, então nenhuma das duas conta como atual.</p>',
     'History': 'Histórico',
@@ -509,20 +555,20 @@ _PT_BR: dict[str, str] = {
     'available on the network — download to read': 'disponível na rede — baixe para ler',
     'never': 'nunca',
     ' Syncing now…': ' Sincronizando agora…',
-    'Connected to the network · {0} peer shelf(s) known · last sync {1} · {2} new work(s) from the network on the last sync.': 'Conectado à rede · {0} prateleira(s) conhecida(s) · última sincronização {1} · {2} obra(s) nova(s) da rede na última sincronização.',
+    'Connected to the network · {0} peer [[0:shelf|shelves]] known · last sync {1} · {2} new [[2:work|works]] from the network on the last sync.': 'Conectado à rede · {0} [[0:prateleira conhecida|prateleiras conhecidas]] · última sincronização {1} · {2} [[2:obra nova|obras novas]] da rede na última sincronização.',
     'Network page': 'Página da rede',
     'The network is switched on but not connected right now.': 'A rede está ligada, mas não conectada agora.',
     'Network off — this shelf is local only, and nothing leaves this machine.': 'Rede desligada — esta prateleira é só local, e nada sai desta máquina.',
     'Connect to the network': 'Conectar à rede',
     '<h1>Network</h1>': '<h1>Rede</h1>',
-    '{0} catalog record(s), {1} work(s) held here, {2} collection(s). Search runs locally.': '{0} ficha(s) no catálogo, {1} obra(s) guardada(s) aqui, {2} coleção(ões). A busca roda localmente.',
+    '{0} catalog [[0:record|records]], {1} [[1:work|works]] held here, {2} [[2:collection|collections]]. Search runs locally.': '{0} [[0:ficha|fichas]] no catálogo, {1} [[1:obra guardada|obras guardadas]] aqui, {2} [[2:coleção|coleções]]. A busca roda localmente.',
     'Downloaded from the network and verified against its fingerprint. It is on your shelf now and reads offline.': 'Baixado da rede e conferido pela impressão digital. Agora está na sua prateleira e lê offline.',
     'Download from the network and read': 'Baixar da rede e ler',
     'Connect to the network to download it': 'Conecte à rede para baixar',
     '<p><span class="badge">available on the network</span> This shelf knows the work but does not hold its chunks yet. Download it from the shelves serving it; every chunk is checked against its fingerprint, and an interrupted download resumes where it stopped.</p>': '<p><span class="badge">disponível na rede</span> Esta prateleira conhece a obra, mas ainda não guarda os arquivos dela. Baixe das prateleiras que a servem; cada pedaço é conferido pela impressão digital, e um download interrompido continua de onde parou.</p>',
     '<p>Connecting joins this shelf to the other LIV shelves: works other people put on their shelves appear in your catalog for you to download, and your shelf helps keep works alive. It is <strong>off until you switch it on</strong>, and switching it off stops everything.</p><ul><li>Your shelf becomes visible to other nodes, and your IP address is visible to the peers you talk to and to the meeting points that introduce you.</li><li>The catalog synchronizes by itself, again and again while the LIV is open: each round talks to several shelves, and what one shelf learned from another travels onward, so the catalog keeps updating with no central server.</li><li>Your shelf serves its catalog and the works it holds to whoever asks, within limits that protect your connection and your disk.</li><li>Heavy content does not flood in: works download when you click to read or download them, or when they come from curators you follow. Everything downloaded is checked against its fingerprint.</li><li>No account and no personal data: your shelf uses a pseudonym generated on this machine. Your reading progress and display choices never leave it.</li><li>Shelf traffic travels as plain HTTP: peers and the path between you can see the catalog and the works being served. Signatures and fingerprints stop anyone from forging them, not from seeing them. Your system may also ask whether to allow the LIV through its firewall — allowing it is what lets other shelves reach yours.</li></ul>': '<p>Conectar junta esta prateleira às outras prateleiras do LIV: obras que outras pessoas colocam nas prateleiras delas aparecem no seu catálogo para você baixar, e a sua prateleira ajuda a manter as obras vivas. Fica <strong>desligado até você ligar</strong>, e desligar para tudo.</p><ul><li>Sua prateleira fica visível para outros nós, e o seu endereço IP fica visível para os pares com quem você conversa e para os pontos de encontro que apresentam você.</li><li>O catálogo sincroniza sozinho, de novo e de novo enquanto o LIV estiver aberto: cada rodada conversa com várias prateleiras, e o que uma prateleira aprendeu de outra segue adiante, então o catálogo continua atualizando sem servidor central.</li><li>Sua prateleira serve o catálogo e as obras que guarda para quem pedir, dentro de limites que protegem a sua conexão e o seu disco.</li><li>Conteúdo pesado não inunda: as obras baixam quando você clica para ler ou baixar, ou quando vêm de curadores que você segue. Tudo que baixa é conferido pela impressão digital.</li><li>Sem conta e sem dado pessoal: sua prateleira usa um pseudônimo gerado nesta máquina. Seu progresso de leitura e suas escolhas de aparência nunca saem dela.</li><li>O tráfego entre prateleiras viaja em HTTP simples: os pares e o caminho entre vocês podem ver o catálogo e as obras servidas. Assinaturas e impressões digitais impedem falsificar, não ver. Seu sistema também pode perguntar se permite o LIV no firewall — permitir é o que deixa outras prateleiras alcançarem a sua.</li></ul>',
     'Connected to the network.': 'Conectado à rede.',
-    '{0} peer shelf(s) known; the last round reached {1} of {2} tried; last sync {3}; {4} new work(s) arrived on the last sync ({5} since you connected).': '{0} prateleira(s) conhecida(s); a última rodada alcançou {1} de {2} tentada(s); última sincronização {3}; {4} obra(s) nova(s) chegou(aram) na última sincronização ({5} desde que você conectou).',
+    '{0} peer [[0:shelf|shelves]] known; the last round reached {1} of {2} tried; last sync {3}; {4} new [[4:work|works]] arrived on the last sync ({5} since you connected).': '{0} [[0:prateleira conhecida|prateleiras conhecidas]]; a última rodada alcançou {1} de {2} [[2:tentada|tentadas]]; última sincronização {3}; {4} [[4:obra nova chegou|obras novas chegaram]] na última sincronização ({5} desde que você conectou).',
     "Your shelf's address, to hand to someone: ": 'Endereço da sua prateleira, para passar a alguém: ',
     'on the internet: ': 'na internet: ',
     'on your local network: ': 'na sua rede local: ',
@@ -556,12 +602,12 @@ _PT_BR: dict[str, str] = {
     'Connected. The first sync is running.': 'Conectado. A primeira sincronização está rodando.',
     'Disconnected. Your shelf is local only again.': 'Desconectado. Sua prateleira é só local de novo.',
     'disconnected and no longer serving, but the preference could not be saved; the network may switch back on at the next start — free some disk space and disconnect again': 'desconectado e não está mais servindo, mas a preferência não pôde ser salva; a rede pode ligar de novo na próxima abertura — libere espaço em disco e desconecte de novo',
-    'Sync done: reached {0} shelf(s), {1} new work(s) in the catalog.': 'Sincronização pronta: alcançou {0} prateleira(s), {1} obra(s) nova(s) no catálogo.',
+    'Sync done: reached {0} [[0:shelf|shelves]], {1} new [[1:work|works]] in the catalog.': 'Sincronização pronta: alcançou {0} [[0:prateleira|prateleiras]], {1} [[1:obra nova|obras novas]] no catálogo.',
     'Peer address saved.': 'Endereço da parceira salvo.',
     'Peer address removed.': 'Endereço da parceira removido.',
     'Meeting point saved.': 'Ponto de encontro salvo.',
     'Meeting point removed.': 'Ponto de encontro removido.',
-    'Invite imported: {0} shelf address(es) learned.': 'Convite importado: {0} endereço(s) de prateleira aprendido(s).',
+    'Invite imported: {0} shelf [[0:address|addresses]] learned.': 'Convite importado: {0} [[0:endereço|endereços]] de prateleira [[0:aprendido|aprendidos]].',
     'Options saved.': 'Opções salvas.',
     'could not open the shelf port on this machine; another program may be using it — choose another port on the network page': 'não foi possível abrir a porta da prateleira nesta máquina; outro programa pode estar usando ela — escolha outra porta na página da rede',
     "this shelf's network identity file (node.key) is damaged, so the network was not switched on and nothing is being served; restore that file from a backup, or remove it to start with a new network identity": 'o arquivo de identidade de rede desta prateleira (node.key) está danificado, então a rede não foi ligada e nada está sendo servido; restaure esse arquivo de um backup, ou apague ele para começar com uma identidade de rede nova',

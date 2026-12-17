@@ -133,7 +133,7 @@ def test_header_and_history_stay_on_later_pages():
     page = Reader(node).collection_page(CID, page=2).decode()
     assert "<h1>Big list</h1>" in page
     assert "A long reading list." in page
-    assert f"{TOTAL} work(s) · version 2" in page
+    assert f"{TOTAL} works · version 2" in page
     assert f'href="/curator/{CURATOR}"' in page
     assert "History:" in page
     assert "cl1ser-" + "a" * 64 in page

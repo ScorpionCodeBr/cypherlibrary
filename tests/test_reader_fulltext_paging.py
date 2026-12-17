@@ -50,13 +50,13 @@ def _work_ids(page_html):
 def test_first_page_links_to_second_and_states_its_range(shelf):
     node, _ = shelf
     page = Reader(node).search("farol", full_text=True).decode()
-    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} held work(s) that "
+    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} held works that "
             "match inside their text (page 1 of 2)") in page
     assert "Next page</a>" in page
     assert "Previous page" not in page
     assert len(_work_ids(page)) == MAX_RESULTS
     # The scan notes survive paging.
-    assert f"{TOTAL} held work(s) searched" in page
+    assert f"{TOTAL} held works searched" in page
     assert ("Catalog-only works are never fetched to search them."
             in page)
 
@@ -66,12 +66,12 @@ def test_second_page_shows_the_partial_rest(shelf):
     page = Reader(node).search(
         "farol", full_text=True, page=2).decode()
     assert (f"Showing {MAX_RESULTS + 1}–{TOTAL} of {TOTAL} held "
-            "work(s) that match inside their text "
+            "works that match inside their text "
             "(page 2 of 2)") in page
     assert "Previous page</a>" in page
     assert "Next page" not in page
     assert len(_work_ids(page)) == TOTAL - MAX_RESULTS
-    assert f"{TOTAL} held work(s) searched" in page
+    assert f"{TOTAL} held works searched" in page
 
 
 def test_pages_cover_every_hit_once_in_ranked_order(shelf):
@@ -89,7 +89,7 @@ def test_pager_preserves_query_and_full_flag(shelf):
     node, _ = shelf
     page = Reader(node).search(
         "farol & luz", full_text=True).decode()
-    assert f"of {TOTAL} held work(s)" in page
+    assert f"of {TOTAL} held works" in page
     hrefs = re.findall(r'href="(/search\?[^"]+)"', page)
     assert any("q=farol+%26+luz" in href and "full=1" in href
                and "page=2" in href for href in hrefs)
@@ -106,7 +106,7 @@ def test_page_past_the_end_clamps_to_last_page(shelf):
 def test_under_cap_shows_no_pager():
     node, _ = _node_with_held(3)
     page = Reader(node).search("farol", full_text=True).decode()
-    assert "3 held work(s) match inside their text" in page
+    assert "3 held works match inside their text" in page
     assert "Showing" not in page
     assert "Next page" not in page
     assert "Previous page" not in page
@@ -116,7 +116,7 @@ def test_no_matches_unchanged():
     node, _ = _node_with_held(3)
     page = Reader(node).search(
         "inexistente", full_text=True).decode()
-    assert "0 held work(s) match inside their text" in page
+    assert "0 held works match inside their text" in page
     assert "No matches inside held works." in page
     assert "Next page" not in page
     assert "Previous page" not in page
@@ -135,7 +135,7 @@ def test_http_malformed_page_is_reported_not_page_one():
         assert "search filter" not in body
         conn.request("GET", "/search?q=farol&full=1&page=1")
         body = conn.getresponse().read().decode()
-        assert "3 held work(s) match inside their text" in body
+        assert "3 held works match inside their text" in body
     finally:
         server.shutdown()
         server.server_close()

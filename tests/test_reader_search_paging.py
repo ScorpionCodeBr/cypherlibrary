@@ -41,7 +41,7 @@ def _work_ids(page_html):
 
 def test_first_page_links_to_second_and_states_its_range():
     page = Reader(_node_with_works(TOTAL)).search("common").decode()
-    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} work(s) that match "
+    assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} works that match "
             "in the local catalog (page 1 of 2).") in page
     assert "Next page</a>" in page
     assert "Previous page" not in page
@@ -51,7 +51,7 @@ def test_first_page_links_to_second_and_states_its_range():
 def test_second_page_shows_the_partial_rest():
     page = Reader(_node_with_works(TOTAL)).search(
         "common", page=2).decode()
-    assert (f"Showing {MAX_RESULTS + 1}–{TOTAL} of {TOTAL} work(s) "
+    assert (f"Showing {MAX_RESULTS + 1}–{TOTAL} of {TOTAL} works "
             "that match in the local catalog (page 2 of 2).") in page
     assert "Previous page</a>" in page
     assert "Next page" not in page
@@ -74,7 +74,7 @@ def test_duplicate_record_never_eats_two_slots():
         curator=CURATOR, signature="b" * 128)
     reader = Reader(node)
     page = reader.search("common").decode()
-    assert f"of {TOTAL} work(s)" in page
+    assert f"of {TOTAL} works" in page
     assert len(_work_ids(page)) == MAX_RESULTS
     rest = reader.search("common", page=2).decode()
     assert len(_work_ids(rest)) == TOTAL - MAX_RESULTS
@@ -101,7 +101,7 @@ def test_page_past_the_end_clamps_to_last_page():
 
 def test_under_cap_shows_no_pager():
     page = Reader(_node_with_works(3)).search("common").decode()
-    assert "3 work(s) match in the local catalog." in page
+    assert "3 works match in the local catalog." in page
     assert "Next page" not in page
     assert "Previous page" not in page
 
@@ -117,7 +117,7 @@ def test_http_malformed_page_is_reported_not_page_one():
         assert "Nothing was searched" in body
         conn.request("GET", "/search?q=common&page=1")
         body = conn.getresponse().read().decode()
-        assert "3 work(s) match" in body
+        assert "3 works match" in body
     finally:
         server.shutdown()
         server.server_close()

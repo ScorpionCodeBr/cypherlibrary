@@ -117,7 +117,7 @@ def test_forked_series_stay_on_first_page_and_are_named_later():
     assert "forked" in first
     second = reader.collections_page(page=2).decode()
     assert "Forked list" not in second
-    assert ("1 forked series are listed on the "
+    assert ("1 forked series is listed on the "
             '<a href="/collections">first page</a>.') in second
     # The fork is not counted in the paged current total.
     assert f"of {TOTAL} collections" in second

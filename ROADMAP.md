@@ -4886,6 +4886,18 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.2 (2026-12-17): counts on screen speak real
+  Portuguese, never programmer plural. The app showed "0 obra(s)
+  guardada(s)": a parenthesised suffix doing the work of grammar in
+  every count. One reusable mechanism in i18n.format_template marks
+  each agreeing stretch against the placeholder that carries the
+  count, so nouns, adjectives, and verbs agree in Portuguese and
+  English for 0, 1, and 2 or more, irregular forms written out
+  (colecao/colecoes, shelf/shelves), counts already written for the
+  reader still agreeing. All reader counts and the like/comment
+  counters converted; a test pins that no lazy plural survives in
+  the translation catalog. The CLI keeps its operator English, as
+  documented.
 - [x] Release 0.4.1 (2026-12-17): the first search inside the books
   no longer builds the reading showing. Full-text search reused the
   whole EPUB showing (stylesheet cascade per element, emphasis,
