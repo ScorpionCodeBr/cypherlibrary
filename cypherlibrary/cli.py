@@ -33,7 +33,6 @@ import time
 import unicodedata
 import urllib.error
 import urllib.parse
-import webbrowser
 from pathlib import Path
 
 from . import __version__
@@ -44,132 +43,159 @@ def serve_reader(node, host, port, **kwargs):
     from .reader import serve_reader as _serve_reader
     return _serve_reader(node, host, port, **kwargs)
 
-from .backup import BackupError, create_backup, restore_backup
-from .bulk import BulkError, apply_bulk_import, plan_bulk_import
-from .fetchlist import (
-    MAX_LIST_BYTES,
-    FetchListError,
-    apply_fetch_list,
-    parse_fetch_list,
-)
-from .bundle import (
-    DEFAULT_MAX_ITEMS_PER_CURATOR_PER_IMPORT,
-    DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_IMPORT,
-    DEFAULT_MAX_NEW_CURATORS_PER_IMPORT,
-    MAX_BUNDLE_BYTES,
-    BundleError,
-    export_bundle,
-    import_bundle,
-)
-from .classics import (
-    LANGUAGE_NAMES,
-    check_classics,
-    classics_as_dicts,
-    publish_classics,
-)
-from .commons import (
-    MAX_COMMONS_BYTES,
-    CommonsError,
-    adopt_commons,
-    build_commons,
-    verify_commons,
-)
-from .doctor import audit_shelf, format_report
-from .drill import KNOWN_SCENARIOS, format_drill_report, run_drills
-from .httpserver import display_url
-from .identity import (
-    Identity,
-    load_identity_file,
-    load_or_create_identity_file,
-    pseudonym_for,
-)
-from .keystatements import (
-    KIND_REVOKE,
-    MAX_REASON_LENGTH,
-    revoke_statement,
-    rotate_statement,
-)
-from .metadata import MetadataError, extract_epub_metadata, extract_pdf_metadata
-from .node import (
-    DEFAULT_MAX_FETCH_BYTES_PER_SYNC,
-    DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC,
-    DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_SYNC,
-    DEFAULT_MAX_NEW_CURATORS_PER_SYNC,
-    Node,
-)
-from .peers import (
-    MAX_DIRECTORY_BYTES,
-    DirectoryError,
-    announce,
-    import_directory,
-    is_valid_peer_address,
-    publish_directory,
-    serialize_directory,
-)
-from .policy import PinPolicy
-from .portmap import (
-    PortMapError,
-    gateway_from_description,
-    map_port,
-    map_port_natpmp,
-    map_port_pcp,
-    unmap_port,
-    unmap_port_natpmp,
-    unmap_port_pcp,
-)
-from .ratelimit import RateLimiter
-from .relay import Relay, RelayClient, RelayError, make_relay_server
-from .search import MIN_CURATOR_PREFIX, SearchFilters
-from .starter import seed_starter
-from .socks import parse_proxy
-from .holepunch import PunchError, run_punch_probe
-from .punchinvite import (
-    MAX_INVITE_BYTES,
-    PunchInviteError,
-    counterpart_expiry,
-    create_invite,
-    create_reply_invite,
-    parse_invite,
-    write_invite_file,
-)
-from .punchtransport import (
-    PunchTransportError,
-    run_punch_serve,
-    run_punch_sync,
-)
-from .stun import StunError, discover_reflexive_address
-from .tls import (
-    TlsConfigError,
-    certificate_fingerprint,
-    client_context,
-    ensure_self_signed,
-)
-from .trust import (
-    MAX_BLOCKLIST_BYTES,
-    BlocklistError,
-    normalize_curator_key,
-    parse_blocklist,
-    sign_blocklist,
-)
-from .reachability import assess_address, probe_address
-from .rendezvous import (
-    RendezvousError,
-    RendezvousStore,
-    create_presence,
-    fetch_introductions_report,
-    lookup_presence,
-    make_rendezvous_server,
-    post_introduction,
-    post_presence,
-    seal_introduction,
-)
-from .repair import format_repair_report, repair_shelf
-from .work import IntegrityError
+# Heavy command modules load on first command, not on launch:
+# importing them all (node, sync, NAT, TLS, drills...) made even
+# ``--version`` take many seconds on a shared CPU, which reads as a
+# hung program. ``main`` loads them after the --version fast path;
+# module __getattr__ resolves a name for outside importers too.
+_LAZY_NAMES = {
+    'BackupError': 'backup',
+    'create_backup': 'backup',
+    'restore_backup': 'backup',
+    'BulkError': 'bulk',
+    'apply_bulk_import': 'bulk',
+    'plan_bulk_import': 'bulk',
+    'MAX_LIST_BYTES': 'fetchlist',
+    'FetchListError': 'fetchlist',
+    'apply_fetch_list': 'fetchlist',
+    'parse_fetch_list': 'fetchlist',
+    'DEFAULT_MAX_ITEMS_PER_CURATOR_PER_IMPORT': 'bundle',
+    'DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_IMPORT': 'bundle',
+    'DEFAULT_MAX_NEW_CURATORS_PER_IMPORT': 'bundle',
+    'MAX_BUNDLE_BYTES': 'bundle',
+    'BundleError': 'bundle',
+    'export_bundle': 'bundle',
+    'import_bundle': 'bundle',
+    'LANGUAGE_NAMES': 'classics',
+    'check_classics': 'classics',
+    'classics_as_dicts': 'classics',
+    'publish_classics': 'classics',
+    'MAX_COMMONS_BYTES': 'commons',
+    'CommonsError': 'commons',
+    'adopt_commons': 'commons',
+    'build_commons': 'commons',
+    'verify_commons': 'commons',
+    'audit_shelf': 'doctor',
+    'format_report': 'doctor',
+    'KNOWN_SCENARIOS': 'drill',
+    'format_drill_report': 'drill',
+    'run_drills': 'drill',
+    'display_url': 'httpserver',
+    'Identity': 'identity',
+    'load_identity_file': 'identity',
+    'load_or_create_identity_file': 'identity',
+    'pseudonym_for': 'identity',
+    'KIND_REVOKE': 'keystatements',
+    'MAX_REASON_LENGTH': 'keystatements',
+    'revoke_statement': 'keystatements',
+    'rotate_statement': 'keystatements',
+    'MetadataError': 'metadata',
+    'extract_epub_metadata': 'metadata',
+    'extract_pdf_metadata': 'metadata',
+    'DEFAULT_MAX_FETCH_BYTES_PER_SYNC': 'node',
+    'DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC': 'node',
+    'DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_SYNC': 'node',
+    'DEFAULT_MAX_NEW_CURATORS_PER_SYNC': 'node',
+    'Node': 'node',
+    'MAX_DIRECTORY_BYTES': 'peers',
+    'DirectoryError': 'peers',
+    'announce': 'peers',
+    'import_directory': 'peers',
+    'is_valid_peer_address': 'peers',
+    'publish_directory': 'peers',
+    'serialize_directory': 'peers',
+    'PinPolicy': 'policy',
+    'PortMapError': 'portmap',
+    'gateway_from_description': 'portmap',
+    'map_port': 'portmap',
+    'map_port_natpmp': 'portmap',
+    'map_port_pcp': 'portmap',
+    'unmap_port': 'portmap',
+    'unmap_port_natpmp': 'portmap',
+    'unmap_port_pcp': 'portmap',
+    'RateLimiter': 'ratelimit',
+    'Relay': 'relay',
+    'RelayClient': 'relay',
+    'RelayError': 'relay',
+    'make_relay_server': 'relay',
+    'MIN_CURATOR_PREFIX': 'search',
+    'SearchFilters': 'search',
+    'seed_starter': 'starter',
+    'parse_proxy': 'socks',
+    'PunchError': 'holepunch',
+    'run_punch_probe': 'holepunch',
+    'MAX_INVITE_BYTES': 'punchinvite',
+    'PunchInviteError': 'punchinvite',
+    'counterpart_expiry': 'punchinvite',
+    'create_invite': 'punchinvite',
+    'create_reply_invite': 'punchinvite',
+    'parse_invite': 'punchinvite',
+    'write_invite_file': 'punchinvite',
+    'PunchTransportError': 'punchtransport',
+    'run_punch_serve': 'punchtransport',
+    'run_punch_sync': 'punchtransport',
+    'StunError': 'stun',
+    'discover_reflexive_address': 'stun',
+    'TlsConfigError': 'tls',
+    'certificate_fingerprint': 'tls',
+    'client_context': 'tls',
+    'ensure_self_signed': 'tls',
+    'MAX_BLOCKLIST_BYTES': 'trust',
+    'BlocklistError': 'trust',
+    'normalize_curator_key': 'trust',
+    'parse_blocklist': 'trust',
+    'sign_blocklist': 'trust',
+    'assess_address': 'reachability',
+    'probe_address': 'reachability',
+    'RendezvousError': 'rendezvous',
+    'RendezvousStore': 'rendezvous',
+    'create_presence': 'rendezvous',
+    'fetch_introductions_report': 'rendezvous',
+    'lookup_presence': 'rendezvous',
+    'make_rendezvous_server': 'rendezvous',
+    'post_introduction': 'rendezvous',
+    'post_presence': 'rendezvous',
+    'seal_introduction': 'rendezvous',
+    'format_repair_report': 'repair',
+    'repair_shelf': 'repair',
+    'IntegrityError': 'work',
+}
+_HEAVY_LOADED = False
+
+
+def _load_heavy() -> None:
+    global _HEAVY_LOADED, webbrowser
+    if _HEAVY_LOADED:
+        return
+    import importlib
+    import webbrowser as _webbrowser
+
+    # Never clobber a name already bound (a test or embedder may
+    # have substituted cli.<name> before the first command ran).
+    if "webbrowser" not in globals():
+        webbrowser = _webbrowser
+    modules = {}
+    for name, module in _LAZY_NAMES.items():
+        if name in globals():
+            continue
+        if module not in modules:
+            modules[module] = importlib.import_module(
+                f".{module}", __package__)
+        globals()[name] = getattr(modules[module], name)
+    _HEAVY_LOADED = True
+
+
+def __getattr__(name):
+    if name in _LAZY_NAMES or name == "webbrowser":
+        _load_heavy()
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _load_or_create_identity(
     data_dir: Path, filename: str = "curator.key", label: str = "curator"
 ) -> Identity:
+    _load_heavy()  # usable without main()
     key_file = data_dir / filename
     try:
         identity, created = load_or_create_identity_file(key_file)
@@ -291,6 +317,7 @@ def _until_timestamp(text: str) -> int:
 def _checked_proxy(spec):
     """None for no proxy, a ProxyConfig, or False after printing why
     the operator's --proxy value is refused (before anything dials)."""
+    _load_heavy()  # usable without main()
     if spec is None:
         return None
     try:
@@ -305,6 +332,7 @@ def _read_punch_invite(path):
     it is refused. Reading dials nothing; only the explicit
     punch-serve/punch-sync that follows sends a datagram, and a
     refused invite means none is sent. The token is never printed."""
+    _load_heavy()  # usable without main()
     try:
         raw = _read_input_file(path, MAX_INVITE_BYTES)
         return parse_invite(raw)
@@ -349,6 +377,7 @@ def _checked_expect_inviter(spec: str) -> str:
     its first 8+ hex characters, case-insensitive — a prefix is a
     typing shortcut for a key the operator already knows from
     elsewhere, never a way to discover one."""
+    _load_heavy()  # usable without main()
     expected = spec.strip().lower()
     if (len(expected) < MIN_CURATOR_PREFIX or len(expected) > 64
             or any(char not in "0123456789abcdef"
@@ -365,6 +394,7 @@ def _print_inviter_mismatch(expected, invite, path, tail) -> None:
     consequence (``tail``). The token is never printed. Used by
     punch-invite-check (not ok) and punch-sync (not dialed), so
     the two cannot drift apart on what a mismatch means."""
+    _load_heavy()  # usable without main()
     print(f"Punch invite inviter mismatch: expected "
           f"inviter {expected}, but {path} was "
           f"signed by {pseudonym_for(invite.inviter)} "
@@ -458,6 +488,7 @@ def _print_page_note(args, shown: int, total: int, noun: str,
 def _checked_tls_ca(spec):
     """None for system trust, the CA path, or False after printing why
     the operator's --tls-ca value is refused (before anything dials)."""
+    _load_heavy()  # usable without main()
     if spec is None:
         return None
     try:
@@ -470,6 +501,7 @@ def _checked_tls_ca(spec):
 
 def _reader_url(host: str, port: int) -> str:
     """The address to show/open for a reader bound to ``host``."""
+    _load_heavy()  # usable without main()
     return display_url(host, port)
 
 
@@ -481,6 +513,7 @@ def _startup_bind_error(what: str, already: str, host: str, port: int,
     in another terminal, so say that first, with the address that
     probably already works and a concrete alternative port.
     """
+    _load_heavy()  # usable without main()
     url = display_url(host, port, scheme)
     suggested = port + 1 if 0 < port < 65535 else 8789
     if isinstance(error, OSError) and error.errno == errno.EADDRINUSE:
@@ -577,6 +610,12 @@ class _Parser(argparse.ArgumentParser):
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if list(argv) == ["--version"]:
+        print(f"cypherlibrary {__version__}")
+        raise SystemExit(0)  # same contract as argparse --version
+    _load_heavy()
     parser = _Parser(prog="cypherlibrary", description="CypherLibrary — a library no one can burn.")
     parser.add_argument("--version", action="version", version=f"cypherlibrary {__version__}")
     parser.add_argument("--data", default="./cypherlibrary-data", help="node data directory")

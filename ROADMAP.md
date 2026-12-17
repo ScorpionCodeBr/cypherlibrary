@@ -4886,6 +4886,19 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.2.5 (2026-12-17): the command line stops loading
+  every command module (node, sync, NAT, TLS, drills, relay,
+  rendezvous) just to answer --version, and its helpers now work
+  without main() instead of dying with NameError (module
+  __getattr__ never resolves internal globals; a substituted
+  cli.<name> is no longer clobbered). Honest scope: the installed
+  app already bypassed the CLI, so its opening is unchanged. What
+  the reader gains is visible: when the shelf is connected (or
+  switched on), the network strip on the home page carries the
+  token-guarded disconnect button itself -- switching off is one
+  click from where you see you are connected, not a trip to the
+  network page. A load-flaky bulk-import test (rebuilt EPUB, fresh
+  zip timestamps, no longer a duplicate) now copies exact bytes.
 - [x] Release 0.2.4 (2026-12-17): lazy startup. Every launch --
   even --version and the reader home page -- compiled the EPUB/PDF
   extractors and the bundled classics first (single-file app took

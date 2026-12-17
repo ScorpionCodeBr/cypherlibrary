@@ -69,7 +69,9 @@ def test_plan_reads_metadata_and_filename_titles(folder):
 
 
 def test_plan_skips_with_reasons(folder, tmp_path):
-    (folder / "zz-copy.epub").write_bytes(make_epub())  # same bytes as dom.epub
+    # Copy the exact bytes: a rebuilt EPUB carries fresh zip
+    # timestamps, so under load it stopped being a duplicate.
+    (folder / "zz-copy.epub").write_bytes((folder / "dom.epub").read_bytes())
     (folder / "broken.epub").write_bytes(b"not a zip")
     (folder / "untitled.pdf").write_bytes(make_pdf(title=b""))
     (folder / "photo.jpg").write_bytes(b"\xff\xd8")

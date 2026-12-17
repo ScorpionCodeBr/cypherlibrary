@@ -6380,8 +6380,11 @@ class Reader:
         if status["running"]:
             syncing = (self._t(" Syncing now…")
                        if status["syncing"] else "")
+            # Disconnect right here, not only on the network page:
+            # switching off must be one click from where the reader
+            # sees the shelf is connected. Same token-guarded form.
             return (
-                "<p class=\"net-strip\">"
+                "<div class=\"net-strip\"><p>"
                 + self._tf(
                     "Connected to the network · {0} peer shelf(s) "
                     "known · last sync {1} · {2} new work(s) from "
@@ -6391,15 +6394,21 @@ class Reader:
                     self._num(status["last_new_works"]))
                 + syncing
                 + " <a href=\"/network\">"
-                + self._t("Network page") + "</a></p>")
+                + self._t("Network page") + "</a></p>"
+                + self._network_form(
+                    "disconnect", "Disconnect from the network")
+                + "</div>")
         if status["enabled"]:
             return (
-                "<p class=\"net-strip\">"
+                "<div class=\"net-strip\"><p>"
                 + self._t(
                     "The network is switched on but not connected "
                     "right now.")
                 + " <a href=\"/network\">"
-                + self._t("Network page") + "</a></p>")
+                + self._t("Network page") + "</a></p>"
+                + self._network_form(
+                    "disconnect", "Switch the network off")
+                + "</div>")
         return (
             "<p class=\"net-strip\">"
             + self._t(

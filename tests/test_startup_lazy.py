@@ -49,3 +49,49 @@ def test_public_api_and_starter_still_resolve():
         "print(len(STARTER_WORKS))\n"
         "print(callable(extract_epub_text), Node is not None)\n")
     assert out.splitlines() == ["23", "True True"]
+
+
+def test_version_fast_path_loads_no_command_modules():
+    out = _run(
+        "import sys\n"
+        "from cypherlibrary import cli\n"
+        "try:\n cli.main(['--version'])\nexcept SystemExit as e:\n assert e.code == 0\n"
+        "print(sorted(m for m in sys.modules "
+        "if m.startswith('cypherlibrary.')))\n")
+    assert out.splitlines()[-1] == "['cypherlibrary.cli']"
+
+
+def test_cli_helpers_work_without_main_and_keep_substitutions():
+    # Module __getattr__ does not resolve internal globals, so a
+    # helper called before main() used to die with NameError;
+    # cli.webbrowser raised AttributeError; and loading clobbered
+    # a name an embedder/test had already substituted.
+    out = _run(
+        "from cypherlibrary import cli\n"
+        "print(cli._reader_url('127.0.0.1', 8789))\n"
+        "print(bool(cli.webbrowser))\n")
+    assert out.splitlines() == ["http://127.0.0.1:8789", "True"]
+    out = _run(
+        "from cypherlibrary import cli\n"
+        "cli.parse_proxy = lambda spec: 'substituted'\n"
+        "print(cli._checked_proxy('anything'))\n")
+    assert out == "substituted"
+
+
+def test_connected_strip_offers_direct_disconnect(monkeypatch):
+    monkeypatch.delenv("CYPHERLIBRARY_READER_LANGUAGE", raising=False)
+    from cypherlibrary import Node
+    from cypherlibrary.reader import Reader
+    reader = Reader(Node(name="strip"))
+    base = {"running": True, "enabled": True, "syncing": False,
+            "peers_known": 2, "last_sync_at": 0, "last_new_works": 0}
+    reader.network.status = lambda: dict(base)
+    strip = reader._network_strip()
+    assert 'action="/network/disconnect"' in strip
+    assert reader.form_token in strip  # token-guarded, like the page
+    assert "Desconectar da rede" in strip
+    reader.network.status = lambda: {**base, "running": False}
+    assert "Desligar a rede" in reader._network_strip()
+    reader.network.status = lambda: {
+        **base, "running": False, "enabled": False}
+    assert "/network/disconnect" not in reader._network_strip()
