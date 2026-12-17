@@ -366,7 +366,7 @@ box-shadow:0 .18rem .7rem rgba(8,26,18,.08)}
 padding:.65rem .8rem;font-size:1.05rem}
 .filters-wrap{margin-top:.7rem}
 .filters-wrap summary{cursor:pointer;color:var(--link);
-font-size:.95rem;padding:.2rem 0}
+font-size:.95rem;padding:.65rem .2rem}
 .filters{display:flex;flex-wrap:wrap;gap:.8rem 1rem;margin-top:.6rem}
 .filters label{display:flex;flex-direction:column;gap:.25rem;
 font-size:.9rem;color:var(--muted)}
@@ -5499,11 +5499,40 @@ def _search_form(
     query: str = "", full_text: bool = False,
     filters: SearchFilters | None = None,
     language: str = "pt-BR",
+    raw_filters: dict | None = None,
 ) -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     checked = " checked" if full_text else ""
     f = filters or SearchFilters()
-    held = " checked" if f.held_only else ""
+    # On a filter error the typed values come back exactly as
+    # typed (they may not form a valid SearchFilters — that is
+    # why there is an error), and the fold stays open so the
+    # person can see and fix what they wrote.
+    raw = raw_filters or {}
+    held = " checked" if (f.held_only
+                          or raw.get("held") == "1") else ""
+    values = {
+        "lang": raw.get("lang", ", ".join(f.languages)),
+        "format": raw.get("format", ", ".join(f.formats)),
+        "tag": raw.get("tag", ", ".join(f.tags)),
+        "author": raw.get("author", f.author),
+        "year_from": raw.get(
+            "year_from",
+            "" if f.year_from is None else str(f.year_from)),
+        "year_to": raw.get(
+            "year_to",
+            "" if f.year_to is None else str(f.year_to)),
+    }
+    active_count = sum(
+        1 for value in values.values() if str(value).strip())
+    active_count += 1 if held else 0
+    narrowing = bool(f.active or full_text or active_count)
+    clear = ""
+    if narrowing:
+        href = "/search" + (
+            "?" + urlencode({"q": query}) if query else "")
+        clear = (f"<p class=\"meta\"><a href=\"{_esc(href)}\">"
+                 f"{t('Clear filters')}</a></p>")
 
     def field(name: str, label: str, value: object,
               example: str = "") -> str:
@@ -5527,28 +5556,29 @@ def _search_form(
         # when a filter is actually narrowing the results, so a
         # narrowed search never hides why it is narrow.
         + ("<details class=\"filters-wrap\" open>"
-           if (f.active or full_text)
+           if narrowing
            else "<details class=\"filters-wrap\">")
-        + f"<summary>{t('Filters')}</summary>"
+        + f"<summary>{t('Filters')}"
+        + (f" ({active_count})" if active_count else "")
+        + "</summary>"
         "<div class=\"filters\">"
-        + field("lang", t("Language"), ", ".join(f.languages),
+        + field("lang", t("Language"), values["lang"],
                 t("e.g. pt"))
-        + field("format", t("Format"), ", ".join(f.formats),
+        + field("format", t("Format"), values["format"],
                 t("e.g. epub, pdf"))
-        + field("tag", t("Tag"), ", ".join(f.tags))
-        + field("author", t("Author"), f.author)
-        + field("year_from", t("Year from"),
-                "" if f.year_from is None else f.year_from,
+        + field("tag", t("Tag"), values["tag"])
+        + field("author", t("Author"), values["author"])
+        + field("year_from", t("Year from"), values["year_from"],
                 t("e.g. 1900"))
-        + field("year_to", t("Year to"),
-                "" if f.year_to is None else f.year_to,
+        + field("year_to", t("Year to"), values["year_to"],
                 t("e.g. 1950"))
         + f"<label class=\"check\"><input type=\"checkbox\" "
         f"name=\"full\" value=\"1\"{checked}> "
         f"{t('inside held works')}</label>"
         + f"<label class=\"check\"><input type=\"checkbox\" "
         f"name=\"held\" value=\"1\"{held}> "
-        f"{t('only works held here')}</label></div></details></form>"
+        f"{t('only works held here')}</label></div>"
+        + clear + "</details></form>"
     )
 
 
@@ -5605,12 +5635,17 @@ def _filters_from_params(params: dict,
             raise ValueError(translate(language, "{0} must be a year")
                              .format(name.replace("_", " ")))
 
-    return SearchFilters(
-        languages=values("lang"), formats=values("format"),
-        tags=values("tag"),
-        author=params.get("author", [""])[0][:200],
-        year_from=year("year_from"), year_to=year("year_to"),
-        held_only=params.get("held", [""])[0] == "1")
+    try:
+        return SearchFilters(
+            languages=values("lang"), formats=values("format"),
+            tags=values("tag"),
+            author=params.get("author", [""])[0][:200],
+            year_from=year("year_from"), year_to=year("year_to"),
+            held_only=params.get("held", [""])[0] == "1")
+    except ValueError as error:
+        # SearchFilters speaks English; the reader page must not.
+        raise ValueError(
+            translate(language, str(error))) from error
 
 
 def _record_line(node: Node, record: CatalogRecord,
@@ -7312,14 +7347,19 @@ class Reader:
     def search(
         self, query: str, full_text: bool = False,
         filters: SearchFilters | None = None, error: str = "",
-        page: int = 1,
+        page: int = 1, raw_filters: dict | None = None,
     ) -> bytes:
         query = query[:MAX_QUERY_LENGTH]
         if error:
             # The error may name a filter or the page number, so
-            # the wording stays neutral about which it was.
+            # the wording stays neutral about which it was. What
+            # was typed comes back, open, so it can be fixed
+            # instead of retyped from memory.
             body = (self._t("<h1>Search</h1>")
-                    + _search_form(query, language=self.lang)
+                    + _search_form(query, full_text=full_text,
+                                   filters=filters,
+                                   language=self.lang,
+                                   raw_filters=raw_filters)
                     + "<p>" + self._tf(
                         "That search does not work: {0}. Nothing "
                         "was searched; fix it and try again.",
@@ -7467,6 +7507,11 @@ class Reader:
                              available_on_network=self.network.running)
                        for r in results)
                or self._t(
+                   "<p>No matches with these filters. The filters "
+                   "above may be hiding works this shelf already "
+                   "has — clear the filters to see everything, or "
+                   "sync from more peers to widen the catalog.</p>"
+                   if filters is not None and filters.active else
                    "<p>No matches. You only find what this shelf "
                    "has seen — sync from more peers to widen the "
                    "catalog.</p>"))
@@ -9603,7 +9648,14 @@ def make_reader_server(
                             "search; 'inside held works' does not "
                             "take them"))
                 except ValueError as error:
-                    self._html(reader.search(query, error=str(error)))
+                    raw_filters = {
+                        name: params.get(name, [""])[0][:500]
+                        for name in ("lang", "format", "tag",
+                                     "author", "year_from",
+                                     "year_to", "held")}
+                    self._html(reader.search(
+                        query, full_text=full, error=str(error),
+                        raw_filters=raw_filters))
                 else:
                     self._html(reader.search(
                         query, full_text=full, filters=filters,

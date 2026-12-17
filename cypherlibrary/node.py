@@ -28,6 +28,7 @@ import stat
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import replace as _replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -511,6 +512,50 @@ def _rate_limit_wait(error: urllib.error.HTTPError) -> float | None:
         return None
     return wait
 
+
+
+class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
+    """Sync redirects may only stay on the shelf that was named.
+
+    A peer address is chosen (by the operator, by gossip, or by
+    discovery) and judged before dialing — a public announcement
+    is refused if it names loopback/LAN. urllib's default redirect
+    handling undid that judgement: a hostile public peer could
+    answer ``302`` to ``http://127.0.0.1:<port>/catalog`` and the
+    automatic round would probe internal services, or downgrade
+    HTTPS to HTTP. A shelf's protocol paths never need to move
+    hosts, so a redirect is followed only within the same origin
+    (same scheme, host, and port), plus an http-to-https upgrade
+    on the same host. Anything else is refused, never dialed; an
+    operator whose shelf moved syncs from its new address.
+    """
+
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old = urllib.parse.urlparse(req.full_url)
+        new = urllib.parse.urlparse(newurl)
+        old_host = (old.hostname or "").lower()
+        new_host = (new.hostname or "").lower()
+
+        def effective_port(parsed):
+            if parsed.port is not None:
+                return parsed.port
+            return 443 if parsed.scheme == "https" else 80
+
+        same_origin = (
+            new.scheme == old.scheme
+            and new_host == old_host
+            and effective_port(new) == effective_port(old))
+        upgrade = (
+            old.scheme == "http" and new.scheme == "https"
+            and new_host == old_host)
+        if not (same_origin or upgrade):
+            raise IntegrityError(
+                "peer redirect refused: it leaves the shelf "
+                "address that was named")
+        return super().redirect_request(
+            req, fp, code, msg, headers, newurl)
 
 
 class _RateLimitGate:
@@ -4565,13 +4610,22 @@ class Node:
         # before any peer is dialed, never after some requests
         # already went direct or unverified.
         context = client_context(tls_ca) if tls_ca is not None else None
+        # Every branch carries the same-origin redirect rule, and
+        # environment proxy variables never reroute a sync: the
+        # address named is the address dialed.
         if proxy is not None:
-            open_url = make_proxy_opener(proxy, tls_context=context).open
+            open_url = make_proxy_opener(
+                proxy, tls_context=context,
+                extra_handlers=(_SameOriginRedirect(),)).open
         elif context is not None:
             open_url = urllib.request.build_opener(
-                urllib.request.HTTPSHandler(context=context)).open
+                urllib.request.ProxyHandler({}),
+                urllib.request.HTTPSHandler(context=context),
+                _SameOriginRedirect()).open
         else:
-            open_url = urllib.request.urlopen
+            open_url = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}),
+                _SameOriginRedirect()).open
 
         def fetch_json(url: str, max_bytes: int, gate=None):
             # A rate-limited (429) peer is pacing us, not refusing:
