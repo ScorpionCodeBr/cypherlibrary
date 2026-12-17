@@ -537,6 +537,18 @@ def starter_work_id_for_title(title: str) -> str | None:
     return None
 
 
+def is_bundled_starter_work(work_id: str) -> bool:
+    """Whether this work's exact bytes ship with the software.
+
+    Work IDs are content hashes (a bundled classic carries its
+    pinned sha256), so this names the work without decoding any
+    book. It does import the bundled classics on first use, like
+    every starter lookup, so callers ask only when the answer
+    changes what they offer -- never on a launch or listing path.
+    """
+    return any(work.work_id == work_id for work in _starter_works())
+
+
 def restore_starter_work(node, work_id: str) -> bool:
     """Put one bundled starter work's bytes back, unsigned.
 

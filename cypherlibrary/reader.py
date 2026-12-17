@@ -111,7 +111,8 @@ from .notes import MAX_NOTE_TEXT
 from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
 from .rendercache import context_digest
-from .starter import (restore_starter_work, seed_starter,
+from .starter import (is_bundled_starter_work,
+                       restore_starter_work, seed_starter,
                        starter_work_id_for_title)
 from .search import SearchFilters
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
@@ -6255,7 +6256,7 @@ def _record_line(node: Node, record: CatalogRecord,
     else:
         badges.append(t(
             "in the catalog, waiting for a source" if kind else
-            "catalog only — sync from a peer to read"))
+            "catalog only — the copy is not here yet"))
     year = f" ({record.year})" if record.year else ""
     fmt = f" · {_esc(record.format)}" if record.format else ""
     initials = "".join(
@@ -6537,6 +6538,20 @@ class Reader:
                 "unfollow one first",
                 self._num(int(match.group(1))))
         return text
+
+    def _disk_refusal(self) -> str:
+        """A save the disk refused, in plain words.
+
+        No errno, no traceback, and never the generic page's
+        "your books are untouched": a save that ran out of disk
+        may have left a book incomplete, and the reader is told
+        the way back instead.
+        """
+        return self._t(
+            "the books could not be saved on this computer — the "
+            "disk may be full or not writable. Free some space "
+            "and try again; a book left incomplete can be brought "
+            "back from its own page.")
 
     def _render(self, title: str, body: str,
                 refresh_url: str = "") -> bytes:
@@ -9233,6 +9248,23 @@ class Reader:
                     "<p class=\"meta\">Bytes are hash-verified "
                     "against the work ID before they are handed "
                     "over.</p>"))
+        elif records and is_bundled_starter_work(work_id):
+            # A book that ships with the software, left incomplete
+            # here (a chunk deleted, a disk that filled during a
+            # save): the exact bytes are already on this computer,
+            # so the way back is one click -- never a terminal
+            # command, never the network. A book the reader removed
+            # never reaches this branch; removal stays the reader's
+            # decision, undone only by the reader's own explicit
+            # Bring it back.
+            parts.append(self._t(
+                "<p><span class=\"badge\">catalog only</span> This "
+                "shelf knows this book, but its copy is not complete "
+                "here. This book ships with the LIV itself, so you "
+                "can bring the whole copy back right now, with no "
+                "network and nothing to download.</p>"))
+            parts.append(self._restore_form(
+                work_id, "Bring it back from the LIV itself"))
         elif self.network.running:
             parts.append(self._t(
                 "<p><span class=\"badge\">available on the "
@@ -9252,9 +9284,10 @@ class Reader:
         else:
             parts.append(self._t(
                 "<p><span class=\"badge\">catalog only</span> This "
-                "shelf knows the work but does not hold its chunks. "
-                "Sync from a peer that pins it (<code>sync</code> / "
-                "<code>sync-known</code>); opening this page never "
+                "shelf knows the work but does not hold its copy yet. "
+                "The copy can arrive from another shelf that holds "
+                "it when you connect to the network, which stays off "
+                "unless you switch it on; opening this page never "
                 "dials anyone.</p>"))
             parts.append(
                 "<p><a href=\"/network\">"
@@ -9423,14 +9456,15 @@ class Reader:
                            self._num(count))
                 + "</a></p>")
 
-    def _restore_form(self, work_id: str) -> str:
+    def _restore_form(self, work_id: str,
+                      label: str = "Bring it back") -> str:
         return (
             f'<form action="/restore/{quote(work_id)}" '
             'method="post">'
             f'<input type="hidden" name="token" '
             f'value="{self.form_token}">'
             '<button type="submit">'
-            + self._t("Bring it back") + "</button></form>")
+            + self._t(label) + "</button></form>")
 
     def restore_work(self, work_id: str) -> bool:
         """Undo a removal. A bundled starter classic returns at
@@ -11504,6 +11538,11 @@ def make_reader_server(
                     self._html(reader.home(
                         starter_error=str(error)), status=400)
                     return
+                except OSError:
+                    self._html(reader.home(
+                        starter_error=reader._disk_refusal()),
+                        status=400)
+                    return
                 self._send(b"", "text/plain; charset=utf-8",
                            status=303,
                            extra={"Location":
@@ -11587,6 +11626,11 @@ def make_reader_server(
                 except ValueError as error:
                     self._html(reader.home(
                         starter_error=reader._friendly(error)),
+                        status=400)
+                    return
+                except OSError:
+                    self._html(reader.home(
+                        starter_error=reader._disk_refusal()),
                         status=400)
                     return
                 skipped = int(report.get("skipped_removed", 0))
@@ -11702,7 +11746,14 @@ def make_reader_server(
                     reader.network.note_local_change()
                     target = "/removed"
                 else:
-                    reader.restore_work(work_id)
+                    try:
+                        reader.restore_work(work_id)
+                    except OSError:
+                        self._html(reader.work_page(
+                            work_id,
+                            notice=reader._disk_refusal())
+                            or reader.removed_page(), status=400)
+                        return
                     target = (f"/work/{quote(work_id)}"
                               if reader.node.records_for(work_id)
                               else "/removed")

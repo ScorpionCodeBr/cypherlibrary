@@ -235,8 +235,8 @@ _PT_BR: dict[str, str] = {
     # Catalog lines and badges
     "on your shelf": "na sua prateleira",
     "held here": "guardado aqui",
-    "catalog only — sync from a peer to read":
-        "só no catálogo — sincronize de outra prateleira para ler",
+    "catalog only — the copy is not here yet":
+        "só no catálogo — a cópia ainda não está aqui",
     "unknown author": "autor desconhecido",
     "catalogued by ": "catalogado por ",
     # Reading progress statuses and display option labels
@@ -435,7 +435,10 @@ _PT_BR: dict[str, str] = {
     'Download verified copy': 'Baixar cópia verificada',
     'Publish a new edition': 'Publicar uma nova edição',
     '<p class="meta">Bytes are hash-verified against the work ID before they are handed over.</p>': '<p class="meta">Os bytes são conferidos pela impressão digital contra o ID da obra antes de serem entregues.</p>',
-    '<p><span class="badge">catalog only</span> This shelf knows the work but does not hold its chunks. Sync from a peer that pins it (<code>sync</code> / <code>sync-known</code>); opening this page never dials anyone.</p>': '<p><span class="badge">só no catálogo</span> Esta prateleira conhece a obra, mas não guarda os pedaços dela. Sincronize de outra prateleira que a fixa (<code>sync</code> / <code>sync-known</code>); abrir esta página nunca acessa ninguém.</p>',
+    '<p><span class="badge">catalog only</span> This shelf knows the work but does not hold its copy yet. The copy can arrive from another shelf that holds it when you connect to the network, which stays off unless you switch it on; opening this page never dials anyone.</p>': '<p><span class="badge">só no catálogo</span> Esta prateleira conhece a obra, mas ainda não guarda a cópia dela. A cópia pode chegar de outra prateleira que a guarda quando você conectar à rede, que fica desligada a menos que você ligue; abrir esta página nunca acessa ninguém.</p>',
+    '<p><span class="badge">catalog only</span> This shelf knows this book, but its copy is not complete here. This book ships with the LIV itself, so you can bring the whole copy back right now, with no network and nothing to download.</p>': '<p><span class="badge">só no catálogo</span> Esta prateleira conhece este livro, mas a cópia dele não está completa aqui. Este livro vem com o próprio LIV, então você pode trazer a cópia inteira de volta agora, sem rede e sem baixar nada.</p>',
+    'Bring it back from the LIV itself': 'Trazer de volta do próprio LIV',
+    'the books could not be saved on this computer — the disk may be full or not writable. Free some space and try again; a book left incomplete can be brought back from its own page.': 'não deu para guardar os livros neste computador — o disco pode estar cheio ou sem permissão de escrita. Libere espaço e tente de novo; um livro que ficar incompleto pode voltar pela página dele.',
     "go to the first page of this work's catalog records": 'ir para a primeira página das fichas desta obra no catálogo',
     "go to the first page of this work's other editions": 'ir para a primeira página das outras edições desta obra',
     'Showing {0}–{1} of {2} catalog records for this work (page {3} of {4}).': 'Mostrando {0}–{1} de {2} fichas desta obra no catálogo (página {3} de {4}).',
