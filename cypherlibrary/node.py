@@ -2442,11 +2442,22 @@ class Node:
                 and curator.lower() in self.followed_curators
                 and not self.trust_list.is_blocked(curator))
 
-    def follow_curator(self, curator: str) -> bool:
+    def follow_curator(self, curator: str,
+                       own_key: str = "") -> bool:
         """Follow a curator key on this shelf only. Returns True
         if newly followed. Never published: no signed record, no
-        gossip, no bundle carries who you follow."""
+        gossip, no bundle carries who you follow.
+
+        ``own_key`` is this shelf's own curator key when the caller
+        knows it (the reader and the CLI do; a bare Node does not
+        own an identity): following yourself is refused, never
+        stored. Unfollowing stays allowed, so a self-follow stored
+        before this guard existed can still be undone."""
         key = normalize_curator_key(curator)
+        if own_key and key == own_key.strip().lower():
+            raise ValueError(
+                "that is this shelf's own curator key; "
+                "you cannot follow yourself")
         if self.trust_list.is_blocked(key):
             raise ValueError(
                 "that curator is blocked on this shelf; unblock "
@@ -3067,27 +3078,89 @@ class Node:
         return was_declined
 
     # -- curator trust list ------------------------------------------------
-    def block_curator(self, curator: str) -> dict:
+    def block_curator(self, curator: str,
+                      own_key: str = "") -> dict:
         """Block a curator key on this shelf and purge what it signed.
 
-        Their records and collections already held are removed (so
-        search and the reader stop showing them and this shelf stops
+        Their records, collections and signed notes (comments,
+        reviews and likes) already held are removed (so search and
+        the reader stop showing them and this shelf stops
         re-serving them), pending partials no remaining record
         vouches for are dropped with their unreferenced chunks, and
         every later sync or bundle import refuses their material.
-        Works already pinned stay pinned — the bytes are
-        hash-verified; ``unpin`` prunes them individually. Blocking
-        is local to this shelf and blocks a key, not a person: a
-        spammer can mint a new key, and other curators' records for
-        the same works are untouched.
+        Complete copies already held keep their bytes, and works
+        already pinned stay pinned — the bytes are hash-verified;
+        ``unpin`` prunes them individually. Blocking is local to
+        this shelf and blocks a key, not a person: a spammer can
+        mint a new key, and other curators' records for the same
+        works are untouched.
+
+        ``own_key`` is this shelf's own curator key when the caller
+        knows it (the reader and the CLI do; a bare Node does not
+        own an identity, and a shared blocklist already skips it in
+        ``apply_blocklist``). Blocking it is refused before
+        anything changes: reproduced in the published reader, one
+        Block click beside the reader's own comment purged their
+        whole signed catalog — articles, books, comment and like —
+        with no confirmation and, the network off, no copy to come
+        back from. A shelf must never be able to block itself.
         """
         key = normalize_curator_key(curator)
+        if own_key and key == own_key.strip().lower():
+            raise ValueError(
+                "that is this shelf's own curator key; blocking "
+                "it would purge your own catalog, so this shelf "
+                "refuses")
         newly = self.trust_list.block(key)
         # Blocked beats followed: blocking ends the follow too.
         self.followed_curators.discard(key)
         purged = self._purge_curator_material(key)
         self._save()
         return {"curator": key, "newly_blocked": newly, **purged}
+
+    def block_curator_preview(self, curator: str) -> dict:
+        """Exactly what ``block_curator`` would do to this shelf
+        right now, changing nothing — the confirmation screen's
+        numbers, counted the way the purge counts.
+
+        ``records``/``collections``/``notes`` are what the key
+        signed here (notes are comments, reviews and likes,
+        withdrawn likes included); ``works`` is the distinct works
+        its records name and ``works_leaving`` only those no other
+        curator's record names here, because a work someone else
+        also catalogued stays under that record. ``copies_kept`` is
+        the leaving works whose complete copy is already on this
+        disk: the purge never erases book bytes, so they stay,
+        off the listings. ``pending_dropped`` mirrors the purge —
+        unfinished downloads of leaving works, unless pinned — and
+        ``following`` says the block would also end a follow. A
+        sync landing between the preview and the block can move
+        the numbers; callers say "right now", never a promise."""
+        key = normalize_curator_key(curator)
+        records = self.records_for_curator(key)
+        affected = {record.work_id for record in records}
+        leaving = {
+            work_id for work_id in affected
+            if all(record.curator == key
+                   for record in self.records_for(work_id))}
+        return {
+            "curator": key,
+            "records": len(records),
+            "works": len(affected),
+            "works_leaving": len(leaving),
+            "collections": len(
+                self.collection_items_for_curator(key)),
+            "notes": sum(1 for note in self.notes.values()
+                         if note.curator.lower() == key),
+            "copies_kept": sum(1 for work_id in leaving
+                               if self.has_work(work_id)),
+            "pending_dropped": sum(
+                1 for work_id in leaving
+                if work_id in self.pending
+                and work_id not in self.pinned),
+            "following": key in self.followed_curators,
+            "blocked": self.trust_list.is_blocked(key),
+        }
 
     def _purge_curator_material(
         self, key: str, *, dated_after: int | None = None

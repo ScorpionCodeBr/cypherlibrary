@@ -98,7 +98,8 @@ def _load_text_extractors() -> None:
     for _name in ('PdfTextError', 'extract_pdf_image', 'extract_pdf_text'):
         globals()[_name] = getattr(_pdf, _name)
     _TEXT_EXTRACTORS_LOADED = True
-from .identity import Identity, load_or_create_identity_file
+from .identity import (Identity, load_identity_file,
+                       load_or_create_identity_file, pseudonym_for)
 from .metadata import (
     MetadataError,
     extract_epub_metadata,
@@ -7281,6 +7282,30 @@ class Reader:
                 self._identity = Identity.generate()
         return self._identity
 
+    def _own_curator_key(self) -> str:
+        """This shelf's own curator key, or "" when none is known.
+
+        Asking never mints one: a shelf that has signed nothing
+        has no own content to protect, and rendering a page must
+        not create a key file behind the reader's back. A key
+        already loaded (or found on disk, then kept) answers at
+        once; a present-but-unusable key file names no key this
+        shelf could compare against — the same answer the CLI
+        gives — and must not take every page down with it."""
+        if self._identity is None and self.node.path is not None:
+            try:
+                self._identity = load_identity_file(
+                    self.node.path / "curator.key")
+            except (OSError, ValueError):
+                return ""
+        return (self._identity.public_key_hex
+                if self._identity is not None else "")
+
+    def _is_own_key(self, curator: object) -> bool:
+        own = self._own_curator_key()
+        return bool(own) and isinstance(curator, str) \
+            and curator.strip().lower() == own
+
     def add_upload(self, fields: dict, filename: str,
                    data: bytes) -> tuple[str, bool]:
         """Add one uploaded work; ``(work_id, already_held)``.
@@ -7553,8 +7578,18 @@ class Reader:
 
     def _follow_form(self, curator: str, return_to: str) -> str:
         """Follow/unfollow button for one curator key. Following
-        is a local reader choice only — never published."""
+        is a local reader choice only — never published.
+
+        This shelf's own key gets no Follow button anywhere this
+        form appears (a note's byline, an article's byline, the
+        curator page, the following list): you cannot follow
+        yourself, and the server refuses it too. The one thing
+        the own key may still show is Unfollow, so a self-follow
+        stored before that guard existed can be undone here
+        instead of being stuck forever."""
         following = self.node.is_following(curator)
+        if self._is_own_key(curator) and not following:
+            return ""
         action = "unfollow" if following else "follow"
         label = self._t("Unfollow") if following else self._t("Follow")
         badge = (" <strong>" + self._t("curator you follow") + "</strong>"
@@ -7623,7 +7658,7 @@ class Reader:
                 + f'<a href="/work/{quote(note.work_id)}#notes">'
                 f"{_esc(titles.get(note.work_id, note.work_id))}"
                 "</a>"
-                + self._block_form(note.curator, note.work_id)
+                + self._block_link(note.curator, note.work_id)
                 + f"</div>{paragraphs}</div>")
         parts.append(self._t("<h2>My published articles</h2>"))
         if not articles:
@@ -7664,13 +7699,21 @@ class Reader:
                  "follow are shown first on each work and replicate "
                  "preferentially within the same budgets as "
                  "everyone else.</p>")]
+        # The way back from a block lives one tap from here,
+        # whether or not anyone is followed: a block with no
+        # visible undo is how the old one-click block stranded
+        # people.
+        parts.append(
+            '<p class="meta"><a href="/blocked">'
+            + self._tf("Curators you blocked ({0})",
+                       self._num(len(self.node.trust_list.blocked)))
+            + "</a></p>")
         if not followed:
             parts.append(
                 self._t("<p>You do not follow any curator yet. Open a "
                 "curator's page — from a work's catalog line or a "
                 "note's byline — and choose Follow.</p>"))
             return self._render(self._t("Curators you follow"), "".join(parts))
-        from .identity import pseudonym_for
         parts.append(self._t("<h2>Following</h2>"))
         for key in followed:
             parts.append(
@@ -7765,7 +7808,7 @@ class Reader:
                 "" + self._t("(claimed date, signed note)") + ""
                 + self._follow_form(note.curator,
                                     f"/work/{work_id}")
-                + self._block_form(note.curator, work_id)
+                + self._block_link(note.curator, work_id)
                 + "</div>"
                 f"{paragraphs}</div>")
         kind = v.get("kind", "comment")
@@ -7812,21 +7855,242 @@ class Reader:
             + "</div></section>")
         return "".join(parts)
 
-    def _block_form(self, curator: str, work_id: str) -> str:
-        """Block one commenter's key on this shelf only.
+    def _block_link(self, curator: str, work_id: str) -> str:
+        """The way to block one commenter's key, never the block
+        itself.
 
-        Local moderation: their notes and records are purged
-        here and refused on future syncs; other shelves decide
-        for themselves. Never published."""
+        Local moderation: their records, collections and notes
+        are purged here and refused on future syncs; other
+        shelves decide for themselves. Never published. This used
+        to be a one-click POST beside every comment — including
+        the reader's own, where one click purged their whole
+        signed catalog with no confirmation and no way back in
+        the interface. Now this shelf's own key gets no link at
+        all, and everyone else's leads to a confirmation screen
+        that says exactly what leaves, before anything happens."""
+        if self._is_own_key(curator):
+            return ""
         return (
-            f' <form action="/block/{quote(curator)}" '
-            'method="post" style="display:inline">'
+            f' <a href="/block/{quote(curator)}'
+            f'?work={quote(work_id)}">'
+            f'{self._t("Block")}</a>')
+
+    @staticmethod
+    def _block_return(work_id: str) -> str:
+        """Where blocking came from: one work this shelf knows how
+        to name, or the following page. Never query text trusted
+        as a path."""
+        return (f"/work/{quote(work_id)}"
+                if is_valid_work_id(work_id) else "/following")
+
+    def block_page(self, curator: str, work_id: str = "",
+                   error: str = "") -> bytes:
+        """The confirmation step: who would be blocked, exactly
+        what leaves this shelf and what stays, and how to undo
+        it, before anything happens. Looking at this page blocks
+        nothing; only the token-guarded, confirmed POST does.
+        This shelf's own key is explained, never offered, and a
+        key already blocked points at the way back instead."""
+        key = curator.strip().lower()
+        pseudonym = pseudonym_for(key)
+        back = self._block_return(work_id)
+        parts = [self._t("<h1>Block this curator?</h1>"),
+                 f"<p><strong>{_esc(pseudonym)}</strong></p>",
+                 f"<p class=\"meta\">{self._t('Curator key:')} "
+                 f"<code>{_esc(key)}</code></p>"]
+        if self._is_own_key(key):
+            parts.append(self._t(
+                "<p>That is <strong>this shelf's own curator "
+                "key</strong> — the key that signs your articles, "
+                "books and comments here. Blocking it would purge "
+                "your own catalog, so this shelf refuses, and "
+                "nothing was changed.</p>"))
+            parts.append(f'<p><a href="{back}">'
+                         + self._t("Back") + "</a></p>")
+            return self._render(self._t("Block this curator?"),
+                                "".join(parts))
+        preview = self.node.block_curator_preview(key)
+        if preview["blocked"]:
+            parts.append(self._t(
+                "<p>This curator is already blocked on this "
+                "shelf, so there is nothing new to block. You can "
+                "see the block — and undo it — in "
+                "<a href=\"/blocked\">Curators you blocked</a>.</p>"))
+            parts.append(f'<p><a href="{back}">'
+                         + self._t("Back") + "</a></p>")
+            return self._render(self._t("Block this curator?"),
+                                "".join(parts))
+        if error:
+            parts.append(f"<p><strong>{_esc(error)}</strong></p>")
+        parts.append(
+            "<p>" + self._tf(
+                "Right now, blocking removes from this shelf's "
+                "catalog {0} [[0:catalog record|catalog records]] "
+                "signed by this key, {1} "
+                "[[1:collection|collections]] and {2} "
+                "[[2:signed note|signed notes]] (comments, "
+                "reviews and likes, including likes withdrawn). "
+                "{3} [[3:work|works]] [[3:leaves|leave]] this "
+                "shelf's catalog, because no other curator's "
+                "record names [[3:it|them]] here.",
+                self._num(preview["records"]),
+                self._num(preview["collections"]),
+                self._num(preview["notes"]),
+                self._num(preview["works_leaving"]))
+            + "</p>")
+        if preview["copies_kept"]:
+            parts.append(
+                "<p>" + self._tf(
+                    "{0} [[0:complete copy|complete copies]] "
+                    "already on this computer [[0:stays|stay]] on "
+                    "the disk — blocking erases no book bytes — "
+                    "but without a catalog record "
+                    "[[0:it does|they do]] not show on your shelf "
+                    "listings.",
+                    self._num(preview["copies_kept"]))
+                + "</p>")
+        else:
+            parts.append(self._t(
+                "<p>Blocking erases no complete book copy on "
+                "this computer.</p>"))
+        if preview["pending_dropped"]:
+            parts.append(
+                "<p>" + self._tf(
+                    "{0} unfinished [[0:download|downloads]] "
+                    "that no remaining record vouches for will be "
+                    "dropped, with the pieces only "
+                    "[[0:it was|they were]] holding.",
+                    self._num(preview["pending_dropped"]))
+                + "</p>")
+        if preview["following"]:
+            parts.append(self._t(
+                "<p>You follow this curator; blocking ends that "
+                "too.</p>"))
+        parts.append(self._t(
+            "<p>Works another curator also catalogued stay, "
+            "under that curator's record. This is local to this "
+            "shelf only: no other shelf is touched, nothing is "
+            "published, and later syncs and imports here refuse "
+            "this key's material. It blocks a key, not a person "
+            "— the same person can mint a new key.</p>"))
+        parts.append(self._t(
+            "<p>You can undo the block any time in "
+            "<a href=\"/blocked\">Curators you blocked</a>, but "
+            "unblocking does not bring the removed material back "
+            "by itself: it only returns if a future sync or "
+            "import finds a shelf that still has it. With the "
+            "network off, nothing returns.</p>"))
+        parts.append(
+            f'<form action="/block/{quote(key)}" '
+            'method="post">'
             f'<input type="hidden" name="token" '
             f'value="{self.form_token}">'
+            '<input type="hidden" name="confirmed" value="1">'
             f'<input type="hidden" name="return_to" '
-            f'value="/work/{quote(work_id)}">'
-            f'<button type="submit">{self._t("Block")}</button>'
-            "</form>")
+            f'value="{_esc(back)}">'
+            '<button type="submit">'
+            + self._t("Yes, block this curator")
+            + "</button></form>")
+        parts.append(
+            f'<p><a href="{back}">'
+            + self._t("Cancel — keep this curator") + "</a></p>")
+        return self._render(self._t("Block this curator?"),
+                            "".join(parts))
+
+    def blocked_page(self, page: int = 1,
+                     error: str = "") -> bytes:
+        """Every curator blocked here, each with its way back.
+
+        Paged like every other listing — a trust list can hold
+        10,000 keys. This shelf's own key, blocked before the
+        reader learned to refuse that, is named as its own and
+        offered the same Unblock: the victim of the old one-click
+        block recovers here, in the interface, with no terminal.
+        What unblocking does not do is said plainly: purged
+        material returns only from a future sync or import that
+        finds it somewhere, never by itself."""
+        parts = [self._t("<h1>Curators you blocked</h1>")]
+        if error:
+            parts.append(
+                "<p>" + self._tf(
+                    "That page number does not work: {0}. "
+                    "Nothing was listed; ", _esc(error))
+                + "<a href=\"/blocked\">"
+                + self._t(
+                    "go to the first page of the blocked curators")
+                + "</a>.</p>")
+            return self._render(self._t("Curators you blocked"),
+                                "".join(parts))
+        blocked = sorted(self.node.trust_list.blocked)
+        if not blocked:
+            parts.append(self._t(
+                "<p>You have not blocked any curator. Blocking a "
+                "curator is local to this shelf — their records, "
+                "collections and notes leave this catalog, no "
+                "other shelf is touched — and anyone you block "
+                "would wait here, where you can undo it.</p>"))
+        else:
+            parts.append(self._t(
+                "<p class=\"meta\">These keys are refused on this "
+                "shelf: later syncs and imports do not accept "
+                "their material here, and no other shelf is "
+                "affected. Unblocking lets this shelf accept a "
+                "key again, but the material removed when you "
+                "blocked it does not come back by itself — it "
+                "only returns if a future sync or import finds a "
+                "shelf that still has it. With the network off, "
+                "nothing returns.</p>"))
+            last_page = max(1, -(-len(blocked) // MAX_RESULTS))
+            page = min(max(page, 1), last_page)
+            start = (page - 1) * MAX_RESULTS
+            shown = blocked[start:start + MAX_RESULTS]
+            pager = ""
+            if last_page > 1:
+                parts.append(
+                    "<p class=\"meta\">" + self._tf(
+                        "Showing {0}–{1} of {2} blocked "
+                        "[[2:curator|curators]] (page {3} of {4}).",
+                        self._num(start + 1),
+                        self._num(start + len(shown)),
+                        self._num(len(blocked)), page, last_page)
+                    + "</p>")
+                links = []
+                if page > 1:
+                    links.append(
+                        f"<a href=\"/blocked?page={page - 1}\">"
+                        + self._t("Previous page") + "</a>")
+                if page < last_page:
+                    links.append(
+                        f"<a href=\"/blocked?page={page + 1}\">"
+                        + self._t("Next page") + "</a>")
+                pager = ("<p class=\"meta\">"
+                         + " · ".join(links) + "</p>")
+            for key in shown:
+                own = (
+                    " · " + self._t(
+                        "<strong>this shelf's own key</strong> — "
+                        "it should not be blocked; unblock it so "
+                        "this shelf accepts your own material "
+                        "again")
+                    if self._is_own_key(key) else "")
+                parts.append(
+                    '<div class="work"><div class="meta">'
+                    f"<strong>{_esc(pseudonym_for(key))}</strong>"
+                    f"{own}<br><code>{_esc(key)}</code></div>"
+                    f'<form action="/unblock/{quote(key)}" '
+                    'method="post">'
+                    f'<input type="hidden" name="token" '
+                    f'value="{self.form_token}">'
+                    f'<input type="hidden" name="page" '
+                    f'value="{page}">'
+                    '<button type="submit">'
+                    + self._t("Unblock")
+                    + "</button></form></div>")
+            parts.append(pager)
+        parts.append('<p><a href="/following">'
+                     + self._t("Curators you follow") + "</a></p>")
+        return self._render(self._t("Curators you blocked"),
+                            "".join(parts))
 
     def _grouped_books(self, catalog, records) -> str:
         """Book cards under labelled shelf headings with counts."""
@@ -10375,8 +10639,12 @@ class Reader:
             "means trusting their judgement, not an account or a name.</p>"),
             f"<p class=\"meta\">{self._t('Curator key:')} "
             f"<code>{_esc(curator)}</code></p>",
-            self._t("<p class=\"meta\">Following is local to this shelf "
-            "and never published.")
+            (self._t("<p class=\"meta\">This is this shelf's own "
+                     "curator key, so there is no Follow or Block "
+                     "here.")
+             if self._is_own_key(curator) else
+             self._t("<p class=\"meta\">Following is local to this shelf "
+                     "and never published."))
             + self._follow_form(curator, f"/curator/{curator}")
             + "</p>",
         ]
@@ -10994,10 +11262,19 @@ def make_reader_server(
                 self._send(b"", "text/plain; charset=utf-8",
                            status=303, extra={"Location": target})
                 return
-            if path.startswith("/block/"):
+            if path.startswith(("/block/", "/unblock/")):
                 # Blocking is local moderation: purge and refuse
-                # this key on this shelf only. Same form token.
-                curator = path.removeprefix("/block/")
+                # this key on this shelf only; unblocking is its
+                # way back. Both change this shelf, so both carry
+                # the same per-process form token, and a block
+                # also needs the confirmation screen's own field:
+                # a POST that never saw what would leave — a stale
+                # one-click form included — blocks nothing and is
+                # answered with that screen. This shelf's own key
+                # is refused by the node whatever the form says.
+                unblocking = path.startswith("/unblock/")
+                curator = path.removeprefix(
+                    "/unblock/" if unblocking else "/block/")
                 if not is_hex(curator, 64):
                     self._html(None)
                     return
@@ -11022,18 +11299,50 @@ def make_reader_server(
                                "text/plain; charset=utf-8",
                                status=403)
                     return
-                try:
-                    reader.node.block_curator(curator)
-                except ValueError as error:
-                    self._send(reader._friendly(error).encode("utf-8"),
-                               "text/plain; charset=utf-8",
+                if unblocking:
+                    reader.node.unblock_curator(curator)
+                    page_text = fields.get("page", "")
+                    page = (int(page_text)
+                            if page_text.isascii()
+                            and page_text.isdigit()
+                            and len(page_text) <= 9 else 1)
+                    target = (f"/blocked?page={page}"
+                              if page > 1 else "/blocked")
+                    self._send(b"", "text/plain; charset=utf-8",
+                               status=303,
+                               extra={"Location": target})
+                    return
+                # The work the reader came from, allowlisted by
+                # shape, never an open redirect.
+                return_to = fields.get("return_to", "")
+                work_id = (return_to.removeprefix("/work/")
+                           if return_to.startswith("/work/")
+                           and is_valid_work_id(
+                               return_to.removeprefix("/work/"))
+                           else "")
+                if fields.get("confirmed") != "1":
+                    self._html(reader.block_page(curator, work_id),
                                status=400)
                     return
-                target = fields.get("return_to", "")
-                if not (target.startswith("/work/")
-                        and is_valid_work_id(
-                            target.removeprefix("/work/"))):
-                    target = "/"
+                try:
+                    reader.node.block_curator(
+                        curator,
+                        own_key=reader._own_curator_key())
+                except ValueError as error:
+                    self._html(reader.block_page(
+                        curator, work_id,
+                        error=reader._friendly(error)), status=400)
+                    return
+                # Back to the work when it is still here to read;
+                # when the block took its last record and no copy
+                # is held, the blocked list is the honest landing
+                # — it shows the block and its way back, where a
+                # vanished work page would only say not found.
+                target = (f"/work/{quote(work_id)}"
+                          if work_id and (
+                              reader.node.records_for(work_id)
+                              or work_id in reader.node.manifests)
+                          else "/blocked")
                 self._send(b"", "text/plain; charset=utf-8",
                            status=303,
                            extra={"Location": target})
@@ -11068,7 +11377,13 @@ def make_reader_server(
                     return
                 try:
                     if fields.get("action") == "follow":
-                        reader.node.follow_curator(curator)
+                        # The own key is refused here too, not only
+                        # hidden: no form offers it, and a hand-made
+                        # POST gets the same answer. Unfollow stays
+                        # allowed for a self-follow stored earlier.
+                        reader.node.follow_curator(
+                            curator,
+                            own_key=reader._own_curator_key())
                     elif fields.get("action") == "unfollow":
                         reader.node.unfollow_curator(curator)
                     else:
@@ -11404,6 +11719,22 @@ def make_reader_server(
                            if is_valid_work_id(work_id) else None)
             elif path == "/following":
                 self._html(reader.following_page())
+            elif path == "/blocked":
+                try:
+                    page = _page_from_params(parse_qs(parsed.query), language=reader.lang)
+                except ValueError as error:
+                    self._html(reader.blocked_page(
+                        error=str(error)))
+                else:
+                    self._html(reader.blocked_page(page))
+            elif path.startswith("/block/"):
+                # The confirmation screen only: looking at it
+                # blocks nothing, exactly like removing a book.
+                curator = path.removeprefix("/block/")
+                work_id = parse_qs(parsed.query).get(
+                    "work", [""])[0]
+                self._html(reader.block_page(curator, work_id)
+                           if is_hex(curator, 64) else None)
             elif path == "/my-articles":
                 self._html(reader.my_articles_page())
             elif path == "/collections":

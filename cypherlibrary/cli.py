@@ -2902,7 +2902,9 @@ def main(argv: list[str] | None = None) -> int:
                       "records; rotate the key instead if it is "
                       "compromised.", file=sys.stderr)
                 return 1
-            report = node.block_curator(key)
+            report = node.block_curator(
+                key,
+                own_key=own.public_key_hex if own is not None else "")
             print(f"Blocked {pseudonym_for(key)} ({key}) on this shelf: "
                   f"purged {report['records_purged']} record(s) and "
                   f"{report['collections_purged']} collection(s), "
@@ -3182,7 +3184,18 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         try:
             if args.follow_command == "add":
-                newly = node.follow_curator(args.curator_key)
+                # The shelf's own key, when it has one: following
+                # yourself is refused here exactly as in the
+                # reader. No key file (or an unusable one) means
+                # no own key is known, never a key minted to ask.
+                try:
+                    own = load_identity_file(data_dir / "curator.key")
+                except (OSError, ValueError):
+                    own = None
+                newly = node.follow_curator(
+                    args.curator_key,
+                    own_key=(own.public_key_hex
+                             if own is not None else ""))
                 key = args.curator_key.strip().lower()
                 print(f"{'Now following' if newly else 'Already following'} "
                       f"{pseudonym_for(key)} ({key}). Following is "

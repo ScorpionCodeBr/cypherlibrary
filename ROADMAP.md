@@ -4886,6 +4886,27 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.6 (2026-12-17): a shelf cannot block itself.
+  Reproduced by a hidden rigorous client against 0.4.5: an article
+  page offered Follow and Block beside the reader's own comment,
+  and the one-click Block -- no confirmation saying what would
+  leave -- purged everything the shelf's own key had signed (two
+  articles, two books, the comment and a like: "4 records" became
+  "0 records"), with no unblock anywhere in the interface and, the
+  network off, no copy for anything to come back from. The server
+  and the core now refuse to block or follow the shelf's own key,
+  the buttons do not appear on your own content, and blocking
+  someone else goes through a confirmation page counting exactly
+  what leaves and what stays, which the block request must confirm.
+  A blocked list in the interface unblocks, the shelf's own key
+  included for shelves blocked before the guard. Honest limits: the
+  confirmation counts are the counts at that moment; what was
+  purged does not come back by itself -- unblocking stops refusing
+  the key, it does not restore records, and with no live volunteer
+  network (the network is opt-in and off by default) there may be
+  no other copy; Wine emulation does not prove real SmartScreen,
+  antivirus or Edge, and the author's Windows 11 retest is the
+  final proof.
 - [x] Release 0.4.5 (2026-12-17): the first opening says what it
   is doing. A first EPUB/PDF opening rebuilds the whole showing --
   measured by the hidden rigorous clients at roughly four to seven
