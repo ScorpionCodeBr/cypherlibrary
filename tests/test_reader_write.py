@@ -55,7 +55,7 @@ def post_write(base, fields):
 def publish(base, token, **overrides):
     fields = {
         "token": token, "title": "A Biblioteca de Todos",
-        "author": "", "language": "pt",
+        "author": "Autora de Prova", "language": "pt",
         "license_choice": "CC BY 4.0", "license_custom": "",
         "tags": "conto, biblioteca", "edition_of": "", "text": TEXT,
     }

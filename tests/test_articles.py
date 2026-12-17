@@ -113,7 +113,7 @@ def test_write_page_offers_kinds_and_publish_declares_it():
     assert "O que você vai publicar?" in page
     assert "Artigo jurídico" in page
     work_id, already = reader.publish_text({
-        "title": "Minha opinião", "author": "", "language": "pt",
+        "title": "Minha opinião", "author": "Autora de Prova", "language": "pt",
         "kind": "opinion", "license_choice": "CC BY 4.0",
         "license_custom": "", "tags": "", "edition_of": "",
         "text": "Texto de opinião."})
@@ -145,7 +145,7 @@ def test_author_inbox_shows_comments_and_block_hides():
     # as that identity so the inbox is this reader's.
     identity = reader._curator_identity()
     mine, _ = reader.publish_text({
-        "title": "Meu artigo acadêmico", "author": "",
+        "title": "Meu artigo acadêmico", "author": "Autora de Prova",
         "language": "pt", "kind": "academic",
         "license_choice": "CC BY 4.0", "license_custom": "",
         "tags": "", "edition_of": "", "text": "Texto acadêmico."})

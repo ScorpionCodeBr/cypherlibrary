@@ -460,7 +460,7 @@ Não é uma revisão independente; essa ainda está por vir.
 ## Ajuda bem-vinda — isto é uma mensagem numa garrafa
 
 Estado honesto, dezembro de 2026: o **escopo de software da v1.0 da
-LIV está fechado** e a versão 0.4.11 está publicada, com a rede
+LIV está fechado** e a versão 0.4.12 está publicada, com a rede
 opt-in descrita acima. O ciclo central funciona e é testado —
 adicionar uma obra, catalogá-la com registro assinado, replicá-la para
 outro nó, desligar a origem, e a obra continua lá, verificável por

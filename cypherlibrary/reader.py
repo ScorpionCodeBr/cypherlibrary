@@ -8141,8 +8141,64 @@ class Reader:
         self.network.note_local_change()
         return record.work_id, False
 
+    def edition_form_values(self, work_id: str) -> tuple[dict, str]:
+        """What the Write form starts from for a new edition.
+
+        A revision starts from the work itself, never from a blank
+        book: title, author, language, tags, the article kind, and
+        the stated license all come over, and so does the current
+        text when this shelf holds it as plain text or Markdown
+        within the form's cap -- revising an article must not
+        silently turn it into a book written from nothing, or
+        restate its rights under the form's default license. When
+        the text cannot come (another format, not held here, past
+        the cap, or not readable as text), the kind and record
+        still come and a plain notice says the box starts empty.
+        The record chosen is this shelf's own when it signed one,
+        else an article record over a book one, else the first.
+        """
+        records = self.node.records_for(work_id)
+        if not records:
+            return {}, ""
+        own = self._curator_identity().public_key_hex
+        record = next(
+            (r for r in records if r.curator == own), None) or next(
+            (r for r in records if getattr(r, "is_article", False)),
+            records[0])
+        values = {
+            "title": record.title, "author": record.author,
+            "language": record.language,
+            "tags": ", ".join(record.tags),
+            "kind": record.kind if record.kind in ARTICLE_KINDS else "",
+            "edition_of": work_id,
+        }
+        if record.license in WRITE_LICENSES:
+            values["license_choice"] = record.license
+        elif record.license:
+            values["license_custom"] = record.license
+        text = ""
+        if (record.format or "").lstrip(".").lower() in ("md", "txt") \
+                and self.node.has_work(work_id):
+            try:
+                text = self.node.get_work(work_id).decode("utf-8")
+            except (KeyError, IntegrityError, UnicodeDecodeError):
+                text = ""
+            if len(text) > MAX_WRITE_TEXT_CHARS:
+                text = ""
+        if text:
+            values["text"] = text
+            return values, ""
+        return values, self._t(
+            "LIV could not bring the earlier edition's text into "
+            "this form (it is not held here as plain text within "
+            "the form's size), so the text box starts empty. The "
+            "kind, author, and license above are the earlier "
+            "edition's; the earlier edition itself stays exactly "
+            "as it was.")
+
     def write_page(self, error: str = "",
-                   values: dict | None = None) -> bytes:
+                   values: dict | None = None,
+                   notice: str = "") -> bytes:
         """The Write form: publish your own text as a work.
 
         Stage 3 of the writing space the owner asked for: the text
@@ -8152,8 +8208,10 @@ class Reader:
         never eats someone's writing.
         """
         v = dict(values or {})
-        if self._t("author") not in v:
-            v[self._t("author")] = self._curator_identity().pseudonym
+        # The field is named "author" in every language; looking
+        # it up translated left the Portuguese form blank.
+        if "author" not in v:
+            v["author"] = self._curator_identity().pseudonym
         license_choice = v.get("license_choice", WRITE_LICENSES[0])
         options = "".join(
             f"<option value=\"{_esc(name)}\""
@@ -8174,6 +8232,7 @@ class Reader:
                f"{_esc(error)} "
                + self._t("Your text is still below, untouched.")
                + "</p>" if error else "")
+            + (f"<p>{_esc(notice)}</p>" if notice else "")
             + self._t(
                 "<p>Write a text and publish it onto your shelf. It "
                 "becomes a work like any book here: stored by its "
@@ -8259,6 +8318,12 @@ class Reader:
         title = fields.get("title", "").strip()
         if not title:
             raise ValueError(self._t("give your text a title"))
+        author = fields.get("author", "").strip()
+        if not author:
+            raise ValueError(self._t(
+                "say who the author is — your shelf pseudonym is "
+                "fine, but LIV will not sign a work by an unknown "
+                "author"))
         # Browsers submit textarea lines as CRLF; the work is the
         # text with plain LF lines, so the same writing hashes
         # the same from any browser.
@@ -8307,7 +8372,7 @@ class Reader:
             try:
                 record = self.node.add_work(
                     data, self._curator_identity(), title=title,
-                    author=fields.get("author", "").strip(),
+                    author=author,
                     year=time.gmtime().tm_year,
                     language=fields.get("language", "").strip(),
                     license=license_text,
@@ -12650,19 +12715,12 @@ def make_reader_server(
             elif path == "/write":
                 edition_of = parse_qs(parsed.query).get(
                     "edition_of", [""])[0]
-                values = {}
+                values, notice = {}, ""
                 if edition_of and is_valid_work_id(edition_of):
-                    records = reader.node.records_for(edition_of)
-                    if records:
-                        first = records[0]
-                        values = {
-                            "title": first.title,
-                            "author": first.author,
-                            "language": first.language,
-                            "tags": ", ".join(first.tags),
-                            "edition_of": edition_of,
-                        }
-                self._html(reader.write_page(values=values))
+                    values, notice = reader.edition_form_values(
+                        edition_of)
+                self._html(reader.write_page(values=values,
+                                             notice=notice))
             elif path == "/network":
                 self._html(reader.network_page())
             elif path == "/channel":

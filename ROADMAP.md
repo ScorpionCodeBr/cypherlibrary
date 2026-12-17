@@ -4914,9 +4914,36 @@ not code.
   default; Wine emulation does not prove real SmartScreen,
   antivirus or Edge, and the author's Windows 11 retest is the
   final proof.
-- [ ] Next hidden-client findings, recorded not yet fixed: a new
-  edition of an article loses its kind and its text, and a blank
-  author becomes "unknown" instead of being asked for plainly.
+- [x] Release 0.4.12 (2026-12-17): a new edition of an article
+  keeps the article. Reproduced on the exact published 0.4.11 as
+  a user: publishing a legal article, then opening "Publish a
+  new edition", gave a form set to "a book or other work" with an
+  empty text box -- kind, text, and stated license left behind,
+  so a revision silently became a book written from nothing
+  under the form's default license. The Portuguese write form
+  also never prefilled the author (the field name was looked up
+  translated), and a blank author was signed empty and shown as
+  unknown. Now a revision starts from the work itself: kind,
+  author, language, tags, and the stated license (listed or
+  custom) come over, and so does the current text, escaped as
+  words, when this shelf holds it as plain text or Markdown
+  within the form's cap; when the text cannot come, the form
+  says so plainly and the earlier edition stays exactly as it
+  was, signed and accessible. The author is prefilled with the
+  shelf pseudonym in every language, and a blank author is asked
+  for in plain words with everything typed kept -- LIV signs no
+  work by an unknown author. Honest limits: an edition in
+  another format, not held here, or past the form's cap starts
+  with an empty text box, said out loud; comments and likes stay
+  on the edition they were signed on; no live volunteer network
+  exists, the network is opt-in and off by default; Wine
+  emulation does not prove real SmartScreen, antivirus or Edge,
+  and the author's Windows 11 retest is the final proof.
+- [ ] Next hidden-client focus, recorded not yet fixed: the
+  initial seeding is still silent for its first seconds, the
+  author order on the shelf is unlabelled, the removed page says
+  books even when it holds articles, shelf saves are not yet
+  two-phase, and fetch lists do not yet share the file gate.
 
 - [x] Release 0.4.10 (2026-12-17): a book's record page speaks
   to its reader. Reproduced on the exact published 0.4.9: Dom

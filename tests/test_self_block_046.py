@@ -44,7 +44,7 @@ def _own_shelf(tmp_path):
     for title, kind in (("Artigo um", "opinion"),
                         ("Artigo dois", "legal")):
         work_id, _ = reader.publish_text({
-            "title": title, "author": "", "language": "pt",
+            "title": title, "author": "Autora de Prova", "language": "pt",
             "kind": kind, "license_choice": "CC BY 4.0",
             "license_custom": "", "tags": "", "edition_of": "",
             "text": f"Texto de {title}."})
@@ -337,7 +337,7 @@ def test_own_key_blocked_before_the_guard_recovers_in_the_ui(tmp_path):
     assert not node.trust_list.is_blocked(key)
     # The shelf signs and keeps its own material again.
     work_id, _ = reader.publish_text({
-        "title": "De volta", "author": "", "language": "pt",
+        "title": "De volta", "author": "Autora de Prova", "language": "pt",
         "kind": "opinion", "license_choice": "CC BY 4.0",
         "license_custom": "", "tags": "", "edition_of": "",
         "text": "Texto novo."})
