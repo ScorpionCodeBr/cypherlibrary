@@ -3,158 +3,178 @@
 Works identified by content hash, signed catalog records, volunteer
 nodes that pin the works they choose, gossip sync, local search.
 A library no one can burn — as long as someone keeps a copy.
+
+The public names below load lazily (PEP 562): importing the package
+-- which every launch does, even ``--version`` -- must not compile
+the EPUB/PDF extractors and the bundled classics first. Each name
+imports its submodule on first access and is then cached here.
 """
 
-from .backup import (
-    BackupError,
-    BackupReport,
-    RestoreReport,
-    SkippedFile,
-    create_backup,
-    restore_backup,
-)
-from .bulk import BulkError, BulkItem, BulkPlan, BulkReport, apply_bulk_import, plan_bulk_import
-from .bundle import BundleError, export_bundle, import_bundle
-from .commons import (
-    COMMONS_FORMAT,
-    MAX_COMMONS_BYTES,
-    CommonsError,
-    adopt_commons,
-    build_commons,
-    verify_commons,
-)
-from .starter import STARTER_WORKS, seed_starter
-from .classics import (
-    CLASSICS,
-    CLASSICS_COLLECTION_NAME,
-    ClassicEntry,
-    check_classics,
-    classics_as_dicts,
-    publish_classics,
-    validate_classics,
-)
-from .doctor import DoctorReport, Finding, audit_shelf
-from .drill import DrillReport, DrillResult, DrillStep, format_drill_report, run_drills
-from .catalog import (
-    ARTICLE_KINDS,
-    WORK_KINDS,
-    CatalogRecord,
-    Collection,
-    is_valid_collection_id,
-    is_valid_series_id,
-    record_for_work,
-)
-from .fetchlist import (
-    FetchEntry,
-    FetchListError,
-    FetchPlan,
-    FetchReport,
-    apply_fetch_list,
-    download_work,
-    parse_fetch_list,
-)
-from .fulltext import FullTextHit, FullTextIndex, FullTextReport
-from .health import HOLDING_FRESH_SECONDS
-from .notes import SignedNote
-from .holders import HolderStatement
-from .epub_text import (
-    EpubCell,
-    EpubChapter,
-    EpubDetails,
-    EpubEmphasis,
-    EpubFigure,
-    EpubImage,
-    EpubLink,
-    EpubParagraph,
-    EpubRuby,
-    EpubText,
-    EpubTextError,
-    extract_epub_image,
-    extract_epub_text,
-)
-from .identity import (
-    Identity,
-    KeyFileError,
-    load_identity_file,
-    load_or_create_identity_file,
-    pseudonym_for,
-    verify_signature,
-)
-from .keystatements import KeyStatement, revoke_statement, rotate_statement
-from .metadata import (
-    ExtractedMetadata,
-    MetadataError,
-    extract_epub_metadata,
-    extract_pdf_metadata,
-)
-from .network import NetworkError, NetworkService, NetworkSettings
-from .node import Node, serve_in_thread
-from .pdf_text import (
-    PdfImage,
-    PdfLink,
-    PdfOutlineEntry,
-    PdfPage,
-    PdfText,
-    PdfTextError,
-    extract_pdf_image,
-    extract_pdf_text,
-)
-from .pledges import Pledge, is_valid_pledge_target
-from .policy import PinPolicy
-from .portmap import (
-    Gateway,
-    PortMapError,
-    PortMapping,
-    default_gateway,
-    discover_gateway,
-    map_port,
-    map_port_natpmp,
-    unmap_port,
-    unmap_port_natpmp,
-)
-from .peers import (
-    DirectoryError,
-    DirectoryImportReport,
-    PeerAnnouncement,
-    PeerDirectory,
-    announce,
-    import_directory,
-    is_public_address,
-    is_valid_peer_address,
-    parse_directory,
-    publish_directory,
-    serialize_directory,
-)
-from .ratelimit import RateLimiter
-from .reputation import PeerReputation, ReputationBook
-from .release import ReleaseError, ReleaseReport, VerifyReport, build_release, verify_release
-from .reader import Reader, make_reader_server, serve_reader, serve_reader_in_thread
-from .repair import RepairReport, repair_shelf
-from .reachability import AddressAssessment, ProbeResult, assess_address, probe_address
-from .display import DisplaySettings
-from .reading import ReadingEntry, ReadingState
-from .search import SearchFilters, search_records
-from .socks import ProxyConfig, SocksProxyError, make_proxy_opener, parse_proxy
-from .trust import (
-    BlocklistError,
-    SignedBlocklist,
-    TrustList,
-    normalize_curator_key,
-    parse_blocklist,
-    sign_blocklist,
-)
-from .work import (
-    DEFAULT_CHUNK_SIZE,
-    IntegrityError,
-    Manifest,
-    assemble_work,
-    is_valid_work_id,
-    merkle_root,
-    split_work,
-    work_id_for,
-)
-
 __version__ = "0.2.3"
+
+_LAZY = {
+    "BackupError": ("backup", "BackupError"),
+    "BackupReport": ("backup", "BackupReport"),
+    "RestoreReport": ("backup", "RestoreReport"),
+    "SkippedFile": ("backup", "SkippedFile"),
+    "BulkError": ("bulk", "BulkError"),
+    "BulkItem": ("bulk", "BulkItem"),
+    "BulkPlan": ("bulk", "BulkPlan"),
+    "BulkReport": ("bulk", "BulkReport"),
+    "BundleError": ("bundle", "BundleError"),
+    "COMMONS_FORMAT": ("commons", "COMMONS_FORMAT"),
+    "MAX_COMMONS_BYTES": ("commons", "MAX_COMMONS_BYTES"),
+    "CommonsError": ("commons", "CommonsError"),
+    "EpubCell": ("epub_text", "EpubCell"),
+    "EpubChapter": ("epub_text", "EpubChapter"),
+    "EpubDetails": ("epub_text", "EpubDetails"),
+    "EpubEmphasis": ("epub_text", "EpubEmphasis"),
+    "EpubFigure": ("epub_text", "EpubFigure"),
+    "EpubImage": ("epub_text", "EpubImage"),
+    "EpubLink": ("epub_text", "EpubLink"),
+    "EpubParagraph": ("epub_text", "EpubParagraph"),
+    "EpubRuby": ("epub_text", "EpubRuby"),
+    "EpubText": ("epub_text", "EpubText"),
+    "EpubTextError": ("epub_text", "EpubTextError"),
+    "FetchEntry": ("fetchlist", "FetchEntry"),
+    "FetchListError": ("fetchlist", "FetchListError"),
+    "FetchPlan": ("fetchlist", "FetchPlan"),
+    "FullTextHit": ("fulltext", "FullTextHit"),
+    "FullTextIndex": ("fulltext", "FullTextIndex"),
+    "FullTextReport": ("fulltext", "FullTextReport"),
+    "FetchReport": ("fetchlist", "FetchReport"),
+    "HOLDING_FRESH_SECONDS": ("health", "HOLDING_FRESH_SECONDS"),
+    "HolderStatement": ("holders", "HolderStatement"),
+    "ExtractedMetadata": ("metadata", "ExtractedMetadata"),
+    "ARTICLE_KINDS": ("catalog", "ARTICLE_KINDS"),
+    "WORK_KINDS": ("catalog", "WORK_KINDS"),
+    "CatalogRecord": ("catalog", "CatalogRecord"),
+    "Collection": ("catalog", "Collection"),
+    "SignedNote": ("notes", "SignedNote"),
+    "DirectoryError": ("peers", "DirectoryError"),
+    "DoctorReport": ("doctor", "DoctorReport"),
+    "Finding": ("doctor", "Finding"),
+    "DrillReport": ("drill", "DrillReport"),
+    "DrillResult": ("drill", "DrillResult"),
+    "DrillStep": ("drill", "DrillStep"),
+    "format_drill_report": ("drill", "format_drill_report"),
+    "run_drills": ("drill", "run_drills"),
+    "DirectoryImportReport": ("peers", "DirectoryImportReport"),
+    "DEFAULT_CHUNK_SIZE": ("work", "DEFAULT_CHUNK_SIZE"),
+    "Identity": ("identity", "Identity"),
+    "IntegrityError": ("work", "IntegrityError"),
+    "KeyFileError": ("identity", "KeyFileError"),
+    "KeyStatement": ("keystatements", "KeyStatement"),
+    "Manifest": ("work", "Manifest"),
+    "MetadataError": ("metadata", "MetadataError"),
+    "NetworkError": ("network", "NetworkError"),
+    "NetworkService": ("network", "NetworkService"),
+    "NetworkSettings": ("network", "NetworkSettings"),
+    "Node": ("node", "Node"),
+    "PeerAnnouncement": ("peers", "PeerAnnouncement"),
+    "PeerDirectory": ("peers", "PeerDirectory"),
+    "PdfImage": ("pdf_text", "PdfImage"),
+    "PdfLink": ("pdf_text", "PdfLink"),
+    "PdfOutlineEntry": ("pdf_text", "PdfOutlineEntry"),
+    "PdfPage": ("pdf_text", "PdfPage"),
+    "PdfText": ("pdf_text", "PdfText"),
+    "PdfTextError": ("pdf_text", "PdfTextError"),
+    "PinPolicy": ("policy", "PinPolicy"),
+    "Pledge": ("pledges", "Pledge"),
+    "BlocklistError": ("trust", "BlocklistError"),
+    "SignedBlocklist": ("trust", "SignedBlocklist"),
+    "TrustList": ("trust", "TrustList"),
+    "Gateway": ("portmap", "Gateway"),
+    "PortMapError": ("portmap", "PortMapError"),
+    "PortMapping": ("portmap", "PortMapping"),
+    "AddressAssessment": ("reachability", "AddressAssessment"),
+    "ProbeResult": ("reachability", "ProbeResult"),
+    "PeerReputation": ("reputation", "PeerReputation"),
+    "RateLimiter": ("ratelimit", "RateLimiter"),
+    "ReputationBook": ("reputation", "ReputationBook"),
+    "Reader": ("reader", "Reader"),
+    "ReleaseError": ("release", "ReleaseError"),
+    "ReleaseReport": ("release", "ReleaseReport"),
+    "VerifyReport": ("release", "VerifyReport"),
+    "build_release": ("release", "build_release"),
+    "verify_release": ("release", "verify_release"),
+    "RepairReport": ("repair", "RepairReport"),
+    "DisplaySettings": ("display", "DisplaySettings"),
+    "ReadingEntry": ("reading", "ReadingEntry"),
+    "ReadingState": ("reading", "ReadingState"),
+    "adopt_commons": ("commons", "adopt_commons"),
+    "announce": ("peers", "announce"),
+    "build_commons": ("commons", "build_commons"),
+    "audit_shelf": ("doctor", "audit_shelf"),
+    "create_backup": ("backup", "create_backup"),
+    "restore_backup": ("backup", "restore_backup"),
+    "assess_address": ("reachability", "assess_address"),
+    "apply_bulk_import": ("bulk", "apply_bulk_import"),
+    "apply_fetch_list": ("fetchlist", "apply_fetch_list"),
+    "download_work": ("fetchlist", "download_work"),
+    "normalize_curator_key": ("trust", "normalize_curator_key"),
+    "parse_blocklist": ("trust", "parse_blocklist"),
+    "sign_blocklist": ("trust", "sign_blocklist"),
+    "parse_directory": ("peers", "parse_directory"),
+    "parse_proxy": ("socks", "parse_proxy"),
+    "parse_fetch_list": ("fetchlist", "parse_fetch_list"),
+    "assemble_work": ("work", "assemble_work"),
+    "export_bundle": ("bundle", "export_bundle"),
+    "extract_epub_image": ("epub_text", "extract_epub_image"),
+    "extract_epub_metadata": ("metadata", "extract_epub_metadata"),
+    "extract_epub_text": ("epub_text", "extract_epub_text"),
+    "extract_pdf_image": ("pdf_text", "extract_pdf_image"),
+    "extract_pdf_metadata": ("metadata", "extract_pdf_metadata"),
+    "extract_pdf_text": ("pdf_text", "extract_pdf_text"),
+    "import_bundle": ("bundle", "import_bundle"),
+    "import_directory": ("peers", "import_directory"),
+    "is_public_address": ("peers", "is_public_address"),
+    "is_valid_collection_id": ("catalog", "is_valid_collection_id"),
+    "is_valid_series_id": ("catalog", "is_valid_series_id"),
+    "is_valid_peer_address": ("peers", "is_valid_peer_address"),
+    "is_valid_pledge_target": ("pledges", "is_valid_pledge_target"),
+    "load_identity_file": ("identity", "load_identity_file"),
+    "load_or_create_identity_file": ("identity", "load_or_create_identity_file"),
+    "is_valid_work_id": ("work", "is_valid_work_id"),
+    "make_proxy_opener": ("socks", "make_proxy_opener"),
+    "make_reader_server": ("reader", "make_reader_server"),
+    "merkle_root": ("work", "merkle_root"),
+    "plan_bulk_import": ("bulk", "plan_bulk_import"),
+    "pseudonym_for": ("identity", "pseudonym_for"),
+    "probe_address": ("reachability", "probe_address"),
+    "default_gateway": ("portmap", "default_gateway"),
+    "discover_gateway": ("portmap", "discover_gateway"),
+    "map_port": ("portmap", "map_port"),
+    "map_port_natpmp": ("portmap", "map_port_natpmp"),
+    "unmap_port": ("portmap", "unmap_port"),
+    "unmap_port_natpmp": ("portmap", "unmap_port_natpmp"),
+    "publish_directory": ("peers", "publish_directory"),
+    "record_for_work": ("catalog", "record_for_work"),
+    "repair_shelf": ("repair", "repair_shelf"),
+    "revoke_statement": ("keystatements", "revoke_statement"),
+    "rotate_statement": ("keystatements", "rotate_statement"),
+    "ProxyConfig": ("socks", "ProxyConfig"),
+    "SearchFilters": ("search", "SearchFilters"),
+    "SocksProxyError": ("socks", "SocksProxyError"),
+    "search_records": ("search", "search_records"),
+    "serve_in_thread": ("node", "serve_in_thread"),
+    "serve_reader": ("reader", "serve_reader"),
+    "serialize_directory": ("peers", "serialize_directory"),
+    "serve_reader_in_thread": ("reader", "serve_reader_in_thread"),
+    "split_work": ("work", "split_work"),
+    "verify_commons": ("commons", "verify_commons"),
+    "STARTER_WORKS": ("starter", "STARTER_WORKS"),
+    "seed_starter": ("starter", "seed_starter"),
+    "CLASSICS": ("classics", "CLASSICS"),
+    "CLASSICS_COLLECTION_NAME": ("classics", "CLASSICS_COLLECTION_NAME"),
+    "ClassicEntry": ("classics", "ClassicEntry"),
+    "check_classics": ("classics", "check_classics"),
+    "classics_as_dicts": ("classics", "classics_as_dicts"),
+    "publish_classics": ("classics", "publish_classics"),
+    "validate_classics": ("classics", "validate_classics"),
+    "verify_signature": ("identity", "verify_signature"),
+    "work_id_for": ("work", "work_id_for"),
+}
 
 __all__ = [
     "BackupError",
@@ -319,3 +339,19 @@ __all__ = [
     "verify_signature",
     "work_id_for",
 ]
+
+
+def __getattr__(name: str):
+    try:
+        module_name, attribute = _LAZY[name]
+    except KeyError:
+        raise AttributeError(
+            f"module {__name__!r} has no attribute {name!r}") from None
+    from importlib import import_module
+    value = getattr(import_module(f".{module_name}", __name__), attribute)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

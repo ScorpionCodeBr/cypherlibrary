@@ -53,8 +53,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .catalog import CatalogRecord
-from .epub_text import EpubTextError, extract_epub_text
-from .pdf_text import PdfTextError, extract_pdf_text
 from .search import _fold, _tokens
 from .statefile import read_state_json, write_state_text
 from .work import is_valid_work_id
@@ -119,6 +117,7 @@ def extract_segments(fmt: str, data: bytes) -> list[tuple[str, str]]:
     """(location, text) segments for one held work. Raises ValueError
     when the bytes do not parse as the claimed format."""
     if fmt == "epub":
+        from .epub_text import EpubTextError, extract_epub_text
         try:
             book = extract_epub_text(data)
         except EpubTextError as error:
@@ -128,6 +127,7 @@ def extract_segments(fmt: str, data: bytes) -> list[tuple[str, str]]:
             for chapter in book.chapters if chapter.paragraphs
         ]
     if fmt == "pdf":
+        from .pdf_text import PdfTextError, extract_pdf_text
         try:
             book = extract_pdf_text(data)
         except PdfTextError as error:

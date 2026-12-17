@@ -77,119 +77,24 @@ from .httpserver import (
     BoundedThreadingHTTPServer,
     display_url,
 )
-from .epub_text import (
-    EpubDetails,
-    EpubEmphasis,
-    EpubFigure,
-    EpubLink,
-    EpubParagraph,
-    EpubRuby,
-    EpubTextError,
-    extract_epub_image,
-    extract_epub_text,
-    normalize_decoration_color,
-    normalize_emphasis_color,
-    normalize_emphasis_position,
-    normalize_emphasis_style,
-    normalize_font_variant_alternates,
-    normalize_font_variant_ligatures,
-    normalize_font_variant_numeric,
-    normalize_font_variant_east_asian,
-    normalize_font_variant_position,
-    normalize_font_kerning,
-    normalize_box_decoration_break,
-    normalize_hyphenate_character,
-    normalize_initial_letter,
-    normalize_text_box_trim,
-    normalize_text_box_edge,
-    normalize_margin_trim,
-    normalize_initial_letter_align,
-    normalize_font_palette,
-    normalize_overflow_anchor,
-    normalize_hyphenate_limit_chars,
-    normalize_hyphenate_limit_lines,
-    normalize_hyphenate_limit_zone,
-    normalize_font_optical_sizing,
-    normalize_font_variant_emoji,
-    normalize_font_synthesis,
-    normalize_hanging_punctuation,
-    normalize_language_tag,
-    normalize_line_break,
-    normalize_ruby_align,
-    normalize_ruby_merge,
-    normalize_ruby_overhang,
-    normalize_ruby_position,
-    normalize_caption_side,
-    normalize_empty_cells,
-    normalize_border_collapse,
-    normalize_border_spacing,
-    normalize_border_radius,
-    normalize_box_shadow,
-    normalize_text_shadow,
-    normalize_filter,
-    normalize_transform,
-    normalize_mix_blend_mode,
-    normalize_background_blend_mode,
-    normalize_isolation,
-    normalize_overflow,
-    normalize_scroll_behavior,
-    normalize_overscroll_behavior,
-    normalize_scroll_snap_type,
-    normalize_scroll_snap_align,
-    normalize_scroll_snap_stop,
-    normalize_scroll_margin,
-    normalize_scroll_padding,
-    normalize_scrollbar_width,
-    normalize_scrollbar_color,
-    normalize_scrollbar_gutter,
-    normalize_cursor,
-    normalize_user_select,
-    normalize_touch_action,
-    normalize_font_feature_settings,
-    normalize_font_variation_settings,
-    normalize_font_language_override,
-    normalize_outline,
-    normalize_outline_offset,
-    normalize_list_style_position,
-    normalize_table_layout,
-    normalize_text_overflow,
-    normalize_font_size_adjust,
-    normalize_text_spacing_trim,
-    normalize_text_autospace,
-    normalize_unicode_bidi,
-    normalize_image_rendering,
-    normalize_object_fit,
-    normalize_object_position,
-    normalize_aspect_ratio,
-    normalize_image_orientation,
-    normalize_box_sizing,
-    normalize_text_size_adjust,
-    normalize_quotes,
-    normalize_forced_color_adjust,
-    normalize_print_color_adjust,
-    normalize_accent_color,
-    normalize_color_scheme,
-    normalize_caret_color,
-    normalize_max_width,
-    normalize_min_width,
-    normalize_width,
-    normalize_max_height,
-    normalize_min_height,
-    normalize_height,
-    normalize_margin_top,
-    normalize_margin_bottom,
-    normalize_padding_top,
-    normalize_padding_bottom,
-    normalize_direction,
-    normalize_tab_size,
-    normalize_text_color,
-    normalize_text_justify,
-    normalize_text_rendering,
-    normalize_text_wrap,
-    normalize_underline_offset,
-    normalize_underline_position,
-)
-from .pdf_text import PdfTextError, extract_pdf_image, extract_pdf_text
+# The EPUB/PDF text extractors are large (CSS normalization tables);
+# importing them at module load made every launch -- even --version
+# and the reader home page -- compile them first. They load on
+# first actual book rendering instead.
+_TEXT_EXTRACTORS_LOADED = False
+
+
+def _load_text_extractors() -> None:
+    global _TEXT_EXTRACTORS_LOADED
+    if _TEXT_EXTRACTORS_LOADED:
+        return
+    from . import epub_text as _epub
+    from . import pdf_text as _pdf
+    for _name in ('EpubDetails', 'EpubEmphasis', 'EpubFigure', 'EpubLink', 'EpubParagraph', 'EpubRuby', 'EpubTextError', 'extract_epub_image', 'extract_epub_text', 'normalize_decoration_color', 'normalize_emphasis_color', 'normalize_emphasis_position', 'normalize_emphasis_style', 'normalize_font_variant_alternates', 'normalize_font_variant_ligatures', 'normalize_font_variant_numeric', 'normalize_font_variant_east_asian', 'normalize_font_variant_position', 'normalize_font_kerning', 'normalize_box_decoration_break', 'normalize_hyphenate_character', 'normalize_initial_letter', 'normalize_text_box_trim', 'normalize_text_box_edge', 'normalize_margin_trim', 'normalize_initial_letter_align', 'normalize_font_palette', 'normalize_overflow_anchor', 'normalize_hyphenate_limit_chars', 'normalize_hyphenate_limit_lines', 'normalize_hyphenate_limit_zone', 'normalize_font_optical_sizing', 'normalize_font_variant_emoji', 'normalize_font_synthesis', 'normalize_hanging_punctuation', 'normalize_language_tag', 'normalize_line_break', 'normalize_ruby_align', 'normalize_ruby_merge', 'normalize_ruby_overhang', 'normalize_ruby_position', 'normalize_caption_side', 'normalize_empty_cells', 'normalize_border_collapse', 'normalize_border_spacing', 'normalize_border_radius', 'normalize_box_shadow', 'normalize_text_shadow', 'normalize_filter', 'normalize_transform', 'normalize_mix_blend_mode', 'normalize_background_blend_mode', 'normalize_isolation', 'normalize_overflow', 'normalize_scroll_behavior', 'normalize_overscroll_behavior', 'normalize_scroll_snap_type', 'normalize_scroll_snap_align', 'normalize_scroll_snap_stop', 'normalize_scroll_margin', 'normalize_scroll_padding', 'normalize_scrollbar_width', 'normalize_scrollbar_color', 'normalize_scrollbar_gutter', 'normalize_cursor', 'normalize_user_select', 'normalize_touch_action', 'normalize_font_feature_settings', 'normalize_font_variation_settings', 'normalize_font_language_override', 'normalize_outline', 'normalize_outline_offset', 'normalize_list_style_position', 'normalize_table_layout', 'normalize_text_overflow', 'normalize_font_size_adjust', 'normalize_text_spacing_trim', 'normalize_text_autospace', 'normalize_unicode_bidi', 'normalize_image_rendering', 'normalize_object_fit', 'normalize_object_position', 'normalize_aspect_ratio', 'normalize_image_orientation', 'normalize_box_sizing', 'normalize_text_size_adjust', 'normalize_quotes', 'normalize_forced_color_adjust', 'normalize_print_color_adjust', 'normalize_accent_color', 'normalize_color_scheme', 'normalize_caret_color', 'normalize_max_width', 'normalize_min_width', 'normalize_width', 'normalize_max_height', 'normalize_min_height', 'normalize_height', 'normalize_margin_top', 'normalize_margin_bottom', 'normalize_padding_top', 'normalize_padding_bottom', 'normalize_direction', 'normalize_tab_size', 'normalize_text_color', 'normalize_text_justify', 'normalize_text_rendering', 'normalize_text_wrap', 'normalize_underline_offset', 'normalize_underline_position'):
+        globals()[_name] = getattr(_epub, _name)
+    for _name in ('PdfTextError', 'extract_pdf_image', 'extract_pdf_text'):
+        globals()[_name] = getattr(_pdf, _name)
+    _TEXT_EXTRACTORS_LOADED = True
 from .identity import Identity, load_or_create_identity_file
 from .metadata import (
     MetadataError,
@@ -402,6 +307,9 @@ border-radius:.9rem;padding:.75rem 1rem}
 .empty-shelf{background:var(--shelf);border:1px solid var(--rule);
 border-radius:1rem;padding:1.3rem 1.4rem;margin:1rem 0;
 box-shadow:0 .18rem .7rem rgba(8,26,18,.10)}
+.rights-note{background:var(--wash);border:1px solid var(--rule);
+border-left:3px solid var(--gold);border-radius:.9rem;
+padding:.85rem 1.05rem;margin:1rem 0}
 button.primary{font-size:1.08rem;padding:.8rem 1.7rem}
 .meta{color:var(--muted);font-size:.92rem} pre{white-space:pre-wrap;word-wrap:break-word;
 font-family:Georgia,serif;font-size:1.02em}
@@ -718,6 +626,7 @@ def _emphasized_html(escaped: str, emphasis: object,
     of the pair, so a raised emphasized marker reads as one), and
     a run carrying both ``sub`` and ``sup`` — nested in the book —
     keeps both, stacked as the book nested them in effect."""
+    _load_text_extractors()
     kinds = (set(emphasis) & {"em", "strong", "sub", "sup",
                               "code", "small", "s", "mark", "q",
                               "abbr", "dfn", "cite", "kbd", "var", "ins", "samp",
@@ -3181,6 +3090,7 @@ def _segments_html(segments: list, _depth: int = 0,
     orientation likewise (``suppress_text_orientation``),
     and a stated text combine likewise
     (``suppress_text_combine``)."""
+    _load_text_extractors()
     parts = []
     for segment in segments:
         if isinstance(segment, EpubRuby):
@@ -3372,6 +3282,7 @@ def _image_style(image: object) -> str:
     container box itself is not recreated,
     and an image without EXIF orientation
     metadata is unaffected."""
+    _load_text_extractors()
     declarations = ["max-width:100%"]
     rendering = normalize_image_rendering(
         getattr(image, "image_rendering", ""))
@@ -3410,6 +3321,7 @@ def _paragraph_html(paragraph: EpubParagraph) -> str:
     # orientation, and text combine once (see
     # ``_stated_lang_attr``/``_align_attr``); its runs
     # stating the same need no wrapper of their own.
+    _load_text_extractors()
     return _segments_html(
         paragraph.segments,
         suppress_language=normalize_language_tag(
@@ -3438,6 +3350,7 @@ def _row_html(block: object, inner: str) -> str:
     keep-together, line counts, and last-line alignment
     shown on the row and on each cell that states them. A row built by hand
     without cells renders its text as one plain cell."""
+    _load_text_extractors()
     cells = getattr(block, "cells", [])
     row_declarations = _break_inside_declarations(block)
     row_declarations.extend(
@@ -3632,6 +3545,7 @@ def _border_radius_declarations(block: object) -> list:
     corners. On a block with no border or shading the
     declaration rounds nothing visible, as in a
     browser."""
+    _load_text_extractors()
     radius = normalize_border_radius(
         getattr(block, "border_radius", ""))
     if radius:
@@ -3657,6 +3571,7 @@ def _box_shadow_declarations(block: object) -> list:
     flat. On a block with no border or shading the
     declaration shadows the block's own box, as in a
     browser."""
+    _load_text_extractors()
     shadow = normalize_box_shadow(
         getattr(block, "box_shadow", ""))
     if shadow:
@@ -3682,6 +3597,7 @@ def _text_shadow_declarations(block: object) -> list:
     plain. The print stylesheet's
     ``text-shadow:none!important`` still wins over
     this declaration, so paper stays shadowless."""
+    _load_text_extractors()
     shadow = normalize_text_shadow(
         getattr(block, "text_shadow", ""))
     if shadow:
@@ -3707,6 +3623,7 @@ def _filter_declarations(block: object) -> list:
     plain. The print stylesheet's
     ``filter:none!important`` still wins over this
     declaration, so paper stays unfiltered."""
+    _load_text_extractors()
     stated = normalize_filter(
         getattr(block, "filter", ""))
     if stated:
@@ -3733,6 +3650,7 @@ def _transform_declarations(block: object) -> list:
     plain. The print stylesheet's
     ``transform:none!important`` still wins over
     this declaration, so paper stays untilted."""
+    _load_text_extractors()
     stated = normalize_transform(
         getattr(block, "transform", ""))
     if stated:
@@ -3757,6 +3675,7 @@ def _mix_blend_mode_declarations(block: object) -> list:
     stylesheet's ``mix-blend-mode:normal!important``
     still wins over this declaration, so paper
     stays unblended."""
+    _load_text_extractors()
     stated = normalize_mix_blend_mode(
         getattr(block, "mix_blend_mode", ""))
     if stated:
@@ -3783,6 +3702,7 @@ def _background_blend_mode_declarations(
     ``background-blend-mode:normal!important``
     still wins over this declaration, so paper
     stays unblended."""
+    _load_text_extractors()
     stated = normalize_background_blend_mode(
         getattr(block, "background_blend_mode", ""))
     if stated:
@@ -3807,6 +3727,7 @@ def _isolation_declarations(block: object) -> list:
     stylesheet's ``isolation:auto!important``
     still wins over this declaration, so paper
     stays ungrouped."""
+    _load_text_extractors()
     stated = normalize_isolation(
         getattr(block, "isolation", ""))
     if stated:
@@ -3836,6 +3757,7 @@ def _overflow_declarations(block: object) -> list:
     in search, and the print stylesheet's
     ``overflow:visible!important`` still wins over
     this declaration, so paper stays unclipped."""
+    _load_text_extractors()
     stated = normalize_overflow(
         getattr(block, "overflow", ""))
     if stated:
@@ -3867,6 +3789,7 @@ def _scroll_behavior_declarations(block: object) -> list:
     stylesheet's ``scroll-behavior:auto!important``
     still wins over this declaration, so paper
     stays still."""
+    _load_text_extractors()
     stated = normalize_scroll_behavior(
         getattr(block, "scroll_behavior", ""))
     if stated:
@@ -3898,6 +3821,7 @@ def _overscroll_behavior_declarations(
     ``overscroll-behavior:auto!important`` still
     wins over this declaration, so paper stays
     still."""
+    _load_text_extractors()
     stated = normalize_overscroll_behavior(
         getattr(block, "overscroll_behavior", ""))
     if stated:
@@ -3935,6 +3859,7 @@ def _scroll_snap_type_declarations(
     ``scroll-snap-type:none!important`` still
     wins over this declaration, so paper stays
     still."""
+    _load_text_extractors()
     stated = normalize_scroll_snap_type(
         getattr(block, "scroll_snap_type", ""))
     if stated:
@@ -3964,6 +3889,7 @@ def _scroll_snap_align_declarations(
     ``scroll-snap-align:none!important`` still
     wins over this declaration, so paper stays
     still."""
+    _load_text_extractors()
     stated = normalize_scroll_snap_align(
         getattr(block, "scroll_snap_align", ""))
     if stated:
@@ -3994,6 +3920,7 @@ def _scroll_snap_stop_declarations(
     ``scroll-snap-stop:normal!important`` still
     wins over this declaration, so paper stays
     still."""
+    _load_text_extractors()
     stated = normalize_scroll_snap_stop(
         getattr(block, "scroll_snap_stop", ""))
     if stated:
@@ -4025,6 +3952,7 @@ def _scroll_margin_declarations(
     ``scroll-margin:0!important`` still wins over
     this declaration, so paper keeps no clear
     space for a scroll that never happens."""
+    _load_text_extractors()
     stated = normalize_scroll_margin(
         getattr(block, "scroll_margin", ""))
     if stated:
@@ -4060,6 +3988,7 @@ def _scroll_padding_declarations(
     wins over this declaration, so paper keeps
     no clear space for a scroll that never
     happens."""
+    _load_text_extractors()
     stated = normalize_scroll_padding(
         getattr(block, "scroll_padding", ""))
     if stated:
@@ -4091,6 +4020,7 @@ def _scrollbar_width_declarations(
     ``scrollbar-width:auto!important`` still
     wins over this declaration, so paper keeps
     no bar at all."""
+    _load_text_extractors()
     stated = normalize_scrollbar_width(
         getattr(block, "scrollbar_width", ""))
     if stated:
@@ -4120,6 +4050,7 @@ def _scrollbar_color_declarations(
     ``scrollbar-color:auto!important`` still
     wins over this declaration, so paper keeps
     no bar at all."""
+    _load_text_extractors()
     stated = normalize_scrollbar_color(
         getattr(block, "scrollbar_color", ""))
     if stated:
@@ -4150,6 +4081,7 @@ def _scrollbar_gutter_declarations(
     wins over this declaration, so paper
     reserves no space for a bar that never
     shows."""
+    _load_text_extractors()
     stated = normalize_scrollbar_gutter(
         getattr(block, "scrollbar_gutter", ""))
     if stated:
@@ -4179,6 +4111,7 @@ def _cursor_declarations(block: object) -> list:
     ``cursor:auto!important`` still wins
     over this declaration, so paper carries
     no pointer at all."""
+    _load_text_extractors()
     stated = normalize_cursor(
         getattr(block, "cursor", ""))
     if stated:
@@ -4210,6 +4143,7 @@ def _user_select_declarations(block: object) -> list:
     ``user-select:auto!important`` still
     wins over this declaration, so printed
     words stay selectable and copyable."""
+    _load_text_extractors()
     stated = normalize_user_select(
         getattr(block, "user_select", ""))
     if stated:
@@ -4243,6 +4177,7 @@ def _touch_action_declarations(block: object) -> list:
     ``touch-action:auto!important`` still
     wins over this declaration, so paper
     carries no touch action at all."""
+    _load_text_extractors()
     stated = normalize_touch_action(
         getattr(block, "touch_action", ""))
     if stated:
@@ -4275,6 +4210,7 @@ def _font_feature_settings_declarations(
     ``font-feature-settings:normal!important``
     still wins over this declaration, so
     paper carries the font's defaults."""
+    _load_text_extractors()
     stated = normalize_font_feature_settings(
         getattr(block, "font_feature_settings", ""))
     if stated:
@@ -4313,6 +4249,7 @@ def _font_variation_settings_declarations(
     ``font-variation-settings:normal!important``
     still wins over this declaration, so
     paper carries the font's defaults."""
+    _load_text_extractors()
     stated = normalize_font_variation_settings(
         getattr(block, "font_variation_settings", ""))
     if stated:
@@ -4358,6 +4295,7 @@ def _font_language_override_declarations(
     still wins over this declaration, so
     paper carries the passage's own
     language system."""
+    _load_text_extractors()
     stated = normalize_font_language_override(
         getattr(block, "font_language_override", ""))
     if stated:
@@ -4395,6 +4333,7 @@ def _font_kerning_declarations(block: object) -> list:
     ``font-kerning:auto!important`` still
     wins over this declaration, so paper
     carries the font's own decision."""
+    _load_text_extractors()
     stated = normalize_font_kerning(
         getattr(block, "font_kerning", ""))
     if stated in ("normal", "none"):
@@ -4432,6 +4371,7 @@ def _box_decoration_break_declarations(
     still wins over this declaration,
     so paper carries the plain sliced
     decoration."""
+    _load_text_extractors()
     stated = normalize_box_decoration_break(
         getattr(block, "box_decoration_break", ""))
     if stated:
@@ -4466,6 +4406,7 @@ def _hyphenate_character_declarations(
     still wins over this declaration,
     so paper carries the reader's own
     mark."""
+    _load_text_extractors()
     stated = normalize_hyphenate_character(
         getattr(block, "hyphenate_character", ""))
     if stated:
@@ -4510,6 +4451,7 @@ def _initial_letter_declarations(
     still wins over this declaration, so
     paper carries the plain first
     letter."""
+    _load_text_extractors()
     stated = normalize_initial_letter(
         getattr(block, "initial_letter", ""))
     if stated:
@@ -4547,6 +4489,7 @@ def _text_box_trim_declarations(
     ``text-box-trim:none!important``
     still wins over this declaration, so
     paper carries the full leading."""
+    _load_text_extractors()
     stated = normalize_text_box_trim(
         getattr(block, "text_box_trim", ""))
     if stated:
@@ -4584,6 +4527,7 @@ def _text_box_edge_declarations(
     ``text-box-edge:auto!important``
     still wins over this declaration, so
     paper carries the browser's edge."""
+    _load_text_extractors()
     stated = normalize_text_box_edge(
         getattr(block, "text_box_edge", ""))
     if stated:
@@ -4621,6 +4565,7 @@ def _margin_trim_declarations(
     ``margin-trim:none!important`` still
     wins over this declaration, so paper
     carries the standing margins."""
+    _load_text_extractors()
     stated = normalize_margin_trim(
         getattr(block, "margin_trim", ""))
     if stated:
@@ -4662,6 +4607,7 @@ def _initial_letter_align_declarations(
     still wins over this declaration, so
     paper carries the automatic
     alignment."""
+    _load_text_extractors()
     stated = normalize_initial_letter_align(
         getattr(block, "initial_letter_align", ""))
     if stated:
@@ -4709,6 +4655,7 @@ def _font_palette_declarations(
     still wins over this declaration, so
     paper carries the font's own
     palette."""
+    _load_text_extractors()
     stated = normalize_font_palette(
         getattr(block, "font_palette", ""))
     if stated:
@@ -4756,6 +4703,7 @@ def _overflow_anchor_declarations(
     still wins over this
     declaration, so paper carries
     the browser's own anchoring."""
+    _load_text_extractors()
     stated = normalize_overflow_anchor(
         getattr(block, "overflow_anchor", ""))
     if stated:
@@ -4797,6 +4745,7 @@ def _hyphenate_limit_chars_declarations(
     still wins over this declaration,
     so paper carries the reader's own
     limits."""
+    _load_text_extractors()
     stated = normalize_hyphenate_limit_chars(
         getattr(block, "hyphenate_limit_chars", ""))
     if stated:
@@ -4836,6 +4785,7 @@ def _hyphenate_limit_lines_declarations(
     ``hyphenate-limit-lines:no-limit!important``
     still wins over this declaration,
     so paper carries no cap."""
+    _load_text_extractors()
     stated = normalize_hyphenate_limit_lines(
         getattr(block, "hyphenate_limit_lines", ""))
     if stated:
@@ -4878,6 +4828,7 @@ def _hyphenate_limit_zone_declarations(
     still wins over this
     declaration, so paper carries
     no zone."""
+    _load_text_extractors()
     stated = normalize_hyphenate_limit_zone(
         getattr(block, "hyphenate_limit_zone", ""))
     if stated:
@@ -4906,6 +4857,7 @@ def _outline_declarations(block: object) -> list:
     shows nothing and rides as nothing too. On a
     block with no border or shading the ring stands
     around the block's own box, as in a browser."""
+    _load_text_extractors()
     outline = normalize_outline(
         getattr(block, "outline", ""))
     if not outline:
@@ -4952,6 +4904,7 @@ def _width_declarations(block: object) -> list:
     never force horizontal overflow on a narrow screen,
     where a stated maximum simply gives way to the
     screen the same way."""
+    _load_text_extractors()
     declarations = []
     width = normalize_width(
         getattr(block, "width", ""))
@@ -4995,6 +4948,7 @@ def _height_declarations(block: object) -> list:
     shown with ``overflow:auto``, so words past the
     maximum scroll inside the panel instead of spilling
     over what follows or being clipped away."""
+    _load_text_extractors()
     declarations = []
     floors = []
     min_height = normalize_min_height(
@@ -5040,6 +4994,7 @@ def _vertical_spacing_declarations(block: object) -> list:
     gap still stands over a stated top margin (it is
     emitted after this), so a fresh page never starts
     flush in the continuous column."""
+    _load_text_extractors()
     declarations = []
     for prop, normalize in (
             ("margin-top", normalize_margin_top),
@@ -5418,6 +5373,7 @@ def _dir_attr(block: object) -> str:
     ``unset`` and every hostile value stating nothing) so
     the attribute is uninjectable by construction,
     whatever a hand-built block carries."""
+    _load_text_extractors()
     direction = normalize_direction(
         getattr(block, "direction", ""))
     if direction:
@@ -5433,6 +5389,7 @@ def _stated_lang_attr(block: object) -> str:
     ``normalize_language_tag`` so the attribute is
     uninjectable by construction, whatever a hand-built
     block carries."""
+    _load_text_extractors()
     tag = normalize_language_tag(getattr(block, "language", ""))
     return f' lang="{tag}"' if tag else ""
 
@@ -5525,6 +5482,7 @@ def _language_tag(value: object) -> str | None:
     states nothing, so no catalog text can ride into an
     attribute.
     """
+    _load_text_extractors()
     return normalize_language_tag(value)
 
 
@@ -6327,9 +6285,11 @@ class Reader:
                 "library yet.</p>")
             + self._starter_form()
             + self._t(
-                "<p>Or bring your own: "
+                "<p><strong>Or bring your own — public-domain "
+                "works only:</strong> "
                 "<a href=\"/add\">Add a book</a> you already have "
-                "(EPUB, PDF, TXT, or MD) — pick the file, say what "
+                "(EPUB, PDF, TXT, or MD), as long as it is in the "
+                "public domain — pick the file, say what "
                 "it is, done — or <a href=\"/write\">write your "
                 "own text</a> and publish it onto your shelf like "
                 "any book, signed and ready to replicate.</p>"
@@ -6978,6 +6938,18 @@ class Reader:
                 "replicate. Nothing is uploaded to a server — there "
                 "is none; the file moves from your browser to this "
                 "shelf on this machine.</p>")
+            + self._t(
+                "<p class=\"rights-note\"><strong>Public-domain "
+                "works only.</strong> Bring a book you already have "
+                "(EPUB, PDF, TXT, or MD) only if it is in the "
+                "public domain — a modern translation or a modern "
+                "editor's notes can still be protected even when "
+                "the original work is not. Your own writing is the "
+                "natural exception: publish it on the "
+                "<a href=\"/write\">Write</a> page. The license "
+                "you state below is your signed claim that the work "
+                "is in the public domain, and other shelves judge "
+                "it for themselves.</p>")
             + "<form action=\"/add\" method=\"post\" "
             "enctype=\"multipart/form-data\">"
             f"<input type=\"hidden\" name=\"token\" "
@@ -7001,9 +6973,10 @@ class Reader:
                 "still enter with the ",
                 MAX_UPLOAD_BYTES // (1024 * 1024))
             + self._command("add big-book.pdf --title \"…\"")
-            + self._t(" command on this machine. Only add works you have the "
-            "right to share — the license field is your signed claim, "
-            "and other shelves judge it for themselves.</p>")
+            + self._t(" command on this machine. Add public-domain "
+            "works only — the license field is your signed claim "
+            "that the work is in the public domain, and other "
+            "shelves judge it for themselves.</p>")
         )
         return self._render(self._t("Add a book"), body)
 
@@ -7134,6 +7107,13 @@ class Reader:
                 "hash, linked as a new edition of the old one, so "
                 "every copy anyone already keeps stays exactly "
                 "what it was.</p>")
+            + self._t(
+                "<p class=\"rights-note\"><strong>Your own text "
+                "is yours to publish.</strong> Write what is yours "
+                "and state your license below; a third party's "
+                "work belongs here only if it is in the public "
+                "domain — bring that file through "
+                "<a href=\"/add\">Add a book</a> instead.</p>")
             + "<form action=\"/write\" method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
@@ -7178,11 +7158,11 @@ class Reader:
             + self._t("<p><button type=\"submit\">Publish on my "
                       "shelf</button></p></form>")
             + self._t(
-                "<p class=\"meta\">Only publish writing you have "
-                "the right to share — the license is your signed "
+                "<p class=\"meta\">The license is your signed "
                 "claim, and other shelves judge it for themselves. "
                 "Rich formats (EPUB, PDF) enter through Add a book "
-                "instead.</p>")
+                "instead — public-domain works only there "
+                "too.</p>")
         )
         return self._render(self._t("Write"), body)
 
@@ -8464,6 +8444,7 @@ class Reader:
         mode, text orientation, and text combine on one
         span —
         the label has no block element to carry them."""
+        _load_text_extractors()
         pieces = []
         for block in blocks:
             if isinstance(block, EpubDetails):
@@ -8530,6 +8511,7 @@ class Reader:
         the browser's own disclosure folds the content, at
         the reader's own styling. The display budget counts
         the section's plain text, summary and content alike."""
+        _load_text_extractors()
         summary_blocks = getattr(block, "summary_blocks", [])
         content = getattr(block, "blocks", [])
         if not isinstance(summary_blocks, list):
@@ -8618,6 +8600,7 @@ class Reader:
         or hidden caption renders no ``<figcaption>``. The
         display budget counts the figure's plain text,
         caption and content alike."""
+        _load_text_extractors()
         caption_blocks = getattr(block, "caption_blocks", [])
         content = getattr(block, "blocks", [])
         if not isinstance(caption_blocks, list):
@@ -8695,6 +8678,7 @@ class Reader:
         there is shown bare, its alternative text staying
         alternative text beside the book's own caption,
         instead of gaining an invented one."""
+        _load_text_extractors()
         parts = []
         in_list = ""  # "ul"/"ol" while a list is open
         list_numbered = False  # an item carried its number
@@ -9085,6 +9069,7 @@ class Reader:
         link pointing outside the book is plain text here, and an
         image is addressed by its index in the book, never by a
         path the book or the requester chooses."""
+        _load_text_extractors()
         try:
             book = extract_epub_text(data)
         except EpubTextError as error:
@@ -9153,6 +9138,7 @@ class Reader:
         has no shown text but reads as its page images; one with
         neither text, images, outline, nor internal links says so
         instead of pretending."""
+        _load_text_extractors()
         try:
             book = extract_pdf_text(data)
         except PdfTextError as error:
@@ -9288,6 +9274,7 @@ class Reader:
         types, sanitized rebuild for SVG). None
         when the work is not held, not catalogued as EPUB, or the
         index names no vetted image."""
+        _load_text_extractors()
         records = self.node.records_for(work_id)
         if not any(r.format == "epub" for r in records):
             return None
@@ -9305,6 +9292,7 @@ class Reader:
         size caps in ``extract_pdf_image``. None when the work is
         not held, not catalogued as PDF, or the index names no
         listed image."""
+        _load_text_extractors()
         records = self.node.records_for(work_id)
         if not any(r.format == "pdf" for r in records):
             return None

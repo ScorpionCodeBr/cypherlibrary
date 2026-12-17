@@ -281,8 +281,23 @@ def _bundled_classic_works() -> tuple[StarterWork, ...]:
         for entry in BUNDLED_CLASSICS)
 
 
-STARTER_WORKS: tuple[StarterWork, ...] = (
-    _SEED_WORKS + _bundled_classic_works())
+_STARTER_WORKS: tuple[StarterWork, ...] | None = None
+
+
+def _starter_works() -> tuple[StarterWork, ...]:
+    """Built on first use: building it imports the bundled classics
+    (megabytes of encoded books), which no launch should pay for
+    before the reader actually seeds or lists the starter shelf."""
+    global _STARTER_WORKS
+    if _STARTER_WORKS is None:
+        _STARTER_WORKS = _SEED_WORKS + _bundled_classic_works()
+    return _STARTER_WORKS
+
+
+def __getattr__(name: str):
+    if name == "STARTER_WORKS":
+        return _starter_works()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _starter_record_matches(record, work) -> bool:
@@ -364,7 +379,7 @@ def seed_starter(node, identity) -> dict:
     work_ids: list[str] = []
     added = 0
     already = 0
-    for work in STARTER_WORKS:
+    for work in _starter_works():
         manifest, _ = split_work(work.data)
         work_ids.append(manifest.work_id)
         own = [
@@ -444,7 +459,7 @@ def seed_starter(node, identity) -> dict:
         "works": len(work_ids),
         "added": added,
         "already": already,
-        "total_bytes": sum(len(work.data) for work in STARTER_WORKS),
+        "total_bytes": sum(len(work.data) for work in _starter_works()),
         "collection_action": action,
         "collection_id": collection.collection_id,
         "follow_id": collection.follow_id,

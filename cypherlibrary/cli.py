@@ -37,6 +37,13 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__
+
+def serve_reader(node, host, port, **kwargs):
+    """Lazy wrapper: the reader (and its book extractors) loads only
+    when the read command actually runs, not on every launch."""
+    from .reader import serve_reader as _serve_reader
+    return _serve_reader(node, host, port, **kwargs)
+
 from .backup import BackupError, create_backup, restore_backup
 from .bulk import BulkError, apply_bulk_import, plan_bulk_import
 from .fetchlist import (
@@ -111,7 +118,6 @@ from .portmap import (
     unmap_port_pcp,
 )
 from .ratelimit import RateLimiter
-from .reader import serve_reader
 from .relay import Relay, RelayClient, RelayError, make_relay_server
 from .search import MIN_CURATOR_PREFIX, SearchFilters
 from .starter import seed_starter
