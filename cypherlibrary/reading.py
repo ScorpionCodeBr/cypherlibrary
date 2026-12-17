@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import time
 from dataclasses import dataclass
@@ -61,7 +62,12 @@ MAX_SCANNED_ENTRIES = 100_000
 # the key-statement allowance.
 MAX_FUTURE_SKEW_SECONDS = 24 * 60 * 60
 FILENAME = "reading.json"
-_FIELDS = frozenset({"work_id", "status", "percent", "note", "updated"})
+_FIELDS = frozenset({"work_id", "status", "percent", "note", "updated",
+                     "place", "place_label"})
+# A marked place is an index anchor this reader generated, never
+# free text: it lands in hrefs and ids, so its shape is the check.
+_PLACE = re.compile(r"titulo-[0-9]{1,6}")
+MAX_PLACE_LABEL = 200
 
 
 @dataclass
@@ -71,6 +77,8 @@ class ReadingEntry:
     percent: int = 0
     note: str = ""
     updated: int = 0
+    place: str = ""
+    place_label: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -79,6 +87,8 @@ class ReadingEntry:
             "percent": self.percent,
             "note": self.note,
             "updated": self.updated,
+            **({"place": self.place,
+                "place_label": self.place_label} if self.place else {}),
         }
 
     @classmethod
@@ -110,7 +120,15 @@ class ReadingEntry:
             return None
         if status == "want" and percent > 0:
             return None
-        return cls(work_id, status, percent, _clean_note(note), updated)
+        place = data.get("place", "")
+        label = data.get("place_label", "")
+        if not isinstance(place, str) or not isinstance(label, str) \
+                or len(label) > MAX_PLACE_LABEL \
+                or (place and not _PLACE.fullmatch(place)) \
+                or (label and not place) or (place and status != "reading"):
+            return None
+        return cls(work_id, status, percent, _clean_note(note), updated,
+                   place, _clean_note(label)[:MAX_PLACE_LABEL])
 
 
 def _clean_note(note: str) -> str:
@@ -192,7 +210,8 @@ class ReadingState:
         return self.entries.get(work_id)
 
     def set(self, work_id: str, status: str, percent: int,
-            note: str = "") -> ReadingEntry:
+            note: str = "", place: str = "",
+            place_label: str = "") -> ReadingEntry:
         """Record progress. Raises ValueError on anything out of bounds.
 
         Status and percent are kept consistent: finishing means 100%,
@@ -216,9 +235,16 @@ class ReadingState:
             status = "finished"
         elif percent > 0 and status == "want":
             status = "reading"
+        if place and not _PLACE.fullmatch(place):
+            raise ValueError("not an index anchor")
+        if status != "reading":
+            place = place_label = ""
         entry = ReadingEntry(
             work_id=work_id, status=status, percent=percent,
             note=_clean_note(note), updated=int(time.time()),
+            place=place,
+            place_label=_clean_note(place_label)[:MAX_PLACE_LABEL]
+            if place else "",
         )
         previous = self.entries.get(work_id)
         self.entries[work_id] = entry

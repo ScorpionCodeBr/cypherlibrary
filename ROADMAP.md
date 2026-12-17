@@ -4886,6 +4886,21 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.0 (2026-12-17): continue reading lands on the
+  chapter, and marking the place needs no typed percent. The
+  Continue-reading card used to open the book at the top, progress
+  was only a percent typed by hand at the bottom of a whole book,
+  and every card carried the record's long English legal paragraph.
+  The reading page now offers "Mark where you stopped": one
+  collapsed choice of the book's own indexed chapters, no script,
+  the percent and label recomputed server-side from the verified
+  book (the form carries only the anchor, token-guarded), the note
+  kept, an unknown chapter refused. The card shows the chapter and
+  links straight to it; a typed percent still lands honestly
+  approximately; a work whose copy is not here never promises
+  reading. The legal text lives on the work page only. Limits:
+  chapter marking needs an EPUB heading index (PDF/text keep the
+  typed percent), and no scroll position is tracked, by design.
 - [x] Release 0.3.0 (2026-12-17): a book can leave your shelf,
   inside the app. Until now the only way to stop keeping a work
   was the terminal (`unpin`), so a person who installed the LIV

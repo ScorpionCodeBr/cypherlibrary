@@ -5948,7 +5948,7 @@ def _record_line(node: Node, record: CatalogRecord,
         + f"<span class=\"badge\">{_esc(badges[0])}</span>"
         f"<div class=\"meta\">{t('catalogued by ')}"
         f"<a href=\"/curator/{quote(record.curator)}\">{_esc(record.curator_pseudonym)}</a>"
-        f"{' · ' + _esc(record.license) if record.license else ''}</div>"
+        "</div>"
         f"{action}</div></div>"
     )
 
@@ -6218,7 +6218,7 @@ class Reader:
             "</button></form>"
         )
 
-    def _reading_strip(self, entry, target=None) -> str:
+    def _reading_strip(self, entry, target=None, exact=False) -> str:
         """Saved progress at the top of the reading page, where the
         reader lands, instead of only in the form at the bottom of
         a whole book. ``target`` is ``(anchor, heading)`` when the
@@ -6229,7 +6229,8 @@ class Reader:
         if entry is None:
             return ""
         strip = (
-            '<p class="reading-strip">'
+            ('<p class="reading-strip">' if target is not None
+             else '<p class="reading-strip" id="continuar">')
             + self._tf("Your progress: {0}, {1}%",
                        self._t(_STATUS_LABELS[entry.status]),
                        entry.percent)
@@ -6237,17 +6238,105 @@ class Reader:
             + self._t("Kept only on this machine; never synced."))
         if target is not None:
             anchor, heading = target
-            strip += (
-                f' <a href="#{anchor}">'
-                + self._tf(
-                    "Continue from where you stopped "
-                    "(approximate): {0}", _esc(heading))
-                + "</a> "
-                + self._t(
-                    "The percent is the one you typed, not a tracked "
-                    "scroll position, so this jumps to the last "
-                    "chapter at or before it."))
+            if exact:
+                strip += (
+                    f' <a href="#{anchor}">'
+                    + self._tf("Continue from where you stopped: {0}",
+                               _esc(heading))
+                    + "</a> " + self._t(
+                        "That is the chapter you marked; no scroll "
+                        "position is tracked."))
+            else:
+                strip += (
+                    f' <a href="#{anchor}">'
+                    + self._tf(
+                        "Continue from where you stopped "
+                        "(approximate): {0}", _esc(heading))
+                    + "</a> "
+                    + self._t(
+                        "The percent is the one you typed, not a tracked "
+                        "scroll position, so this jumps to the last "
+                        "chapter at or before it."))
         return strip + "</p>"
+
+    def _chapter_mark_form(self, work_id, entries, entry) -> str:
+        """Mark the place by chapter name, not by typed percent.
+
+        No script runs in this reader, so nothing can follow the
+        scroll; the honest no-script way is one collapsed choice
+        of the book's own indexed chapters. The server recomputes
+        the percent from the verified book -- the form carries
+        only the anchor, never a claim about the book."""
+        if not entries:
+            return ""
+        current = entry.place if entry else ""
+        options = "".join(
+            f'<option value="{anchor}"'
+            f"{' selected' if anchor == current else ''}>"
+            f"{_esc(heading)}</option>"
+            for anchor, heading, _ in entries)
+        return (
+            '<details class="chapter-mark"><summary>'
+            + self._t("Mark where you stopped")
+            + "</summary>"
+            f'<form action="/progress/{quote(work_id)}" method="post">'
+            f'<input type="hidden" name="token" value="{self.form_token}">'
+            f"<label>{self._t('Chapter where you stopped')} "
+            f'<select name="chapter">{options}</select></label> '
+            f"<button type=\"submit\">{self._t('Save this place')}"
+            "</button></form><p class=\"meta\">"
+            + self._t(
+                "The percent is worked out from the book itself; "
+                "Continue reading then opens right at this chapter. "
+                "Kept only on this machine.")
+            + "</p></details>")
+
+    def mark_chapter(self, work_id: str, anchor: str):
+        """Save an indexed chapter as the reader's place.
+
+        The anchor must be one this book's index really carries
+        right now; percent and label come from the verified book,
+        the reader's note is kept, and a book with no index (or no
+        such chapter) refuses instead of storing a guess."""
+        records = self.node.records_for(work_id)
+        if not any(r.format == "epub" for r in records):
+            raise ValueError("this work has no chapter index here")
+        try:
+            data = self.node.get_work(work_id)
+        except (KeyError, IntegrityError) as error:
+            raise ValueError("this work is not on your shelf") from error
+        _, entries, total = self._epub_body(data, work_id)
+        for found, heading, offset in entries:
+            if found == anchor:
+                percent = (min(99, round(offset * 100 / total))
+                           if total > 0 else 0)
+                note = self.reading.get(work_id)
+                return self.reading.set(
+                    work_id, "reading", percent,
+                    note.note if note else "",
+                    place=anchor, place_label=heading)
+        raise ValueError("that chapter is not in this book's index")
+
+    def _continue_action(self, entry, record) -> str:
+        """One click back into the book, at the saved place.
+
+        The reading page puts ``id="continuar"`` on the marked
+        chapter (or the nearest one for a typed percent, or the
+        progress strip when the book has no index), so the card
+        needs no book extraction on the home page. A work whose
+        copy is not here never promises reading."""
+        if not (self.node.has_work(entry.work_id)
+                and record.format in _READABLE_FORMATS):
+            return (f'<br><a class="work-action" '
+                    f'href="/work/{quote(entry.work_id)}">'
+                    f"{self._t('See the record')}</a>")
+        if entry.place or 0 < entry.percent < 100:
+            return (f'<br><a class="work-action" '
+                    f'href="/read/{quote(entry.work_id)}#continuar">'
+                    f"{self._t('Continue where you stopped')}</a>")
+        return (f'<br><a class="work-action" '
+                f'href="/read/{quote(entry.work_id)}">'
+                f"{self._t('Read here')}</a>")
 
     def _continue_reading(
             self, reading_page: int = 1, catalog_page: int = 1,
@@ -6316,11 +6405,13 @@ class Reader:
                 f"{_esc(record.author or self._t('unknown author'))}</div>"
                 f"<span class=\"badge\">"
                 f"{self._tf('{0}% read', entry.percent)}</span>"
-                f"{'<div class=\"meta\">' + _esc(entry.note) + '</div>' if entry.note else ''}"
-                f"<br><a class=\"work-action\" "
-                f"href=\"/read/{quote(entry.work_id)}\">"
-                f"{self._t('Read here')}</a>"
-                "</div></div>"
+                + (f'<div class="meta">'
+                   + self._tf("You stopped at: {0}",
+                              _esc(entry.place_label)) + "</div>"
+                   if entry.place_label else "")
+                + f"{'<div class=\"meta\">' + _esc(entry.note) + '</div>' if entry.note else ''}"
+                + self._continue_action(entry, record)
+                + "</div></div>"
             )
         note = ""
         pager = ""
@@ -8756,7 +8847,14 @@ class Reader:
         if any(r.format == "epub" for r in records):
             epub, entries, total = self._epub_body(data, work_id)
             target = None
-            if (entry is not None and 0 < entry.percent < 100
+            exact = False
+            if entry is not None and entry.place:
+                for anchor, heading, _ in entries:
+                    if anchor == entry.place:
+                        target, exact = (anchor, heading), True
+                        break
+            if (target is None and entry is not None
+                    and 0 < entry.percent < 100
                     and entries and total > 0):
                 # The last indexed heading at or before the typed
                 # percent of the book's characters; none, when the
@@ -8766,8 +8864,15 @@ class Reader:
                     if offset > place:
                         break
                     target = (anchor, heading)
+            if target is not None:
+                # The Continue-reading card lands here without the
+                # home page ever opening the book.
+                epub = re.sub(
+                    rf'(<h[1-6] id="{re.escape(target[0])}")',
+                    r'<span id="continuar"></span>\1', epub, count=1)
             return self._render(
-                title, header + self._reading_strip(entry, target)
+                title, header + self._reading_strip(entry, target, exact)
+                + self._chapter_mark_form(work_id, entries, entry)
                 + f"<article{lang}>" + epub + "</article>" + footer)
         if any(r.format == "pdf" for r in records):
             return self._render(
@@ -10987,6 +11092,18 @@ def make_reader_server(
                     return
                 self._send(b"", "text/plain; charset=utf-8", status=303,
                            extra={"Location": "/display"})
+                return
+            if fields.get("chapter", [""])[0]:
+                try:
+                    reader.mark_chapter(
+                        work_id, fields["chapter"][0][:32])
+                except ValueError:
+                    self._send(reader._t("invalid progress").encode(
+                        "utf-8"), "text/plain; charset=utf-8", status=400)
+                    return
+                self._send(b"", "text/plain; charset=utf-8", status=303,
+                           extra={"Location":
+                                  f"/read/{quote(work_id)}#continuar"})
                 return
             try:
                 percent = int(fields.get("percent", ["0"])[0])
