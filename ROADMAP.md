@@ -4886,6 +4886,21 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.2.1 (2026-12-17): recursive self-improvement,
+  third cycle, hidden clients in rotation (common 6.5/10,
+  hurried 6.5/10, technician 7/10 on 0.1.4; their top flaw —
+  no Portuguese classics on the first shelf — was closed by
+  the 0.2.0 showcase release, verified on the published tree).
+  From the technician's revisit: disconnecting now stops
+  serving before saving the preference, so a save failure
+  (full disk, read-only) can no longer leave the shelf serving
+  after the user switched the network off, and the reader
+  explains that in plain Portuguese instead of dropping the
+  connection; a non-ASCII form token gets a clean 403 instead
+  of crashing the handler, on every form including the new
+  article ones. Site: SmartScreen warning timed to running
+  the installer, single-file button says it needs Python,
+  README version corrected.
 - [x] Release 0.2.0 (2026-12-17): interactive article library
   (opinion/legal/academic kinds, tabs, portal cards, signed
   likes and comments, relevance ranking, author inbox),

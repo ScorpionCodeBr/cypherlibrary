@@ -1040,8 +1040,13 @@ class NetworkService:
                 raise
         else:
             self.settings.enabled = False
-            save_settings(self.data_dir, self.settings)
+            # Stop serving FIRST: if saving the settings fails
+            # (disk full, read-only), the disconnect order must
+            # still be obeyed — off means off even when the
+            # preference cannot be persisted. The save error
+            # still propagates so the caller can say so.
             self._stop()
+            save_settings(self.data_dir, self.settings)
 
     def _start(self) -> None:
         if self.running:

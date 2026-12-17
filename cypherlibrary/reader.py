@@ -6699,7 +6699,17 @@ class Reader:
             self.network.set_enabled(True)
             return "Connected. The first sync is running."
         if action == "disconnect":
-            self.network.set_enabled(False)
+            try:
+                self.network.set_enabled(False)
+            except OSError as error:
+                # Serving already stopped (off means off); only
+                # remembering the preference failed.
+                raise NetworkError(
+                    "disconnected and no longer serving, but "
+                    "the preference could not be saved; the "
+                    "network may switch back on at the next "
+                    "start — free some disk space and "
+                    "disconnect again") from error
             return ("Disconnected. Your shelf is local only "
                     "again.")
         if action == "sync":
@@ -9791,6 +9801,18 @@ def _is_loopback_name(host: str) -> bool:
     return ip is not None and ip.is_loopback
 
 
+def _token_matches(given: str, expected: str) -> bool:
+    """Constant-time form-token check that never raises.
+
+    ``secrets.compare_digest`` on ``str`` raises ``TypeError``
+    for non-ASCII input, which dropped the connection instead
+    of answering 403; compare as bytes instead.
+    """
+    return secrets.compare_digest(
+        given.encode("utf-8", "replace"),
+        expected.encode("utf-8", "replace"))
+
+
 def _is_loopback_bind(host: str) -> bool:
     return _is_loopback_name(host)
 
@@ -9905,7 +9927,7 @@ def make_reader_server(
                     self._html(reader.add_page(
                         error=reader._friendly(error)), status=400)
                     return
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8", status=403)
@@ -9960,7 +9982,7 @@ def make_reader_server(
                             keep_blank_values=True,
                             max_num_fields=32).items()
                     }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10009,7 +10031,7 @@ def make_reader_server(
                         self.rfile.read(length).decode(
                             "utf-8", "replace")).items()
                 }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10045,7 +10067,7 @@ def make_reader_server(
                         self.rfile.read(length).decode(
                             "utf-8", "replace")).items()
                 }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10093,7 +10115,7 @@ def make_reader_server(
                         self.rfile.read(length).decode(
                             "utf-8", "replace")).items()
                 }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10140,7 +10162,7 @@ def make_reader_server(
                                "text/plain; charset=utf-8",
                                status=413)
                     return
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10181,7 +10203,7 @@ def make_reader_server(
                         self.rfile.read(length).decode(
                             "utf-8", "replace")).items()
                 }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10225,7 +10247,7 @@ def make_reader_server(
                         self.rfile.read(length).decode(
                             "utf-8", "replace")).items()
                 }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10281,7 +10303,7 @@ def make_reader_server(
                         self.rfile.read(length).decode(
                             "utf-8", "replace")).items()
                 }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -10326,7 +10348,7 @@ def make_reader_server(
                         self.rfile.read(length).decode(
                             "utf-8", "replace")).items()
                 }
-                if not secrets.compare_digest(
+                if not _token_matches(
                         fields.get("token", ""), reader.form_token):
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8", status=403)
@@ -10370,7 +10392,7 @@ def make_reader_server(
                 return
             fields = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
             token = fields.get("token", [""])[0]
-            if not secrets.compare_digest(token, reader.form_token):
+            if not _token_matches(token, reader.form_token):
                 self._send(reader._t("bad form token").encode("utf-8"), "text/plain; charset=utf-8",
                            status=403)
                 return

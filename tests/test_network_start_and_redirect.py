@@ -215,3 +215,43 @@ def test_active_filters_offer_clear_and_empty_blames_filters(tmp_path):
     assert "filtros" in page.lower()
     # The empty message must not only blame syncing.
     assert "limpe os filtros" in page.lower()
+
+
+def test_disconnect_stops_serving_even_when_save_fails(tmp_path):
+    """Cycle 2026-12-17 (hidden technician): disconnect saved
+    settings before stopping, so a save failure (disk full,
+    read-only) left the shelf serving after the user switched
+    the network off. Off must mean off."""
+    node = Node("a", path=tmp_path / "a")
+    node.add_work(b"texto", Identity.generate(), title="Obra",
+                  author="Autora", language="pt", format="txt",
+                  license="Public domain")
+    port = free_port()
+    service = make_service(node, port)
+    service.set_enabled(True)
+    assert service.running is True
+    settings_file = tmp_path / "a" / "network.json"
+    settings_file.unlink(missing_ok=True)
+    settings_file.mkdir()  # saving now fails, like a full disk
+    with pytest.raises(OSError):
+        service.set_enabled(False)
+    assert service.running is False
+    assert service.settings.enabled is False
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", port), timeout=1)
+    # The reader turns that into a plain, translated explanation
+    # instead of dropping the connection.
+    reader = Reader(node, data_dir=tmp_path / "a")
+    reader.network = service
+    with pytest.raises(NetworkError, match="no longer serving"):
+        reader.network_action("disconnect", {})
+
+
+def test_non_ascii_form_token_gets_403_not_a_dropped_connection(
+        tmp_path):
+    """compare_digest(str, str) raises TypeError on non-ASCII;
+    a hostile token must be refused, not crash the handler."""
+    from cypherlibrary.reader import _token_matches
+    assert _token_matches("é", "abc") is False
+    assert _token_matches("abc", "abc") is True
+    assert _token_matches("", "abc") is False
