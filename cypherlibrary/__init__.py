@@ -152,7 +152,7 @@ from .work import (
     work_id_for,
 )
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "BackupError",

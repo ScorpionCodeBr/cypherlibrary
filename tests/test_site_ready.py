@@ -46,6 +46,14 @@ def test_slogan_and_nickname_are_exact():
 
 def test_no_external_urls_or_requests():
     for name, text in _site_text().items():
+        if name in ("robots.txt", "sitemap.xml"):
+            # Discovery files name the site's own canonical
+            # address (and the sitemap schema namespace); they
+            # load nothing. Any other URL is still external.
+            text = text.replace(
+                "https://scorpioncodebr.github.io/cypherlibrary",
+                "").replace(
+                "http://www.sitemaps.org/schemas/sitemap/0.9", "")
         assert "http://" not in text, name
         assert "https://" not in text, name
         assert "@import" not in text, name
@@ -187,8 +195,8 @@ def test_download_button_and_how_it_works():
     assert "o seu computador é a biblioteca" in html
     assert "Não existe um servidor" in html
     for name in ("cypherlibrary.pyz",
-                 "CypherLibrary-0.1.2-windows.zip",
-                 "CypherLibrary-Setup-0.1.2.exe"):
+                 "CypherLibrary-0.1.3-windows.zip",
+                 "CypherLibrary-Setup-0.1.3.exe"):
         artifact = SITE / "download" / name
         assert artifact.is_file(), name
         digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
