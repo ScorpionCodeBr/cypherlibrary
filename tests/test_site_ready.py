@@ -233,3 +233,39 @@ def test_site_mentions_writing_and_commenting():
     assert "Caixa de comentários" in html
     assert "Meus artigos" in html
     assert "Escrever e publicar" in html
+
+
+def test_classics_shelf_is_alphabetical_and_searchable():
+    # A visitor hunting one book among 28 cards had no search, no
+    # language filter, and an order only the curator understood.
+    # The shelf now stands in alphabetical order (accents folded)
+    # with a Portuguese search box, language chips with counters,
+    # and a live count; without JavaScript every card still shows.
+    import unicodedata
+    from collections import Counter
+
+    html = _site_text()["index.html"]
+    cards = re.findall(
+        r'<article class="book" data-idioma="(\w+)"><h3>(.*?)</h3>',
+        html)
+    assert len(cards) == 28
+    titles = [re.sub(r"<[^>]+>", "", title) for _, title in cards]
+    folded = [
+        "".join(c for c in unicodedata.normalize("NFKD", t.lower())
+                if not unicodedata.combining(c))
+        for t in titles]
+    assert folded == sorted(folded), titles
+    counts = Counter(lang for lang, _ in cards)
+    assert counts == {"portugues": 20, "ingles": 6,
+                      "espanhol": 1, "frances": 1}
+    assert "Buscar na prateleira" in html
+    assert 'id="busca-classicos"' in html
+    assert "Filtrar por idioma" in html
+    for label, n in (("Todos", 28), ("Português", 20), ("Inglês", 6),
+                     ("Espanhol", 1), ("Francês", 1)):
+        assert f"{label} · {n}" in html
+    assert "Mostrando 28 de 28 livros, em ordem alfabética." in html
+    assert "Nenhum livro bate com essa busca." in html
+    assert "Limpar a busca" in html
+    assert 'p:not(.dls)' in html  # buttons never match the search
+    assert 'aria-pressed="true"' in html

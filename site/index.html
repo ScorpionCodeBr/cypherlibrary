@@ -35,6 +35,17 @@ strong{color:var(--ink)}
 .book a.dl{display:inline-block;border:1px solid var(--gold);border-radius:.3rem;padding:.32rem .7rem;color:var(--gold-soft);text-decoration:none;font-size:.9rem}
 .book a.dl:hover{background:var(--gold);color:#081a12}
 .book .tome{color:var(--muted);font-size:.9rem;margin-right:.2rem}
+.shelf-tools{margin-top:1.2rem;display:grid;gap:.7rem}
+.shelf-search{display:grid;gap:.3rem;color:var(--muted);font-size:.95rem;max-width:34rem}
+.shelf-search input{background:#06130c;border:1px solid var(--line);border-radius:.3rem;color:var(--ink);padding:.55rem .7rem;font-family:inherit;font-size:1rem}
+.shelf-chips{display:flex;flex-wrap:wrap;gap:.45rem}
+.chip{border:1px solid var(--line);background:none;border-radius:2rem;padding:.32rem .85rem;color:var(--muted);font-family:inherit;font-size:.92rem;cursor:pointer}
+.chip:hover{border-color:var(--gold);color:var(--gold-soft)}
+.chip.ativa{border-color:var(--gold);background:var(--gold);color:#081a12;font-weight:600}
+.shelf-count{margin:0;font-size:.92rem}
+.shelf-empty{margin:0}
+.shelf-empty button{border:1px solid var(--gold);background:none;border-radius:.3rem;color:var(--gold-soft);padding:.25rem .7rem;font-family:inherit;cursor:pointer}
+.book[hidden]{display:none}
 .note{border-left:3px solid var(--gold);padding:.4rem 0 .4rem 1rem}
 code{background:#06130c;border:1px solid var(--line);border-radius:.25rem;padding:.08rem .35rem;color:var(--gold-soft);font-size:.92em}
 pre{background:#06130c;border:1px solid var(--line);border-radius:.35rem;padding:1rem;overflow-x:auto}
@@ -165,35 +176,49 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   partida, não um cânone — curadores devem discordar dela e publicar as
   próprias coleções; essa discordância, assinada e replicada, é o ponto
   do software.</p>
-  <div class="shelf">
-    <article class="book"><h3><a href="read/dom-casmurro.html">Dom Casmurro</a></h3><p>Machado de Assis</p><p class="meta">1899 · português · EPUB</p><p class="dls"><a class="dl" href="read/dom-casmurro.html">Ler</a><a class="dl" href="books/dom-casmurro.epub" download>Baixar · 227 KB</a></p></article>
-    <article class="book"><h3><a href="read/iracema.html">Iracema</a></h3><p>José de Alencar</p><p class="meta">1865 · português · EPUB</p><p class="dls"><a class="dl" href="read/iracema.html">Ler</a><a class="dl" href="books/iracema.epub" download>Baixar · 154 KB</a></p></article>
-    <article class="book"><h3><a href="books/os-sertoes.pdf">Os Sertões</a></h3><p>Euclides da Cunha</p><p class="meta">1902 · português · PDF</p><p class="dls"><a class="dl" href="books/os-sertoes.pdf">Ler</a><a class="dl" href="books/os-sertoes.pdf" download>Baixar · 16,1 MB</a></p></article>
-    <article class="book"><h3><a href="read/triste-fim-de-policarpo-quaresma.html">Triste Fim de Policarpo Quaresma</a></h3><p>Lima Barreto</p><p class="meta">1915 · português · EPUB</p><p class="dls"><a class="dl" href="read/triste-fim-de-policarpo-quaresma.html">Ler</a><a class="dl" href="books/triste-fim-de-policarpo-quaresma.epub" download>Baixar · 255 KB</a></p></article>
-    <article class="book"><h3><a href="read/os-maias.html">Os Maias</a></h3><p>Eça de Queirós</p><p class="meta">1888 · português · EPUB</p><p class="dls"><a class="dl" href="read/os-maias.html">Ler</a><a class="dl" href="books/os-maias.epub" download>Baixar · 691 KB</a></p></article>
-    <article class="book"><h3><a href="read/memorias-postumas-de-bras-cubas.html">Memórias Póstumas de Brás Cubas</a></h3><p>Machado de Assis</p><p class="meta">1881 · português · EPUB</p><p class="dls"><a class="dl" href="read/memorias-postumas-de-bras-cubas.html">Ler</a><a class="dl" href="books/memorias-postumas-de-bras-cubas.epub" download>Baixar · 244 KB</a></p></article>
-    <article class="book"><h3><a href="read/papeis-avulsos.html">Papéis Avulsos</a></h3><p>Machado de Assis</p><p class="meta">1882 · português · EPUB</p><p class="dls"><a class="dl" href="read/papeis-avulsos.html">Ler</a><a class="dl" href="books/papeis-avulsos.epub" download>Baixar · 212 KB</a></p></article>
-    <article class="book"><h3><a href="read/quincas-borba.html">Quincas Borba</a></h3><p>Machado de Assis</p><p class="meta">1891 · português · EPUB</p><p class="dls"><a class="dl" href="read/quincas-borba.html">Ler</a><a class="dl" href="books/quincas-borba.epub" download>Baixar · 269 KB</a></p></article>
-    <article class="book"><h3><a href="read/memorial-de-aires.html">Memorial de Aires</a></h3><p>Machado de Assis</p><p class="meta">1908 · português · EPUB</p><p class="dls"><a class="dl" href="read/memorial-de-aires.html">Ler</a><a class="dl" href="books/memorial-de-aires.epub" download>Baixar · 196 KB</a></p></article>
-    <article class="book"><h3><a href="read/cinco-minutos.html">Cinco minutos</a></h3><p>José de Alencar</p><p class="meta">1856 · português · EPUB</p><p class="dls"><a class="dl" href="read/cinco-minutos.html">Ler</a><a class="dl" href="books/cinco-minutos.epub" download>Baixar · 104 KB</a></p></article>
-    <article class="book"><h3><a href="read/o-guarani-volume-1.html">O Guarani — volume 1</a></h3><p>José de Alencar</p><p class="meta">1857 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-guarani-volume-1.html">Ler</a><a class="dl" href="books/o-guarani-volume-1.epub" download>Baixar · 254 KB</a></p></article>
-    <article class="book"><h3><a href="read/o-guarani-volume-2.html">O Guarani — volume 2</a></h3><p>José de Alencar</p><p class="meta">1857 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-guarani-volume-2.html">Ler</a><a class="dl" href="books/o-guarani-volume-2.epub" download>Baixar · 237 KB</a></p></article>
-    <article class="book"><h3><a href="read/a-pata-da-gazela.html">A Pata da Gazela</a></h3><p>José de Alencar</p><p class="meta">1870 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-pata-da-gazela.html">Ler</a><a class="dl" href="books/a-pata-da-gazela.epub" download>Baixar · 200 KB</a></p></article>
-    <article class="book"><h3><a href="read/ubirajara.html">Ubirajara</a></h3><p>José de Alencar</p><p class="meta">1874 · português · EPUB</p><p class="dls"><a class="dl" href="read/ubirajara.html">Ler</a><a class="dl" href="books/ubirajara.epub" download>Baixar · 129 KB</a></p></article>
-    <article class="book"><h3><a href="read/o-primo-basilio.html">O Primo Basílio</a></h3><p>Eça de Queirós</p><p class="meta">1878 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-primo-basilio.html">Ler</a><a class="dl" href="books/o-primo-basilio.epub" download>Baixar · 441 KB</a></p></article>
-    <article class="book"><h3><a href="read/a-cidade-e-as-serras.html">A Cidade e as Serras</a></h3><p>Eça de Queirós</p><p class="meta">1901 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-cidade-e-as-serras.html">Ler</a><a class="dl" href="books/a-cidade-e-as-serras.epub" download>Baixar · 285 KB</a></p></article>
-    <article class="book"><h3><a href="read/contos-eca-de-queiros.html">Contos</a></h3><p>Eça de Queirós</p><p class="meta">1902 · português · EPUB</p><p class="dls"><a class="dl" href="read/contos-eca-de-queiros.html">Ler</a><a class="dl" href="books/contos-eca-de-queiros.epub" download>Baixar · 258 KB</a></p></article>
-    <article class="book"><h3><a href="read/a-capital-federal.html">A Capital Federal</a></h3><p>Coelho Neto</p><p class="meta">1893 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-capital-federal.html">Ler</a><a class="dl" href="books/a-capital-federal.epub" download>Baixar · 257 KB</a></p></article>
-    <article class="book"><h3><a href="read/misterio-do-natal.html">Mistério do Natal</a></h3><p>Coelho Neto</p><p class="meta">1900 · português · EPUB</p><p class="dls"><a class="dl" href="read/misterio-do-natal.html">Ler</a><a class="dl" href="books/misterio-do-natal.epub" download>Baixar · 124 KB</a></p></article>
-    <article class="book"><h3><a href="read/o-cortico.html">O Cortiço</a></h3><p>Aluísio Azevedo</p><p class="meta">1890 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-cortico.html">Ler</a><a class="dl" href="books/o-cortico.epub" download>Baixar · 277 KB</a></p></article>
-    <article class="book"><h3><a href="read/don-quijote-de-la-mancha.html">Don Quijote de la Mancha</a></h3><p>Miguel de Cervantes</p><p class="meta">1605 · espanhol · EPUB</p><p class="dls"><a class="dl" href="read/don-quijote-de-la-mancha.html">Ler</a><a class="dl" href="books/don-quijote-de-la-mancha.epub" download>Baixar · 983 KB</a></p></article>
-    <article class="book"><h3><a href="read/hamlet.html">Hamlet</a></h3><p>William Shakespeare</p><p class="meta">1603 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/hamlet.html">Ler</a><a class="dl" href="books/hamlet.epub" download>Baixar · 214 KB</a></p></article>
-    <article class="book"><h3><a href="read/pride-and-prejudice.html">Pride and Prejudice</a></h3><p>Jane Austen</p><p class="meta">1813 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/pride-and-prejudice.html">Ler</a><a class="dl" href="books/pride-and-prejudice.epub" download>Baixar · 609 KB</a></p></article>
-    <article class="book"><h3><a href="read/frankenstein-or-the-modern-prometheus.html">Frankenstein; or, The Modern Prometheus</a></h3><p>Mary Shelley</p><p class="meta">1818 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/frankenstein-or-the-modern-prometheus.html">Ler</a><a class="dl" href="books/frankenstein-or-the-modern-prometheus.epub" download>Baixar · 294 KB</a></p></article>
-    <article class="book"><h3>Les Misérables</h3><p>Victor Hugo</p><p class="meta">1862 · francês · EPUB · cinco tomos</p><p class="dls"><span class="tome">Tomo I</span><a class="dl" href="read/les-miserables-tome-i-fantine.html">Ler</a><a class="dl" href="books/les-miserables-tome-i-fantine.epub" download>Baixar · 363 KB</a></p><p class="dls"><span class="tome">Tomo II</span><a class="dl" href="read/les-miserables-tome-ii-cosette.html">Ler</a><a class="dl" href="books/les-miserables-tome-ii-cosette.epub" download>Baixar · 330 KB</a></p><p class="dls"><span class="tome">Tomo III</span><a class="dl" href="read/les-miserables-tome-iii-marius.html">Ler</a><a class="dl" href="books/les-miserables-tome-iii-marius.epub" download>Baixar · 296 KB</a></p><p class="dls"><span class="tome">Tomo IV</span><a class="dl" href="read/les-miserables-tome-iv-l-idylle-rue-plumet-et-l-epopee-rue-saint-denis.html">Ler</a><a class="dl" href="books/les-miserables-tome-iv-l-idylle-rue-plumet-et-l-epopee-rue-saint-denis.epub" download>Baixar · 397 KB</a></p><p class="dls"><span class="tome">Tomo V</span><a class="dl" href="read/les-miserables-tome-v-jean-valjean.html">Ler</a><a class="dl" href="books/les-miserables-tome-v-jean-valjean.epub" download>Baixar · 350 KB</a></p></article>
-    <article class="book"><h3><a href="read/crime-and-punishment.html">Crime and Punishment</a></h3><p>Fyodor Dostoevsky</p><p class="meta">1866 · tradução inglesa em domínio público · EPUB</p><p class="dls"><a class="dl" href="read/crime-and-punishment.html">Ler</a><a class="dl" href="books/crime-and-punishment.epub" download>Baixar · 627 KB</a></p></article>
-    <article class="book"><h3><a href="read/war-and-peace.html">War and Peace</a></h3><p>Leo Tolstoy</p><p class="meta">1869 · tradução inglesa em domínio público · EPUB</p><p class="dls"><a class="dl" href="read/war-and-peace.html">Ler</a><a class="dl" href="books/war-and-peace.epub" download>Baixar · 1,8 MB</a></p></article>
-    <article class="book"><h3><a href="read/adventures-of-huckleberry-finn.html">Adventures of Huckleberry Finn</a></h3><p>Mark Twain</p><p class="meta">1884 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/adventures-of-huckleberry-finn.html">Ler</a><a class="dl" href="books/adventures-of-huckleberry-finn.epub" download>Baixar · 347 KB</a></p></article>
+  <div class="shelf-tools">
+    <label class="shelf-search">Buscar na prateleira
+      <input id="busca-classicos" type="search" placeholder="Título ou autor — ex.: Cortiço, Machado" autocomplete="off">
+    </label>
+    <div class="shelf-chips" role="group" aria-label="Filtrar por idioma">
+      <button type="button" class="chip ativa" data-filtro="todos" aria-pressed="true">Todos · 28</button>
+      <button type="button" class="chip" data-filtro="portugues" aria-pressed="false">Português · 20</button>
+      <button type="button" class="chip" data-filtro="ingles" aria-pressed="false">Inglês · 6</button>
+      <button type="button" class="chip" data-filtro="espanhol" aria-pressed="false">Espanhol · 1</button>
+      <button type="button" class="chip" data-filtro="frances" aria-pressed="false">Francês · 1</button>
+    </div>
+    <p class="shelf-count" id="contagem-classicos" aria-live="polite">Mostrando 28 de 28 livros, em ordem alfabética.</p>
+    <p class="shelf-empty" id="vazio-classicos" hidden>Nenhum livro bate com essa busca. <button type="button" id="limpar-busca">Limpar a busca</button></p>
+  </div>
+  <div class="shelf" id="prateleira-classicos">
+    <article class="book" data-idioma="portugues"><h3><a href="read/a-capital-federal.html">A Capital Federal</a></h3><p>Coelho Neto</p><p class="meta">1893 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-capital-federal.html">Ler</a><a class="dl" href="books/a-capital-federal.epub" download>Baixar · 257 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/a-cidade-e-as-serras.html">A Cidade e as Serras</a></h3><p>Eça de Queirós</p><p class="meta">1901 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-cidade-e-as-serras.html">Ler</a><a class="dl" href="books/a-cidade-e-as-serras.epub" download>Baixar · 285 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/a-pata-da-gazela.html">A Pata da Gazela</a></h3><p>José de Alencar</p><p class="meta">1870 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-pata-da-gazela.html">Ler</a><a class="dl" href="books/a-pata-da-gazela.epub" download>Baixar · 200 KB</a></p></article>
+    <article class="book" data-idioma="ingles"><h3><a href="read/adventures-of-huckleberry-finn.html">Adventures of Huckleberry Finn</a></h3><p>Mark Twain</p><p class="meta">1884 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/adventures-of-huckleberry-finn.html">Ler</a><a class="dl" href="books/adventures-of-huckleberry-finn.epub" download>Baixar · 347 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/cinco-minutos.html">Cinco minutos</a></h3><p>José de Alencar</p><p class="meta">1856 · português · EPUB</p><p class="dls"><a class="dl" href="read/cinco-minutos.html">Ler</a><a class="dl" href="books/cinco-minutos.epub" download>Baixar · 104 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/contos-eca-de-queiros.html">Contos</a></h3><p>Eça de Queirós</p><p class="meta">1902 · português · EPUB</p><p class="dls"><a class="dl" href="read/contos-eca-de-queiros.html">Ler</a><a class="dl" href="books/contos-eca-de-queiros.epub" download>Baixar · 258 KB</a></p></article>
+    <article class="book" data-idioma="ingles"><h3><a href="read/crime-and-punishment.html">Crime and Punishment</a></h3><p>Fyodor Dostoevsky</p><p class="meta">1866 · tradução inglesa em domínio público · EPUB</p><p class="dls"><a class="dl" href="read/crime-and-punishment.html">Ler</a><a class="dl" href="books/crime-and-punishment.epub" download>Baixar · 627 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/dom-casmurro.html">Dom Casmurro</a></h3><p>Machado de Assis</p><p class="meta">1899 · português · EPUB</p><p class="dls"><a class="dl" href="read/dom-casmurro.html">Ler</a><a class="dl" href="books/dom-casmurro.epub" download>Baixar · 227 KB</a></p></article>
+    <article class="book" data-idioma="espanhol"><h3><a href="read/don-quijote-de-la-mancha.html">Don Quijote de la Mancha</a></h3><p>Miguel de Cervantes</p><p class="meta">1605 · espanhol · EPUB</p><p class="dls"><a class="dl" href="read/don-quijote-de-la-mancha.html">Ler</a><a class="dl" href="books/don-quijote-de-la-mancha.epub" download>Baixar · 983 KB</a></p></article>
+    <article class="book" data-idioma="ingles"><h3><a href="read/frankenstein-or-the-modern-prometheus.html">Frankenstein; or, The Modern Prometheus</a></h3><p>Mary Shelley</p><p class="meta">1818 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/frankenstein-or-the-modern-prometheus.html">Ler</a><a class="dl" href="books/frankenstein-or-the-modern-prometheus.epub" download>Baixar · 294 KB</a></p></article>
+    <article class="book" data-idioma="ingles"><h3><a href="read/hamlet.html">Hamlet</a></h3><p>William Shakespeare</p><p class="meta">1603 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/hamlet.html">Ler</a><a class="dl" href="books/hamlet.epub" download>Baixar · 214 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/iracema.html">Iracema</a></h3><p>José de Alencar</p><p class="meta">1865 · português · EPUB</p><p class="dls"><a class="dl" href="read/iracema.html">Ler</a><a class="dl" href="books/iracema.epub" download>Baixar · 154 KB</a></p></article>
+    <article class="book" data-idioma="frances"><h3>Les Misérables</h3><p>Victor Hugo</p><p class="meta">1862 · francês · EPUB · cinco tomos</p><p class="dls"><span class="tome">Tomo I</span><a class="dl" href="read/les-miserables-tome-i-fantine.html">Ler</a><a class="dl" href="books/les-miserables-tome-i-fantine.epub" download>Baixar · 363 KB</a></p><p class="dls"><span class="tome">Tomo II</span><a class="dl" href="read/les-miserables-tome-ii-cosette.html">Ler</a><a class="dl" href="books/les-miserables-tome-ii-cosette.epub" download>Baixar · 330 KB</a></p><p class="dls"><span class="tome">Tomo III</span><a class="dl" href="read/les-miserables-tome-iii-marius.html">Ler</a><a class="dl" href="books/les-miserables-tome-iii-marius.epub" download>Baixar · 296 KB</a></p><p class="dls"><span class="tome">Tomo IV</span><a class="dl" href="read/les-miserables-tome-iv-l-idylle-rue-plumet-et-l-epopee-rue-saint-denis.html">Ler</a><a class="dl" href="books/les-miserables-tome-iv-l-idylle-rue-plumet-et-l-epopee-rue-saint-denis.epub" download>Baixar · 397 KB</a></p><p class="dls"><span class="tome">Tomo V</span><a class="dl" href="read/les-miserables-tome-v-jean-valjean.html">Ler</a><a class="dl" href="books/les-miserables-tome-v-jean-valjean.epub" download>Baixar · 350 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/memorial-de-aires.html">Memorial de Aires</a></h3><p>Machado de Assis</p><p class="meta">1908 · português · EPUB</p><p class="dls"><a class="dl" href="read/memorial-de-aires.html">Ler</a><a class="dl" href="books/memorial-de-aires.epub" download>Baixar · 196 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/memorias-postumas-de-bras-cubas.html">Memórias Póstumas de Brás Cubas</a></h3><p>Machado de Assis</p><p class="meta">1881 · português · EPUB</p><p class="dls"><a class="dl" href="read/memorias-postumas-de-bras-cubas.html">Ler</a><a class="dl" href="books/memorias-postumas-de-bras-cubas.epub" download>Baixar · 244 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/misterio-do-natal.html">Mistério do Natal</a></h3><p>Coelho Neto</p><p class="meta">1900 · português · EPUB</p><p class="dls"><a class="dl" href="read/misterio-do-natal.html">Ler</a><a class="dl" href="books/misterio-do-natal.epub" download>Baixar · 124 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/o-cortico.html">O Cortiço</a></h3><p>Aluísio Azevedo</p><p class="meta">1890 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-cortico.html">Ler</a><a class="dl" href="books/o-cortico.epub" download>Baixar · 277 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/o-guarani-volume-1.html">O Guarani — volume 1</a></h3><p>José de Alencar</p><p class="meta">1857 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-guarani-volume-1.html">Ler</a><a class="dl" href="books/o-guarani-volume-1.epub" download>Baixar · 254 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/o-guarani-volume-2.html">O Guarani — volume 2</a></h3><p>José de Alencar</p><p class="meta">1857 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-guarani-volume-2.html">Ler</a><a class="dl" href="books/o-guarani-volume-2.epub" download>Baixar · 237 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/o-primo-basilio.html">O Primo Basílio</a></h3><p>Eça de Queirós</p><p class="meta">1878 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-primo-basilio.html">Ler</a><a class="dl" href="books/o-primo-basilio.epub" download>Baixar · 441 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/os-maias.html">Os Maias</a></h3><p>Eça de Queirós</p><p class="meta">1888 · português · EPUB</p><p class="dls"><a class="dl" href="read/os-maias.html">Ler</a><a class="dl" href="books/os-maias.epub" download>Baixar · 691 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="books/os-sertoes.pdf">Os Sertões</a></h3><p>Euclides da Cunha</p><p class="meta">1902 · português · PDF</p><p class="dls"><a class="dl" href="books/os-sertoes.pdf">Ler</a><a class="dl" href="books/os-sertoes.pdf" download>Baixar · 16,1 MB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/papeis-avulsos.html">Papéis Avulsos</a></h3><p>Machado de Assis</p><p class="meta">1882 · português · EPUB</p><p class="dls"><a class="dl" href="read/papeis-avulsos.html">Ler</a><a class="dl" href="books/papeis-avulsos.epub" download>Baixar · 212 KB</a></p></article>
+    <article class="book" data-idioma="ingles"><h3><a href="read/pride-and-prejudice.html">Pride and Prejudice</a></h3><p>Jane Austen</p><p class="meta">1813 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/pride-and-prejudice.html">Ler</a><a class="dl" href="books/pride-and-prejudice.epub" download>Baixar · 609 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/quincas-borba.html">Quincas Borba</a></h3><p>Machado de Assis</p><p class="meta">1891 · português · EPUB</p><p class="dls"><a class="dl" href="read/quincas-borba.html">Ler</a><a class="dl" href="books/quincas-borba.epub" download>Baixar · 269 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/triste-fim-de-policarpo-quaresma.html">Triste Fim de Policarpo Quaresma</a></h3><p>Lima Barreto</p><p class="meta">1915 · português · EPUB</p><p class="dls"><a class="dl" href="read/triste-fim-de-policarpo-quaresma.html">Ler</a><a class="dl" href="books/triste-fim-de-policarpo-quaresma.epub" download>Baixar · 255 KB</a></p></article>
+    <article class="book" data-idioma="portugues"><h3><a href="read/ubirajara.html">Ubirajara</a></h3><p>José de Alencar</p><p class="meta">1874 · português · EPUB</p><p class="dls"><a class="dl" href="read/ubirajara.html">Ler</a><a class="dl" href="books/ubirajara.epub" download>Baixar · 129 KB</a></p></article>
+    <article class="book" data-idioma="ingles"><h3><a href="read/war-and-peace.html">War and Peace</a></h3><p>Leo Tolstoy</p><p class="meta">1869 · tradução inglesa em domínio público · EPUB</p><p class="dls"><a class="dl" href="read/war-and-peace.html">Ler</a><a class="dl" href="books/war-and-peace.epub" download>Baixar · 1,8 MB</a></p></article>
   </div>
   <p class="note">Em cada card, <strong>Ler</strong> abre o livro aqui no
   navegador e <strong>Baixar</strong> guarda o arquivo (EPUB, ou o PDF
@@ -526,6 +551,49 @@ document.getElementById("form-guardar").addEventListener("submit", async (ev) =>
   r.style.display = "block";
   r.scrollIntoView({behavior: "smooth"});
 });
+</script>
+
+<script>
+(() => {
+  const busca = document.getElementById("busca-classicos");
+  const cards = [...document.querySelectorAll("#prateleira-classicos .book")];
+  const chips = [...document.querySelectorAll(".shelf-chips .chip")];
+  const contagem = document.getElementById("contagem-classicos");
+  const vazio = document.getElementById("vazio-classicos");
+  const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let filtro = "todos";
+  const aplicar = () => {
+    const termos = norm(busca.value).split(/\s+/).filter(Boolean);
+    let visiveis = 0;
+    for (const card of cards) {
+      // Title, author and meta only: the Ler/Baixar buttons are on
+      // every card, so searching them would match the whole shelf.
+      const texto = card._busca ??= norm(
+        [...card.querySelectorAll("h3, p:not(.dls)")]
+          .map((el) => el.textContent).join(" "));
+      const mostra = (filtro === "todos" || card.dataset.idioma === filtro)
+        && termos.every((t) => texto.includes(t));
+      card.hidden = !mostra;
+      if (mostra) visiveis++;
+    }
+    contagem.textContent = "Mostrando " + visiveis + " de " + cards.length
+      + " livros, em ordem alfabética.";
+    vazio.hidden = visiveis !== 0;
+  };
+  busca.addEventListener("input", aplicar);
+  for (const chip of chips) chip.addEventListener("click", () => {
+    filtro = chip.dataset.filtro;
+    chips.forEach((c) => { c.classList.toggle("ativa", c === chip);
+      c.setAttribute("aria-pressed", c === chip); });
+    aplicar();
+  });
+  document.getElementById("limpar-busca").addEventListener("click", () => {
+    busca.value = ""; filtro = "todos";
+    chips.forEach((c) => { const a = c.dataset.filtro === "todos";
+      c.classList.toggle("ativa", a); c.setAttribute("aria-pressed", a); });
+    aplicar(); busca.focus();
+  });
+})();
 </script>
 </body>
 </html>
