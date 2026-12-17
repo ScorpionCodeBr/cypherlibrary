@@ -172,7 +172,10 @@ def test_every_card_has_ler_and_baixar_buttons():
             text = page.read_text(encoding="utf-8")
             import html as _html
             assert work["title"] in _html.unescape(text)
-            assert "<script" not in text.lower()
+            # The book itself brings no code: the only script a
+            # reading page may carry is our own local index.
+            scripts = re.findall(r"<script[^>]*>", text.lower())
+            assert scripts == ['<script src="indice.js" defer>'], scripts
             assert len(text) > 50_000, work["read"]
 
 
@@ -269,3 +272,29 @@ def test_classics_shelf_is_alphabetical_and_searchable():
     assert "Limpar a busca" in html
     assert 'p:not(.dls)' in html  # buttons never match the search
     assert 'aria-pressed="true"' in html
+
+
+def test_reading_pages_have_a_chapter_index_and_no_stray_license():
+    # A 3.7 MB novel opened as one endless scroll: no way to jump
+    # to a chapter, and nine books still carried the English
+    # license title loose in the middle of the story (the full
+    # license already lives folded in "Fonte e direitos"). Every
+    # reading page now builds an index from the headings its own
+    # edition carries, with its own search; without JavaScript the
+    # page is still just the whole book.
+    pages = sorted((SITE / "read").glob("*.html"))
+    assert len(pages) >= 27
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        assert '<script src="indice.js" defer></script>' in text, page
+        book = text.split('<details class="fonte">')[0]
+        assert "THE FULL PROJECT GUTENBERG" not in book, page
+        assert "Fonte e direitos" in text, page
+    script = (SITE / "read" / "indice.js").read_text(encoding="utf-8")
+    assert "Índice do livro" in script
+    assert "partes e capítulos" in script
+    assert "Procurar no índice" in script
+    assert "algumas edições antigas marcam só parte" in script
+    assert 'closest("details.fonte")' in script
+    assert "http://" not in script and "https://" not in script
+    assert "fetch(" not in script  # nothing leaves the machine
