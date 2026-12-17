@@ -4886,6 +4886,20 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.1 (2026-12-17): the first search inside the books
+  no longer builds the reading showing. Full-text search reused the
+  whole EPUB showing (stylesheet cascade per element, emphasis,
+  layout, images, links) to recover only words: measured about 68
+  seconds of CPU on the 19 bundled classics before the first answer.
+  Search now walks for words under the same hostile-input bounds
+  (caps, spine confined to the archive, entity declarations refused,
+  script/style/chrome never searchable, inline hiding honoured) in
+  about 1.7 seconds of CPU for the same shelf, same chapter titles,
+  and the same words apart from the showing's generated list markers
+  and table separators; chapter headings are now searchable too.
+  Honest limit: hiding that lives only in a stylesheet class may be
+  findable in search while the reading page withholds it — the book's
+  own inert words either way. PDF extraction is unchanged.
 - [x] Release 0.4.0 (2026-12-17): continue reading lands on the
   chapter, and marking the place needs no typed percent. The
   Continue-reading card used to open the book at the top, progress

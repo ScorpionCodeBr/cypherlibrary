@@ -118,15 +118,16 @@ def extract_segments(fmt: str, data: bytes) -> list[tuple[str, str]]:
     """(location, text) segments for one held work. Raises ValueError
     when the bytes do not parse as the claimed format."""
     if fmt == "epub":
-        from .epub_text import EpubTextError, extract_epub_text
+        from .epub_text import EpubTextError, extract_epub_words
         try:
-            book = extract_epub_text(data)
+            # Words only, under the same hostile-input bounds as the
+            # reading showing: building that showing (stylesheet
+            # cascade, layout, images, links) for every held book
+            # made the first search cost about a minute of CPU on
+            # the bundled shelf alone.
+            return extract_epub_words(data)
         except EpubTextError as error:
             raise ValueError(str(error)) from error
-        return [
-            (chapter.title, " ".join(chapter.paragraphs))
-            for chapter in book.chapters if chapter.paragraphs
-        ]
     if fmt == "pdf":
         from .pdf_text import PdfTextError, extract_pdf_text
         try:

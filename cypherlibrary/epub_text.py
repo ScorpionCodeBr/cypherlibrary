@@ -41834,3 +41834,297 @@ def extract_epub_image(
     if _sniff_image(raw) != image.media_type:
         return None
     return raw, image.media_type
+
+
+# --- Words only, for search -----------------------------------------
+#
+# ``extract_epub_text`` builds the whole reading showing: stylesheets
+# cascaded per element, emphasis, layout, images, links, tables.
+# Full-text search needs none of that — only each chapter's title and
+# its words — but it used to pay for all of it, for every held book,
+# on the first search: measured on the 19 bundled classics,
+# ~68 seconds of CPU before "capitu" could answer. The walk below
+# recovers the same words under the same hostile-input bounds (member,
+# chapter, decompressed-byte, text, and nesting-depth caps; spine
+# hrefs confined to the archive; entity declarations refused per
+# chapter; script/style/head/nav/noscript/template never contribute
+# words; a bad chapter is skipped and the rest still searches), and
+# skips only the showing: no stylesheet is read, no image vetted, no
+# link resolved, no emphasis or layout computed.
+#
+# Honest differences from the reading showing, by design:
+# * Hiding stated inline (``hidden``, ``display: none``,
+#   ``visibility: hidden``, ``opacity: 0``) is honoured exactly as in
+#   reading, re-showing descendants included. Hiding that lives only
+#   in a stylesheet class is not read here, so words a sheet hides
+#   may be findable in search while the reading page withholds them.
+#   They are the book's own inert words either way; search never
+#   invents, executes, or fetches anything.
+# * The image and link caps do not truncate search: a picture-heavy
+#   book searches to the same text cap as any other.
+# * The chapter heading stays searchable (reading drops it from
+#   the flow because it is already the title).
+# * Generated showing text (list markers, table separators) is not
+#   synthesized; the words are the book's stated words.
+
+_WORD_BOUNDARY_TAGS = _BLOCK_TAGS | {
+    "div", "section", "article", "aside", "header", "footer", "main",
+    "figure", "details", "summary", "ul", "ol", "dl", "table",
+    "thead", "tbody", "tfoot", "td", "th", "hgroup", "fieldset",
+    "form", "button", "body", "html",
+}
+# Drawings and pictures contribute no paragraphs to the reading
+# showing either; their inner labels are not chapter words.
+_WORD_SKIP_TAGS = _SKIP_TAGS | {"svg", "img", "image", "input",
+                               "select", "textarea", "iframe",
+                               "object", "embed", "canvas", "video",
+                               "audio", "map"}
+
+
+def _words_from_xml(root) -> str:
+    """One chapter's stated words, in document order. Block edges
+    separate words; inline markup never does, so a word split by
+    emphasis stays one word, as in the reading showing."""
+    parts: list[str] = []
+
+    def walk(element, inherited) -> None:
+        tag = _local_name(element.tag)
+        if tag in _WORD_SKIP_TAGS:
+            return
+        style = element.get("style")
+        if (style or element.get("hidden") is not None) \
+                and _element_hidden(element):
+            return
+        visible = _effective_visible(_visibility(style), inherited) \
+            if style else inherited
+        if tag in ("br", "hr"):
+            parts.append(" ")
+            return
+        boundary = tag in _WORD_BOUNDARY_TAGS
+        if boundary:
+            parts.append(" ")
+        if tag == "rt" and visible:
+            parts.append("(")
+        if visible and element.text:
+            parts.append(element.text)
+        for child in element:
+            walk(child, visible)
+            if visible and child.tail:
+                parts.append(child.tail)
+        if tag == "rt" and visible:
+            parts.append(")")
+        if boundary:
+            parts.append(" ")
+
+    walk(root, True)
+    return _clean_text("".join(parts))
+
+
+class _WordsHTMLParser(HTMLParser):
+    """Text-only fallback for a chapter that is HTML rather than
+    well-formed XHTML: the same skip and inline-hiding rules as the
+    XML walk, tracked on an explicit stack so hostile nesting is
+    bounded by the same depth cap."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.title = ""
+        self._head_title = ""
+        self._stack: list[tuple[str, bool]] = []  # (tag, muted)
+        self._capture: list[str] | None = None
+        self._capture_tag = ""
+        self.too_deep = False
+
+    def _muted(self) -> bool:
+        return any(muted for _, muted in self._stack)
+
+    def handle_starttag(self, tag, attrs) -> None:
+        tag = tag.lower()
+        if len(self._stack) >= MAX_ELEMENT_DEPTH:
+            self.too_deep = True
+            return
+        values = {name.lower(): (value or "") for name, value in attrs}
+        style = values.get("style")
+        hidden = tag in _WORD_SKIP_TAGS or (
+            (style or "hidden" in values)
+            and _is_hidden(style, "hidden" in values))
+        if style and not _effective_visible(_visibility(style), True):
+            hidden = True
+        if tag in ("br", "hr"):
+            self.parts.append(" ")
+            return
+        if tag in _WORD_BOUNDARY_TAGS:
+            self.parts.append(" ")
+        if self._capture is None and not hidden:
+            if tag in _HEADING_TAGS and not self.title \
+                    and not self._muted():
+                self._capture, self._capture_tag = [], tag
+            elif tag == "title" and not self._head_title:
+                # The head is muted for words; its title still names
+                # a chapter with no heading, as in the XML walk.
+                self._capture, self._capture_tag = [], tag
+        self._stack.append((tag, bool(hidden)))
+
+    def handle_startendtag(self, tag, attrs) -> None:
+        if tag.lower() in ("br", "hr"):
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag) -> None:
+        tag = tag.lower()
+        if self._capture is not None and tag == self._capture_tag:
+            text = _clean_text("".join(self._capture))
+            if tag == "title":
+                self._head_title = text
+            elif text:
+                self.title = text
+            self._capture = None
+        if tag in _WORD_BOUNDARY_TAGS:
+            self.parts.append(" ")
+        for position in range(len(self._stack) - 1, -1, -1):
+            if self._stack[position][0] == tag:
+                del self._stack[position:]
+                break
+
+    def handle_data(self, data) -> None:
+        if self._capture is not None:
+            self._capture.append(data)
+        if not self._muted():
+            self.parts.append(data)
+
+
+def _chapter_words(data: bytes, fallback_title: str):
+    """``(title, words)`` for one chapter, or None when the chapter
+    is refused (entities, nesting past the cap) — the same chapters
+    the reading showing skips."""
+    prepared = _prepare_xml(data)
+    if prepared is None:
+        return None
+    try:
+        root = ElementTree.fromstring(prepared)
+    except ElementTree.ParseError:
+        parser = _WordsHTMLParser()
+        parser.feed(data.decode("utf-8", errors="replace"))
+        parser.close()
+        if parser.too_deep:
+            return None
+        title = (parser.title or parser._head_title)[:MAX_CHAPTER_TITLE]
+        return title or fallback_title, _clean_text("".join(parser.parts))
+    if _exceeds_element_depth(root):
+        return None
+    title = ""
+    title_element = None
+    for element in root.iter():
+        if _local_name(element.tag) in _HEADING_TAGS \
+                and not _element_hidden(element):
+            title = _clean_text(_visible_inline_text(element))
+            if title:
+                title_element = element
+                break
+    if not title:
+        for element in root.iter():
+            if _local_name(element.tag) == "title":
+                title = _clean_text(_inline_text(element))
+                break
+    title = title[:MAX_CHAPTER_TITLE]
+    return title or fallback_title, _words_from_xml(root)
+
+
+def extract_epub_words(data: bytes) -> list[tuple[str, str]]:
+    """``(chapter title, words)`` per readable chapter, for search.
+
+    Same archive, spine, and cap rules as ``extract_epub_text`` and
+    the same EpubTextError when the file is not a readable EPUB or
+    states no reading order; individual bad chapters contribute
+    nothing. See the section note above for the honest differences
+    from the reading showing."""
+    try:
+        return _extract_epub_words(data)
+    except RecursionError as error:
+        raise EpubTextError(
+            "EPUB markup nests too deeply to read here") from error
+
+
+def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipFile, zipfile.LargeZipFile,
+                EOFError, NotImplementedError) as error:
+        raise EpubTextError("not an EPUB (not a ZIP archive)") from error
+    segments: list[tuple[str, str]] = []
+    chapters = 0
+    total_bytes = 0
+    total_chars = 0
+    with archive:
+        names = archive.namelist()
+        if len(names) > MAX_ZIP_MEMBERS:
+            raise EpubTextError(f"EPUB has more than {MAX_ZIP_MEMBERS} members")
+        name_set = set(names)
+        try:
+            if "mimetype" in name_set:
+                mimetype = _read_member(archive, "mimetype").decode(
+                    "ascii", errors="replace").strip()
+                if mimetype != EPUB_MIMETYPE:
+                    raise EpubTextError(
+                        f"mimetype member says {mimetype!r}, "
+                        f"not {EPUB_MIMETYPE!r}")
+            package = _package_path(archive, names)
+            root = _parse_xml(_read_member(archive, package), package)
+        except MetadataError as error:
+            raise EpubTextError(str(error)) from error
+        manifest: dict[str, tuple[str, str]] = {}
+        spine: list[str] = []
+        for element in root.iter():
+            tag = _local_name(element.tag)
+            if tag == "item" and element.get("id"):
+                manifest[element.get("id", "")] = (
+                    element.get("href", ""),
+                    (element.get("media-type") or "").strip().lower())
+            elif tag == "itemref" and element.get("idref"):
+                if (element.get("linear") or "yes").strip().lower() != "no":
+                    spine.append(element.get("idref", ""))
+        if not spine:
+            raise EpubTextError("EPUB states no reading order (empty spine)")
+        for index, idref in enumerate(spine):
+            if chapters >= MAX_CHAPTERS:
+                break
+            entry = manifest.get(idref)
+            if entry is None:
+                chapters += 1
+                continue
+            href, media_type = entry
+            if media_type and media_type not in _READABLE_MEDIA_TYPES:
+                continue
+            if not media_type and not href.lower().split("#")[0].endswith(
+                    _READABLE_EXTENSIONS):
+                continue
+            chapters += 1
+            resolved = _resolve_href(package, href)
+            if resolved is None or resolved not in name_set:
+                continue
+            if total_bytes > MAX_TOTAL_CHAPTER_BYTES:
+                break
+            raw = _read_chapter(archive, resolved)
+            if raw is None:
+                continue
+            total_bytes += len(raw)
+            try:
+                chapter = _chapter_words(raw, f"Chapter {index + 1}")
+            except RecursionError:
+                continue
+            if chapter is None:
+                continue
+            title, words = chapter
+            if not words:
+                continue
+            room = MAX_TEXT_CHARS - total_chars
+            if room <= 0:
+                break
+            if len(words) > room:
+                segments.append((title, words[:room]))
+                break
+            segments.append((title, words))
+            total_chars += len(words)
+    if not chapters:
+        raise EpubTextError("EPUB reading order lists no readable chapters")
+    return segments
