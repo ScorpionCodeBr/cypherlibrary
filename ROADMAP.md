@@ -4886,6 +4886,24 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.2.7 (2026-12-17): reading inside the app opens
+  with the book. Every bundled classic used to greet the reader
+  with the source edition's English opening notes and a contents
+  list of auto-split chunks ("Cover", the source's title line,
+  random mid-book titles, the full license). When the strict
+  source markers are present, the opening notes and the license
+  now sit folded in "Fonte e direitos" at the end -- full text
+  preserved, cover and book untouched, chunk headings gone,
+  chapter anchors kept. The contents is the edition's own
+  headings (Dom Casmurro: 151 parts and chapters, the same count
+  as the site), collapsible, with the honest note that old
+  editions mark only part of their chapters; a book without
+  reliable headings keeps its real spine contents, never a fake
+  index. Saved progress shows at the top of the reading page,
+  with an approximate "continue from where you stopped" jump to
+  the nearest heading -- approximate because the percent is the
+  one the reader typed, not tracked scrolling. No scripts, no
+  new state; progress stays on the machine.
 - [x] Release 0.2.6 (2026-12-17): syncing no longer crashes the
   pages you are looking at. Network threads mutated the same
   dictionaries /catalog and the reader home were iterating

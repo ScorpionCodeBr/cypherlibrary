@@ -54,6 +54,7 @@ import secrets
 import shlex
 import time
 import threading
+import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -355,6 +356,22 @@ th{background:var(--wash)}
 dt{font-weight:bold;margin-top:.6rem} dd{margin-left:1.5rem}
 mark{background:var(--mark-bg);color:var(--mark-ink);padding:0 .1rem}
 details{margin:1rem 0} summary{cursor:pointer}
+details.book-index,details.source-rights{background:var(--wash);
+border:1px solid var(--rule);border-top:3px solid var(--gold);
+border-radius:.9rem;padding:.85rem 1.05rem;margin:1rem 0}
+details.book-index summary,details.source-rights summary{
+color:var(--link);font-weight:600}
+.book-index ul{list-style:none;margin:.4rem 0 0;padding:0;
+max-height:60vh;overflow:auto}
+.book-index li{margin:.15rem 0}
+.book-index li.lvl-2{padding-left:.8rem}
+.book-index li.lvl-3{padding-left:1.6rem}
+.book-index li.lvl-4{padding-left:2.4rem}
+.book-index a{text-decoration:none}
+.book-index a:hover{text-decoration:underline}
+.reading-strip{background:var(--wash);border:1px solid var(--rule);
+border-left:3px solid var(--gold);border-radius:.9rem;
+padding:.75rem 1rem;margin:1rem 0}
 figure{margin:1rem 0}
 figcaption{color:var(--caption);font-size:.95rem;margin:.4rem 0}
 code{font-family:ui-monospace,monospace;font-size:.92em;background:var(--wash);
@@ -5395,7 +5412,114 @@ def _stated_lang_attr(block: object) -> str:
     return f' lang="{tag}"' if tag else ""
 
 
-def _block_html(block: object, inner: str) -> str:
+# The public-domain source edition behind the bundled classics
+# wraps every book in its own English opening notes and full
+# license, between these exact markers, and splits the spine into
+# auto-sized chunks. Detection is deliberately strict — the START
+# marker as a whole block early in the book, with the source's own
+# opening note before it — so a book merely discussing that source,
+# or quoting a marker in prose, is never rearranged. Presentation
+# only: the verified bytes and the extraction never change, and
+# nothing detected here is dropped, only moved to the end.
+_SOURCE_START = re.compile(
+    r"\*\*\* START OF THE PROJECT GUTENBERG EBOOK .+ \*\*\*")
+_SOURCE_END_PREFIX = "*** END OF THE PROJECT GUTENBERG EBOOK "
+_SOURCE_OPENING = "This eBook is for the use of anyone"
+# How early the START marker must sit, in top-level blocks: the
+# real opening (cover, note, title and credit lines) is a dozen or
+# so blocks, so this is generous without reaching into a book.
+_SOURCE_EARLY_BLOCKS = 80
+
+
+def _plain_block_text(block: object) -> str | None:
+    """One top-level text block's whitespace-folded words, or None
+    for an image, a collapsible section, or a figure — the source
+    markers are plain paragraphs, never nested furniture."""
+    _load_text_extractors()
+    if not isinstance(block, str) or isinstance(
+            block, (EpubDetails, EpubFigure)):
+        return None
+    return " ".join(block.split())
+
+
+def _split_source_edition(chapters) -> list | None:
+    """``[(book blocks, source blocks), ...]`` per chapter when the
+    book is that source edition, else None. Blocks up to and
+    including the START marker, and blocks from the END marker
+    onward (when there is one), are the source's; everything between
+    is the book, in its original order and chapter grouping, so
+    lists, tables, images, and internal links render as before."""
+    flat = [(position, block)
+            for position, chapter in enumerate(chapters)
+            for block in chapter.blocks]
+    start = None
+    opening_seen = False
+    for index, (_, block) in enumerate(
+            flat[:_SOURCE_EARLY_BLOCKS]):
+        text = _plain_block_text(block)
+        if text is None:
+            continue
+        if text.startswith(_SOURCE_OPENING):
+            opening_seen = True
+        elif opening_seen and _SOURCE_START.fullmatch(text):
+            start = index
+            break
+    if start is None:
+        return None
+    end = len(flat)
+    for index in range(start + 1, len(flat)):
+        text = _plain_block_text(flat[index][1])
+        if (text is not None
+                and text.startswith(_SOURCE_END_PREFIX)
+                and " ***" in text):
+            end = index
+            break
+    split = [([], []) for _ in chapters]
+    for index, (position, block) in enumerate(flat):
+        book_blocks, source_blocks = split[position]
+        if start < index < end:
+            book_blocks.append(block)
+        elif index < start and _plain_block_text(block) is None:
+            # The cover image sits before the source's notes; it is
+            # the book's face, not furniture, so it stays up front.
+            book_blocks.append(block)
+        else:
+            source_blocks.append(block)
+    return split
+
+
+def _fold_heading(text: str) -> str:
+    """A heading folded for comparison, as the site's index folds
+    it: lowercase, accents off, punctuation to spaces."""
+    decomposed = unicodedata.normalize(
+        "NFKD", " ".join(text.split()).lower())
+    bare = "".join(char for char in decomposed
+                   if not unicodedata.combining(char))
+    return re.sub(r"[^a-z0-9]+", " ", bare).strip()
+
+
+def _indexable_heading(text: str, book: str, author: str,
+                       previous: str) -> bool:
+    """Whether a heading says something an index can use — the
+    site's ``vale()`` rule: not a line of dots, not the title page's
+    "por"/"by", the book's own title, or the author's name, not the
+    source's furniture, not a consecutive duplicate, not a paragraph
+    wearing a heading's clothes. ``book``, ``author``, and
+    ``previous`` arrive already folded."""
+    if not text or len(text) > 160:
+        return False
+    if re.fullmatch(r"[.\s·—–-]+", text):
+        return False
+    folded = _fold_heading(text)
+    if not folded or folded in ("por", "by"):
+        return False
+    if "project gutenberg" in folded:
+        return False
+    return folded not in (book, author, previous)
+
+
+def _block_html(block: object, inner: str,
+                anchor_id: str = "") -> str:
     """One extracted block in the book's own structure: a heading
     below the chapter title's level, a quotation, a preformatted
     block, a scene break, or a plain paragraph, aligned as the
@@ -5414,7 +5538,12 @@ def _block_html(block: object, inner: str) -> str:
     language = _stated_lang_attr(block)
     if kind in ("h1", "h2", "h3", "h4", "h5", "h6"):
         level = min(6, int(kind[1]) + 2)
-        return (f"<h{level}{direction}{language}{align}>"
+        # An index anchor, when this heading earned one: a name
+        # this reader generated, re-checked by shape so no caller
+        # can smuggle an attribute through it.
+        anchor = (f' id="{anchor_id}"' if re.fullmatch(
+            r"titulo-[0-9]+", anchor_id or "") else "")
+        return (f"<h{level}{anchor}{direction}{language}{align}>"
                 f"{inner}</h{level}>")
     if kind == "blockquote":
         return (f"<blockquote{direction}{language}{align}>"
@@ -6088,6 +6217,37 @@ class Reader:
             f"<button type=\"submit\">{self._t('Save progress')}"
             "</button></form>"
         )
+
+    def _reading_strip(self, entry, target=None) -> str:
+        """Saved progress at the top of the reading page, where the
+        reader lands, instead of only in the form at the bottom of
+        a whole book. ``target`` is ``(anchor, heading)`` when the
+        book has a heading index and the percent falls inside it:
+        the way back in is labelled approximate, because the percent
+        is the one the reader typed — no script runs here, no scroll
+        is tracked, and nothing new is stored."""
+        if entry is None:
+            return ""
+        strip = (
+            '<p class="reading-strip">'
+            + self._tf("Your progress: {0}, {1}%",
+                       self._t(_STATUS_LABELS[entry.status]),
+                       entry.percent)
+            + f"{' — ' + _esc(entry.note) if entry.note else ''}. "
+            + self._t("Kept only on this machine; never synced."))
+        if target is not None:
+            anchor, heading = target
+            strip += (
+                f' <a href="#{anchor}">'
+                + self._tf(
+                    "Continue from where you stopped "
+                    "(approximate): {0}", _esc(heading))
+                + "</a> "
+                + self._t(
+                    "The percent is the one you typed, not a tracked "
+                    "scroll position, so this jumps to the last "
+                    "chapter at or before it."))
+        return strip + "</p>"
 
     def _continue_reading(
             self, reading_page: int = 1, catalog_page: int = 1,
@@ -8426,14 +8586,33 @@ class Reader:
         footer = self._t("<h2>Your reading</h2>") + self._progress_form(
             work_id, return_to="read"
         )
+        entry = self.reading.get(work_id)
         if any(r.format == "epub" for r in records):
-            return self._render(title, header + f"<article{lang}>" + self._epub_body(data, work_id) + "</article>" + footer)
+            epub, entries, total = self._epub_body(data, work_id)
+            target = None
+            if (entry is not None and 0 < entry.percent < 100
+                    and entries and total > 0):
+                # The last indexed heading at or before the typed
+                # percent of the book's characters; none, when the
+                # percent still falls before the first heading.
+                place = entry.percent * total / 100
+                for anchor, heading, offset in entries:
+                    if offset > place:
+                        break
+                    target = (anchor, heading)
+            return self._render(
+                title, header + self._reading_strip(entry, target)
+                + f"<article{lang}>" + epub + "</article>" + footer)
         if any(r.format == "pdf" for r in records):
-            return self._render(title, header + f"<article{lang}>" + self._pdf_body(data, work_id) + "</article>" + footer)
+            return self._render(
+                title, header + self._reading_strip(entry)
+                + f"<article{lang}>" + self._pdf_body(data, work_id)
+                + "</article>" + footer)
         text = data.decode("utf-8", errors="replace")
         truncated = len(text) > MAX_READ_CHARS
         body = (
             header
+            + self._reading_strip(entry)
             + f"<article{lang}><pre>{_esc(text[:MAX_READ_CHARS])}</pre></article>"
             + (self._t("<p class=\"meta\">Shown in part; download "
                        "for the full verified text.</p>")
@@ -9026,7 +9205,10 @@ class Reader:
                     if in_table:
                         parts.append("</table></div>")
                         in_table = False
-                    parts.append(_block_html(block, inner))
+                    parts.append(_block_html(
+                        block, inner,
+                        (state.get("heading_ids") or {}).get(
+                            id(block), "")))
                 if len(block) > state["budget"]:
                     state["truncated"] = True
                     state["cut"] = True
@@ -9063,22 +9245,36 @@ class Reader:
         return "".join(parts)
 
 
-    def _epub_body(self, data: bytes, work_id: str) -> str:
+    def _epub_body(self, data: bytes, work_id: str):
         """Chapters as escaped plain text, with the images
         each chapter embeds shown where the chapter places them in
         reading order, collapsible sections rebuilt as bare
         ``<details>``/``<summary>`` the browser folds without
         script, captioned figures rebuilt as bare
         ``<figure>``/``<figcaption>`` with the book's own
-        caption attached, a contents list, and the book's
-        internal
+        caption attached, and the book's internal
         links (footnotes, cross-references) jumping between
         chapters. The book's markup was parsed only to recover its
         words, image references, and link targets (``epub_text``);
         script, style, and layout never reach this page, a
         link pointing outside the book is plain text here, and an
         image is addressed by its index in the book, never by a
-        path the book or the requester chooses."""
+        path the book or the requester chooses.
+
+        The book comes first. A strictly detected source edition
+        (``_split_source_edition``) has its opening notes and
+        license moved whole to a collapsed "Source and rights"
+        section at the end and its auto-split chunk titles dropped
+        — their chapter anchors stay, so internal links still land
+        — and a book carrying at least three real headings gets an
+        index built from those headings instead of the spine list.
+        Too few headings in an ordinary book keeps the plain spine
+        contents; too few in a source edition gets no list at all,
+        never the artifact titles back, and never a fake index.
+        Returns ``(html, entries, total)``: the index entries as
+        ``(anchor, heading, character offset)`` — empty when no
+        index is shown — and the book's character count, so the
+        caller can offer an honestly approximate way back in."""
         _load_text_extractors()
         try:
             book = extract_epub_text(data)
@@ -9088,7 +9284,43 @@ class Reader:
                     "This work is catalogued as an EPUB, but its "
                     "bytes could not be opened as one here ({0}). "
                     "Download the verified copy to open it in a "
-                    "local reader app.", _esc(error)) + "</p>")
+                    "local reader app.", _esc(error)) + "</p>"), [], 0
+        split = _split_source_edition(book.chapters)
+        source_edition = split is not None
+        if split is None:
+            split = [(chapter.blocks, [])
+                     for chapter in book.chapters]
+        records = self.node.records_for(work_id)
+        folded_title = _fold_heading(
+            records[0].title if records else "")
+        folded_author = _fold_heading(
+            records[0].author if records else "")
+        found = []  # (block, heading, level, offset)
+        previous = ""
+        offset = 0
+        for book_blocks, _ in split:
+            for block in book_blocks:
+                if not isinstance(block, str):
+                    continue
+                kind = getattr(block, "kind", "p")
+                text = (_plain_block_text(block)
+                        if kind in ("h1", "h2", "h3", "h4")
+                        else None)
+                if text is not None and _indexable_heading(
+                        text, folded_title, folded_author, previous):
+                    found.append(
+                        (block, text, int(kind[1]), offset))
+                    previous = _fold_heading(text)
+                offset += len(block)
+        total = offset
+        # The index only promises headings the display budget
+        # actually reaches: the book renders first, so a heading
+        # starting inside the budget is on the page.
+        shown = [entry for entry in found
+                 if entry[3] < MAX_READ_CHARS]
+        entries = shown if len(shown) >= 3 else []
+        heading_ids = {id(entry[0]): f"titulo-{number}"
+                       for number, entry in enumerate(entries, 1)}
         parts = [self._t(
             "<p class=\"meta\">Read here as plain text extracted "
             "from the EPUB: chapters in reading order, with the "
@@ -9097,7 +9329,24 @@ class Reader:
             "chapters; links pointing outside it are shown as "
             "text only. Download the verified copy for the full "
             "book.</p>")]
-        if len(book.chapters) > 1:
+        if entries:
+            items = "".join(
+                f'<li class="lvl-{level}">'
+                f'<a href="#{heading_ids[id(block)]}">'
+                f"{_esc(heading)}</a></li>"
+                for block, heading, level, _ in entries
+            )
+            parts.append(
+                '<details class="book-index"><summary>'
+                + self._tf("Book index · {0} parts and chapters",
+                           self._num(len(entries)))
+                + "</summary><p class=\"meta\">"
+                + self._t(
+                    "Built from the headings this edition carries; "
+                    "some old editions mark only part of the "
+                    "chapters.")
+                + f"</p><ul>{items}</ul></details>")
+        elif len(book.chapters) > 1 and not source_edition:
             items = "".join(
                 f'<li><a href="#chapter-{position}">'
                 f"{_esc(chapter.title)}</a></li>"
@@ -9106,14 +9355,22 @@ class Reader:
             parts.append(
                 f"<h2>{self._t('Contents')}</h2><ol>{items}</ol>")
         state = {"budget": MAX_READ_CHARS,
-                 "truncated": book.truncated, "cut": False}
-        for position, chapter in enumerate(book.chapters):
+                 "truncated": book.truncated, "cut": False,
+                 "heading_ids": heading_ids}
+        for position, (chapter, (book_blocks, _)) in enumerate(
+                zip(book.chapters, split)):
             if state["budget"] <= 0:
                 state["truncated"] = True
                 break
-            parts.append(
-                f'<h2 id="chapter-{position}">'
-                f"{_esc(chapter.title)}</h2>")
+            if source_edition:
+                # The chunk title is an auto-split artifact ("Cover",
+                # a random mid-book line, the license); the anchor
+                # is not — the book's internal links depend on it.
+                parts.append(f'<span id="chapter-{position}"></span>')
+            else:
+                parts.append(
+                    f'<h2 id="chapter-{position}">'
+                    f"{_esc(chapter.title)}</h2>")
             if chapter.note:
                 parts.append(f"<p class=\"meta\">{_esc(self._note_text(chapter.note))}</p>")
             # The flow in order: figures where the chapter places
@@ -9121,16 +9378,43 @@ class Reader:
             # the extraction cap does — text past the budget and
             # everything placed after it stays out.
             parts.append(self._epub_blocks_html(
-                chapter.blocks, work_id, state))
+                book_blocks, work_id, state))
             if state["cut"]:
                 break
-
+        source_segments = [segment for _, segment in split if segment]
+        if source_segments:
+            # Book first, then the source's own words with whatever
+            # budget is left, through the same block renderer and
+            # escaping; a cut here is reported below, not hidden.
+            state["cut"] = False
+            rendered = []
+            for segment in source_segments:
+                if state["budget"] <= 0:
+                    state["truncated"] = True
+                    break
+                rendered.append(self._epub_blocks_html(
+                    segment, work_id, state))
+                if state["cut"]:
+                    break
+            parts.append(
+                '<details class="source-rights"><summary>'
+                + self._t("Source and rights")
+                + "</summary><p class=\"meta\">"
+                + self._t(
+                    "The source edition's opening notes and license, "
+                    "moved to the end so the book itself comes "
+                    "first; nothing was removed from the verified "
+                    "copy.")
+                + "</p>" + "".join(rendered) + "</details>")
         if state["truncated"]:
             parts.append(
                 self._t("<p class=\"meta\">Shown in part; "
                         "download for the full verified book.</p>")
             )
-        return "".join(parts)
+        return ("".join(parts),
+                [(heading_ids[id(block)], heading, at)
+                 for block, heading, _, at in entries],
+                total)
 
     def _pdf_body(self, data: bytes, work_id: str) -> str:
         """Pages as escaped plain text with the raster images each
