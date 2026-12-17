@@ -9194,8 +9194,11 @@ class Reader:
             + "</p>"
             '<p class="meta">'
             + self._t(
-                "After an update, or if the kept showing is "
-                "cleared, an opening can prepare the book again.")
+                "An update alone does not charge this again. A "
+                "book can be prepared again if the way books are "
+                "shown changes, if you switch language, or if its "
+                "kept showing was cleared or made room for other "
+                "books.")
             + "</p>"
             f'<p><a class="work-action" href="{opening}">'
             + self._t("Open now") + "</a></p>")

@@ -417,8 +417,8 @@ _PT_BR: dict[str, str] = {
     'Read here': 'Ler aqui',
     "LIV is preparing this book for reading. The first opening takes longer and can take a few seconds -- you do not need to do anything: this page takes you to the book by itself as soon as it is ready. After that, this book opens right away on this machine.":
         "O LIV está preparando este livro para a leitura. A primeira abertura demora mais e pode levar alguns segundos — você não precisa fazer nada: esta página leva você ao livro sozinha, assim que ele ficar pronto. Depois disso, este livro abre na hora nesta máquina.",
-    "After an update, or if the kept showing is cleared, an opening can prepare the book again.":
-        "Depois de uma atualização, ou se a exibição guardada for apagada, uma abertura pode preparar o livro de novo.",
+    "An update alone does not charge this again. A book can be prepared again if the way books are shown changes, if you switch language, or if its kept showing was cleared or made room for other books.":
+        "Uma atualização sozinha não cobra isto de novo. Um livro pode ser preparado de novo se o jeito de mostrar os livros mudar, se você trocar de idioma, ou se a exibição guardada dele foi apagada ou deu lugar a outros livros.",
     "Open now": "Abrir agora",
     'Download': 'Baixar',
     'See the record': 'Ver a ficha',

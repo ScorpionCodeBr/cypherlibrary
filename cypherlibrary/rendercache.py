@@ -6,7 +6,7 @@ bundled classics that measured roughly three to five seconds of CPU,
 every single time, in silence. The showing is a pure function of the
 verified bytes, the reader's language, the first record's title and
 author (the book index skips headings that merely repeat them), and
-the software version that rendered it, so it can be kept instead of
+the renderer version that made it, so it can be kept instead of
 rebuilt: ``render_cache.json`` beside the node's state, keyed by the
 work ID (the content hash) plus those inputs.
 
@@ -25,7 +25,7 @@ carries an HMAC under a random local key (``render_cache.key``,
 owner-only, never backed up or bundled with the cache). Without the
 MAC, a planted or copied cache file could put invented markup on the
 reading page of a verified book. An entry whose MAC does not verify,
-whose shape is wrong, or that was rendered by another software
+whose shape is wrong, or that was rendered by another renderer
 version is dropped and the book rendered again; a corrupt or
 oversized file loads as an empty cache, never a crash. Honest limit,
 the index's own: whoever can read the whole shelf directory can read
@@ -49,13 +49,29 @@ import tempfile
 import threading
 from pathlib import Path
 
-from . import __version__
 from .statefile import read_state_json
 from .work import is_valid_work_id
 
 CACHE_FILENAME = "render_cache.json"
 CACHE_KEY_FILENAME = "render_cache.key"
 CACHE_FORMAT = "cypherlibrary-render-cache/1"
+# The showing's own version, deliberately not the software's:
+# showings used to be stamped with the release number, so every
+# patch -- however unrelated to reading -- discarded every kept
+# showing and charged the first opening of every book again.
+# Bump this only when the showing itself changes (the EPUB/PDF
+# bodies in ``reader.py``, the extractors they call, the display
+# budgets that cut it, or a string those bodies put on the page),
+# and clear the legacy stamps
+# below in the same change: they name this renderer and no other.
+RENDERER_VERSION = "renderer/1"
+# Releases that rendered this identical showing and stamped it
+# with the software version instead. Their entries still load --
+# authenticated under this shelf's key, exactly as before -- so
+# updating does not charge those first openings one last time.
+_LEGACY_RENDERER_STAMPS = (
+    frozenset({"0.4.4", "0.4.5", "0.4.6"})
+    if RENDERER_VERSION == "renderer/1" else frozenset())
 KINDS = ("epub", "pdf")
 # A showing is most of a book as markup, so the cache gets its own
 # small budget: the books actually being read, not the whole shelf
@@ -119,10 +135,12 @@ def _entry_mac(key: bytes, work_id: str, kind: str, lang: str,
 class RenderCache:
     """Rendered reading showings for held works, beside the node.
 
-    Keyed by ``(work_id, kind, lang, context)``; the software version
-    is stored per entry and only this version's showings are ever
-    loaded or served, so an upgrade re-renders rather than showing
-    what an older renderer made. In memory when the node is.
+    Keyed by ``(work_id, kind, lang, context)``; the renderer
+    version is stored per entry and only this renderer's showings
+    are ever loaded or served, so a changed showing re-renders
+    rather than serving what an older renderer made, while an
+    unrelated software update keeps every book opening right
+    away. In memory when the node is.
     """
 
     def __init__(self, path: str | Path | None = None) -> None:
@@ -260,9 +278,13 @@ class RenderCache:
                     or not _LANG.fullmatch(lang)
                     or not isinstance(context, str)
                     or not _CONTEXT.fullmatch(context)
-                    # Another version's showing is never served:
-                    # the renderer may have changed under it.
-                    or version != __version__
+                    # Another renderer's showing is never served:
+                    # the showing may have changed under it. The
+                    # legacy stamps are this same renderer, named
+                    # by the release that happened to make it.
+                    or not isinstance(version, str)
+                    or (version != RENDERER_VERSION
+                        and version not in _LEGACY_RENDERER_STAMPS)
                     or not isinstance(html, str)
                     or not html or len(html) > MAX_ENTRY_CHARS
                     or not isinstance(total, int)
@@ -276,11 +298,17 @@ class RenderCache:
             if entries is None:
                 continue
             mac = item.get("mac")
+            try:
+                proven = _entry_mac(
+                    self._key, work_id, kind, lang, context,
+                    version, html, entries, total)
+            except UnicodeEncodeError:
+                # A lone surrogate is valid JSON and no showing this
+                # shelf rendered: drop the entry, never the shelf.
+                continue
             if not isinstance(mac, str) or not hmac.compare_digest(
                     mac.encode("utf-8", "surrogatepass"),
-                    _entry_mac(self._key, work_id, kind, lang, context,
-                               version, html, entries,
-                               total).encode("ascii")):
+                    proven.encode("ascii")):
                 # Planted or edited: this markup is not proven to be
                 # a showing this shelf rendered from that book.
                 continue
@@ -365,12 +393,12 @@ class RenderCache:
             "format": CACHE_FORMAT,
             "entries": [
                 {"work_id": work_id, "kind": kind, "lang": lang,
-                 "context": context, "version": __version__,
+                 "context": context, "version": RENDERER_VERSION,
                  "html": html,
                  "entries": [list(entry) for entry in index],
                  "total": total,
                  "mac": _entry_mac(key, work_id, kind, lang, context,
-                                   __version__, html, index, total)}
+                                   RENDERER_VERSION, html, index, total)}
                 for (work_id, kind, lang, context), (html, index, total)
                 in entries.items()
             ],

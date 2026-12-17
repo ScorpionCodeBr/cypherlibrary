@@ -4886,6 +4886,34 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.7 (2026-12-17): stocking does only the work
+  there is, and an update no longer charges the first opening
+  again. Reproduced against 0.4.6: the starter-works button cost
+  the same with nothing to do as on a fresh shelf -- about 2.2
+  seconds of CPU either way in a fresh process -- because seeding
+  decoded every bundled classic three times (to name it, to
+  compare it, and to total its bytes), saved the whole shelf twice
+  per added work, and restoring one removed classic decoded the
+  classics listed before it too. A bundled classic already travels
+  with its pinned hash and size, and the hash is the work ID, so a
+  work already here is checked by re-hashing the shelf's own copy
+  (a manifest planted under a classic's ID never counts), only a
+  work really shelved or repaired is decoded, once, under its
+  pinned hash check, and the whole stocking saves once -- a failure
+  halfway leaves the disk as it was. Measured after: nothing to do
+  about 0.04 seconds of CPU, a fresh stocking about 0.8. Kept
+  reading showings now carry a renderer version instead of the
+  software version, so an unrelated patch keeps every book opening
+  right away; the 0.4.4-0.4.6 stamps name that same renderer and
+  still load, authenticated as before, and the preparation page
+  says so plainly. Honest limits: a first stocking and a first
+  opening still take their real seconds (the opening now says what
+  it is doing; the stocking click is simply much shorter, not
+  instant, and shows no percentage); going back to an older
+  release re-renders kept books once; no live volunteer network
+  exists, the network is opt-in and off by default; Wine emulation
+  does not prove real SmartScreen, antivirus or Edge, and the
+  author's Windows 11 retest is the final proof.
 - [x] Release 0.4.6 (2026-12-17): a shelf cannot block itself.
   Reproduced by a hidden rigorous client against 0.4.5: an article
   page offered Follow and Block beside the reader's own comment,

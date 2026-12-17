@@ -64,8 +64,9 @@ def test_first_opening_prepares_at_once_then_book_then_direct(
         assert "está preparando este livro" in page
         assert "pode levar alguns segundos" in page
         assert "você não precisa fazer nada" in page
-        # Honest, not eternal: an update can prepare it again.
-        assert "Depois de uma atualização" in page
+        # Honest, not eternal -- and since 0.4.7 an unrelated
+        # update alone no longer charges it again.
+        assert "Uma atualização sozinha não cobra isto de novo" in page
         opening = f"/read/{record.work_id}?open=1"
         assert (f'<meta http-equiv="refresh" content="0; url={opening}">'
                 in page)

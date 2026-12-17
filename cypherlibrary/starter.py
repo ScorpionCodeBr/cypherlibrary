@@ -55,7 +55,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .work import split_work
+from .work import split_work, work_id_for
 
 STARTER_COLLECTION_NAME = "CypherLibrary Starter Commons"
 STARTER_DESCRIPTION = (
@@ -102,6 +102,29 @@ class StarterWork:
     provenance: str = ""
     year: int = 0
     bundled_entry: tuple | None = None
+
+    @property
+    def work_id(self) -> str:
+        """The content ID, without decoding the book.
+
+        A bundled classic travels with the pinned sha256 of its
+        exact bytes, and a work ID is that hash -- so naming,
+        looking up, or checking a classic already on the shelf
+        never decodes megabytes to learn what the pin already
+        says. Decoding (``data``) still re-checks the hash and
+        refuses different bytes, so the pin is a name here, never
+        a substitute for verifying bytes actually shelved.
+        """
+        if self.bundled_entry is not None:
+            return f"cl1-{self.bundled_entry[7]}"
+        return work_id_for(self.text.encode("utf-8"))
+
+    @property
+    def size(self) -> int:
+        """The exact byte count, likewise without decoding."""
+        if self.bundled_entry is not None:
+            return self.bundled_entry[8]
+        return len(self.text.encode("utf-8"))
 
     @property
     def data(self) -> bytes:
@@ -312,6 +335,25 @@ def _starter_record_matches(record, work) -> bool:
     )
 
 
+def _held_bytes_verify(node, work: StarterWork) -> bool:
+    """The shelf's copy is this work, re-hashed -- not re-decoded.
+
+    ``get_work`` verifies every chunk and the assembled bytes
+    against the manifest's own work ID, so the manifest held
+    under this work's ID must also *name* this work: bytes that
+    verify as some other book, planted under a classic's ID,
+    never count as the classic.
+    """
+    manifest = node.manifests.get(work.work_id)
+    if manifest is None \
+            or getattr(manifest, "work_id", None) != work.work_id:
+        return False
+    try:
+        return len(node.get_work(work.work_id)) == work.size
+    except Exception:
+        return False
+
+
 def seed_starter(node, identity, respect_declined: bool = False) -> dict:
     """Pin the bundled starter works and publish their collection.
 
@@ -380,10 +422,17 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
     added = 0
     already = 0
     skipped_removed = 0
+    # One save for the whole stocking, not two per book: every save
+    # walks the shelf's state, and the process dying mid-stocking
+    # leaves the shelf on disk as it was instead of half-stocked
+    # (a refusal the reader catches can still hold the partial
+    # stocking in memory; stocking again is idempotent and
+    # finishes it). A run with nothing to do saves nothing.
+    changed = False
     for work in _starter_works():
-        manifest, _ = split_work(work.data)
-        work_ids.append(manifest.work_id)
-        if respect_declined and manifest.work_id in node.declined:
+        work_id = work.work_id
+        work_ids.append(work_id)
+        if respect_declined and work_id in node.declined:
             # The app's starter button stocks a shelf; it does not
             # undo removals. Bringing one back is its own click,
             # in Books you removed. The collection still lists
@@ -392,34 +441,34 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
             skipped_removed += 1
             continue
         own = [
-            record for record in node.records_for(manifest.work_id)
+            record for record in node.records_for(work_id)
             if record.curator == own_key and record.verify()
         ]
         newest = max(
             own, key=lambda r: (r.created_at, r.record_id),
             default=None)
-        try:
-            bytes_verify = node.get_work(manifest.work_id) == work.data
-        except Exception:
-            bytes_verify = False
+        bytes_verify = _held_bytes_verify(node, work)
         if newest is not None and _starter_record_matches(newest, work) \
                 and bytes_verify:
             stale = [r for r in own
                      if not _starter_record_matches(r, work)]
-            if manifest.work_id not in node.pinned or stale:
+            if work_id not in node.pinned or stale:
                 # Held and correctly recorded but unpinned (or
                 # declined): seeding is the operator asking to
                 # keep it, so pin without signing a duplicate.
-                node.pinned.add(manifest.work_id)
-                node.declined.discard(manifest.work_id)
+                node.pinned.add(work_id)
+                node.declined.discard(work_id)
                 for record in stale:
                     node.records.pop(record.record_id, None)
-                node._save()
+                changed = True
             already += 1
             continue
+        # The one decode this work needs, only when it really is
+        # shelved or repaired, under its pinned hash check.
         node.add_work(
             work.data,
             identity,
+            save=False,
             title=work.title,
             author=work.record_author,
             language=work.language,
@@ -436,8 +485,11 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
         for record in own:
             if not _starter_record_matches(record, work):
                 node.records.pop(record.record_id, None)
-        node._save()
+        changed = True
         added += 1
+
+    if changed:
+        node._save()
 
     if existing and existing[0].series \
             and existing[0].work_ids == work_ids \
@@ -469,7 +521,7 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
         "skipped_removed": skipped_removed,
         "added": added,
         "already": already,
-        "total_bytes": sum(len(work.data) for work in _starter_works()),
+        "total_bytes": sum(work.size for work in _starter_works()),
         "collection_action": action,
         "collection_id": collection.collection_id,
         "follow_id": collection.follow_id,
@@ -481,7 +533,7 @@ def starter_work_id_for_title(title: str) -> str | None:
     """The bundled starter work ID carrying this exact title."""
     for work in _starter_works():
         if work.title == title:
-            return split_work(work.data)[0].work_id
+            return work.work_id
     return None
 
 
@@ -502,9 +554,11 @@ def restore_starter_work(node, work_id: str) -> bool:
     if not node.records_for(work_id):
         return False
     for work in _starter_works():
-        manifest, chunks = split_work(work.data)
-        if manifest.work_id != work_id:
+        if work.work_id != work_id:
             continue
+        # Only the book coming back is decoded, not every classic
+        # listed before it.
+        manifest, chunks = split_work(work.data)
         node.pending.pop(work_id, None)
         node.declined.discard(work_id)
         node.manifests[work_id] = manifest
