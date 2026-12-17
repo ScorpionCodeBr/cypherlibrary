@@ -140,6 +140,7 @@ _PT_BR: dict[str, str] = {
     "Search title, author, tags": "Buscar título, autor, etiquetas",
     "Search title, author, tags…": "Buscar título, autor, etiquetas…",
     "Search": "Buscar",
+    "Filters": "Filtros",
     "inside held works": "dentro dos livros guardados aqui",
     "Narrow by ": "Filtrar por ",
     "language": "idioma",

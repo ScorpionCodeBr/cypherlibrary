@@ -6,7 +6,7 @@
 ; programa e os atalhos, mas PRESERVA a prateleira.
 ;
 ; Defines esperados do builder (scripts/build_windows_installer.py):
-;   VERSION   versão, ex. 0.1.2
+;   VERSION   versão, ex. 0.1.3
 ;   PAYLOAD   pasta com os arquivos do aplicativo (pyz, python\, .cmd)
 ;   OUTFILE   caminho do .exe gerado
 ;   ICON      caminho do liv.ico
@@ -21,7 +21,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
-  !define VERSION "0.1.2"
+  !define VERSION "0.1.3"
 !endif
 
 Name "CypherLibrary (LIV)"

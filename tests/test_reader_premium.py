@@ -109,3 +109,21 @@ def test_no_cream_beige_or_straw_anywhere():
                   "#e9f0e2", "#f2df9e"):
         assert cream not in _STYLE, cream
     assert "ui-sans-serif" in _STYLE
+
+
+def test_filters_start_folded_so_books_are_the_first_screen():
+    # Recursive-improvement cycle, hurried user: six empty filter
+    # boxes pushed the books below the fold. Filters fold behind
+    # a native summary (no script) and unfold by themselves when
+    # one is actually narrowing the results.
+    from cypherlibrary.search import SearchFilters
+
+    page = Reader(Node(name="empty")).home().decode()
+    assert '<details class="filters-wrap">' in page
+    assert "<summary>Filtros</summary>" in page
+    assert "<script>" not in page
+
+    reader, _record = _reader_with_work()
+    narrowed = reader.search(
+        "", filters=SearchFilters(languages=("pt",))).decode()
+    assert '<details class="filters-wrap" open>' in narrowed

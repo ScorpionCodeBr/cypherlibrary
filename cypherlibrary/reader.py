@@ -390,7 +390,10 @@ box-shadow:0 .18rem .7rem rgba(8,26,18,.08)}
 .search-row{display:flex;gap:.6rem;align-items:stretch}
 .search-row input[type=search]{flex:1 1 auto;width:auto;
 padding:.65rem .8rem;font-size:1.05rem}
-.filters{display:flex;flex-wrap:wrap;gap:.8rem 1rem;margin-top:1rem}
+.filters-wrap{margin-top:.7rem}
+.filters-wrap summary{cursor:pointer;color:var(--link);
+font-size:.95rem;padding:.2rem 0}
+.filters{display:flex;flex-wrap:wrap;gap:.8rem 1rem;margin-top:.6rem}
 .filters label{display:flex;flex-direction:column;gap:.25rem;
 font-size:.9rem;color:var(--muted)}
 .filters input[type=text]{width:9.5rem}
@@ -5597,6 +5600,14 @@ def _search_form(
         f"aria-label=\"{t('Search title, author, tags')}\" "
         f"placeholder=\"{t('Search title, author, tags…')}\">"
         f"<button type=\"submit\">{t('Search')}</button></div>"
+        # Filters start folded away: the books are the first
+        # screen, not six empty boxes. They unfold on their own
+        # when a filter is actually narrowing the results, so a
+        # narrowed search never hides why it is narrow.
+        + ("<details class=\"filters-wrap\" open>"
+           if (f.active or full_text)
+           else "<details class=\"filters-wrap\">")
+        + f"<summary>{t('Filters')}</summary>"
         "<div class=\"filters\">"
         + field("lang", t("Language"), ", ".join(f.languages),
                 t("e.g. pt"))
@@ -5629,7 +5640,7 @@ def _search_form(
         f"{t('inside held works')}</label>"
         + f"<label class=\"check\"><input type=\"checkbox\" "
         f"name=\"held\" value=\"1\"{held}> "
-        f"{t('only works held here')}</label></div></form>"
+        f"{t('only works held here')}</label></div></details></form>"
     )
 
 

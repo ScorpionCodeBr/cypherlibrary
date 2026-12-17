@@ -4886,6 +4886,13 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.1.3 (2026-12-17): recursive self-improvement,
+  first cycle. Judged from real screenshots as the hurried user:
+  six empty search-filter boxes pushed the books below the fold.
+  Filters now start folded behind a native "Filtros" summary
+  (no script) and unfold by themselves when one is actually
+  narrowing the results, so the books are the first screen and a
+  narrowed search never hides why it is narrow.
 - [x] Release 0.1.2 (2026-12-17): the Windows installer now closes
   a running LIV before writing over it (and the uninstaller does the
   same), after a real upgrade hit the raw NSIS locked-file dialog on
