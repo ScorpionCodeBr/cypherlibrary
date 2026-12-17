@@ -1,6 +1,6 @@
 """Signed notes: comments and reviews bound to a work's hash.
 
-Álesson asked for a space where people can write and comment. The
+The owner asked for a space where people can write and comment. The
 shape is the library's own: a note is a signed record about one
 work, replicated like the catalog, with no central moderation —
 each shelf keeps and shows what it chooses, and blocking a curator

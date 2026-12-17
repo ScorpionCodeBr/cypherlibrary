@@ -4886,6 +4886,14 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.2.4 (2026-12-17): lazy startup. Every launch --
+  even --version and the reader home page -- compiled the EPUB/PDF
+  extractors and the bundled classics first (single-file app took
+  ~7s to open). The package surface is now lazy (PEP 562), starter
+  works build on first use, full-text and reader extractors load on
+  first rendering; measured --version 6.8s -> 2.2s and reader home
+  7s -> 3s in the published .pyz. Regression tests pin that
+  importing the package/reader loads no extractors or classics.
 - [x] Release 0.2.3 (2026-12-17): recursive self-improvement,
   hidden clients in rotation (common 7/10, hurried 6/10,
   technician 7/10 on 0.2.1; previous disconnect/token fixes

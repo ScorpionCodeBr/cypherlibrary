@@ -1,6 +1,6 @@
 """Following curators: a local reader choice, never published.
 
-Stage 2 of Álesson's writing/commenting space: notes and
+Stage 2 of the writing/commenting space: notes and
 collections from curators you follow are highlighted and replicate
 preferentially, chronological by claimed date, no ranking. Who you
 follow is your business — no signed record, no gossip, no bundle

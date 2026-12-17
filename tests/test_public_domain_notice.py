@@ -1,6 +1,6 @@
 """Books brought in must be public domain — said out loud, everywhere.
 
-Álesson, 2026-12-17: the invitation "bring your own" must make it
+2026-12-17: the invitation "bring your own" must make it
 impossible to miss that a book brought from outside has to be in
 the public domain; your own writing is the natural exception.
 These tests pin that wording on the empty shelf, the Add-a-book
