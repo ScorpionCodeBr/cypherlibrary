@@ -4905,6 +4905,15 @@ not code.
   provenance/license folded into "Fonte e direitos" at the
   end, one clean white/emerald theme; language filter accepts
   "português"/"pt-BR" for works recorded as "pt".
+- [x] Release 0.2.2 (2026-12-17): the public-domain rule said
+  out loud. The bring-your-own invitation (empty shelf), the
+  Add-a-book page (notice before the form, not only small print),
+  the Write page (your own text is the natural exception;
+  third-party work only if public domain), and the site
+  how-it-works section now state explicitly, in Portuguese and
+  English, that a book brought in must be in the public domain —
+  a modern translation or editor's notes can still be protected.
+  The license field remains the curator's signed claim.
 - [x] Release 0.2.1 (2026-12-17): recursive self-improvement,
   third cycle, hidden clients in rotation (common 6.5/10,
   hurried 6.5/10, technician 7/10 on 0.1.4; their top flaw —

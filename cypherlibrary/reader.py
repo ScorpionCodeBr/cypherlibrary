@@ -402,6 +402,9 @@ border-radius:.9rem;padding:.75rem 1rem}
 .empty-shelf{background:var(--shelf);border:1px solid var(--rule);
 border-radius:1rem;padding:1.3rem 1.4rem;margin:1rem 0;
 box-shadow:0 .18rem .7rem rgba(8,26,18,.10)}
+.rights-note{background:var(--wash);border:1px solid var(--rule);
+border-left:3px solid var(--gold);border-radius:.9rem;
+padding:.85rem 1.05rem;margin:1rem 0}
 button.primary{font-size:1.08rem;padding:.8rem 1.7rem}
 .meta{color:var(--muted);font-size:.92rem} pre{white-space:pre-wrap;word-wrap:break-word;
 font-family:Georgia,serif;font-size:1.02em}
@@ -6327,9 +6330,11 @@ class Reader:
                 "library yet.</p>")
             + self._starter_form()
             + self._t(
-                "<p>Or bring your own: "
+                "<p><strong>Or bring your own — public-domain "
+                "works only:</strong> "
                 "<a href=\"/add\">Add a book</a> you already have "
-                "(EPUB, PDF, TXT, or MD) — pick the file, say what "
+                "(EPUB, PDF, TXT, or MD), as long as it is in the "
+                "public domain — pick the file, say what "
                 "it is, done — or <a href=\"/write\">write your "
                 "own text</a> and publish it onto your shelf like "
                 "any book, signed and ready to replicate.</p>"
@@ -6978,6 +6983,18 @@ class Reader:
                 "replicate. Nothing is uploaded to a server — there "
                 "is none; the file moves from your browser to this "
                 "shelf on this machine.</p>")
+            + self._t(
+                "<p class=\"rights-note\"><strong>Public-domain "
+                "works only.</strong> Bring a book you already have "
+                "(EPUB, PDF, TXT, or MD) only if it is in the "
+                "public domain — a modern translation or a modern "
+                "editor's notes can still be protected even when "
+                "the original work is not. Your own writing is the "
+                "natural exception: publish it on the "
+                "<a href=\"/write\">Write</a> page. The license "
+                "you state below is your signed claim that the work "
+                "is in the public domain, and other shelves judge "
+                "it for themselves.</p>")
             + "<form action=\"/add\" method=\"post\" "
             "enctype=\"multipart/form-data\">"
             f"<input type=\"hidden\" name=\"token\" "
@@ -7001,9 +7018,10 @@ class Reader:
                 "still enter with the ",
                 MAX_UPLOAD_BYTES // (1024 * 1024))
             + self._command("add big-book.pdf --title \"…\"")
-            + self._t(" command on this machine. Only add works you have the "
-            "right to share — the license field is your signed claim, "
-            "and other shelves judge it for themselves.</p>")
+            + self._t(" command on this machine. Add public-domain "
+            "works only — the license field is your signed claim "
+            "that the work is in the public domain, and other "
+            "shelves judge it for themselves.</p>")
         )
         return self._render(self._t("Add a book"), body)
 
@@ -7134,6 +7152,13 @@ class Reader:
                 "hash, linked as a new edition of the old one, so "
                 "every copy anyone already keeps stays exactly "
                 "what it was.</p>")
+            + self._t(
+                "<p class=\"rights-note\"><strong>Your own text "
+                "is yours to publish.</strong> Write what is yours "
+                "and state your license below; a third party's "
+                "work belongs here only if it is in the public "
+                "domain — bring that file through "
+                "<a href=\"/add\">Add a book</a> instead.</p>")
             + "<form action=\"/write\" method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
@@ -7178,11 +7203,11 @@ class Reader:
             + self._t("<p><button type=\"submit\">Publish on my "
                       "shelf</button></p></form>")
             + self._t(
-                "<p class=\"meta\">Only publish writing you have "
-                "the right to share — the license is your signed "
+                "<p class=\"meta\">The license is your signed "
                 "claim, and other shelves judge it for themselves. "
                 "Rich formats (EPUB, PDF) enter through Add a book "
-                "instead.</p>")
+                "instead — public-domain works only there "
+                "too.</p>")
         )
         return self._render(self._t("Write"), body)
 
