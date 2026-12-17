@@ -193,6 +193,59 @@ def _clean_values(values: list[str] | tuple[str, ...], label: str) -> tuple[str,
     return tuple(cleaned)
 
 
+# Language names a person actually types, in Portuguese and in the
+# language itself, folded (no accents) -> primary tag. The reader
+# field says "ex.: pt", but a hurried reader types "português" --
+# and used to get a silent empty shelf for it.
+_LANGUAGE_ALIASES = {
+    "portugues": "pt", "portuguese": "pt", "brasileiro": "pt",
+    "ingles": "en", "english": "en",
+    "espanhol": "es", "espanol": "es", "spanish": "es",
+    "frances": "fr", "francais": "fr", "french": "fr",
+    "alemao": "de", "deutsch": "de", "german": "de",
+    "italiano": "it", "italian": "it",
+    "latim": "la", "latin": "la",
+    "russo": "ru", "russian": "ru",
+    "japones": "ja", "japanese": "ja",
+    "chines": "zh", "chinese": "zh",
+    "arabe": "ar", "arabic": "ar",
+    "holandes": "nl", "dutch": "nl",
+    "grego": "el", "greek": "el",
+    "hebraico": "he", "hebrew": "he",
+}
+
+
+def _language_parts(value: str) -> tuple[str, str]:
+    """(primary, region) for a stated language, alias-resolved.
+
+    "português"/"Portuguese" -> ("pt", ""); "pt-BR" -> ("pt",
+    "br"); a curator's free-text "Portuguese" on a record resolves
+    the same way, so filter and record meet in the middle.
+    """
+    folded = _fold(value.strip()).replace("_", "-")
+    if folded in _LANGUAGE_ALIASES:
+        return (_LANGUAGE_ALIASES[folded], "")
+    primary, _, region = folded.partition("-")
+    return (_LANGUAGE_ALIASES.get(primary, primary), region)
+
+
+def _language_matches(wanted: tuple[str, ...], stated: str) -> bool:
+    primary, region = _language_parts(stated)
+    if not primary:
+        return False
+    for value in wanted:
+        want_primary, want_region = _language_parts(value)
+        if want_primary != primary:
+            continue
+        # "pt" finds "pt-BR"; "pt-BR" finds a record stated just
+        # "pt" (the classics are recorded that way) and "pt-BR",
+        # but not "pt-PT" -- a stated different region is a
+        # different claim.
+        if not want_region or not region or want_region == region:
+            return True
+    return False
+
+
 @dataclass(frozen=True)
 class SearchFilters:
     """Facet filters narrowing a catalog search.
@@ -273,8 +326,8 @@ class SearchFilters:
                     or self.held_only)
 
     def matches(self, record: CatalogRecord) -> bool:
-        if self.languages and record.language.strip().lower() \
-                not in self.languages:
+        if self.languages and not _language_matches(
+                self.languages, record.language):
             return False
         if self.formats and record.format.strip().lower().lstrip(".") \
                 not in self.formats:

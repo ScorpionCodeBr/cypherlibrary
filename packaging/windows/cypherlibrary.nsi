@@ -21,7 +21,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
-  !define VERSION "0.2.1"
+  !define VERSION "0.2.3"
 !endif
 
 Name "CypherLibrary (LIV)"
@@ -76,19 +76,21 @@ VIAddVersionKey /LANG=1046 "ProductVersion" "${VERSION}"
 ; (Abort/Retry/Ignore). O processo é o pythonw.exe do próprio
 ; $INSTDIR segurando as .pyd carregadas. Aqui ele é encerrado antes
 ; da extração — só processos cujo caminho fica dentro de $INSTDIR,
-; nunca um Python qualquer da pessoa — e, se algo ainda travar um
-; arquivo, a pessoa recebe uma explicação em português simples com
+; nunca um Python qualquer da pessoa — sem reserva genérica
+; por nome/módulo (isso derrubaria outros programas Python da
+; pessoa); se algo ainda travar um arquivo, a pessoa recebe uma explicação em português simples com
 ; a chance de fechar o LIV e tentar de novo. Encerrar o leitor é
 ; seguro: a prateleira fica fora de $INSTDIR e não é tocada.
 Function FecharLivEmExecucao
   IfFileExists "$INSTDIR\python\pythonw.exe" 0 fim
   DetailPrint "Fechando o LIV, se ele estiver aberto..."
-  ExecWait "powershell.exe -NoProfile -NonInteractive -Command $\"Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object Path -Like '$INSTDIR\*' | Stop-Process -Force$\""
-  ; Reserva sem PowerShell funcional: encerra só o processo que
-  ; carregou a _bz2.pyd do LIV (filtro por módulo, não por nome
-  ; genérico de Python).
-  ExecWait 'taskkill.exe /F /IM pythonw.exe /FI "MODULES eq _bz2.pyd"'
-  ExecWait 'taskkill.exe /F /IM python.exe /FI "MODULES eq _bz2.pyd"'
+  ; O caminho vai por variável de ambiente: aspas, apóstrofo
+  ; ou curingas no nome da pasta da pessoa não quebram o
+  ; comando nem alargam o alvo. Só encerra processo cujo
+  ; executável fica dentro de $INSTDIR — nunca outro Python
+  ; da pessoa (o VOX, por exemplo, também é Python).
+  System::Call 'Kernel32::SetEnvironmentVariable(t "LIV_INSTDIR", t "$INSTDIR")i'
+  ExecWait 'powershell.exe -NoProfile -NonInteractive -Command "Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:LIV_INSTDIR + [char]92, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"'
   Sleep 800
   ; Ainda travado? Testa abrir para gravação um arquivo que o
   ; processo segura; se não abrir, explica em português e oferece
@@ -110,9 +112,13 @@ FunctionEnd
 Function un.FecharLivEmExecucao
   IfFileExists "$INSTDIR\python\pythonw.exe" 0 fim
   DetailPrint "Fechando o LIV, se ele estiver aberto..."
-  ExecWait "powershell.exe -NoProfile -NonInteractive -Command $\"Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object Path -Like '$INSTDIR\*' | Stop-Process -Force$\""
-  ExecWait 'taskkill.exe /F /IM pythonw.exe /FI "MODULES eq _bz2.pyd"'
-  ExecWait 'taskkill.exe /F /IM python.exe /FI "MODULES eq _bz2.pyd"'
+  ; O caminho vai por variável de ambiente: aspas, apóstrofo
+  ; ou curingas no nome da pasta da pessoa não quebram o
+  ; comando nem alargam o alvo. Só encerra processo cujo
+  ; executável fica dentro de $INSTDIR — nunca outro Python
+  ; da pessoa (o VOX, por exemplo, também é Python).
+  System::Call 'Kernel32::SetEnvironmentVariable(t "LIV_INSTDIR", t "$INSTDIR")i'
+  ExecWait 'powershell.exe -NoProfile -NonInteractive -Command "Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:LIV_INSTDIR + [char]92, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"'
   Sleep 800
   tentar:
   ClearErrors

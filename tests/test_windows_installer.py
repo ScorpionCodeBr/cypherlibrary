@@ -77,3 +77,23 @@ def test_shortcuts_are_windowless_no_black_terminal():
     for line in NSI.splitlines():
         if "CreateShortcut" in line or "Exec" in line:
             assert "CypherLibrary.cmd" not in line
+
+
+def test_closing_liv_never_kills_other_python_apps():
+    # Real flaw (0.2.1 hidden clients): the no-PowerShell fallback
+    # ran `taskkill /IM pythonw.exe /FI "MODULES eq _bz2.pyd"`,
+    # which force-kills EVERY Python app that loaded _bz2 -- the
+    # sister app VOX included -- just to upgrade LIV. Closing LIV
+    # must stay scoped to processes whose executable lives inside
+    # $INSTDIR, in the installer and the uninstaller alike; if
+    # that cannot free the files, the Portuguese retry dialog is
+    # the fallback, never a generic kill.
+    assert "taskkill" not in NSI
+    assert "MODULES eq" not in NSI
+    # Both close functions pass the install dir by environment
+    # variable (quotes/wildcards in the person's folder name can
+    # neither break the command nor widen the target) and match
+    # by literal path prefix.
+    assert NSI.count('SetEnvironmentVariable(t "LIV_INSTDIR"') == 2
+    assert NSI.count("StartsWith($$env:LIV_INSTDIR") == 2
+    assert "Where-Object Path -Like" not in NSI

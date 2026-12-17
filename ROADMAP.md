@@ -4886,6 +4886,25 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.2.3 (2026-12-17): recursive self-improvement,
+  hidden clients in rotation (common 7/10, hurried 6/10,
+  technician 7/10 on 0.2.1; previous disconnect/token fixes
+  verified intact). Gravest flaw: the installer's no-PowerShell
+  fallback force-killed every Python app that had loaded _bz2
+  (the sister app VOX included) just to upgrade LIV -- closing
+  LIV is now scoped strictly to processes inside the install
+  dir (path passed by environment variable, literal prefix),
+  in installer and uninstaller, with the Portuguese retry
+  dialog as the only fallback. Same promise, neighbours: the
+  collection channel stops downloading when disconnected
+  mid-round and respects the reader's download limit; a
+  sync_now queued behind the lock refuses after disconnect;
+  a planted non-ASCII full-text index mac loads empty instead
+  of crashing node opening. Common reader: site reading pages
+  open with the book, not the English Gutenberg header --
+  provenance/license folded into "Fonte e direitos" at the
+  end, one clean white/emerald theme; language filter accepts
+  "português"/"pt-BR" for works recorded as "pt".
 - [x] Release 0.2.1 (2026-12-17): recursive self-improvement,
   third cycle, hidden clients in rotation (common 6.5/10,
   hurried 6.5/10, technician 7/10 on 0.1.4; their top flaw —

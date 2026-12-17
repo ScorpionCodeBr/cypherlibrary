@@ -451,8 +451,14 @@ class FullTextIndex:
             if segments is None:
                 continue
             mac = item.get("mac")
+            # Compare as bytes: a planted/corrupt non-ASCII mac
+            # must be refused like any other bad entry, not raise
+            # TypeError out of compare_digest(str, str) and take
+            # the whole node opening down with it.
             if not isinstance(mac, str) or not hmac.compare_digest(
-                    mac, _entry_mac(self._key, work_id, fmt, segments)):
+                    mac.encode("utf-8", "surrogatepass"),
+                    _entry_mac(self._key, work_id, fmt,
+                               segments).encode("ascii")):
                 # Planted, edited, or pre-authentication entry: the
                 # cached words are not proven to be the work's.
                 continue

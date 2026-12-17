@@ -1474,6 +1474,14 @@ class NetworkService:
             raise NetworkError(
                 "the network is off; connect to the network first")
         with self._sync_lock:
+            # Re-check after queueing: disconnecting while this
+            # call waited for the lock must not let a queued round
+            # talk to the network after the reader switched it off
+            # (fetch_work already re-checks the same way).
+            if not self.settings.enabled or not self.running \
+                    or self._stop_event.is_set():
+                raise NetworkError(
+                    "the network is off; connect to the network first")
             return self._sync_round(explicit_first=explicit_first)
 
     def _sync_round(self, explicit_first: bool = False) -> dict:
@@ -1585,10 +1593,26 @@ class NetworkService:
         fresh = new_books(self.node, books)
         self.channel_new_count = len(fresh)
         if self.settings.channel_auto:
+            downloaded = False
             for book in fresh:
-                download_book(self.node, self._node_identity(),
-                              book)
-            if fresh:
+                # "Off is off" inside the round too: disconnecting
+                # after the first book must stop the rest, not let
+                # the whole catalog keep downloading and shelving
+                # itself while the page says disconnected.
+                if not self.running or self._stop_event.is_set():
+                    break
+                # The reader's download limit binds the channel
+                # exactly as it binds sync and on-demand fetches.
+                cap = self.settings.download_cap_bytes
+                if cap > 0 and self.settings.downloaded_bytes \
+                        + book.size > cap:
+                    continue
+                result = download_book(
+                    self.node, self._node_identity(), book)
+                self.settings.downloaded_bytes += result["size"]
+                downloaded = True
+            if downloaded:
+                self._save_settings()
                 self.note_local_change()
 
     def wake(self) -> None:
