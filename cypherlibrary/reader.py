@@ -58,8 +58,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from .catalog import ARTICLE_KINDS, CatalogRecord, Collection
-from .channel import (ChannelError, check_channel,
-                      download_book, new_books)
+from .channel import (DEFAULT_CHANNEL_URL, ChannelError,
+                      check_channel, download_book,
+                      new_books)
 from .display import (
     ALIGNMENTS,
     LINE_SPACINGS,
@@ -7716,7 +7717,13 @@ class Reader:
         return self._render(self._t("New books"), "".join(parts))
 
     def channel_check(self) -> list:
-        books = check_channel()
+        # A mirror address may be configured by environment;
+        # the signature pin is the same either way.
+        import os
+        url = os.environ.get("CYPHERLIBRARY_CHANNEL_URL",
+                             DEFAULT_CHANNEL_URL)
+        self._channel_url = url
+        books = check_channel(url)
         self._channel_books = books
         return books
 
@@ -7728,7 +7735,9 @@ class Reader:
             if book.sha256 == sha256:
                 with self._add_lock:
                     report = download_book(
-                        self.node, self._curator_identity(), book)
+                        self.node, self._curator_identity(), book,
+                        getattr(self, "_channel_url",
+                                DEFAULT_CHANNEL_URL))
                 self.network.note_local_change()
                 return report
         raise ChannelError(
@@ -7841,7 +7850,6 @@ class Reader:
                 self._num(stats["collections"]))
             + "</p>"
             + self._network_strip()
-            + (self._showcase_html() if not kind else "")
             + _search_form(language=self.display.language)
             + (self._t(
                 "<p><strong>The starter works are on your shelf "
