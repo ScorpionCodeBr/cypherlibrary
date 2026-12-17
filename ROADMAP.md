@@ -4886,6 +4886,31 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.9 (2026-12-17): a file is what its name says,
+  and a removed book's card tells the truth. A photo renamed
+  `book.epub` used to walk onto the shelf whenever the person
+  typed a title -- signed, pinned, and replicable, a book that
+  would never open on any shelf. Every door a person adds a file
+  through (the reader's Add a book, the CLI `add`, bulk
+  `add-many`) now shares one structural gate, the reader's own:
+  only a false claim is refused, in plain words, keeping what was
+  typed; any other file still enters under its real name. Text is
+  judged binary-or-not, never by failing UTF-8, so a Portuguese
+  text saved years ago in Windows-1252 or a Notepad Unicode file
+  reads and searches correctly instead of as replacement
+  characters. Search also still found a removed work but its card
+  pretended the reader's decision had never happened, offering a
+  network download; the card now says "you removed this book" and
+  points at the record page, where the way back lives, and an
+  empty search offers real paths instead of telling a
+  non-technical reader to sync from more peers. Honest limits: a
+  structural gate, not a promise the book is good -- an EPUB with
+  an empty spine or a PDF with nothing readable after its header
+  still meets the reader's honest page; UTF-16 without a
+  byte-order mark is refused as binary; no live volunteer network
+  exists, the network is opt-in and off by default; Wine emulation
+  does not prove real SmartScreen, antivirus or Edge, and the
+  author's Windows 11 retest is the final proof.
 - [x] Release 0.4.8 (2026-12-17): a big book's index tells the
   truth. Reproduced on the exact 0.4.7 showing of the bundled
   Memorias Posthumas de Braz Cubas: the edition's own contents
