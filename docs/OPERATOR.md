@@ -126,6 +126,13 @@ never synced, bundled, or backed up, so an index copied from
 elsewhere is not trusted and its works are simply re-extracted.
 Deleting either file loses only search speed. Unpinning a work
 drops its cached text with its bytes.
+Reading keeps the same kind of derived cache in
+`render_cache.json` (at most 24 showings / 16M characters,
+owner-only, authenticated under `render_cache.key`), so a book
+opens fast the second time instead of rebuilding its whole
+showing. It is consulted only after the book's bytes re-verify,
+another version's showing is never served, deleting either file
+loses only speed, and unpinning drops the showing with the bytes.
 
 ## Remove a work from your shelf
 

@@ -75,7 +75,12 @@ the local network), `node.py`, `notes.py`, `pdf_text.py`, `peers.py`, `pledges.p
 `policy.py`, `portmap.py`, `punchinvite.py`, `punchtransport.py`,
 `ratelimit.py`,
 `reachability.py`,
-`reader.py`, `reading.py`, `relay.py`, `release.py`, `rendezvous.py`, `repair.py`,
+`reader.py`, `reading.py`,
+`rendercache.py` (the kept reading showing: derived, local,
+owner-only, each entry HMAC-authenticated under a key that never
+travels with it, keyed by content hash, language, record context,
+and software version, consulted only after the bytes re-verify,
+dropped with the book; `test_fast_open_044.py`), `relay.py`, `release.py`, `rendezvous.py`, `repair.py`,
 `reputation.py`, `search.py`, `socks.py`, `starter.py`, `channel.py`, `showcase.py`,
 `classics_bundled.py`,
 `sharedstate.py` (the node's locked containers: one reentrant lock

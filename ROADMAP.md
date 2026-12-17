@@ -4886,6 +4886,24 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.4 (2026-12-17): a book opens fast the second
+  time. Opening rebuilt the whole showing (stylesheet cascade per
+  element, emphasis, layout, images, internal links) in silence,
+  every time -- roughly three to five seconds of CPU on the bundled
+  classics, and marking a chapter paid it again. The showing is now
+  kept beside the shelf (render_cache.json: at most 24 showings /
+  16M characters, owner-only, derived data only), keyed by the
+  content hash, language, record context, and software version,
+  each entry HMAC-authenticated under a local key that never travels
+  with it. It is consulted only after the book's bytes re-verify, so
+  tampered bytes are refused before any kept showing could be
+  served; a planted, edited, corrupt, or other-version cache is
+  ignored and the book rendered again; removing a book drops its
+  showing with its bytes, never a shadow copy. Measured on three
+  bundled classics: second opening 2.9-4.4s of CPU before, about
+  0.002s after, page identical, also after a restart. Honest limit:
+  the first opening of a book (and the first after an upgrade) still
+  pays the whole rendering; no progress is shown while it runs.
 - [x] Release 0.4.3 (2026-12-17): a removed book stays removed.
   Doors found by the hidden rigorous client and reproduced on
   0.4.2: the signed channel listed a removed book as new again

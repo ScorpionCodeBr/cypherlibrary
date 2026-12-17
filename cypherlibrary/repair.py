@@ -97,7 +97,8 @@ _FAIL_CLOSED = {
 # nothing repair does.
 _DERIVED = ("reading.json", "display.json", "holdings.json",
             "fulltext_index.json",
-            "fulltext_index.key", "reputation.json")
+            "fulltext_index.key", "render_cache.json",
+            "render_cache.key", "reputation.json")
 _KEY_FILES = (("curator.key", "curator"), ("node.key", "node"))
 
 

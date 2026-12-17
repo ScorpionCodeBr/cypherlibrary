@@ -74,6 +74,7 @@ from .policy import PinPolicy
 from .ratelimit import CATALOG as RATE_CATALOG
 from .ratelimit import CHUNK as RATE_CHUNK
 from .ratelimit import RateLimiter
+from .rendercache import RenderCache
 from .reputation import ReputationBook, sanitize_reputation
 from .search import SearchFilters, search_records
 from .sharedstate import LockedDict, LockedSet, locked
@@ -1347,6 +1348,11 @@ class Node:
         # never synced or bundled (see fulltext.py). Loaded with the
         # node and pruned to held works at the end of _load.
         self.fulltext_index = FullTextIndex(self.path)
+        # Rendered reading showings: derived, local, authenticated,
+        # never synced or bundled (see rendercache.py). Loaded with
+        # the node and pruned to held works at the end of _load, so a
+        # book opens fast the second time and never outlives its copy.
+        self.render_cache = RenderCache(self.path)
         # What _save last wrote -- or _load proved already on
         # disk -- per state file: (on-disk stamp, serialized
         # text, dict version, digest of the bytes read at load),
@@ -1899,9 +1905,11 @@ class Node:
         # Extracted text must not outlive the copy it came from: an
         # index entry for a work this shelf no longer holds (unpinned
         # while offline, chunks lost) is dropped and the drop saved.
-        self.fulltext_index.retain(
-            {wid for wid in self.manifests if self.has_work(wid)})
+        held = {wid for wid in self.manifests if self.has_work(wid)}
+        self.fulltext_index.retain(held)
         self.fulltext_index.save_if_dirty()
+        self.render_cache.retain(held)
+        self.render_cache.save_if_dirty()
 
     def _save(self) -> None:
         with self._save_lock:
@@ -2073,6 +2081,7 @@ class Node:
             lambda: self.reputation.to_list()
             if len(self.reputation) else None)
         self.fulltext_index.save_if_dirty()
+        self.render_cache.save_if_dirty()
         chunk_dir = self.path / "chunks"
         chunk_dir.mkdir(exist_ok=True)
         # The chunk directory is listed (names and types only,
@@ -3029,6 +3038,7 @@ class Node:
         # The extracted text goes with the bytes: unpinning must not
         # leave a searchable shadow copy behind.
         self.fulltext_index.discard(work_id)
+        self.render_cache.discard(work_id)
         manifest = self.manifests.pop(work_id, None)
         pending = self.pending.pop(work_id, None)
         self.declined.add(work_id)

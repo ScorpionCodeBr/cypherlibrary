@@ -85,7 +85,8 @@ _FAIL_CLOSED = {
 # Derived or personal state: losing it loses speed, bookmarks, or
 # display settings,
 # never books, so corruption is a warning rather than a problem.
-_DERIVED = {"holdings.json", "fulltext_index.json", "reading.json",
+_DERIVED = {"holdings.json", "fulltext_index.json", "render_cache.json",
+            "reading.json",
             "display.json", "reputation.json"}
 
 

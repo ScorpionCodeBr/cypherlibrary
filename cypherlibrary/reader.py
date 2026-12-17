@@ -109,6 +109,7 @@ from .node import Node
 from .notes import MAX_NOTE_TEXT
 from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
+from .rendercache import context_digest
 from .starter import (restore_starter_work, seed_starter,
                        starter_work_id_for_title)
 from .search import SearchFilters
@@ -9543,6 +9544,19 @@ class Reader:
         return "".join(parts)
 
 
+    def _keep_showing(self, work_id, kind, context, html,
+                      entries, total) -> None:
+        """Keep one rendered showing for the next opening. The
+        cache is speed only: a full or read-only disk must never
+        turn a book that just rendered into an error page."""
+        try:
+            self.node.render_cache.put(
+                work_id, kind, self.lang, context, html, entries,
+                total)
+            self.node.render_cache.save_if_dirty()
+        except OSError:
+            pass
+
     def _epub_body(self, data: bytes, work_id: str):
         """Chapters as escaped plain text, with the images
         each chapter embeds shown where the chapter places them in
@@ -9572,7 +9586,22 @@ class Reader:
         Returns ``(html, entries, total)``: the index entries as
         ``(anchor, heading, character offset)`` — empty when no
         index is shown — and the book's character count, so the
-        caller can offer an honestly approximate way back in."""
+        caller can offer an honestly approximate way back in.
+
+        The caller re-verified every chunk hash (``get_work``)
+        before handing the bytes here, so a kept showing keyed by
+        this work ID, language, and record context is a showing of
+        exactly these bytes -- served without rebuilding the
+        cascade, or even loading the extractors (``rendercache``).
+        A book that does not open as an EPUB is never kept."""
+        records = self.node.records_for(work_id)
+        context = context_digest(
+            records[0].title if records else "",
+            records[0].author if records else "")
+        kept = self.node.render_cache.get(
+            work_id, "epub", self.lang, context)
+        if kept is not None:
+            return kept
         _load_text_extractors()
         try:
             book = extract_epub_text(data)
@@ -9588,7 +9617,6 @@ class Reader:
         if split is None:
             split = [(chapter.blocks, [])
                      for chapter in book.chapters]
-        records = self.node.records_for(work_id)
         folded_title = _fold_heading(
             records[0].title if records else "")
         folded_author = _fold_heading(
@@ -9709,10 +9737,12 @@ class Reader:
                 self._t("<p class=\"meta\">Shown in part; "
                         "download for the full verified book.</p>")
             )
-        return ("".join(parts),
-                [(heading_ids[id(block)], heading, at)
-                 for block, heading, _, at in entries],
-                total)
+        showing = ("".join(parts),
+                   [(heading_ids[id(block)], heading, at)
+                    for block, heading, _, at in entries],
+                   total)
+        self._keep_showing(work_id, "epub", context, *showing)
+        return showing
 
     def _pdf_body(self, data: bytes, work_id: str) -> str:
         """Pages as escaped plain text with the raster images each
@@ -9730,6 +9760,12 @@ class Reader:
         has no shown text but reads as its page images; one with
         neither text, images, outline, nor internal links says so
         instead of pretending."""
+        # Same kept showing as EPUB: the caller re-verified the
+        # bytes, and a PDF showing depends on them and the language
+        # alone. Errors and empty extractions are never kept.
+        kept = self.node.render_cache.get(work_id, "pdf", self.lang, "")
+        if kept is not None:
+            return kept[0]
         _load_text_extractors()
         try:
             book = extract_pdf_text(data)
@@ -9841,7 +9877,9 @@ class Reader:
                 self._t("<p class=\"meta\">Shown in part; "
                         "download for the full verified book.</p>")
             )
-        return "".join(parts)
+        showing = "".join(parts)
+        self._keep_showing(work_id, "pdf", "", showing, [], 0)
+        return showing
 
     def download(self, work_id: str) -> tuple[bytes, str, str] | None:
         """(verified bytes, content type, filename) or None. The
