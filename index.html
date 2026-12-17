@@ -23,8 +23,12 @@ h3{font-weight:normal;color:var(--gold-soft)}
 p,li{color:var(--muted)}
 strong{color:var(--ink)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
-.step,.book{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:1rem;padding:1.1rem 1.2rem;box-shadow:0 .4rem 1.4rem rgba(0,0,0,.35)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(16.5rem,100%),1fr));gap:1rem;margin-top:1.2rem}
+.step,.book,.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:1rem;padding:1.1rem 1.2rem;box-shadow:0 .4rem 1.4rem rgba(0,0,0,.35)}
 .step .n{color:var(--gold);font-size:1.6rem}
+.card h3{margin:.1rem 0 .5rem;font-size:1.15rem;line-height:1.35}
+.card p{margin:0;font-size:.97rem}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:1rem;margin-top:1.2rem}
 .book h3{margin:.1rem 0 .3rem;font-size:1.12rem;line-height:1.35}
 .book p{margin:.15rem 0;font-size:.94rem}
@@ -81,7 +85,8 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   prateleiras de quem escolhe preservá-la. Derrube uma prateleira e a
   obra continua nas outras — não há um interruptor central para desligar,
   porque não há centro.</p>
-  <p><a class="cta" href="#baixar">Baixar o LIV</a>
+  <p><a class="cta" href="#classicos">Ler os clássicos</a>
+  <a class="cta" href="#baixar">Baixar o LIV</a>
   <a class="cta" href="#como-funciona">Como funciona</a>
   <a class="cta" href="#guardar">Guardar um livro</a></p>
   <div class="rule"></div>
@@ -168,9 +173,13 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
 
 <section id="classicos" data-classics="27" data-works="32">
   <h2>A prateleira de clássicos</h2>
-  <p>A coleção inicial curada reúne <strong>27 clássicos</strong> em
-  <strong>32 obras</strong>, todos em domínio
-  público: cada autor morreu há mais de setenta anos, e cada cópia-fonte
+  <p>A coleção inicial curada reúne <strong>27 clássicos</strong>,
+  todos em domínio público. Como <em>Les Misérables</em> vem em cinco
+  tomos e <em>O Guarani</em> em dois volumes, são <strong>32 arquivos</strong>
+  ao todo — e <strong>28 cartões</strong> na prateleira abaixo, porque
+  <em>O Guarani</em> ocupa um cartão por volume e <em>Les Misérables</em>
+  um só, com os cinco tomos dentro dele. Em todos eles, cada autor
+  morreu há mais de setenta anos, e cada cópia-fonte
   declara edição, base de direitos e proveniência para o próximo
   voluntário conferir, em vez de apenas confiar. É uma prateleira de
   partida, não um cânone — curadores devem discordar dela e publicar as
@@ -178,7 +187,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   do software.</p>
   <div class="shelf-tools">
     <label class="shelf-search">Buscar na prateleira
-      <input id="busca-classicos" type="search" placeholder="Título ou autor — ex.: Cortiço, Machado" autocomplete="off">
+      <input id="busca-classicos" type="search" placeholder="Título ou autor, também em português — ex.: Cortiço, Guerra e Paz" autocomplete="off">
     </label>
     <div class="shelf-chips" role="group" aria-label="Filtrar por idioma">
       <button type="button" class="chip ativa" data-filtro="todos" aria-pressed="true">Todos · 28</button>
@@ -365,11 +374,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.2.5</strong> — vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.2.6</strong> — vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: livro trazido de fora, só em domínio público; cada atualização sobe o número da
   versão, para você saber se o seu arquivo é o mais recente.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.2.5.exe" download>Baixar o LIV para Windows · 15 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.2.6.exe" download>Baixar o LIV para Windows · 15 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único (para quem já tem Python)</a></p>
   <p><strong>No Windows é um instalador, passo a passo:</strong>
   baixe, dê clique duplo no arquivo e siga o assistente em português
@@ -401,11 +410,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   mesmo"</strong>. Não prometemos que o aviso vá sumir — ele tende
   a diminuir conforme mais pessoas instalam, mas isso é decisão do
   Windows, não nossa. Para quem quiser conferir antes de executar,
-  a impressão digital (SHA-256) do instalador 0.2.5 é
-  <code>e9031b85648700c674917e7b745c7a22b4f9dcabfad305949591f988ba9977a3</code>:
+  a impressão digital (SHA-256) do instalador 0.2.6 é
+  <code>527d5aa47de0e5ebe130bf67f2990e42b8426ee1ee1a411ce125105a420df4c9</code>:
   se o arquivo baixado tiver essa impressão, é exatamente o arquivo
   publicado aqui. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.2.5-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.2.6-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -421,11 +430,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>e9031b85648700c674917e7b745c7a22b4f9dcabfad305949591f988ba9977a3</code>;
+  <code>527d5aa47de0e5ebe130bf67f2990e42b8426ee1ee1a411ce125105a420df4c9</code>;
   pacote compactado
-  <code>bd7c7e8e5eb8b359a7ab8f231ad2dac3a3842e8f8e3ed82ed6f737b813a5a4c5</code>;
+  <code>ef258510d3a3978e2f54314591b4bb3c618e22c87375f5f92dd02906696a857c</code>;
   arquivo único
-  <code>c672791711090eb9b06edd5d1a3e5cd885cc42c8071b5e380d1df5b184106b4c</code>.</p>
+  <code>5f0dd317ec9a120ce712e059d416bd4357becb4ffde28ba7bd412ca561931f5a</code>.</p>
 </section>
 
 <section id="guardar">
@@ -479,7 +488,10 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   o que lê. Esta página <strong>não</strong> faz isso ainda: ela é uma
   página estática — os livros acima baixam direto dela, como arquivos
   comuns: ela não conecta com nenhum par e não guarda nada no seu
-  aparelho além do que você baixar. Quando o nó de navegador existir, ele
+  aparelho além do que você baixar e, no seu próprio navegador, o
+  ponto onde você parou em cada livro que lê aqui — é o que permite o
+  "Continuar de onde você parou" na próxima visita, e nada disso sai
+  do seu aparelho. Quando o nó de navegador existir, ele
   terá de provar o mesmo que o nó de hoje prova — cada pedaço conferido
   contra o hash — e será anunciado como pronto só depois de passar por
   essa verificação. Até lá, quem guarda os livros é o nó que você roda.</p>
@@ -561,6 +573,21 @@ document.getElementById("form-guardar").addEventListener("submit", async (ev) =>
   const contagem = document.getElementById("contagem-classicos");
   const vazio = document.getElementById("vazio-classicos");
   const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  // Portuguese names for the foreign classics actually on the shelf,
+  // keyed by the card's reading page: a Brazilian reader types
+  // "Guerra e Paz" or "Dostoiévski", not the edition's own title.
+  // Search-only aliases — the card still shows the real edition, in
+  // its real language; nothing here promises a Portuguese text.
+  const apelidos = {
+    "adventures-of-huckleberry-finn": "as aventuras de huckleberry finn huck finn",
+    "crime-and-punishment": "crime e castigo dostoiévski fiódor dostoiévski",
+    "don-quijote-de-la-mancha": "dom quixote quixote",
+    "frankenstein-or-the-modern-prometheus": "frankenstein ou o moderno prometeu",
+    "hamlet": "hamlet príncipe da dinamarca",
+    "les-miserables-tome-i-fantine": "os miseráveis miseráveis",
+    "pride-and-prejudice": "orgulho e preconceito",
+    "war-and-peace": "guerra e paz tolstói leão tolstói"
+  };
   let filtro = "todos";
   const aplicar = () => {
     const termos = norm(busca.value).split(/\s+/).filter(Boolean);
@@ -568,9 +595,12 @@ document.getElementById("form-guardar").addEventListener("submit", async (ev) =>
     for (const card of cards) {
       // Title, author and meta only: the Ler/Baixar buttons are on
       // every card, so searching them would match the whole shelf.
+      const pagina = (card.querySelector("a")?.getAttribute("href") || "")
+        .split("/").pop().replace(/\.html$/, "");
       const texto = card._busca ??= norm(
         [...card.querySelectorAll("h3, p:not(.dls)")]
-          .map((el) => el.textContent).join(" "));
+          .map((el) => el.textContent).join(" ")
+        + " " + (apelidos[pagina] || ""));
       const mostra = (filtro === "todos" || card.dataset.idioma === filtro)
         && termos.every((t) => texto.includes(t));
       card.hidden = !mostra;
