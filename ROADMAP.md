@@ -4886,6 +4886,34 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.8 (2026-12-17): a big book's index tells the
+  truth. Reproduced on the exact 0.4.7 showing of the bundled
+  Memorias Posthumas de Braz Cubas: the edition's own contents
+  links I through CLX collapsed into seven file anchors, so CLX
+  landed near CAPITULO CXL, and the LIV index listed 163 correct
+  links with no chapter numeral, no search, and title-page junk.
+  Extraction now keeps the block each anchor name carries and vets
+  every fragment against it: a link leaves with a generated anchor
+  number, never the book's own name; a fragment that is absent,
+  duplicated, cut by the caps, or past the display budget reads as
+  words only instead of landing wrong; a fragment-less file link
+  still jumps to that chapter. The index joins a division the body
+  declares (CAPITULO CXXIX, a bare numeral) to the title it
+  introduces, invents no numeral, drops only a narrow title-page
+  cluster, and a plain GET form goes to a chapter by number, Roman
+  numeral, or part of the title, with no script. The showing
+  changed, so the renderer stamp moves to renderer/2: the first
+  opening after this update prepares each kept book once more,
+  rather than serving the old page with wrong links. A bundled
+  classic left incomplete by a deleted chunk or a full disk also
+  comes back in one click from its own page, with no terminal
+  jargon, and a book removed on purpose stays removed. Honest
+  limits: an anchor in loose body text or on a lone image still
+  reads as words only; a chapter whose edition mistypes its own
+  heading gets no invented numeral; no live volunteer network
+  exists, the network is opt-in and off by default; Wine emulation
+  does not prove real SmartScreen, antivirus or Edge, and the
+  author's Windows 11 retest is the final proof.
 - [x] Release 0.4.7 (2026-12-17): stocking does only the work
   there is, and an update no longer charges the first opening
   again. Reproduced against 0.4.6: the starter-works button cost
