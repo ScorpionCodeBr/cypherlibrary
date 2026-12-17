@@ -148,6 +148,12 @@ WRITE_LICENSES = (
 MAX_READ_CHARS = 1_000_000
 
 _READABLE_FORMATS = {"txt", "md", "epub", "pdf"}
+# Places inside a reading page a link may ask for by name. A
+# fragment never reaches the server, so a continue-reading link
+# also carries its destination in the query; only these names are
+# ever turned back into a fragment, and no query text is reflected
+# into a page or a redirect.
+_READ_DESTINATIONS = {"continuar": "#continuar"}
 _CONTENT_TYPES = {
     "pdf": "application/pdf",
     "epub": "application/epub+zip",
@@ -5560,7 +5566,7 @@ FOOTER_LINE = "LIV keeps, VOX speaks — copies live on volunteers' shelves."
 
 
 def _page(title: str, body: str, body_class: str = "",
-          language: str = "pt-BR") -> bytes:
+          language: str = "pt-BR", refresh_url: str = "") -> bytes:
     t = lambda source: translate(language, source)  # noqa: E731
     # body_class comes only from DisplaySettings.body_class(),
     # built from allowlisted words; escaped anyway so no caller
@@ -5571,9 +5577,15 @@ def _page(title: str, body: str, body_class: str = "",
         "<meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         "<meta name=\"color-scheme\" content=\"light dark\">"
+        # No script runs in this reader; a preparation page moves
+        # on to the book by meta refresh alone. The URL is built by
+        # the reader from a validated work ID and an allowlisted
+        # destination, and escaped anyway.
+        + (f'<meta http-equiv="refresh" content="0; url={_esc(refresh_url)}">'
+           if refresh_url else "")
         # The home page titles itself "LIV — Biblioteca" (the app
         # window's name); every other page names itself first.
-        f"<title>{_esc(title)}"
+        + f"<title>{_esc(title)}"
         f"{'' if title.startswith('LIV — ') else ' — CypherLibrary'}"
         "</title>"
         # The window/taskbar icon, served by this shelf itself:
@@ -6182,9 +6194,10 @@ class Reader:
                 self._num(int(match.group(1))))
         return text
 
-    def _render(self, title: str, body: str) -> bytes:
+    def _render(self, title: str, body: str,
+                refresh_url: str = "") -> bytes:
         return _page(title, body, self.display.body_class(),
-                     self.lang)
+                     self.lang, refresh_url=refresh_url)
 
     def _progress_form(self, work_id: str, return_to: str = "work") -> str:
         entry = self.reading.get(work_id)
@@ -6337,7 +6350,7 @@ class Reader:
                     f"{self._t('See the record')}</a>")
         if entry.place or 0 < entry.percent < 100:
             return (f'<br><a class="work-action" '
-                    f'href="/read/{quote(entry.work_id)}#continuar">'
+                    f'href="/read/{quote(entry.work_id)}?to=continuar#continuar">'
                     f"{self._t('Continue where you stopped')}</a>")
         return (f'<br><a class="work-action" '
                 f'href="/read/{quote(entry.work_id)}">'
@@ -8847,6 +8860,83 @@ class Reader:
         return self._render(self._t("Books you removed"),
                             "".join(parts))
 
+    def _showing_context(self, work_id: str, kind: str,
+                         records=None) -> str:
+        """The record context a kept showing is keyed by.
+
+        The one truth for ``_epub_body``, ``_pdf_body``, and the
+        preparation check: an EPUB showing depends on the first
+        record's title and author (the heading index skips them),
+        a PDF showing on the bytes and the language alone."""
+        if kind != "epub":
+            return ""
+        if records is None:
+            records = self.node.records_for(work_id)
+        return context_digest(
+            records[0].title if records else "",
+            records[0].author if records else "")
+
+    @staticmethod
+    def _showing_kind(records) -> str:
+        """Which showing ``read_page`` would build, if any: EPUB
+        before PDF, exactly as it chooses; text needs none."""
+        if any(r.format == "epub" for r in records):
+            return "epub"
+        if any(r.format == "pdf" for r in records):
+            return "pdf"
+        return ""
+
+    def preparation_page(self, work_id: str,
+                         destination: str = "") -> bytes | None:
+        """An honest page at once, when opening would be slow.
+
+        A first opening rebuilds a whole EPUB/PDF showing --
+        seconds of work on a real classic -- and the reader used
+        to answer nothing until the book was ready, so the screen
+        simply sat there. When no showing is kept for a held
+        EPUB/PDF, this page says in plain words what is happening
+        and moves on to the real opening by meta refresh (no
+        script runs here); the browser keeps this page on screen
+        while the book is prepared, and a plain link is there if
+        the refresh does not happen. ``None`` when there is
+        nothing to prepare: a kept showing, plain text, or a work
+        not held here all go straight to ``read_page``, whose
+        honest answers stay the only ones. The extractor never
+        runs here, and the kept showing is looked up under the
+        same key the bodies use. ``destination`` is a name from
+        ``_READ_DESTINATIONS`` or nothing -- never query text."""
+        records = self.node.records_for(work_id)
+        kind = self._showing_kind(records)
+        if not kind or not self.node.has_work(work_id):
+            return None
+        if self.node.render_cache.get(
+                work_id, kind, self.lang,
+                self._showing_context(work_id, kind, records)) \
+                is not None:
+            return None
+        fragment = _READ_DESTINATIONS.get(destination, "")
+        opening = f"/read/{quote(work_id)}?open=1{fragment}"
+        title = records[0].title
+        body = (
+            f"<h1>{_esc(title)}</h1>"
+            '<p class="reading-strip">'
+            + self._t(
+                "LIV is preparing this book for reading. The first "
+                "opening takes longer and can take a few seconds "
+                "-- you do not need to do anything: this page "
+                "takes you to the book by itself as soon as it is "
+                "ready. After that, this book opens right away on "
+                "this machine.")
+            + "</p>"
+            '<p class="meta">'
+            + self._t(
+                "After an update, or if the kept showing is "
+                "cleared, an opening can prepare the book again.")
+            + "</p>"
+            f'<p><a class="work-action" href="{opening}">'
+            + self._t("Open now") + "</a></p>")
+        return self._render(title, body, refresh_url=opening)
+
     def read_page(self, work_id: str) -> bytes | None:
         """TXT/MD in place, escaped; EPUB/PDF in place as extracted
         plain text. Returns None when the work is not held or no
@@ -9595,9 +9685,7 @@ class Reader:
         cascade, or even loading the extractors (``rendercache``).
         A book that does not open as an EPUB is never kept."""
         records = self.node.records_for(work_id)
-        context = context_digest(
-            records[0].title if records else "",
-            records[0].author if records else "")
+        context = self._showing_context(work_id, "epub", records)
         kept = self.node.render_cache.get(
             work_id, "epub", self.lang, context)
         if kept is not None:
@@ -9763,7 +9851,9 @@ class Reader:
         # Same kept showing as EPUB: the caller re-verified the
         # bytes, and a PDF showing depends on them and the language
         # alone. Errors and empty extractions are never kept.
-        kept = self.node.render_cache.get(work_id, "pdf", self.lang, "")
+        kept = self.node.render_cache.get(
+            work_id, "pdf", self.lang,
+            self._showing_context(work_id, "pdf"))
         if kept is not None:
             return kept[0]
         _load_text_extractors()
@@ -9878,7 +9968,9 @@ class Reader:
                         "download for the full verified book.</p>")
             )
         showing = "".join(parts)
-        self._keep_showing(work_id, "pdf", "", showing, [], 0)
+        self._keep_showing(work_id, "pdf",
+                           self._showing_context(work_id, "pdf"),
+                           showing, [], 0)
         return showing
 
     def download(self, work_id: str) -> tuple[bytes, str, str] | None:
@@ -11172,7 +11264,7 @@ def make_reader_server(
                     return
                 self._send(b"", "text/plain; charset=utf-8", status=303,
                            extra={"Location":
-                                  f"/read/{quote(work_id)}#continuar"})
+                                  f"/read/{quote(work_id)}?to=continuar#continuar"})
                 return
             try:
                 percent = int(fields.get("percent", ["0"])[0])
@@ -11372,8 +11464,18 @@ def make_reader_server(
                         notice=notice))
             elif path.startswith("/read/"):
                 work_id = path.removeprefix("/read/")
-                self._html(reader.read_page(work_id)
-                           if is_valid_work_id(work_id) else None)
+                if not is_valid_work_id(work_id):
+                    self._html(None)
+                else:
+                    params = parse_qs(parsed.query)
+                    wanted = params.get("to", [""])[0]
+                    destination = (wanted if wanted
+                                   in _READ_DESTINATIONS else "")
+                    preparing = (None if params.get("open") == ["1"]
+                                 else reader.preparation_page(
+                                     work_id, destination))
+                    self._html(preparing if preparing is not None
+                               else reader.read_page(work_id))
             elif path.startswith("/download/"):
                 work_id = path.removeprefix("/download/")
                 result = reader.download(work_id) if is_valid_work_id(work_id) else None

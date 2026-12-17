@@ -415,6 +415,11 @@ _PT_BR: dict[str, str] = {
     '{0} must be a whole number, 1 or more': '{0} precisa ser um número inteiro, 1 ou mais',
     '{0} must be a year': '{0} precisa ser um ano',
     'Read here': 'Ler aqui',
+    "LIV is preparing this book for reading. The first opening takes longer and can take a few seconds -- you do not need to do anything: this page takes you to the book by itself as soon as it is ready. After that, this book opens right away on this machine.":
+        "O LIV está preparando este livro para a leitura. A primeira abertura demora mais e pode levar alguns segundos — você não precisa fazer nada: esta página leva você ao livro sozinha, assim que ele ficar pronto. Depois disso, este livro abre na hora nesta máquina.",
+    "After an update, or if the kept showing is cleared, an opening can prepare the book again.":
+        "Depois de uma atualização, ou se a exibição guardada for apagada, uma abertura pode preparar o livro de novo.",
+    "Open now": "Abrir agora",
     'Download': 'Baixar',
     'See the record': 'Ver a ficha',
     'Language': 'Idioma',

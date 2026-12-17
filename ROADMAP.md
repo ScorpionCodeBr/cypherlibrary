@@ -4886,6 +4886,29 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.5 (2026-12-17): the first opening says what it
+  is doing. A first EPUB/PDF opening rebuilds the whole showing --
+  measured by the hidden rigorous clients at roughly four to seven
+  seconds of CPU on the bundled classics -- and the reader answered
+  no byte until the book was ready, so the screen sat silent, again
+  for every new book and again after an update (the kept showing is
+  keyed by software version). A held EPUB/PDF with no kept showing
+  now answers at once with a plain preparation page in the reader's
+  language, saying the first opening can take a few seconds, that
+  nothing needs doing, and honestly that an update or a cleared
+  showing can prepare it again; it moves on to the real opening by
+  meta refresh (no script runs in this reader), with a plain "open
+  now" link if the refresh does not happen. The preparation check
+  looks the showing up under the same key the bodies use (one shared
+  helper), never runs the extractor, and a kept showing, plain
+  text, and a work not held here go straight to their honest
+  answers. A continue-reading destination survives the intermediate
+  page through an allowlist, never reflected query text. Honest
+  limits: the preparation itself is not faster and shows no
+  percentage; stocking the starter shelf before the first book can
+  still take seconds before this page; an unopenable EPUB/PDF is
+  never kept, so it prepares briefly before its honest error each
+  time.
 - [x] Release 0.4.4 (2026-12-17): a book opens fast the second
   time. Opening rebuilt the whole showing (stylesheet cascade per
   element, emphasis, layout, images, internal links) in silence,

@@ -49,7 +49,7 @@ def test_mark_chapter_exact_and_card_lands_there():
     assert "Continuar de onde você parou: Capítulo Três" in page
     assert "(aproximado)" not in page
     home = reader.home().decode()
-    assert f"/read/{record.work_id}#continuar" in home
+    assert f"/read/{record.work_id}?to=continuar#continuar" in home
     assert "Você parou em: Capítulo Três" in home
     assert "Continuar de onde você parou" in home
 
@@ -70,7 +70,7 @@ def test_typed_percent_still_approximate_and_anchored():
     reader.reading.set(record.work_id, "reading", 50, "")
     page = reader.read_page(record.work_id).decode()
     assert 'id="continuar"' in page and "(aproximado)" in page
-    assert f"/read/{record.work_id}#continuar" in reader.home().decode()
+    assert f"/read/{record.work_id}?to=continuar#continuar" in reader.home().decode()
     # Typing a percent again clears a marked chapter: one truth.
     reader.mark_chapter(record.work_id, "titulo-3")
     reader.reading.set(record.work_id, "reading", 20, "")

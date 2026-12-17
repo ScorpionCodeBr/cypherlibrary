@@ -144,7 +144,7 @@ def test_reader_serves_sanitized_svg_with_sandbox(tmp_path):
         assert response.getheader(
             "Content-Security-Policy") == "sandbox"
         assert b"A Ilha" in body and b"alert" not in body
-        conn.request("GET", f"/read/{record.work_id}")
+        conn.request("GET", f"/read/{record.work_id}?open=1")
         page = conn.getresponse().read().decode("utf-8")
         assert f"/image/{record.work_id}/0" in page
         assert "Capa do livro" in page

@@ -136,7 +136,7 @@ def test_download_of_disguised_html_is_attachment_with_sandbox():
         assert headers["X-Content-Type-Options"] == "nosniff"
         # A PDF-claimed work whose bytes are HTML is not rendered:
         # the read page says so honestly and offers the download.
-        status, _, body = fetch(base, f"/read/{record.work_id}")
+        status, _, body = fetch(base, f"/read/{record.work_id}?open=1")
         assert status == 200
         assert b"could not be opened as one" in body
         assert b"<script>alert" not in body
