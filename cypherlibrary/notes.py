@@ -26,7 +26,11 @@ from .catalog import MAX_CREATED_AT, _canonical, _record_id, _text, _visible
 from .identity import Identity, pseudonym_for, verify_signature
 from .work import is_hex, is_valid_work_id
 
-NOTE_KINDS = ("comment", "review")
+NOTE_KINDS = ("comment", "review", "like", "unlike")
+# A like is a signed vote, one per key per work: the latest
+# like/unlike from a key decides, so unliking is a signed
+# retraction that gossips like everything else. Like/unlike
+# notes carry no text and no rating.
 MAX_NOTE_TEXT = 5_000
 
 
@@ -90,7 +94,10 @@ class SignedNote:
             return False
         if self.kind not in NOTE_KINDS:
             return False
-        if not _text(self.text, MAX_NOTE_TEXT, multiline=True) \
+        if self.kind in ("like", "unlike"):
+            if self.text != "" or self.rating is not None:
+                return False
+        elif not _text(self.text, MAX_NOTE_TEXT, multiline=True) \
                 or not _visible(self.text):
             return False
         if self.rating is not None:

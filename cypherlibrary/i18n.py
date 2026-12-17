@@ -67,6 +67,68 @@ _PT_BR: dict[str, str] = {
     "Shelf": "Prateleira",
     "Add a book": "Adicionar um livro",
     "Write": "Escrever",
+    # Interactive article library: tabs, kinds, comments, inbox
+    "My articles": "Meus artigos",
+    "Books": "Livros",
+    "Opinion articles": "Artigos de opinião",
+    "Legal articles": "Artigos jurídicos",
+    "Academic articles": "Artigos acadêmicos",
+    "Opinion article": "Artigo de opinião",
+    "Legal article": "Artigo jurídico",
+    "Academic article": "Artigo acadêmico",
+    "Books and articles": "Livros e artigos",
+    "All articles": "Todos os artigos",
+    "A book or other work": "Um livro ou outra obra",
+    "What are you publishing?": "O que você vai publicar?",
+    "Block": "Bloquear",
+    "likes": "curtidas",
+    "comments": "comentários",
+    "Most relevant": "Mais relevantes",
+    "Most recent": "Mais recentes",
+    "♥ Like this article": "♥ Curtir este artigo",
+    "♥ Liked — undo": "♥ Você curtiu — desfazer",
+    "<p class=\"meta\">Relevance counts likes and comments this shelf has seen, with curators you follow weighing more. There is no global ranking: keys are free to mint, so counts can be inflated elsewhere — this order is your shelf's view, not a verdict.</p>":
+        "<p class=\"meta\">A relevância conta curtidas e comentários que esta prateleira já viu, com peso maior para curadores que você segue. Não há ranking global: chaves são grátis de criar, então contagens podem ser infladas em outro lugar — esta ordem é a visão da sua prateleira, não um veredito.</p>",
+    "<p class=\"meta\">A like is signed with your shelf key, one per key, and travels by gossip like comments. Counts are what this shelf has seen — there is no global ranking.</p>":
+        "<p class=\"meta\">A curtida é assinada com a chave da sua prateleira, uma por chave, e viaja de prateleira em prateleira como os comentários. As contagens são o que esta prateleira já viu — não há ranking global.</p>",
+    "by ": "por ",
+    "available now — held on this shelf":
+        "disponível agora — guardado nesta prateleira",
+    "in the catalog — download tries the sources online now":
+        "no catálogo — o download tenta as fontes online agora",
+    "in the catalog, waiting for a source":
+        "no catálogo, aguardando uma fonte",
+    "<h2>Comments</h2>": "<h2>Comentários</h2>",
+    "<h3>Leave a comment</h3>": "<h3>Deixe um comentário</h3>",
+    "<p><label>Your comment<br>": "<p><label>Seu comentário<br>",
+    "<p><button type=\"submit\">Sign and post comment</button></p></form>":
+        "<p><button type=\"submit\">Assinar e publicar o comentário</button></p></form>",
+    "<h1>My articles</h1>": "<h1>Meus artigos</h1>",
+    "<h2>Comments on my articles</h2>":
+        "<h2>Comentários nos meus artigos</h2>",
+    "<h2>My published articles</h2>":
+        "<h2>Meus artigos publicados</h2>",
+    "on ": "em ",
+    "{0} comment(s) from readers so far.":
+        "{0} comentário(s) de leitores até agora.",
+    "choose what you are publishing: a book, or an opinion, legal, or academic article":
+        "escolha o que você vai publicar: um livro, ou um artigo de opinião, jurídico ou acadêmico",
+    "<p class=\"meta\">Articles travel like books: the catalog record spreads by gossip so everyone sees the article exists, and the text downloads from whoever is online holding it. If only the author holds it and goes offline, it waits in the catalog until a copy returns — download or follow the author and your shelf becomes a new source.</p>":
+        "<p class=\"meta\">Artigos viajam como livros: a ficha no catálogo se espalha de prateleira em prateleira, então todo mundo enxerga que o artigo existe, e o texto baixa de quem estiver online segurando ele. Se só o autor segura e ele sair, o artigo espera no catálogo até uma cópia voltar — baixe ou siga o autor e a sua prateleira vira uma nova fonte.</p>",
+    "<p>No articles of this kind on this shelf yet. <a href=\"/write\">Write the first one</a>, or connect to the network and let the catalog bring them.</p>":
+        "<p>Ainda não há artigos desse tipo nesta prateleira. <a href=\"/write\">Escreva o primeiro</a>, ou conecte à rede e deixe o catálogo trazer.</p>",
+    "<p class=\"meta\">Articles appear under their own tab, with a comment box below them that readers sign with their key. You read the comments on your articles in My articles. The catalog record spreads by gossip; the text downloads from whoever is online holding it, so readers who download become new sources.</p>":
+        "<p class=\"meta\">Artigos aparecem na aba deles, com uma caixa de comentários embaixo que os leitores assinam com a chave deles. Você lê os comentários dos seus artigos em Meus artigos. A ficha no catálogo se espalha de prateleira em prateleira; o texto baixa de quem estiver online segurando ele, então quem baixa vira uma nova fonte.</p>",
+    "<p class=\"meta\">No comments yet. Yours can be the first — the author reads them in My articles.</p>":
+        "<p class=\"meta\">Ainda nenhum comentário. O seu pode ser o primeiro — o autor lê em Meus artigos.</p>",
+    "<p class=\"meta\">Everyone who syncs the catalog sees this article exists. The text itself downloads from whoever is online holding it — if only the author holds it and goes offline, it waits here until a copy returns. Downloading it, or following the author, makes your shelf a new source.</p>":
+        "<p class=\"meta\">Todo mundo que sincroniza o catálogo enxerga que este artigo existe. O texto em si baixa de quem estiver online segurando ele — se só o autor segura e ele sair, o artigo espera aqui até uma cópia voltar. Baixar o artigo, ou seguir o autor, faz a sua prateleira virar uma nova fonte.</p>",
+    "<p class=\"meta\">Articles signed with this shelf's key, and the comments readers left on them. Comments travel by gossip like the catalog, so new ones appear here as shelves meet — there is no account and no server holding them for you.</p>":
+        "<p class=\"meta\">Artigos assinados com a chave desta prateleira, e os comentários que os leitores deixaram neles. Comentários viajam de prateleira em prateleira como o catálogo, então os novos aparecem aqui conforme as prateleiras se encontram — não há conta nem servidor guardando eles para você.</p>",
+    "<p class=\"meta\">No comments from readers yet. When someone comments and their shelf meets yours through the network, it shows up here.</p>":
+        "<p class=\"meta\">Ainda nenhum comentário de leitores. Quando alguém comentar e a prateleira dela encontrar a sua pela rede, aparece aqui.</p>",
+    "<p class=\"meta\">You have not published an article yet. <a href=\"/write\">Write one</a> — opinion, legal, or academic — and it appears under its tab for every shelf that syncs the catalog.</p>":
+        "<p class=\"meta\">Você ainda não publicou um artigo. <a href=\"/write\">Escreva um</a> — de opinião, jurídico ou acadêmico — e ele aparece na aba dele para toda prateleira que sincronizar o catálogo.</p>",
     "Collections": "Coleções",
     "Following": "Seguindo",
     "Display": "Aparência",

@@ -36,6 +36,8 @@ from .classics import (
 from .doctor import DoctorReport, Finding, audit_shelf
 from .drill import DrillReport, DrillResult, DrillStep, format_drill_report, run_drills
 from .catalog import (
+    ARTICLE_KINDS,
+    WORK_KINDS,
     CatalogRecord,
     Collection,
     is_valid_collection_id,
@@ -188,6 +190,8 @@ __all__ = [
     "HOLDING_FRESH_SECONDS",
     "HolderStatement",
     "ExtractedMetadata",
+    "ARTICLE_KINDS",
+    "WORK_KINDS",
     "CatalogRecord",
     "Collection",
     "SignedNote",

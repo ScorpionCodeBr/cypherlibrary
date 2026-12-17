@@ -2180,6 +2180,93 @@ class Node:
                 "or the per-work note caps are full)")
         return note
 
+    def publish_like(self, identity: Identity, work_id: str,
+                     liked: bool = True) -> SignedNote:
+        """Sign a like (or its retraction) for one work.
+
+        One vote per key per work: the latest like/unlike from
+        a key decides, here and on every shelf the notes reach.
+        Anti-Sybil honesty: keys are free to mint, so a count is
+        what this shelf has seen, never a global truth -- the
+        reader says so where it shows the number.
+        """
+        self._refuse_dead_key(identity, "notes")
+        if work_id not in self.manifests \
+                and not self.records_for(work_id):
+            raise ValueError(
+                "this shelf does not know that work, so it cannot "
+                "keep a like for it")
+        note = SignedNote(work_id=work_id, text="",
+                          kind="like" if liked else "unlike")
+        # Monotonic per key and work: like-then-unlike inside
+        # one second must still order by intention, not by the
+        # random note ID tiebreak.
+        previous = [n.created_at for n in self.notes.values()
+                    if n.work_id == work_id
+                    and n.curator == identity.public_key_hex
+                    and n.kind in ("like", "unlike")]
+        if previous:
+            import time as _time
+            note.created_at = max(int(_time.time()),
+                                  max(previous) + 1)
+        note.sign_with(identity)
+        if not note.validate():
+            raise ValueError("the like failed validation")
+        if not self.add_note(note, _preverified=True):
+            raise ValueError(
+                "this shelf refused the like (blocked curator "
+                "key, or the per-work note caps are full)")
+        return note
+
+    def likers_for(self, work_id: str) -> set[str]:
+        """Keys whose latest vote on this work is a like."""
+        latest: dict[str, SignedNote] = {}
+        for note in self.notes.values():
+            if note.work_id != work_id \
+                    or note.kind not in ("like", "unlike") \
+                    or self.trust_list.is_blocked(note.curator):
+                continue
+            current = latest.get(note.curator)
+            if current is None or (note.created_at, note.note_id) > \
+                    (current.created_at, current.note_id):
+                latest[note.curator] = note
+        return {key for key, note in latest.items()
+                if note.kind == "like"}
+
+    def comment_count(self, work_id: str) -> int:
+        return sum(
+            1 for note in self.notes.values()
+            if note.work_id == work_id
+            and note.kind in ("comment", "review")
+            and not self.trust_list.is_blocked(note.curator))
+
+    def article_relevance(self, record: CatalogRecord,
+                          now: int | None = None) -> float:
+        """Local relevance: likes + comments, decayed by age.
+
+        A like weighs 1, a comment 2 (writing costs more than
+        tapping), and a vote or comment from a curator this
+        reader follows weighs triple -- local trust is the only
+        Sybil resistance a serverless count has, so the ranking
+        is this reader's, not the network's. Age decays with a
+        30-day half-life on the record's claimed date, so new
+        articles can surface and old ones do not squat forever.
+        """
+        import time as _time
+        moment = int(_time.time()) if now is None else now
+        score = 0.0
+        for key in self.likers_for(record.work_id):
+            score += 3.0 if self.is_following(key) else 1.0
+        for note in self.notes.values():
+            if note.work_id == record.work_id and note.kind in (
+                    "comment", "review") and not \
+                    self.trust_list.is_blocked(note.curator):
+                score += 6.0 if self.is_following(
+                    note.curator) else 2.0
+        age_days = max(0.0, (moment - record.created_at) / 86400.0) \
+            if record.created_at else 0.0
+        return score * (0.5 ** (age_days / 30.0))
+
     def notes_for(self, work_id: str) -> list[SignedNote]:
         """Signed notes about one work: curators this reader
         follows first, then oldest claimed date first within each
@@ -2188,6 +2275,7 @@ class Node:
         so a hand-planted note cannot show either."""
         notes = [n for n in self.notes.values()
                  if n.work_id == work_id
+                 and n.kind in ("comment", "review")
                  and not self.trust_list.is_blocked(n.curator)]
         return sorted(notes, key=lambda n: (
             not self.is_following(n.curator),
@@ -2238,7 +2326,8 @@ class Node:
         callers label it). Chronological only: no ranking, no
         engagement metrics."""
         notes = [n for n in self.notes.values()
-                 if self.is_following(n.curator)]
+                 if self.is_following(n.curator)
+                 and n.kind in ("comment", "review")]
         notes.sort(key=lambda n: (n.created_at, n.note_id),
                    reverse=True)
         return notes[:max(0, limit)]
@@ -3324,6 +3413,37 @@ class Node:
             return self.records.for_curator(curator)
         return [r for r in self.records.values()
                 if getattr(r, "curator", "") == curator]
+
+    def articles_by(self, curator: str) -> list[CatalogRecord]:
+        """Article records signed by one key, newest claimed first.
+
+        The author inbox is built from this plus the notes on
+        those works: no account and no server, just the local
+        key and whatever gossip has brought this shelf.
+        """
+        articles = [r for r in self.records_for_curator(curator)
+                    if getattr(r, "is_article", False)]
+        return sorted(articles,
+                      key=lambda r: (-r.created_at, r.record_id))
+
+    def notes_on_articles_by(
+            self, curator: str) -> list[SignedNote]:
+        """Comments/reviews other keys left on this key's articles.
+
+        Newest claimed date first, so the author reads what
+        arrived most recently at the top. Own notes are excluded
+        (the inbox is what readers said), blocked curators are
+        hidden as everywhere, and each note still carries its
+        work_id so the reader can link back to the article.
+        """
+        work_ids = {r.work_id for r in self.articles_by(curator)}
+        notes = [n for n in self.notes.values()
+                 if n.work_id in work_ids
+                 and n.kind in ("comment", "review")
+                 and n.curator != curator
+                 and not self.trust_list.is_blocked(n.curator)]
+        return sorted(notes,
+                      key=lambda n: (-n.created_at, n.note_id))
 
     def records_by_work(self) -> dict[str, list[CatalogRecord]]:
         """Every record grouped by work, in catalog order.

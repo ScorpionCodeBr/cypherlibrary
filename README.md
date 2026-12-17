@@ -173,6 +173,34 @@ other LIV shelves:
   you — the mesh exists between the shelves people connect, and
   every connected shelf makes it more real.
 
+## Interactive article library
+
+LIV is not only for keeping books. In **Write** you publish your own
+text and declare what it is: a book or other work, or an **opinion**,
+**legal**, or **academic article**. The shelf separates them into
+visible tabs — Books, Opinion articles, Legal articles, Academic
+articles, each with its count — and search filters by kind too.
+
+Under every article sits a **comment box**. Comments are signed
+with the commenter's shelf key and replicate with the catalog, like
+reviews always have; there is no comment server to seize and no
+central moderation — each reader blocks keys on their own shelf.
+The author reads what readers said in **My articles**: their
+articles and the comments on them, newest first, each linking back
+to the article. No account, no server holding them: comments arrive
+as shelves meet through the opt-in network.
+
+Availability is stated honestly on every article. The catalog
+record spreads by gossip, so everyone sees the article exists; the
+text downloads from whoever is online holding it. If only the
+author holds it and goes offline, the article waits in the catalog
+until a copy returns. Downloading it, or following the author,
+makes your shelf a new source — after that the article stays
+readable with the author switched off.
+
+Likes are signed votes, one per key, retractable; article tabs highlight by local relevance (likes and comments this shelf has seen, followed curators weighing more, 30-day decay). Keys are free to mint, so counts are a local view, never a global ranking.
+
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,

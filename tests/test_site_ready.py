@@ -211,7 +211,8 @@ def test_site_mentions_writing_and_commenting():
     # following curators and writing/publishing shipped in the
     # reader, so the site says they exist.
     html = _site_text()["index.html"]
-    assert "Não é só guardar: é conversar e escrever" in html
-    assert "Comentar e resenhar" in html
-    assert "Seguir curadores" in html
+    assert "Biblioteca interativa: escreva artigos e receba comentários" in html
+    assert "Artigos jurídicos" in html
+    assert "Caixa de comentários" in html
+    assert "Meus artigos" in html
     assert "Escrever e publicar" in html

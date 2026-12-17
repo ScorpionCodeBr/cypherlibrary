@@ -33,6 +33,15 @@ from .work import MAX_CHUNK_COUNT, MAX_WORK_SIZE, Manifest, is_hex, is_valid_wor
 
 KNOWN_FORMATS = {"pdf", "epub", "txt", "md"}
 
+# Article kinds: a work may be declared an article of one of
+# these kinds by the record that catalogues it. "" is an ordinary
+# work (a book). The kind is signed metadata like the title: the
+# signer claims it, readers filter by it, nobody central assigns
+# it. Records signed before kinds existed omit the field from
+# their payload (see unsigned_payload), so they still verify.
+ARTICLE_KINDS = ("opinion", "legal", "academic")
+WORK_KINDS = ("",) + ARTICLE_KINDS
+
 # Ingest limits for untrusted records and collections. A signature
 # proves who signed a record, not that its fields are sane: without
 # bounds, one signed record with a 5 MB title (or a collection with
@@ -139,6 +148,7 @@ class CatalogRecord:
     merkle_root: str = ""
     chunk_count: int = 0
     edition_of: str = ""  # work_id of another edition of the same work
+    kind: str = ""  # "" book, or one of ARTICLE_KINDS
     curator: str = ""  # public key hex of the signer
     created_at: int = 0
     signature: str = ""  # hex
@@ -146,7 +156,16 @@ class CatalogRecord:
     def unsigned_payload(self) -> dict:
         payload = asdict(self)
         payload.pop("signature")
+        if not payload["kind"]:
+            # A book record signs exactly the payload it signed
+            # before kinds existed, so old records still verify
+            # and keep their IDs.
+            payload.pop("kind")
         return payload
+
+    @property
+    def is_article(self) -> bool:
+        return self.kind in ARTICLE_KINDS
 
     @property
     def record_id(self) -> str:
@@ -206,6 +225,8 @@ class CatalogRecord:
                 return False
         if self.edition_of and not is_valid_work_id(self.edition_of):
             return False
+        if self.kind not in WORK_KINDS:
+            return False
         if not is_hex(self.curator, 64) or not is_hex(self.signature, 128):
             return False
         return _is_int(self.created_at) and 0 <= self.created_at <= MAX_CREATED_AT
@@ -243,6 +264,7 @@ def record_for_work(
     tags: list[str] | None = None,
     format: str = "",
     edition_of: str = "",
+    kind: str = "",
 ) -> CatalogRecord:
     """Build and sign a catalog record from a work's manifest."""
     record = CatalogRecord(
@@ -262,6 +284,7 @@ def record_for_work(
         merkle_root=manifest.merkle_root,
         chunk_count=manifest.chunk_count,
         edition_of=edition_of,
+        kind=kind,
     )
     return record.sign_with(identity)
 

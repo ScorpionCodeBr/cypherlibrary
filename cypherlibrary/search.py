@@ -8,7 +8,7 @@ node (or the nodes it syncs with) has seen.
 
 Besides free-text tokens, a search may carry facet filters
 (:class:`SearchFilters`): language, format, tag, author, year range,
-curator key, and whether this shelf holds the work. Filters are
+curator key, work kind (book, or article kind), and whether this shelf holds the work. Filters are
 exact where the metadata is exact (language/format/curator) and
 accent-insensitive where a person types words (tag, author). They
 narrow the records the query ranks; with no query tokens at all,
@@ -28,7 +28,11 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from .catalog import CatalogRecord
+from .catalog import ARTICLE_KINDS, CatalogRecord
+
+# Kind filter values: "book" (no article kind), "article" (any
+# article kind), or one exact article kind.
+KIND_FILTERS = ("book", "article") + ARTICLE_KINDS
 
 _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 _HEX = re.compile(r"[0-9a-f]+")
@@ -209,6 +213,7 @@ class SearchFilters:
     year_from: int | None = None
     year_to: int | None = None
     curator: str = ""
+    kinds: tuple[str, ...] = ()
     held_only: bool = False
     held_work_ids: frozenset[str] = field(default=frozenset(), repr=False)
 
@@ -244,6 +249,13 @@ class SearchFilters:
                 "curator filter must be a curator public key or its "
                 f"first {MIN_CURATOR_PREFIX}+ hex characters")
         object.__setattr__(self, "curator", curator)
+        kinds = tuple(v.lower() for v in
+                      _clean_values(self.kinds, "kind"))
+        if any(k not in KIND_FILTERS for k in kinds):
+            raise ValueError(
+                "kind filter must be book, article, opinion, "
+                "legal, or academic")
+        object.__setattr__(self, "kinds", kinds)
         # Folded once here, not once per record examined: matches()
         # runs over the whole catalog, and rebuilding the wanted-tag
         # set and re-tokenizing the author filter for every record
@@ -257,7 +269,7 @@ class SearchFilters:
     def active(self) -> bool:
         return bool(self.languages or self.formats or self.tags
                     or self.author or self.year_from is not None
-                    or self.year_to is not None or self.curator
+                    or self.year_to is not None or self.curator or self.kinds
                     or self.held_only)
 
     def matches(self, record: CatalogRecord) -> bool:
@@ -290,6 +302,15 @@ class SearchFilters:
         if self.curator and not record.curator.lower().startswith(
                 self.curator):
             return False
+        if self.kinds:
+            kind = getattr(record, "kind", "") or ""
+            matched = (
+                ("book" in self.kinds and kind == "")
+                or ("article" in self.kinds
+                    and kind in ARTICLE_KINDS)
+                or kind in self.kinds)
+            if not matched:
+                return False
         if self.held_only and record.work_id not in self.held_work_ids:
             return False
         return True

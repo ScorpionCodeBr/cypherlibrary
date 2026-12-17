@@ -173,6 +173,37 @@ prateleiras do LIV:
   que as pessoas conectam, e cada prateleira conectada torna ela
   mais real.
 
+## Biblioteca interativa de artigos
+
+O LIV não serve só para guardar livros. Em **Escrever**, você publica
+o seu texto e declara o que ele é: um livro ou outra obra, ou um
+**artigo de opinião**, **jurídico** ou **acadêmico**. A prateleira
+separa em abas visíveis — Livros, Artigos de opinião, Artigos
+jurídicos, Artigos acadêmicos, cada uma com o contador — e a busca
+também filtra por tipo.
+
+Embaixo de cada artigo fica a **caixa de comentários**. Comentários
+são assinados com a chave da prateleira de quem comentou e replicam
+junto com o catálogo, como as resenhas sempre fizeram; não há
+servidor de comentários para apreender nem moderação central — cada
+leitor bloqueia chaves na própria prateleira. O autor lê o que os
+leitores disseram em **Meus artigos**: os artigos dele e os
+comentários neles, do mais novo para o mais antigo, cada um ligando
+de volta ao artigo. Sem conta, sem servidor guardando: os
+comentários chegam conforme as prateleiras se encontram na rede que
+você ligou.
+
+A disponibilidade é declarada com honestidade em cada artigo. A
+ficha no catálogo se espalha de prateleira em prateleira, então todo
+mundo enxerga que o artigo existe; o texto baixa de quem estiver
+online segurando ele. Se só o autor segura e ele sair, o artigo
+espera no catálogo até uma cópia voltar. Baixar o artigo, ou seguir
+o autor, faz a sua prateleira virar uma nova fonte — depois disso o
+artigo continua legível com o autor desligado.
+
+Curtidas são votos assinados, um por chave, com desfazer; as abas de artigos destacam por relevância local (curtidas e comentários que esta prateleira já viu, curadores seguidos pesando mais, decaimento de 30 dias). Chaves são grátis de criar, então as contagens são uma visão local, nunca um ranking global.
+
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar

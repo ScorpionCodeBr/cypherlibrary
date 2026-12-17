@@ -57,7 +57,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
-from .catalog import CatalogRecord, Collection
+from .catalog import ARTICLE_KINDS, CatalogRecord, Collection
 from .display import (
     ALIGNMENTS,
     LINE_SPACINGS,
@@ -346,6 +346,32 @@ font-size:1.35rem;letter-spacing:.05em;text-align:center}
 background:var(--btn-bg);color:var(--btn-ink);text-decoration:none;
 border-radius:999px;padding:.42rem 1.15rem;font-size:.98rem}
 .work-action:hover{text-decoration:underline}
+.work-card.article-card .work-title{font-size:1.55rem;
+line-height:1.2}
+.counters{color:var(--muted);font-size:.95rem;margin-top:.45rem}
+.counters strong{color:var(--ink)}
+.sort-links{margin:.6rem 0}
+.sort-links a{margin-right:.8rem}
+.sort-links a.active{font-weight:700;color:var(--ink);
+text-decoration:none;border-bottom:3px solid var(--gold)}
+.like-row{display:flex;gap:.7rem;align-items:center;margin:.8rem 0}
+.kind-tabs{display:flex;flex-wrap:wrap;gap:.45rem;margin:1rem 0 .4rem}
+.kind-tabs a{text-decoration:none;color:var(--ink);
+border:1px solid var(--rule);border-radius:999px;
+padding:.5rem 1rem;background:var(--shelf);font-size:.98rem}
+.kind-tabs a:hover{border-color:var(--gold)}
+.kind-tabs a.active{background:var(--mast);color:var(--mast-ink);
+border-color:var(--mast);font-weight:700;
+box-shadow:inset 0 -3px 0 var(--gold)}
+.kind-tabs .count{opacity:.75;font-size:.85em;margin-left:.35rem}
+.kind-badge{font-size:.74rem;text-transform:uppercase;
+letter-spacing:.07em;color:var(--mast-ink);background:var(--mast);
+border-radius:999px;padding:.14rem .6rem;white-space:nowrap}
+.comments{margin-top:2.2rem}
+.comment-box{background:var(--shelf);border:1px solid var(--rule);
+border-radius:1rem;padding:1.1rem 1.15rem;margin:1rem 0;
+box-shadow:0 .18rem .7rem rgba(8,26,18,.08)}
+.comment-box textarea{width:100%;box-sizing:border-box}
 .badge{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;
 color:var(--badge);border:1px solid var(--badge);
 border-radius:999px;padding:.12rem .6rem;white-space:nowrap}
@@ -5448,6 +5474,7 @@ def _page(title: str, body: str, body_class: str = "",
         f"<nav aria-label=\"{t('Library')}\"><a href=\"/\">{t('Shelf')}</a>"
         f"<a href=\"/add\">{t('Add a book')}</a>"
         f"<a href=\"/write\">{t('Write')}</a>"
+        f"<a href=\"/my-articles\">{t('My articles')}</a>"
         f"<a href=\"/collections\">{t('Collections')}</a>"
         f"<a href=\"/following\">{t('Following')}</a>"
         f"<a href=\"/network\">{t('Network')}</a>"
@@ -5492,6 +5519,57 @@ def _lang_attr(records: list) -> str:
     return f' lang="{tag}"' if tag else ""
 
 
+KIND_LABELS = {
+    "": "Books",
+    "opinion": "Opinion articles",
+    "legal": "Legal articles",
+    "academic": "Academic articles",
+}
+KIND_SINGULAR = {
+    "opinion": "Opinion article",
+    "legal": "Legal article",
+    "academic": "Academic article",
+}
+# Tab order the owner asked for: books first, then the three
+# article kinds, each tab listing only its own kind.
+KIND_TABS = ("", "opinion", "legal", "academic")
+
+
+def _kind_label(kind: str, language: str = "pt-BR") -> str:
+    return translate(language, KIND_LABELS.get(kind, "Books"))
+
+
+def _kind_tabs(node, active: str = "",
+               language: str = "pt-BR") -> str:
+    """Visible tabs separating books from each article kind.
+
+    Counts are distinct works in this shelf's catalog, so a tab
+    never promises more than this shelf has seen. The active tab
+    is unmistakable: filled, bold, brass underline, aria-current.
+    """
+    t = lambda source: translate(language, source)  # noqa: E731
+    counts = {kind: 0 for kind in KIND_TABS}
+    seen = set()
+    for record in node.records.values():
+        if record.work_id in seen:
+            continue
+        seen.add(record.work_id)
+        kind = getattr(record, "kind", "") or ""
+        if kind in counts:
+            counts[kind] += 1
+    parts = [f'<nav class="kind-tabs" aria-label="{t("Kind")}">']
+    for kind in KIND_TABS:
+        href = "/" if kind == "" else f"/?kind={kind}"
+        cls = ' class="active"' if kind == active else ""
+        current = ' aria-current="page"' if kind == active else ""
+        parts.append(
+            f'<a href="{href}"{cls}{current}>'
+            f'{_esc(_kind_label(kind, language))}'
+            f'<span class="count">{counts[kind]}</span></a>')
+    parts.append("</nav>")
+    return "".join(parts)
+
+
 def _search_form(
     query: str = "", full_text: bool = False,
     filters: SearchFilters | None = None,
@@ -5532,6 +5610,20 @@ def _search_form(
         + field("year_to", t("Year to"),
                 "" if f.year_to is None else f.year_to,
                 t("e.g. 1950"))
+        + "<label>" + t("Kind")
+        + "<select name=\"kind\">"
+        + "".join(
+            f"<option value=\"{value}\""
+            f"{' selected' if (f.kinds[:1] == (value,)) else ''}>"
+            f"{t(label)}</option>"
+            for value, label in (
+                ("", "Books and articles"),
+                ("book", "Books"),
+                ("article", "All articles"),
+                ("opinion", "Opinion articles"),
+                ("legal", "Legal articles"),
+                ("academic", "Academic articles")))
+        + "</select></label>"
         + f"<label class=\"check\"><input type=\"checkbox\" "
         f"name=\"full\" value=\"1\"{checked}> "
         f"{t('inside held works')}</label>"
@@ -5599,6 +5691,8 @@ def _filters_from_params(params: dict,
         tags=values("tag"),
         author=params.get("author", [""])[0][:200],
         year_from=year("year_from"), year_to=year("year_to"),
+        kinds=tuple(v for v in
+                    (params.get("kind", [""])[0].strip(),) if v),
         held_only=params.get("held", [""])[0] == "1")
 
 
@@ -5607,15 +5701,21 @@ def _record_line(node: Node, record: CatalogRecord,
                  available_on_network: bool = False) -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     held = node.has_work(record.work_id)
+    kind = getattr(record, "kind", "") or ""
     badges = []
     if record.work_id in node.pinned and held:
         badges.append(t("on your shelf"))
     elif held:
         badges.append(t("held here"))
     elif available_on_network:
-        badges.append(t("available on the network — download to read"))
+        badges.append(t(
+            "in the catalog — download tries the sources "
+            "online now" if kind else
+            "available on the network — download to read"))
     else:
-        badges.append(t("catalog only — sync from a peer to read"))
+        badges.append(t(
+            "in the catalog, waiting for a source" if kind else
+            "catalog only — sync from a peer to read"))
     year = f" ({record.year})" if record.year else ""
     fmt = f" · {_esc(record.format)}" if record.format else ""
     initials = "".join(
@@ -5638,8 +5738,21 @@ def _record_line(node: Node, record: CatalogRecord,
         action = (f"<a class=\"work-action\" "
                   f"href=\"/work/{quote(record.work_id)}\">"
                   f"{t('See the record')}</a>")
+    counters = ""
+    if kind in KIND_SINGULAR:
+        likes = len(node.likers_for(record.work_id))
+        comments = node.comment_count(record.work_id)
+        when = ""
+        if record.created_at:
+            when = " · " + format_date(language, record.created_at)
+        counters = (
+            f'<div class="counters"><strong>♥ {likes}</strong> '
+            f"{t('likes')} · <strong>{comments}</strong> "
+            f"{t('comments')}{when}</div>")
     return (
-        "<div class=\"work work-card\">"
+        "<div class=\"work work-card"
+        + (" article-card" if kind in KIND_SINGULAR else "")
+        + "\">"
         f"<div class=\"cover cover-{cover_class}\" "
         f"aria-hidden=\"true\">{_esc(initials)}</div>"
         "<div class=\"work-body\">"
@@ -5647,7 +5760,11 @@ def _record_line(node: Node, record: CatalogRecord,
         f"<a href=\"/work/{quote(record.work_id)}\">{_esc(record.title)}</a></div>"
         f"<div class=\"work-author\">"
         f"{_esc(record.author or t('unknown author'))}{year}{fmt}</div>"
-        f"<span class=\"badge\">{_esc(badges[0])}</span>"
+        + counters
+        + (f"<span class=\"kind-badge\">"
+           f"{_esc(translate(language, KIND_SINGULAR[kind]))}</span> "
+           if kind in KIND_SINGULAR else "")
+        + f"<span class=\"badge\">{_esc(badges[0])}</span>"
         f"<div class=\"meta\">{t('catalogued by ')}"
         f"<a href=\"/curator/{quote(record.curator)}\">{_esc(record.curator_pseudonym)}</a>"
         f"{' · ' + _esc(record.license) if record.license else ''}</div>"
@@ -6918,6 +7035,26 @@ class Reader:
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
             + field("title", self._t("Title"))
+            + "<p><label>" + self._t("What are you publishing?")
+            + "<br><select name=\"kind\">"
+            + "".join(
+                f"<option value=\"{value}\""
+                f"{' selected' if v.get('kind', '') == value else ''}>"
+                f"{self._t(label)}</option>"
+                for value, label in (
+                    ("", "A book or other work"),
+                    ("opinion", "Opinion article"),
+                    ("legal", "Legal article"),
+                    ("academic", "Academic article")))
+            + "</select></label></p>"
+            + self._t(
+                "<p class=\"meta\">Articles appear under their "
+                "own tab, with a comment box below them that "
+                "readers sign with their key. You read the "
+                "comments on your articles in My articles. The "
+                "catalog record spreads by gossip; the text "
+                "downloads from whoever is online holding it, "
+                "so readers who download become new sources.</p>")
             + field("author", self._t("Author (your shelf pseudonym, "
                     "unless you sign another name)"))
             + field("language", self._t("Language (pt, en, es, fr…)"), size=12)
@@ -6981,6 +7118,11 @@ class Reader:
                     "that edition link names no work this shelf "
                     "knows; clear it, or paste the work ID from the "
                     "earlier edition's page"))
+        kind = fields.get("kind", "").strip()
+        if kind not in ("",) + ARTICLE_KINDS:
+            raise ValueError(self._t(
+                "choose what you are publishing: a book, or an "
+                "opinion, legal, or academic article"))
         license_text = fields.get("license_custom", "").strip() or \
             fields.get("license_choice", "").strip()
         if license_text and license_text not in WRITE_LICENSES \
@@ -7008,7 +7150,7 @@ class Reader:
                     tags=[t.strip() for t in
                           fields.get("tags", "").split(",")
                           if t.strip()],
-                    format=".md", edition_of=edition_of,
+                    format=".md", edition_of=edition_of, kind=kind,
                     provenance="Written in the LIV reader")
             except (OSError, ValueError) as error:
                 raise ValueError(self._friendly(error)) from error
@@ -7053,6 +7195,86 @@ class Reader:
             f"<input type=\"hidden\" name=\"return_to\" "
             f"value=\"{_esc(return_to)}\">"
             f"<button type=\"submit\">{label}</button></form>")
+
+    def my_articles_page(self) -> bytes:
+        """The author's inbox: my articles and their comments.
+
+        Built only from this shelf's key and what gossip has
+        brought: articles this key signed, and signed comments
+        other keys left on them, newest first, each linking
+        back to its article. No account, no server, no feed --
+        comments arrive when shelves meet, and this page shows
+        what has arrived so far.
+        """
+        identity = self._curator_identity()
+        articles = self.node.articles_by(identity.public_key_hex)
+        comments = self.node.notes_on_articles_by(
+            identity.public_key_hex)
+        parts = [self._t("<h1>My articles</h1>"),
+                 self._t(
+                     "<p class=\"meta\">Articles signed with "
+                     "this shelf's key, and the comments readers "
+                     "left on them. Comments travel by gossip "
+                     "like the catalog, so new ones appear here "
+                     "as shelves meet — there is no account and "
+                     "no server holding them for you.</p>")]
+        parts.append(self._t("<h2>Comments on my articles</h2>"))
+        if not comments:
+            parts.append(self._t(
+                "<p class=\"meta\">No comments from readers "
+                "yet. When someone comments and their shelf "
+                "meets yours through the network, it shows up "
+                "here.</p>"))
+        titles = {}
+        for record in articles:
+            titles.setdefault(record.work_id, record.title)
+        for note in comments:
+            when = self._date(note.created_at) \
+                if note.created_at else self._t("undated")
+            label = (self._t("Review") if note.kind == "review"
+                     else self._t("Comment"))
+            stars = ""
+            if note.rating:
+                stars = " " + "★" * note.rating + "☆" * (5 - note.rating)
+            paragraphs = "".join(
+                f"<p>{_esc(block).replace(chr(10), '<br>')}</p>"
+                for block in note.text.split("\n\n")
+                if block.strip())
+            parts.append(
+                '<div class="work">'
+                f'<div class="meta">{label}{stars} · '
+                f'<a href="/curator/{quote(note.curator)}">'
+                f"{_esc(note.curator_pseudonym)}</a> · {when} "
+                + self._t("on ")
+                + f'<a href="/work/{quote(note.work_id)}#notes">'
+                f"{_esc(titles.get(note.work_id, note.work_id))}"
+                "</a>"
+                + self._block_form(note.curator, note.work_id)
+                + f"</div>{paragraphs}</div>")
+        parts.append(self._t("<h2>My published articles</h2>"))
+        if not articles:
+            parts.append(self._t(
+                "<p class=\"meta\">You have not published an "
+                "article yet. <a href=\"/write\">Write one</a> "
+                "— opinion, legal, or academic — and it appears "
+                "under its tab for every shelf that syncs the "
+                "catalog.</p>"))
+        seen = set()
+        for record in articles:
+            if record.work_id in seen:
+                continue
+            seen.add(record.work_id)
+            count = sum(1 for n in comments
+                        if n.work_id == record.work_id)
+            parts.append(
+                _record_line(
+                    self.node, record, self.lang,
+                    available_on_network=self.network.running)
+                + '<p class="meta">'
+                + self._tf("{0} comment(s) from readers so far.",
+                           self._num(count))
+                + "</p>")
+        return self._render(self._t("My articles"), "".join(parts))
 
     def following_page(self) -> bytes:
         """Curators you follow, their recent signed notes across
@@ -7134,15 +7356,23 @@ class Reader:
 
         v = values or {}
         notes = self.node.notes_for(work_id)
-        parts = [self._t("<h2>Notes from readers</h2>")]
+        is_article = any(
+            getattr(r, "is_article", False)
+            for r in self.node.records_for(work_id))
+        parts = ['<section class="comments" id="notes">',
+                 self._t("<h2>Comments</h2>" if is_article
+                         else "<h2>Notes from readers</h2>")]
         if error:
             parts.append(
                 f"<p><strong>That note did not post:</strong> "
                 f"{_esc(error)}</p>")
         if not notes:
             parts.append(
-                self._t("<p class=\"meta\">No signed notes about this work "
-                "on this shelf yet. Yours can be the first.</p>"))
+                self._t("<p class=\"meta\">No comments yet. "
+                        "Yours can be the first — the author reads "
+                        "them in My articles.</p>" if is_article else
+                        "<p class=\"meta\">No signed notes about this work "
+                        "on this shelf yet. Yours can be the first.</p>"))
         for note in notes:
             when = self._date(note.created_at) \
                 if note.created_at else self._t("undated")
@@ -7161,6 +7391,7 @@ class Reader:
                 "" + self._t("(claimed date, signed note)") + ""
                 + self._follow_form(note.curator,
                                     f"/work/{work_id}")
+                + self._block_form(note.curator, work_id)
                 + "</div>"
                 f"{paragraphs}</div>")
         kind = v.get("kind", "comment")
@@ -7176,7 +7407,9 @@ class Reader:
             f"{'★' * r}</option>"
             for r in range(1, 6))
         parts.append(
-            self._t("<h3>Write a note</h3>")
+            '<div class="comment-box">'
+            + self._t("<h3>Leave a comment</h3>" if is_article
+                      else "<h3>Write a note</h3>")
             + self._t(
                 "<p class=\"meta\">Signed with this shelf's "
                 "curator key and replicated to other shelves like "
@@ -7193,19 +7426,47 @@ class Reader:
             f"<label>{self._t('Rating')} "
             f"<select name=\"rating\">"
             f"{rating_options}</select></label></p>"
-            + self._t("<p><label>Your note<br>")
+            + self._t("<p><label>Your comment<br>" if is_article
+                      else "<p><label>Your note<br>")
             + f"<textarea name=\"text\" rows=\"6\" cols=\"60\" "
             f"maxlength=\"{MAX_NOTE_TEXT}\" required>"
             f"{_esc(v.get('text', ''))}</textarea></label></p>"
             + self._t("<p><button type=\"submit\">Sign and post "
-                      "note</button></p></form>"))
+                      "comment</button></p></form>" if is_article else
+                      "<p><button type=\"submit\">Sign and post "
+                      "note</button></p></form>")
+            + "</div></section>")
         return "".join(parts)
+
+    def _block_form(self, curator: str, work_id: str) -> str:
+        """Block one commenter's key on this shelf only.
+
+        Local moderation: their notes and records are purged
+        here and refused on future syncs; other shelves decide
+        for themselves. Never published."""
+        return (
+            f' <form action="/block/{quote(curator)}" '
+            'method="post" style="display:inline">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="return_to" '
+            f'value="/work/{quote(work_id)}">'
+            f'<button type="submit">{self._t("Block")}</button>'
+            "</form>")
 
     def home(self, page: int = 1, error: str = "",
              reading_page: int = 1,
              reading_error: str = "",
              starter_notice: bool = False,
-             starter_error: str = "") -> bytes:
+             starter_error: str = "",
+             kind: str = "", sort: str = "") -> bytes:
+        if kind not in KIND_TABS:
+            kind = ""
+        # Article tabs highlight by relevance by default (likes
+        # and comments, decayed); books stay alphabetical, and
+        # either can be flipped explicitly.
+        if sort not in ("relevance", "recent", "title"):
+            sort = "relevance" if kind else "title"
         if error:
             body = (self._t("<h1>Your shelf</h1>")
                     + _search_form(language=self.lang)
@@ -7224,9 +7485,17 @@ class Reader:
         # page past the end clamps to the last page (the note
         # says which page this is), never an empty catalog that
         # looks like an empty shelf.
-        catalog = _dedupe_by_work(
-            sorted(self.node.records.values(), key=lambda r: r.title.lower())
-        )
+        catalog = _dedupe_by_work(list(
+            r for r in self.node.records.values()
+            if (getattr(r, "kind", "") or "") == kind))
+        if sort == "relevance":
+            catalog.sort(key=lambda r: (
+                -self.node.article_relevance(r), r.title.lower()))
+        elif sort == "recent":
+            catalog.sort(key=lambda r: (
+                -r.created_at, r.title.lower()))
+        else:
+            catalog.sort(key=lambda r: r.title.lower())
         last_page = max(1, -(-len(catalog) // MAX_RESULTS))
         page = min(max(page, 1), last_page)
         start = (page - 1) * MAX_RESULTS
@@ -7253,6 +7522,8 @@ class Reader:
                 + "</p>")
             suffix = (f"&amp;reading_page={reading_page}"
                       if reading_page > 1 else "")
+            if kind:
+                suffix += f"&amp;kind={kind}"
             links = []
             if page > 1:
                 links.append(
@@ -7290,10 +7561,43 @@ class Reader:
                 + " " + _esc(starter_error) + "</p>")
                if starter_error else "")
             + continue_reading
-            + self._t("<h2>Catalog</h2>") + note
+            + _kind_tabs(self.node, kind, self.display.language)
+            + f"<h2>{_esc(_kind_label(kind, self.display.language))}</h2>"
+            + (("<p class=\"sort-links\">"
+                + "".join(
+                    f'<a href="/?kind={kind}&amp;sort={value}"'
+                    + (' class="active"' if sort == value else "")
+                    + f">{self._t(label)}</a>"
+                    for value, label in (
+                        ("relevance", "Most relevant"),
+                        ("recent", "Most recent")))
+                + "</p>"
+                + self._t(
+                    "<p class=\"meta\">Relevance counts likes "
+                    "and comments this shelf has seen, with "
+                    "curators you follow weighing more. There is "
+                    "no global ranking: keys are free to mint, so "
+                    "counts can be inflated elsewhere — this "
+                    "order is your shelf's view, not a "
+                    "verdict.</p>")) if kind else "")
+            + (self._t(
+                "<p class=\"meta\">Articles travel like books: "
+                "the catalog record spreads by gossip so everyone "
+                "sees the article exists, and the text downloads "
+                "from whoever is online holding it. If only the "
+                "author holds it and goes offline, it waits in "
+                "the catalog until a copy returns — download or "
+                "follow the author and your shelf becomes a new "
+                "source.</p>") if kind else "")
+            + note
             + ("".join(_record_line(self.node, r, self.display.language,
                        available_on_network=self.network.running) for r in records)
-               or self._first_run_guide())
+               or (self._t(
+                   "<p>No articles of this kind on this shelf "
+                   "yet. <a href=\"/write\">Write the first "
+                   "one</a>, or connect to the network and let "
+                   "the catalog bring them.</p>")
+                   if kind else self._first_run_guide()))
             + pager
         )
         return self._render(self._t("LIV — Library"), body)
@@ -7432,6 +7736,8 @@ class Reader:
                 params["year_from"] = f.year_from
             if f.year_to is not None:
                 params["year_to"] = f.year_to
+            if f.kinds:
+                params["kind"] = f.kinds[0]
             if f.held_only:
                 params["held"] = "1"
             links = []
@@ -7499,6 +7805,65 @@ class Reader:
         editions_page = 1 if editions_error else min(
             max(editions_page, 1), editions_last_page)
         parts = [f"<h1{_lang_attr(records)}>{_esc(title)}</h1>"]
+        article = next(
+            (r for r in records
+             if getattr(r, "is_article", False)), None)
+        if article is not None:
+            when = self._date(article.created_at) \
+                if article.created_at else self._t("undated")
+            state = (
+                self._t("available now — held on this shelf")
+                if held else
+                self._t("in the catalog — download tries the "
+                        "sources online now")
+                if self.network.running else
+                self._t("in the catalog, waiting for a source"))
+            parts.append(
+                "<p>"
+                f'<span class="kind-badge">'
+                f"{_esc(self._t(KIND_SINGULAR[article.kind]))}"
+                "</span> "
+                f'<span class="badge">{_esc(state)}</span></p>'
+                f'<p class="meta">{self._t("by ")}'
+                f'<a href="/curator/{quote(article.curator)}">'
+                f"{_esc(article.author or article.curator_pseudonym)}"
+                f"</a> · {when}"
+                + self._follow_form(article.curator,
+                                    f"/work/{work_id}")
+                + "</p>"
+                + self._t(
+                    "<p class=\"meta\">Everyone who syncs the "
+                    "catalog sees this article exists. The text "
+                    "itself downloads from whoever is online "
+                    "holding it — if only the author holds it and "
+                    "goes offline, it waits here until a copy "
+                    "returns. Downloading it, or following the "
+                    "author, makes your shelf a new source.</p>"))
+            likers = self.node.likers_for(work_id)
+            mine = self._curator_identity().public_key_hex
+            liked = mine in likers
+            parts.append(
+                '<div class="like-row">'
+                f'<form action="/like/{quote(work_id)}" '
+                'method="post">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                f'<input type="hidden" name="liked" '
+                f'value="{"0" if liked else "1"}">'
+                '<button type="submit">'
+                + self._t("♥ Liked — undo" if liked
+                          else "♥ Like this article")
+                + "</button></form>"
+                f'<span class="counters"><strong>{len(likers)}'
+                f"</strong> {self._t('likes')} · "
+                f"<strong>{self.node.comment_count(work_id)}"
+                f"</strong> {self._t('comments')}</span></div>"
+                + self._t(
+                    "<p class=\"meta\">A like is signed with "
+                    "your shelf key, one per key, and travels by "
+                    "gossip like comments. Counts are what this "
+                    "shelf has seen — there is no global "
+                    "ranking.</p>"))
         if notice:
             parts.append(f"<p><strong>{_esc(self._t(notice))}</strong></p>")
         if network_error:
@@ -9366,6 +9731,50 @@ def make_reader_server(
                            extra={"Location":
                                   f"/work/{quote(work_id)}?{flag}"})
                 return
+            if path.startswith("/block/"):
+                # Blocking is local moderation: purge and refuse
+                # this key on this shelf only. Same form token.
+                curator = path.removeprefix("/block/")
+                if not is_hex(curator, 64):
+                    self._html(None)
+                    return
+                try:
+                    length = int(
+                        self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                fields = {
+                    key: values[0] for key, values in parse_qs(
+                        self.rfile.read(length).decode(
+                            "utf-8", "replace")).items()
+                }
+                if not secrets.compare_digest(
+                        fields.get("token", ""), reader.form_token):
+                    self._send(reader._t("bad form token").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=403)
+                    return
+                try:
+                    reader.node.block_curator(curator)
+                except ValueError as error:
+                    self._send(reader._friendly(error).encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=400)
+                    return
+                target = fields.get("return_to", "")
+                if not (target.startswith("/work/")
+                        and is_valid_work_id(
+                            target.removeprefix("/work/"))):
+                    target = "/"
+                self._send(b"", "text/plain; charset=utf-8",
+                           status=303,
+                           extra={"Location": target})
+                return
             if path.startswith("/follow/"):
                 # Following changes local reader state, so it
                 # carries the same per-process form token.
@@ -9420,6 +9829,50 @@ def make_reader_server(
                 self._send(b"", "text/plain; charset=utf-8",
                            status=303,
                            extra={"Location": target})
+                return
+            if path.startswith("/like/"):
+                work_id = path.removeprefix("/like/")
+                if not is_valid_work_id(work_id) or (
+                    not reader.node.records_for(work_id)
+                    and work_id not in reader.node.manifests
+                ):
+                    self._html(None)
+                    return
+                try:
+                    length = int(
+                        self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                fields = {
+                    key: values[0] for key, values in parse_qs(
+                        self.rfile.read(length).decode(
+                            "utf-8", "replace")).items()
+                }
+                if not secrets.compare_digest(
+                        fields.get("token", ""), reader.form_token):
+                    self._send(reader._t("bad form token").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=403)
+                    return
+                try:
+                    reader.node.publish_like(
+                        reader._curator_identity(), work_id,
+                        liked=fields.get("liked") == "1")
+                except ValueError as error:
+                    self._send(reader._friendly(error).encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=400)
+                    return
+                reader.network.note_local_change()
+                self._send(b"", "text/plain; charset=utf-8",
+                           status=303,
+                           extra={"Location":
+                                  f"/work/{quote(work_id)}"})
                 return
             if path.startswith("/note/"):
                 # Signing a note changes what this shelf publishes,
@@ -9576,7 +10029,9 @@ def make_reader_server(
                         self._html(reader.home(
                             page, reading_page=reading_page,
                             starter_notice=params.get(
-                                "starter", [""])[0] == "1"))
+                                "starter", [""])[0] == "1",
+                            kind=params.get("kind", [""])[0],
+                            sort=params.get("sort", [""])[0]))
             elif path == "/favicon.svg":
                 self._send(_FAVICON_SVG, "image/svg+xml")
             elif path == "/search":
@@ -9637,6 +10092,8 @@ def make_reader_server(
                 self._html(reader.display_page())
             elif path == "/following":
                 self._html(reader.following_page())
+            elif path == "/my-articles":
+                self._html(reader.my_articles_page())
             elif path == "/collections":
                 try:
                     page = _page_from_params(parse_qs(parsed.query), language=reader.lang)
