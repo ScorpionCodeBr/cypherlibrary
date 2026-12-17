@@ -76,16 +76,16 @@ def test_every_page_wears_the_masthead_and_footer():
 
 def test_palettes_are_emerald_and_brass_by_day_and_night():
     style = _style(_pages()["home"])
-    # Day: parchment paper, bronze-gold links and rules.
-    for variable in ("--paper:#f6f4ea", "--link:#0d5c46",
-                     "--gold:#b08a2e", "--shelf:#fffefa"):
+    # Day: clean white ground, emerald links, brass accent.
+    for variable in ("--paper:#f7f9f8", "--link:#0d5c46",
+                     "--gold:#b08a2e", "--shelf:#ffffff"):
         assert variable in style, variable
-    # Night, both ways it can be chosen: deep dark ground,
-    # antique gold, warm ink.
+    # Night, both ways it can be chosen: deep near-black
+    # emerald ground, brass accent, white ink.
     for selector in ("body.theme-dark{", "body.theme-system{"):
         block = style.split(selector, 1)[1].split("}", 1)[0]
-        for variable in ("--paper:#081a12", "--link:#e6cd8f",
-                         "--gold:#c9a959", "--ink:#e9f0e6"):
+        for variable in ("--paper:#050f0b", "--link:#e6cd8f",
+                         "--gold:#c9a959", "--ink:#eef5f0"):
             assert variable in block, (selector, variable)
 
 
@@ -93,22 +93,23 @@ def test_gold_and_ink_stay_readable_in_both_palettes():
     # WCAG AA for normal text is 4.5:1; links, body ink, and
     # muted meta text clear it on their own ground in both
     # palettes, so the gold is never bought with legibility.
-    assert _contrast("#0d5c46", "#f6f4ea") >= 4.5
-    assert _contrast("#14231c", "#f6f4ea") >= 4.5
-    assert _contrast("#52645a", "#f6f4ea") >= 4.5
-    assert _contrast("#e6cd8f", "#081a12") >= 4.5
-    assert _contrast("#e9f0e6", "#081a12") >= 4.5
-    assert _contrast("#b8c9b4", "#081a12") >= 4.5
+    assert _contrast("#0d5c46", "#f7f9f8") >= 4.5
+    assert _contrast("#0c1a14", "#f7f9f8") >= 4.5
+    assert _contrast("#4c5f55", "#f7f9f8") >= 4.5
+    assert _contrast("#e6cd8f", "#050f0b") >= 4.5
+    assert _contrast("#eef5f0", "#050f0b") >= 4.5
+    assert _contrast("#b8c9b4", "#050f0b") >= 4.5
     # Button labels too, on their gold ground.
     assert _contrast("#ffffff", "#0d5c46") >= 4.5
-    assert _contrast("#081a12", "#c9a959") >= 4.5
+    assert _contrast("#050f0b", "#c9a959") >= 4.5
 
 
 def test_titles_shelf_and_reading_page_look_like_a_library():
     style = _style(_pages()["home"])
-    # Elegant serif first, system fonts only — nothing fetched.
-    assert ('font-family:"Iowan Old Style","Palatino Linotype",'
-            "Palatino,Georgia,serif") in style
+    # Contemporary sans UI, system fonts only — nothing fetched;
+    # serif is kept for the book text itself.
+    assert "font-family:ui-sans-serif,system-ui" in style
+    assert "article{font-family:Georgia" in style
     # Centred title over a double gold rule; small-caps sections.
     assert "h1{font-size:2.15rem" in style
     assert "border-bottom:2px solid var(--gold)" in style
@@ -117,7 +118,7 @@ def test_titles_shelf_and_reading_page_look_like_a_library():
     assert "border-left:.45rem solid var(--gold)" in style
     assert ".work-title{font-size:1.28rem" in style
     # The reading page is set like a book page, drop cap and all.
-    assert "article{background:var(--shelf)" in style
+    assert "background:var(--shelf)" in style
     assert "article>p:first-of-type::first-letter" in style
     # Search is framed; buttons wear the gold.
     assert 'form[action="/search"]{background:var(--shelf)' in style

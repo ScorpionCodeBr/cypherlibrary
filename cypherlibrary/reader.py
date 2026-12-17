@@ -265,22 +265,22 @@ _FAVICON_SVG = (
 # the chosen theme so form controls and scrollbars match; the
 # forced-colours and print blocks come last and win over any theme.
 _STYLE = """
-body{--ink:#14231c;--paper:#f6f4ea;--link:#0d5c46;--rule:#d9e2d2;
---badge:#0d5c46;--muted:#52645a;--border:#c3d2c2;--quote-ink:#24382e;
---wash:#e9f0e2;--mark-bg:#f2df9e;--mark-ink:currentColor;
---caption:#42564a;--gold:#b08a2e;--shelf:#fffefa;--field:#ffffff;
---btn-bg:#0d5c46;--btn-ink:#ffffff;--mast:#0b3d2e;--mast-ink:#f2ecd8;
---mast-muted:#b8c9b4;color-scheme:light;
-font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+body{--ink:#0c1a14;--paper:#f7f9f8;--link:#0d5c46;--rule:#dbe5df;
+--badge:#0d5c46;--muted:#4c5f55;--border:#c8d6ce;--quote-ink:#24382e;
+--wash:#eef4f1;--mark-bg:#ffe9a8;--mark-ink:currentColor;
+--caption:#42564a;--gold:#b08a2e;--shelf:#ffffff;--field:#ffffff;
+--btn-bg:#0d5c46;--btn-ink:#ffffff;--mast:#06231a;--mast-ink:#ffffff;
+--mast-muted:#a9c4b6;color-scheme:light;
+font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 max-width:46rem;margin:0 auto;padding:0 1.1rem 2.5rem;
 line-height:1.6;color:var(--ink);background:var(--paper)}
 body.theme-light{color-scheme:light}
-body.theme-dark{--ink:#e9f0e6;--paper:#081a12;--link:#e6cd8f;
+body.theme-dark{--ink:#eef5f0;--paper:#050f0b;--link:#e6cd8f;
 --rule:#27513c;--badge:#b8c9b4;--muted:#b8c9b4;--border:#27513c;
 --quote-ink:#d7e4d2;--wash:#123528;--mark-bg:#6b5518;
---mark-ink:#f5efdc;--caption:#b8c9b4;--gold:#c9a959;--shelf:#0e2418;
---field:#0c2117;--btn-bg:#c9a959;--btn-ink:#081a12;--mast:#06130c;
---mast-ink:#f2ecd8;--mast-muted:#b8c9b4;color-scheme:dark}
+--mark-ink:#ffffff;--caption:#b8c9b4;--gold:#c9a959;--shelf:#0a1a12;
+--field:#0c2117;--btn-bg:#c9a959;--btn-ink:#081a12;--mast:#030a07;
+--mast-ink:#ffffff;--mast-muted:#b8c9b4;color-scheme:dark}
 body.theme-dark input,body.theme-dark button,body.theme-dark select,
 body.theme-dark textarea{background:#0c2117;border:1px solid #27513c}
 a{color:var(--link)}
@@ -380,7 +380,7 @@ button:hover{text-decoration:underline}
 input,select,textarea{background:var(--field);color:var(--ink);
 border:1px solid var(--border);border-radius:.55rem;
 padding:.5rem .65rem}
-article{background:var(--shelf);border:1px solid var(--rule);
+article{font-family:Georgia,"Times New Roman",serif;background:var(--shelf);border:1px solid var(--rule);
 border-radius:1rem;padding:1.8rem 1.9rem;margin:1.1rem 0;
 box-shadow:0 .2rem .8rem rgba(8,26,18,.12);font-size:1.06rem}
 article>p:first-of-type::first-letter{font-size:2.7em;float:left;
@@ -414,12 +414,12 @@ button,input[type=search]{min-height:2.75rem}
 .filters input[type=text]{width:100%;box-sizing:border-box}
 article{padding:1.2rem 1.1rem}}
 @media (prefers-color-scheme:dark){
-body.theme-system{--ink:#e9f0e6;--paper:#081a12;--link:#e6cd8f;
+body.theme-system{--ink:#eef5f0;--paper:#050f0b;--link:#e6cd8f;
 --rule:#27513c;--badge:#b8c9b4;--muted:#b8c9b4;--border:#27513c;
 --quote-ink:#d7e4d2;--wash:#123528;--mark-bg:#6b5518;
---mark-ink:#f5efdc;--caption:#b8c9b4;--gold:#c9a959;--shelf:#0e2418;
---field:#0c2117;--btn-bg:#c9a959;--btn-ink:#081a12;--mast:#06130c;
---mast-ink:#f2ecd8;--mast-muted:#b8c9b4;color-scheme:dark}
+--mark-ink:#ffffff;--caption:#b8c9b4;--gold:#c9a959;--shelf:#0a1a12;
+--field:#0c2117;--btn-bg:#c9a959;--btn-ink:#081a12;--mast:#030a07;
+--mast-ink:#ffffff;--mast-muted:#b8c9b4;color-scheme:dark}
 body.theme-system input,body.theme-system button,
 body.theme-system select,body.theme-system textarea{
 background:#0c2117;border:1px solid #27513c}
@@ -5513,7 +5513,8 @@ def _search_form(
     return (
         "<form action=\"/search\" method=\"get\">"
         "<div class=\"search-row\">"
-        f"<input type=\"search\" name=\"q\" maxlength=\"{MAX_QUERY_LENGTH}\" "
+        f"<input type=\"search\" name=\"q\" accesskey=\"/\" "
+        f"maxlength=\"{MAX_QUERY_LENGTH}\" "
         f"value=\"{_esc(query)}\" "
         f"aria-label=\"{t('Search title, author, tags')}\" "
         f"placeholder=\"{t('Search title, author, tags…')}\">"
@@ -6099,6 +6100,13 @@ class Reader:
             "<div class=\"empty-shelf\">"
             + self._t("<h2>Getting your first works</h2>")
             + intro
+            + self._t(
+                "<p class=\"steps\"><strong>Step 1 of 2 — stock "
+                "your shelf.</strong> <strong>Step 2, whenever you "
+                "want — connect to the network</strong> so works "
+                "from other shelves appear here. Both are optional "
+                "and reversible; nothing happens behind your "
+                "back.</p>")
             + self._t(
                 "<p><strong>Start with the starter works that come "
                 "with the LIV</strong> — a few short works written "

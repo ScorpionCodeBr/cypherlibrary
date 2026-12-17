@@ -6,18 +6,22 @@
 ; programa e os atalhos, mas PRESERVA a prateleira.
 ;
 ; Defines esperados do builder (scripts/build_windows_installer.py):
-;   VERSION   versão, ex. 0.1.1
+;   VERSION   versão, ex. 0.1.2
 ;   PAYLOAD   pasta com os arquivos do aplicativo (pyz, python\, .cmd)
 ;   OUTFILE   caminho do .exe gerado
 ;   ICON      caminho do liv.ico
 ;   LICENSE   caminho do arquivo de licença
 
 Unicode True
+; Instalador 64 bits: o payload já é Python amd64, e o alvo do LIV
+; é o Windows atual (10/11 x64). Um instalador x86 só acrescentava
+; a camada de compatibilidade sem servir a nenhum payload nosso.
+Target amd64-unicode
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
-  !define VERSION "0.1.1"
+  !define VERSION "0.1.2"
 !endif
 
 Name "CypherLibrary (LIV)"
@@ -34,7 +38,7 @@ ShowUninstDetails show
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao LIV, sua biblioteca descentralizada e colaborativa"
 !define MUI_WELCOMEPAGE_TEXT "Este assistente instala o LIV no seu computador, passo a passo.$\r$\n$\r$\nO LIV é uma biblioteca que mora nos computadores das pessoas, sem servidor de uma grande empresa no meio: você guarda livros, lê, comenta, segue curadores e escreve — e outras prateleiras replicam o que você guarda.$\r$\n$\r$\nNão precisa ser administrador nem instalar nenhum outro programa: tudo o que o LIV precisa vem dentro deste instalador. Ao final, um ícone do LIV fica na sua área de trabalho.$\r$\n$\r$\nClique em Avançar para continuar."
 !define MUI_FINISHPAGE_TITLE "O LIV foi instalado"
-!define MUI_FINISHPAGE_TEXT "Pronto! O ícone do LIV está na sua área de trabalho e no menu Iniciar.$\r$\n$\r$\nAo abrir, o leitor aparece no seu navegador, em português, só na sua máquina — e funciona sem internet. Seus livros ficam guardados na sua prateleira, na sua pasta de usuário; desinstalar o programa um dia não apaga a sua prateleira.$\r$\n$\r$\nLivros livres, guardados por todos."
+!define MUI_FINISHPAGE_TEXT "Pronto! O ícone do LIV está na sua área de trabalho e no menu Iniciar.$\r$\n$\r$\nAo abrir, o LIV aparece na janela dele, em português, só na sua máquina — e funciona sem internet. Seus livros ficam guardados na sua prateleira, na sua pasta de usuário; desinstalar o programa um dia não apaga a sua prateleira.$\r$\n$\r$\nLivros livres, guardados por todos."
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir o LIV agora"
 !define MUI_FINISHPAGE_RUN_FUNCTION "AbrirLivAgora"
 !define MUI_UNWELCOMEPAGE_TITLE "Desinstalar o LIV"
@@ -62,8 +66,71 @@ VIAddVersionKey /LANG=1046 "FileDescription" "Instalador do LIV, sua biblioteca 
 VIAddVersionKey /LANG=1046 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1046 "ProductVersion" "${VERSION}"
 
+
+; ------------------------------------------------------------------
+; Fechar o LIV em execução antes de gravar por cima dele.
+;
+; Caso real (2026-12-17): instalar por cima com o LIV aberto travava
+; os arquivos do Python embutido (python\_bz2.pyd) e o usuário caía
+; no diálogo cru "Erro ao abrir o arquivo pra gravação"
+; (Abort/Retry/Ignore). O processo é o pythonw.exe do próprio
+; $INSTDIR segurando as .pyd carregadas. Aqui ele é encerrado antes
+; da extração — só processos cujo caminho fica dentro de $INSTDIR,
+; nunca um Python qualquer da pessoa — e, se algo ainda travar um
+; arquivo, a pessoa recebe uma explicação em português simples com
+; a chance de fechar o LIV e tentar de novo. Encerrar o leitor é
+; seguro: a prateleira fica fora de $INSTDIR e não é tocada.
+Function FecharLivEmExecucao
+  IfFileExists "$INSTDIR\python\pythonw.exe" 0 fim
+  DetailPrint "Fechando o LIV, se ele estiver aberto..."
+  ExecWait "powershell.exe -NoProfile -NonInteractive -Command $\"Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object Path -Like '$INSTDIR\*' | Stop-Process -Force$\""
+  ; Reserva sem PowerShell funcional: encerra só o processo que
+  ; carregou a _bz2.pyd do LIV (filtro por módulo, não por nome
+  ; genérico de Python).
+  ExecWait 'taskkill.exe /F /IM pythonw.exe /FI "MODULES eq _bz2.pyd"'
+  ExecWait 'taskkill.exe /F /IM python.exe /FI "MODULES eq _bz2.pyd"'
+  Sleep 800
+  ; Ainda travado? Testa abrir para gravação um arquivo que o
+  ; processo segura; se não abrir, explica em português e oferece
+  ; tentar de novo, em vez do diálogo cru de arquivo travado.
+  tentar:
+  ClearErrors
+  FileOpen $9 "$INSTDIR\python\_bz2.pyd" a
+  IfErrors travado
+  FileClose $9
+  Goto fim
+  travado:
+  IfSilent cancelar
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "O LIV ainda está aberto e segurando os arquivos dele, então a instalação não consegue gravar por cima.$\r$\n$\r$\nFeche a janela do LIV (e qualquer outra janela dele) e clique em Repetir. Seus livros e sua prateleira não são tocados.$\r$\n$\r$\nSe preferir, clique em Cancelar, feche o LIV com calma e abra o instalador de novo." IDRETRY tentar
+  cancelar:
+  Abort "Instalação cancelada: feche o LIV e abra o instalador de novo. Nada foi alterado."
+  fim:
+FunctionEnd
+
+Function un.FecharLivEmExecucao
+  IfFileExists "$INSTDIR\python\pythonw.exe" 0 fim
+  DetailPrint "Fechando o LIV, se ele estiver aberto..."
+  ExecWait "powershell.exe -NoProfile -NonInteractive -Command $\"Get-Process -Name pythonw,python -ErrorAction SilentlyContinue | Where-Object Path -Like '$INSTDIR\*' | Stop-Process -Force$\""
+  ExecWait 'taskkill.exe /F /IM pythonw.exe /FI "MODULES eq _bz2.pyd"'
+  ExecWait 'taskkill.exe /F /IM python.exe /FI "MODULES eq _bz2.pyd"'
+  Sleep 800
+  tentar:
+  ClearErrors
+  FileOpen $9 "$INSTDIR\python\_bz2.pyd" a
+  IfErrors travado
+  FileClose $9
+  Goto fim
+  travado:
+  IfSilent cancelar
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "O LIV ainda está aberto e segurando os arquivos dele, então a desinstalação não consegue remover o programa.$\r$\n$\r$\nFeche a janela do LIV e clique em Repetir. Sua prateleira, com seus livros, não será apagada.$\r$\n$\r$\nSe preferir, clique em Cancelar, feche o LIV com calma e desinstale de novo." IDRETRY tentar
+  cancelar:
+  Abort "Desinstalação cancelada: feche o LIV e tente de novo. Nada foi removido."
+  fim:
+FunctionEnd
+
 Section "LIV (obrigatório)" SecMain
   SectionIn RO
+  Call FecharLivEmExecucao
   SetOutPath "$INSTDIR"
   ; Atualização sobre instalação existente: sobrescreve os arquivos do
   ; programa; a prateleira fica fora daqui e não é tocada.
@@ -109,6 +176,7 @@ Section "LIV (obrigatório)" SecMain
 SectionEnd
 
 Section "Uninstall"
+  Call un.FecharLivEmExecucao
   Delete "$DESKTOP\LIV — Biblioteca.lnk"
   RMDir /r "$SMPROGRAMS\CypherLibrary (LIV)"
   ; Remove só o programa. A prateleira em %LOCALAPPDATA%\CypherLibrary

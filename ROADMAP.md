@@ -4886,6 +4886,16 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.1.2 (2026-12-17): the Windows installer now closes
+  a running LIV before writing over it (and the uninstaller does the
+  same), after a real upgrade hit the raw NSIS locked-file dialog on
+  the bundled Python's _bz2.pyd. If a file is still locked, the user
+  gets a plain-Portuguese explanation with retry, never
+  Abort/Retry/Ignore. The installer is now 64-bit (the payload
+  always was amd64 Python), tested installing and reopening under
+  Wine in Windows 11 mode. Same release, small visible gains: the
+  empty shelf welcomes in two numbered steps (stock the shelf,
+  then optionally connect), and "/" focuses search from any page.
 - [x] Release 0.1.1 (2026-12-17): the opt-in network connection,
   the premium reader redesign, and the hidden-client fixes ship as
   version 0.1.1 — corrected the same morning from an initial 0.1.0

@@ -48,7 +48,7 @@ def test_stylesheet_follows_the_system_dark_mode():
     # and fields all follow, not just body.
     dark = page.split("@media (prefers-color-scheme:dark)", 1)[1]
     assert "body.theme-system{" in dark
-    for variable in ("--ink:#e9f0e6", "--paper:#081a12",
+    for variable in ("--ink:#eef5f0", "--paper:#050f0b",
                      "--link:#e6cd8f", "--muted:#b8c9b4",
                      "--wash:#123528", "--mark-bg:#6b5518"):
         assert variable in dark, variable
@@ -61,7 +61,7 @@ def test_stylesheet_follows_the_system_dark_mode():
     assert "body.theme-dark{" in page
     assert "body.theme-light{color-scheme:light}" in page
     # The light palette is still the default.
-    assert "--paper:#f6f4ea" in page
+    assert "--paper:#f7f9f8" in page
 
 
 def test_narrow_screens_and_images_fit_the_column():

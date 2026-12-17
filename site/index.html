@@ -6,24 +6,24 @@
 <meta name="description" content="CypherLibrary (LIV) — Livros livres, guardados por todos. Uma biblioteca sem prédio e sem dono: obras identificadas por hash, catálogo assinado e cópias em prateleiras voluntárias.">
 <title>CypherLibrary (LIV) — Livros livres, guardados por todos.</title>
 <style>
-:root{--bg:#081a12;--bg2:#0c2117;--card:#0e2418;--gold:#c9a959;--gold-soft:#e6cd8f;--ink:#e9f0e6;--muted:#b8c9b4;--line:#27513c}
+:root{--bg:#081a12;--bg2:#0c2117;--card:#0e2418;--gold:#c9a959;--gold-soft:#e6cd8f;--ink:#f4f8f5;--muted:#b8c9b4;--line:#27513c}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#123528 0,var(--bg) 55%);color:var(--ink);font-family:Georgia,"Times New Roman",serif;line-height:1.65}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#123528 0,var(--bg) 55%);color:var(--ink);font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.65}
 .wrap{max-width:62rem;margin:0 auto;padding:0 1.1rem}
 header{padding:4.5rem 0 2.5rem;text-align:center;border-bottom:1px solid var(--line)}
 .eyebrow{letter-spacing:.35em;text-transform:uppercase;color:var(--gold);font-size:.78rem;margin:0}
-h1{font-size:clamp(2.4rem,7vw,4.2rem);margin:.4rem 0 .2rem;font-weight:normal}
+h1{font-size:clamp(2.4rem,7vw,4.2rem);margin:.4rem 0 .2rem;font-weight:650;letter-spacing:-.02em}
 h1 .liv{color:var(--gold-soft)}
 .slogan{font-size:clamp(1.25rem,3.6vw,1.8rem);font-style:italic;color:var(--gold-soft);margin:.6rem 0}
 .lede{max-width:42rem;margin:1rem auto 0;color:var(--muted);font-size:1.08rem}
 .rule{width:7rem;height:2px;background:var(--gold);margin:1.8rem auto 0}
 section{padding:2.6rem 0;border-bottom:1px solid var(--line)}
-h2{font-size:1.9rem;font-weight:normal;color:var(--gold-soft);margin:0 0 .8rem}
+h2{font-size:1.9rem;font-weight:650;letter-spacing:-.01em;color:var(--gold-soft);margin:0 0 .8rem}
 h3{font-weight:normal;color:var(--gold-soft)}
 p,li{color:var(--muted)}
 strong{color:var(--ink)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
-.step,.book{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:.35rem;padding:1rem 1.1rem}
+.step,.book{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:1rem;padding:1.1rem 1.2rem;box-shadow:0 .4rem 1.4rem rgba(0,0,0,.35)}
 .step .n{color:var(--gold);font-size:1.6rem}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:1rem;margin-top:1.2rem}
 .book h3{margin:.1rem 0 .3rem;font-size:1.12rem;line-height:1.35}
@@ -221,10 +221,10 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.1.1</strong> — rede automática
+  cadastro. <strong>Versão atual: 0.1.2</strong> — rede automática
   com opt-in e visual novo; cada atualização sobe o número da
   versão, para você saber se o seu arquivo é o mais recente.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.1.1.exe" download>Baixar o LIV para Windows · 10 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.1.2.exe" download>Baixar o LIV para Windows · 10 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único</a></p>
   <p><strong>No Windows é um instalador, passo a passo:</strong>
   baixe, dê clique duplo no arquivo e siga o assistente em português
@@ -256,11 +256,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   mesmo"</strong>. Não prometemos que o aviso vá sumir — ele tende
   a diminuir conforme mais pessoas instalam, mas isso é decisão do
   Windows, não nossa. Para quem quiser conferir antes de executar,
-  a impressão digital (SHA-256) do instalador 0.1.1 é
-  <code>69b71ed1df767bc89f0efed63fe845360b882edd6515c6f4554c861e9ad53d4d</code>:
+  a impressão digital (SHA-256) do instalador 0.1.2 é
+  <code>76f39204ab16ec9fac87176633fc4e4a6c24ddb719901c17e4f225f1be68b4e7</code>:
   se o arquivo baixado tiver essa impressão, é exatamente o arquivo
   publicado aqui. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.1.1-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.1.2-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -276,11 +276,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>69b71ed1df767bc89f0efed63fe845360b882edd6515c6f4554c861e9ad53d4d</code>;
+  <code>76f39204ab16ec9fac87176633fc4e4a6c24ddb719901c17e4f225f1be68b4e7</code>;
   pacote compactado
-  <code>a3c45a0ef433d10297d5942c7a33650ac361e9aae279598e7b0f9e73e4c8c637</code>;
+  <code>0799e17d32662468d7b8011b809185f2b80bfce0710a1c799af352fe2c814c76</code>;
   arquivo único
-  <code>cb1c86613df62e5d6698a2a4058eb7a18d32bef51638d70b01e6de31d5cbaa76</code>.</p>
+  <code>478e5c0c89c692ea9fa0b6bd3f07896ea1291a2fcbaef05d943239594e9472b6</code>.</p>
 </section>
 
 <section id="guardar">

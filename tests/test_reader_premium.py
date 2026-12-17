@@ -35,7 +35,8 @@ def _reader_with_work():
 
 def test_palette_is_emerald_and_brass_in_every_theme():
     for variable in ("--link:#0d5c46", "--gold:#b08a2e",
-                     "--mast:#0b3d2e", "--paper:#081a12",
+                     "--mast:#06231a", "--paper:#f7f9f8",
+                     "--paper:#050f0b", "--mast-ink:#ffffff",
                      "--gold:#c9a959"):
         assert variable in _STYLE, variable
     for old_brown in ("#14100b", "#7a5410", "#8a6410", "#241c11",
@@ -84,3 +85,27 @@ def test_network_page_explains_before_the_switch_in_portuguese():
     assert page.index("endereço IP fica visível") < \
         page.index("Conectar à rede")
     assert "desligado até você ligar" in page
+
+
+def test_empty_shelf_welcomes_in_two_numbered_steps():
+    page = Reader(Node(name="empty")).home().decode()
+    assert "Passo 1 de 2" in page
+    assert "Passo 2, quando você quiser" in page
+    assert "nada acontece sem você mandar" in page
+
+
+def test_slash_shortcut_focuses_search():
+    # accesskey, not script: the reader stays script-free.
+    page = Reader(Node(name="empty")).home().decode()
+    assert 'accesskey="/"' in page
+    assert "<script>" not in page
+
+
+def test_no_cream_beige_or_straw_anywhere():
+    # Owner, 2026-12-17: no straw/cream/beige colours — modern and
+    # elegant: clean white and deep near-black emerald, brass only
+    # as a fine accent, contemporary sans typography for the UI.
+    for cream in ("#f6f4ea", "#f2ecd8", "#fffefa", "#f5efdc",
+                  "#e9f0e2", "#f2df9e"):
+        assert cream not in _STYLE, cream
+    assert "ui-sans-serif" in _STYLE
