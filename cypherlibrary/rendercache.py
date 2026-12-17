@@ -64,14 +64,18 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # budgets that cut it, or a string those bodies put on the page),
 # and clear the legacy stamps
 # below in the same change: they name this renderer and no other.
-RENDERER_VERSION = "renderer/1"
+# renderer/2: a book link lands on the block its fragment names
+# (or reads as words only), the index carries the chapter
+# numeral the body states and a way to ask for a chapter, and
+# the reading note says so -- so a showing kept by renderer/1,
+# wrong links and all, is rebuilt and never served again. The
+# preparation page already says a book can be prepared again
+# when the way books are shown changes; this is that change.
+RENDERER_VERSION = "renderer/2"
 # Releases that rendered this identical showing and stamped it
-# with the software version instead. Their entries still load --
-# authenticated under this shelf's key, exactly as before -- so
-# updating does not charge those first openings one last time.
-_LEGACY_RENDERER_STAMPS = (
-    frozenset({"0.4.4", "0.4.5", "0.4.6"})
-    if RENDERER_VERSION == "renderer/1" else frozenset())
+# with the software version instead. None did: 0.4.4-0.4.6
+# rendered renderer/1, and their entries must not load here.
+_LEGACY_RENDERER_STAMPS = frozenset()
 KINDS = ("epub", "pdf")
 # A showing is most of a book as markup, so the cache gets its own
 # small budget: the books actually being read, not the whole shelf

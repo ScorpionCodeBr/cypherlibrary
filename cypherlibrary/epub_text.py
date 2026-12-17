@@ -99,6 +99,15 @@ MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_IMAGE_ALT = 500
 MAX_LINKS = 5_000
 MAX_LINK_HREF = 2_048
+# The names one chapter may carry for its own links to land on,
+# and how long one name may be: a contents page of a long book
+# names a few hundred chapters, a reference work a few thousand
+# notes, so both caps are generous headroom, and a hostile
+# chapter minting names without end meets them instead of the
+# reader's memory. A name past either cap simply does not
+# resolve, and its link reads as plain text.
+MAX_ANCHORS_PER_CHAPTER = 10_000
+MAX_ANCHOR_NAME = 512
 MAX_CELLS_PER_ROW = 64
 MAX_COLSPAN = 64
 MAX_ROWSPAN = 1000
@@ -434,11 +443,27 @@ class EpubLink:
     (an external address, a scheme, an escaping path) or at a file
     the reading order does not include; such a link reads as plain
     text. ``href`` is the raw reference during parsing and is
-    cleared once vetted, so nothing downstream can render it."""
+    cleared once vetted, so nothing downstream can render it.
+
+    ``anchor`` is the number of the block a fragment names, in
+    ``EpubText.link_targets`` -- a number this extraction
+    generated, never the book's own name, which is dropped with
+    the raw reference. It is None for a link to a whole chapter
+    (no fragment, or a name on the title heading that became
+    the chapter's title). ``unresolved`` marks a link whose
+    place is not knowable here -- a fragment the book does not
+    carry, one name on two blocks, a target the caps cut -- so
+    the reader shows its words only: pointing at the file's
+    start instead would land a contents link for chapter CLX
+    twenty chapters early, and a wrong link is worse than
+    none. ``chapter`` still names the file such a link aimed
+    at; it is not, by itself, permission to render a click."""
 
     text: str
     href: str = ""
     chapter: int | None = None
+    anchor: int | None = None
+    unresolved: bool = False
     # Emphasis/position the book states around the link text: a
     # subset of {"em", "strong", "sub", "sup", "code", "small", "s",
     # "mark", "q", "abbr", "dfn", "cite", "kbd", "var"},
@@ -448,6 +473,52 @@ class EpubLink:
 
     def __post_init__(self) -> None:
         self.emphasis = _clean_emphasis(self.emphasis)
+
+
+# A fragment no block answers to, apart from the None a name on
+# a chapter's dropped title heading carries.
+_NO_SUCH_PLACE = object()
+
+
+class _AnchorTargets:
+    """One chapter's own names, each on the block that carries it.
+
+    A name is the book's string and stays inside extraction:
+    links leave with a generated number, and the map itself is
+    dropped once the links are vetted, so no book-chosen name
+    can reach a page, an attribute, or a cache. One name on two
+    different blocks names neither of them honestly, so it is
+    dropped as ambiguous rather than guessed at; the same name
+    met twice on one block (a container and its first heading)
+    is that block.
+    """
+
+    def __init__(self) -> None:
+        self.targets: dict = {}
+        self._ambiguous: set = set()
+
+    def note(self, name: object, block: object) -> None:
+        if (not isinstance(name, str) or not name
+                or len(name) > MAX_ANCHOR_NAME
+                or block is None or name in self._ambiguous):
+            return
+        held = self.targets.get(name)
+        if held is not None and held is not block:
+            del self.targets[name]
+            self._ambiguous.add(name)
+            return
+        if len(self.targets) < MAX_ANCHORS_PER_CHAPTER:
+            self.targets.setdefault(name, block)
+
+
+def _element_anchor_names(tag: str, values: dict) -> list:
+    """The names one element answers to: its ``id`` (or ``xml:id``)
+    and, for an old-style anchor, an ``<a name>``."""
+    names = [values.get("id"),
+             values.get("{http://www.w3.org/XML/1998/namespace}id")]
+    if tag == "a":
+        names.append(values.get("name"))
+    return [name for name in names if name]
 
 
 @dataclass
@@ -30356,6 +30427,19 @@ def _replace_images(blocks: list, vetted_by_raw: dict) -> list:
     return kept
 
 
+def _all_blocks(blocks: list):
+    """Every block in a flow, a section's summary and content
+    and a figure's caption and content included, groups before
+    what they hold."""
+    for block in blocks:
+        yield block
+        if isinstance(block, EpubDetails):
+            yield from _all_blocks(block.summary_blocks)
+            yield from _all_blocks(block.blocks)
+        elif isinstance(block, EpubFigure):
+            yield from _all_blocks(block.ordered_blocks)
+
+
 def _link_segments(blocks: list):
     """Every segment that may carry a link run in a block
     flow — paragraphs, table cells (whose runs the row also
@@ -30497,6 +30581,12 @@ class EpubChapter:
     note: str = ""
     images: list[EpubImage] = field(default_factory=list)
     blocks: list[str | EpubImage] = field(default_factory=list)
+    # The chapter's own anchor names on the blocks that carry
+    # them (None for a name on the dropped title heading: the
+    # chapter's start), alive only while the book's links are
+    # vetted and cleared there, so a book-chosen name never
+    # leaves extraction.
+    anchor_targets: dict = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         if not self.blocks and (self.paragraphs or self.images):
@@ -30510,6 +30600,10 @@ class EpubChapter:
 class EpubText:
     chapters: list[EpubChapter] = field(default_factory=list)
     truncated: bool = False
+    # Generated anchor number -> the block a vetted fragment
+    # names, for the reader to stamp its own anchor on. Only
+    # blocks some link really points at are here.
+    link_targets: dict = field(default_factory=dict, repr=False)
 
     @property
     def images(self) -> list[EpubImage]:
@@ -32953,7 +33047,14 @@ def _table_blocks_xml(table,
 
 
 def _blocks_from_xml(root: ElementTree.Element,
-                     rules: list | None = None) -> list:
+                     rules: list | None = None,
+                     anchors: _AnchorTargets | None = None) -> list:
+    # Names an element carrying no words left waiting (the empty
+    # heading or paragraph an old edition puts a chapter or page
+    # anchor in, right before the words): the next block gathered
+    # answers to them.
+    anchor_waiting: list = []
+
     def collect(element: ElementTree.Element, context: str = "p",
                 align: str = "",
                 emphasis: frozenset = frozenset(),
@@ -32991,6 +33092,8 @@ def _blocks_from_xml(root: ElementTree.Element,
                             element.get("class"),
                             element.get("id"),
                             "after") == "page")
+        waiting_anchors = anchor_waiting[:]
+        anchor_waiting.clear()
         blocks = collect_inner(
             element, context, align, emphasis, list_ctx,
             pending, indent, white_space, line_height, inset,
@@ -33548,6 +33651,87 @@ def _blocks_from_xml(root: ElementTree.Element,
                 element.get("style"), rules, tag,
                 element.get("class"),
                 element.get("id")))
+        if anchors is not None:
+            # The place a link to this element lands: the first
+            # text block the element produced. This walk is the
+            # one place that knows it exactly -- a container's
+            # name lands on its first heading, a heading's on
+            # itself -- and children return before their parents,
+            # so an inner block claims its own names first. A
+            # block also answers to the inline names inside it
+            # (the ``<a id>`` a contents page points at, a note's
+            # marker), which never reach this walk on their own;
+            # a container with words does not, because a stray
+            # empty anchor between its paragraphs would be claimed
+            # by its first block, however far away it stood. An
+            # element with no words at all (that empty anchor's
+            # usual heading or paragraph) leaves its names waiting
+            # for the next block gathered, which is the chapter or
+            # page it announces; names already waiting when this
+            # element began answer on its first block, and names
+            # left waiting inside it keep waiting past it.
+            first = next((block for block in blocks
+                          if isinstance(block, str)), None)
+            if tag in _SKIP_TAGS or _element_hidden(element, rules):
+                anchor_waiting[:0] = waiting_anchors
+            elif first is None:
+                names = _element_anchor_names(tag, element.attrib)
+                for descendant in element.iter():
+                    if descendant is not element:
+                        names.extend(_element_anchor_names(
+                            _local_name(descendant.tag),
+                            descendant.attrib))
+                anchor_waiting[:0] = [
+                    name for name in waiting_anchors + names
+                    if len(name) <= MAX_ANCHOR_NAME
+                ][:MAX_ANCHORS_PER_CHAPTER]
+            else:
+                for name in waiting_anchors:
+                    anchors.note(name, first)
+                for name in _element_anchor_names(tag, element.attrib):
+                    anchors.note(name, first)
+                if tag in _BLOCK_TAGS or tag in (
+                        "summary", "td", "th"):
+                    inside = {id(block)
+                              for block in _all_blocks(blocks)}
+                    for descendant in element.iter():
+                        if descendant is element:
+                            continue
+                        inner_tag = _local_name(descendant.tag)
+                        if inner_tag in _SKIP_TAGS:
+                            continue
+                        for name in _element_anchor_names(
+                                inner_tag, descendant.attrib):
+                            # A name a block inside this one already
+                            # claimed keeps that block; a name
+                            # claimed elsewhere is noted again, so
+                            # one name on two blocks stays ambiguous
+                            # instead of quietly meaning the first.
+                            held = anchors.targets.get(name)
+                            if held is None or id(held) not in inside:
+                                anchors.note(name, first)
+                elif tag == "table" and not any(
+                        _local_name(inner.tag) == "table"
+                        for inner in element.iter()
+                        if inner is not element):
+                    # Rows never reach this walk on their own (the
+                    # table is read as a grid), yet an errata list
+                    # names each row. When the rows gathered are
+                    # the rows stated, in order, each row answers
+                    # to the names inside it; a table whose rows
+                    # were dropped or rebuilt names none of them,
+                    # rather than naming the wrong row.
+                    stated = [inner for inner in element.iter()
+                              if _local_name(inner.tag) == "tr"]
+                    gathered = [block for block in blocks
+                                if getattr(block, "kind", "") == "tr"]
+                    if len(stated) == len(gathered):
+                        for row, block in zip(stated, gathered):
+                            for inner in row.iter():
+                                for name in _element_anchor_names(
+                                        _local_name(inner.tag),
+                                        inner.attrib):
+                                    anchors.note(name, block)
         if after:
             page_break_holder[0] = True
         return blocks
@@ -35049,6 +35233,14 @@ class _TextHTMLParser(HTMLParser):
         # Past the cap the chapter is refused whole
         # (_ChapterTooDeep), as in the XHTML path.
         self._open_tags: list = []
+        # The chapter's own anchor names, and the ones met since
+        # the last text block: a name lands on the next block
+        # appended, which is the block carrying it (its own
+        # paragraph, flushed at its close), the first block of
+        # a container naming itself, or the block after a stray
+        # empty anchor -- this parser meets them in that order.
+        self.anchors = _AnchorTargets()
+        self._pending_anchors: list = []
 
     def _track_open_tag(self, tag) -> None:
         """Count one start tag against the nesting cap.
@@ -38577,6 +38769,10 @@ class _TextHTMLParser(HTMLParser):
             self._close_top_group()
 
     def _append_block(self, block, from_close: bool = False) -> None:
+        if isinstance(block, str) and self._pending_anchors:
+            for name in self._pending_anchors:
+                self.anchors.note(name, block)
+            self._pending_anchors = []
         if not from_close:
             self._close_orphaned_groups()
         self._note_vertical_block(block)
@@ -40820,6 +41016,19 @@ class _TextHTMLParser(HTMLParser):
             # states nothing unless its class/style raises or
             # lowers it — the footnote-marker shape.
             self._push_emphasis(tag, dict(attrs))
+        # Noted last, after every flush this start tag caused, so
+        # a name is never claimed by the block before it: an
+        # unclosed paragraph ends where the named one begins.
+        # Skipped, hidden, and drawing subtrees returned above or
+        # stand in the skip depth, and name nothing here.
+        if (not self._skip_depth and not self._in_title
+                and tag not in _SKIP_TAGS
+                and tag not in ("title", "link", "meta", "base")
+                and len(self._pending_anchors)
+                < MAX_ANCHORS_PER_CHAPTER):
+            names = _element_anchor_names(tag, dict(attrs))
+            if names and self._is_visible_now():
+                self._pending_anchors.extend(names)
 
     def handle_endtag(self, tag):
         self._track_close_tag(tag)
@@ -41213,6 +41422,22 @@ def _exceeds_element_depth(root: ElementTree.Element) -> bool:
     return False
 
 
+def _settled_anchor_targets(anchors: _AnchorTargets,
+                            before: list, title: str) -> dict:
+    """One chapter's anchor names, with the dropped title
+    heading settled: a contents link to the heading that became
+    the chapter's title names the chapter's start exactly, so
+    it carries None instead of a block the flow no longer has.
+    Every other name keeps its block; whether that block
+    survives the book's caps is the link vetting's question."""
+    dropped = next((block for block in before
+                    if isinstance(block, str)), None)
+    if not title or dropped != title:
+        dropped = None
+    return {name: (None if block is dropped else block)
+            for name, block in anchors.targets.items()}
+
+
 def _chapter_from_bytes(data: bytes, fallback_title: str,
                         stylesheet_loader=None) -> EpubChapter:
     """One chapter, or a skipped chapter with a note. Depth
@@ -41262,6 +41487,8 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
             paragraphs=[b for b in blocks if isinstance(b, str)],
             images=_block_images(blocks),
             blocks=blocks,
+            anchor_targets=_settled_anchor_targets(
+                parser.anchors, parser.blocks, title),
         )
     if _exceeds_element_depth(root):
         raise _ChapterTooDeep
@@ -41284,9 +41511,10 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
     # Image references in the flow are still raw here;
     # extract_epub_text resolves and vets them against the archive
     # and manifest, and a dropped one vanishes from the flow.
+    anchors = _AnchorTargets()
+    gathered = _blocks_from_xml(root, rules, anchors)
     blocks = _normalize_scene_breaks(_drop_title_heading(
-        title,
-        _blocks_from_xml(root, rules)), chapter_edge=True)
+        title, gathered), chapter_edge=True)
     _settle_overflow(blocks)
     _settle_overscroll_behavior(blocks)
     _settle_scroll_margin(blocks)
@@ -41295,7 +41523,9 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
         title=title or fallback_title,
         paragraphs=[b for b in blocks if isinstance(b, str)],
         images=_block_images(blocks),
-        blocks=blocks)
+        blocks=blocks,
+        anchor_targets=_settled_anchor_targets(
+            anchors, gathered, title))
 
 
 def extract_epub_text(data: bytes) -> EpubText:
@@ -41570,14 +41800,25 @@ def _extract_epub_text(data: bytes) -> EpubText:
     # (a footnote in chapter 1 may point at chapter 9). A link
     # becomes clickable only when it resolves, inside the archive,
     # to a file that is itself a chapter here — a fragment-only
-    # reference points at its own chapter. Anything else (external
+    # reference points at its own chapter. A fragment then has to
+    # name a block that chapter really kept: the link leaves with
+    # a generated anchor number for that block, or, when the place
+    # is not knowable (a name the book does not carry, one name on
+    # two blocks, a block the caps cut), as unresolved words only.
+    # The file's start is never substituted for a place inside it:
+    # a contents link for the last chapter of a long file used to
+    # land twenty chapters early that way. Anything else (external
     # address, scheme, escaping path, a file outside the reading
     # order, past the link cap) keeps its words and loses its
-    # click. The raw href is cleared either way.
+    # click. The raw href is cleared either way, and the chapters'
+    # own anchor names are dropped with it.
     chapter_by_path: dict = {}
     for position, path in enumerate(chapter_paths):
         if path is not None:
             chapter_by_path.setdefault(path, position)
+    kept_blocks = [{id(block) for block in _all_blocks(chapter.blocks)}
+                   for chapter in result.chapters]
+    anchor_numbers: dict = {}  # id(block) -> generated number
     link_count = 0
     for position, chapter in enumerate(result.chapters):
         path = chapter_paths[position]
@@ -41605,6 +41846,34 @@ def _extract_epub_text(data: bytes) -> EpubText:
                     posixpath.dirname(path), href)
                 if target is not None:
                     segment.chapter = chapter_by_path.get(target)
+            _file, mark, raw_fragment = href.partition("#")
+            fragment = unquote(raw_fragment) if mark else ""
+            if segment.chapter is None or not fragment:
+                continue
+            named = result.chapters[
+                segment.chapter].anchor_targets.get(
+                    fragment, _NO_SUCH_PLACE)
+            if named is _NO_SUCH_PLACE or len(
+                    fragment) > MAX_ANCHOR_NAME:
+                segment.unresolved = True
+                continue
+            if named is None:
+                continue  # the dropped title: the chapter's start
+            kept = kept_blocks[segment.chapter]
+            block = named if id(named) in kept else next(
+                (inner for inner in _all_blocks([named])
+                 if inner is not named and isinstance(inner, str)
+                 and id(inner) in kept), None)
+            if block is None:
+                # The caps cut it, or its group was rebuilt around
+                # nothing that stayed: no place here to land on.
+                segment.unresolved = True
+                continue
+            segment.anchor = anchor_numbers.setdefault(
+                id(block), len(anchor_numbers) + 1)
+            result.link_targets[segment.anchor] = block
+    for chapter in result.chapters:
+        chapter.anchor_targets = {}
     if not result.chapters:
         raise EpubTextError("EPUB reading order lists no readable chapters")
     return result

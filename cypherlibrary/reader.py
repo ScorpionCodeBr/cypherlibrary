@@ -93,7 +93,7 @@ def _load_text_extractors() -> None:
         return
     from . import epub_text as _epub
     from . import pdf_text as _pdf
-    for _name in ('EpubDetails', 'EpubEmphasis', 'EpubFigure', 'EpubLink', 'EpubParagraph', 'EpubRuby', 'EpubTextError', 'extract_epub_image', 'extract_epub_text', 'normalize_decoration_color', 'normalize_emphasis_color', 'normalize_emphasis_position', 'normalize_emphasis_style', 'normalize_font_variant_alternates', 'normalize_font_variant_ligatures', 'normalize_font_variant_numeric', 'normalize_font_variant_east_asian', 'normalize_font_variant_position', 'normalize_font_kerning', 'normalize_box_decoration_break', 'normalize_hyphenate_character', 'normalize_initial_letter', 'normalize_text_box_trim', 'normalize_text_box_edge', 'normalize_margin_trim', 'normalize_initial_letter_align', 'normalize_font_palette', 'normalize_overflow_anchor', 'normalize_hyphenate_limit_chars', 'normalize_hyphenate_limit_lines', 'normalize_hyphenate_limit_zone', 'normalize_font_optical_sizing', 'normalize_font_variant_emoji', 'normalize_font_synthesis', 'normalize_hanging_punctuation', 'normalize_language_tag', 'normalize_line_break', 'normalize_ruby_align', 'normalize_ruby_merge', 'normalize_ruby_overhang', 'normalize_ruby_position', 'normalize_caption_side', 'normalize_empty_cells', 'normalize_border_collapse', 'normalize_border_spacing', 'normalize_border_radius', 'normalize_box_shadow', 'normalize_text_shadow', 'normalize_filter', 'normalize_transform', 'normalize_mix_blend_mode', 'normalize_background_blend_mode', 'normalize_isolation', 'normalize_overflow', 'normalize_scroll_behavior', 'normalize_overscroll_behavior', 'normalize_scroll_snap_type', 'normalize_scroll_snap_align', 'normalize_scroll_snap_stop', 'normalize_scroll_margin', 'normalize_scroll_padding', 'normalize_scrollbar_width', 'normalize_scrollbar_color', 'normalize_scrollbar_gutter', 'normalize_cursor', 'normalize_user_select', 'normalize_touch_action', 'normalize_font_feature_settings', 'normalize_font_variation_settings', 'normalize_font_language_override', 'normalize_outline', 'normalize_outline_offset', 'normalize_list_style_position', 'normalize_table_layout', 'normalize_text_overflow', 'normalize_font_size_adjust', 'normalize_text_spacing_trim', 'normalize_text_autospace', 'normalize_unicode_bidi', 'normalize_image_rendering', 'normalize_object_fit', 'normalize_object_position', 'normalize_aspect_ratio', 'normalize_image_orientation', 'normalize_box_sizing', 'normalize_text_size_adjust', 'normalize_quotes', 'normalize_forced_color_adjust', 'normalize_print_color_adjust', 'normalize_accent_color', 'normalize_color_scheme', 'normalize_caret_color', 'normalize_max_width', 'normalize_min_width', 'normalize_width', 'normalize_max_height', 'normalize_min_height', 'normalize_height', 'normalize_margin_top', 'normalize_margin_bottom', 'normalize_padding_top', 'normalize_padding_bottom', 'normalize_direction', 'normalize_tab_size', 'normalize_text_color', 'normalize_text_justify', 'normalize_text_rendering', 'normalize_text_wrap', 'normalize_underline_offset', 'normalize_underline_position'):
+    for _name in ('EpubDetails', 'EpubEmphasis', 'EpubFigure', 'EpubLink', 'EpubParagraph', 'EpubRuby', 'EpubTextError', '_link_segments', 'extract_epub_image', 'extract_epub_text', 'normalize_decoration_color', 'normalize_emphasis_color', 'normalize_emphasis_position', 'normalize_emphasis_style', 'normalize_font_variant_alternates', 'normalize_font_variant_ligatures', 'normalize_font_variant_numeric', 'normalize_font_variant_east_asian', 'normalize_font_variant_position', 'normalize_font_kerning', 'normalize_box_decoration_break', 'normalize_hyphenate_character', 'normalize_initial_letter', 'normalize_text_box_trim', 'normalize_text_box_edge', 'normalize_margin_trim', 'normalize_initial_letter_align', 'normalize_font_palette', 'normalize_overflow_anchor', 'normalize_hyphenate_limit_chars', 'normalize_hyphenate_limit_lines', 'normalize_hyphenate_limit_zone', 'normalize_font_optical_sizing', 'normalize_font_variant_emoji', 'normalize_font_synthesis', 'normalize_hanging_punctuation', 'normalize_language_tag', 'normalize_line_break', 'normalize_ruby_align', 'normalize_ruby_merge', 'normalize_ruby_overhang', 'normalize_ruby_position', 'normalize_caption_side', 'normalize_empty_cells', 'normalize_border_collapse', 'normalize_border_spacing', 'normalize_border_radius', 'normalize_box_shadow', 'normalize_text_shadow', 'normalize_filter', 'normalize_transform', 'normalize_mix_blend_mode', 'normalize_background_blend_mode', 'normalize_isolation', 'normalize_overflow', 'normalize_scroll_behavior', 'normalize_overscroll_behavior', 'normalize_scroll_snap_type', 'normalize_scroll_snap_align', 'normalize_scroll_snap_stop', 'normalize_scroll_margin', 'normalize_scroll_padding', 'normalize_scrollbar_width', 'normalize_scrollbar_color', 'normalize_scrollbar_gutter', 'normalize_cursor', 'normalize_user_select', 'normalize_touch_action', 'normalize_font_feature_settings', 'normalize_font_variation_settings', 'normalize_font_language_override', 'normalize_outline', 'normalize_outline_offset', 'normalize_list_style_position', 'normalize_table_layout', 'normalize_text_overflow', 'normalize_font_size_adjust', 'normalize_text_spacing_trim', 'normalize_text_autospace', 'normalize_unicode_bidi', 'normalize_image_rendering', 'normalize_object_fit', 'normalize_object_position', 'normalize_aspect_ratio', 'normalize_image_orientation', 'normalize_box_sizing', 'normalize_text_size_adjust', 'normalize_quotes', 'normalize_forced_color_adjust', 'normalize_print_color_adjust', 'normalize_accent_color', 'normalize_color_scheme', 'normalize_caret_color', 'normalize_max_width', 'normalize_min_width', 'normalize_width', 'normalize_max_height', 'normalize_min_height', 'normalize_height', 'normalize_margin_top', 'normalize_margin_bottom', 'normalize_padding_top', 'normalize_padding_bottom', 'normalize_direction', 'normalize_tab_size', 'normalize_text_color', 'normalize_text_justify', 'normalize_text_rendering', 'normalize_text_wrap', 'normalize_underline_offset', 'normalize_underline_position'):
         globals()[_name] = getattr(_epub, _name)
     for _name in ('PdfTextError', 'extract_pdf_image', 'extract_pdf_text'):
         globals()[_name] = getattr(_pdf, _name)
@@ -3081,6 +3081,29 @@ def _emphasized_html(escaped: str, emphasis: object,
     return escaped
 
 
+def _link_href(segment: object) -> str:
+    """Where one vetted book link clicks, or "" for words only.
+
+    The name is always one this reader generated from a bounded
+    integer -- the block a fragment named, or the chapter a
+    fragment-less reference aimed at -- never anything the book
+    wrote. A link whose place extraction could not know, or the
+    display budget did not reach, clicks nowhere: the file's
+    start is not a substitute for a place inside it.
+    """
+    if getattr(segment, "unresolved", False):
+        return ""
+    anchor = getattr(segment, "anchor", None)
+    if isinstance(anchor, int) and not isinstance(anchor, bool) \
+            and 0 < anchor <= 100_000:
+        return f"#alvo-{anchor}"
+    chapter = getattr(segment, "chapter", None)
+    if isinstance(chapter, int) and not isinstance(chapter, bool) \
+            and 0 <= chapter <= 100_000:
+        return f"#chapter-{chapter}"
+    return ""
+
+
 def _segments_html(segments: list, _depth: int = 0,
                    suppress_language: str = "",
                    suppress_writing_mode: str = "",
@@ -3106,10 +3129,10 @@ def _segments_html(segments: list, _depth: int = 0,
     instead of at its
     own defaults, and the plain text's
     parentheses are not shown), and a link run clickable only
-    when extraction vetted its target as a chapter of this
-    book — the anchor is built from that chapter index, never
-    from anything the book wrote. A run stating a language
-    carries it as a ``lang`` wrapper (see
+    when extraction vetted its place in this book — the anchor
+    is built from a generated number, never from anything the
+    book wrote, and a place that is not knowable is words only.
+    A run stating a language carries it as a ``lang`` wrapper (see
     ``_emphasized_html``), except one stating the language
     its block already states (``suppress_language``); a
     stated writing mode likewise, except one stating the
@@ -3220,9 +3243,9 @@ def _segments_html(segments: list, _depth: int = 0,
                 if ruby_declarations else "")
             parts.append(
                 f"<ruby{ruby_style}>{''.join(inner)}</ruby>")
-        elif isinstance(segment, EpubLink) and segment.chapter is not None:
+        elif isinstance(segment, EpubLink) and _link_href(segment):
             parts.append(
-                f'<a href="#chapter-{segment.chapter}">'
+                f'<a href="{_link_href(segment)}">'
                 + _emphasized_html(
                     _esc(segment.text), segment.emphasis,
                     suppress_language, suppress_writing_mode,
@@ -5528,6 +5551,321 @@ def _indexable_heading(text: str, book: str, author: str,
     return folded not in (book, author, previous)
 
 
+_DECLARATION_KINDS = {
+    "capitulo": "chapter", "cap": "chapter", "chapter": "chapter",
+    "parte": "part", "part": "part",
+    "livro": "book", "book": "book", "tomo": "book",
+    "canto": "canto", "secao": "section", "section": "section",
+    "volume": "volume", "vol": "volume",
+}
+_DECLARATION = re.compile(
+    r"(capitulo|cap|chapter|parte|part|livro|book|tomo|canto|"
+    r"secao|section|volume|vol) ([0-9]{1,4}[oa]?|[ivxlcdm]{1,15})")
+_ROMAN = re.compile(
+    r"m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
+_ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100,
+                 "d": 500, "m": 1000}
+
+
+def _numeral_value(token: str) -> int | None:
+    """One folded numeral as a number: Arabic (an ordinal's
+    folded letter allowed) or a well-formed Roman numeral.
+    A word that merely uses Roman letters (``civil``) is not
+    a numeral, and neither is a malformed one (``ic``)."""
+    if re.fullmatch(r"[0-9]{1,4}[oa]?", token):
+        return int(re.sub(r"[oa]$", "", token))
+    if not token or not _ROMAN.fullmatch(token):
+        return None
+    total = 0
+    for position, letter in enumerate(token):
+        value = _ROMAN_VALUES[letter]
+        following = (_ROMAN_VALUES[token[position + 1]]
+                     if position + 1 < len(token) else 0)
+        total += -value if value < following else value
+    return total or None
+
+
+def _bare_numeral(text: str, opening: bool = False) -> int | None:
+    """A numeral standing alone, as many editions set a chapter:
+    ``I`` in a heading of its own above the title, or opening a
+    label (``I — Do titulo.``, ``II REFORMAS RADICAES``). Roman
+    numerals must be stated in capitals and well formed, Arabic
+    ones short enough not to be a year, and an opening Arabic
+    numeral needs its dash -- so ``D. Gloria.``, ``1899``, and
+    ``3 dias depois`` state no chapter here."""
+    stated = " ".join(text.split())
+    if opening:
+        match = re.match(
+            r"([IVXLCDM]{1,15})(?:\s*[—–-]\s+|\s+)"
+            r"|([0-9]{1,3})\s*[—–-]\s+", stated)
+        if match is None:
+            return None
+        token = match.group(1) or match.group(2)
+    else:
+        match = re.fullmatch(
+            r"([IVXLCDM]{1,15}|[0-9]{1,3})(\.?)", stated)
+        if match is None or (match.group(2)
+                             and len(match.group(1)) == 1
+                             and match.group(1) in "DLCM"):
+            return None
+        token = match.group(1)
+    return _numeral_value(token.lower())
+
+
+def _chapter_declaration(text: str,
+                         heading: bool = False,
+                         ) -> tuple[str, int] | None:
+    """``(kind, number)`` when a block states nothing but a
+    division and its numeral -- ``CAPITULO CXXIX``, ``Capítulo
+    12``, ``Parte II`` -- read folded, so accents, case, and an
+    old edition's punctuation do not matter. Anything more (a
+    title carrying its numeral, a sentence about a chapter) is
+    not a declaration, and no numeral is ever read out of words
+    that do not state one."""
+    match = _DECLARATION.fullmatch(_fold_heading(text))
+    if match is None:
+        # A heading stating only its numeral declares a division
+        # of no stated kind; a paragraph doing so may be anything.
+        number = _bare_numeral(text) if heading else None
+        return ("", number) if number is not None else None
+    number = _numeral_value(match.group(2))
+    if number is None:
+        return None
+    return _DECLARATION_KINDS[match.group(1)], number
+
+
+def _label_declaration(label: str) -> tuple[str, int] | None:
+    """The division an index label opens with, if any: a merged
+    ``CAPITULO CXXIX — Sem remorsos``, a heading that carried
+    its own numeral (``Capítulo 12: A feira``), or a bare
+    declaration. Only the opening counts, so a title mentioning
+    a chapter later (``Para intercalar no cap. CXXIX``) is not
+    that chapter."""
+    match = _DECLARATION.match(_fold_heading(label))
+    if match is None:
+        number = _bare_numeral(label, opening=True)
+        if number is None and _bare_numeral(label) is not None:
+            number = _bare_numeral(label)
+        return ("", number) if number is not None else None
+    rest = _fold_heading(label)[match.end():]
+    if rest and not rest.startswith(" "):
+        return None
+    number = _numeral_value(match.group(2))
+    if number is None:
+        return None
+    return _DECLARATION_KINDS[match.group(1)], number
+
+
+def _one_edit_apart(word: str, other: str) -> bool:
+    """Whether two words differ by at most one letter, added,
+    dropped, or changed -- an old edition's spelling of the
+    catalog's word (``posthumas``/``postumas``, ``braz``/
+    ``bras``), never a different word of the same shape."""
+    if word == other:
+        return True
+    if abs(len(word) - len(other)) > 1:
+        return False
+    if len(word) == len(other):
+        return sum(a != b for a, b in zip(word, other)) == 1
+    short, long = sorted((word, other), key=len)
+    return any(long[:at] + long[at + 1:] == short
+               for at in range(len(long)))
+
+
+_TITLE_PAGE_WORDS = frozenset({
+    "de", "do", "da", "dos", "das", "e", "o", "a", "os", "as",
+    "em", "por", "by", "the", "of", "and", "um", "uma"})
+
+
+def _title_page_furniture(blocks, book: str, author: str) -> set:
+    """The headings of an opening title page, by identity.
+
+    An old edition sets its title across several headings before
+    any body text (``MEMORIAS POSTHUMAS`` / ``DE`` / ``BRAZ
+    CUBAS`` / ``POR`` / the author), in a spelling the catalog
+    does not use, so no one heading equals the title. The rule
+    stays narrow: at least three headings standing before the
+    first body block, and only a heading whose every word is a
+    title-page connective or a word of the catalog's title or
+    author, one letter of old spelling allowed. A book opening
+    on its first chapter keeps it, a heading saying anything
+    else keeps its place, and nothing after the body begins is
+    ever furniture -- in doubt, a chapter is kept.
+    """
+    headings = []
+    for block in blocks:
+        if not isinstance(block, str):
+            continue
+        kind = getattr(block, "kind", "p")
+        if kind == "hr":
+            continue
+        if kind not in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            break
+        headings.append(block)
+    if len(headings) < 3:
+        return set()
+    words = f"{book} {author}".split()
+    furniture = set()
+    for block in headings:
+        stated = _fold_heading(
+            _plain_block_text(block) or "").split()
+        if stated and all(
+                word in _TITLE_PAGE_WORDS or any(
+                    word == known
+                    or (len(word) >= 4 and len(known) >= 4
+                        and _one_edit_apart(word, known))
+                    for known in words)
+                for word in stated):
+            furniture.add(id(block))
+    return furniture
+
+
+def _book_index(split, book: str, author: str):
+    """``(entries, total)`` for the book's own index: entries as
+    ``(block, label, level, character offset)`` over the book
+    blocks of ``split``, and the book's character count.
+
+    A division the body declares in a heading of its own
+    (``CAPITULO CXXIX`` set above ``Sem remorsos``, as old
+    editions set it, in a heading level the index never read)
+    joins the title it introduces, so the index says which
+    chapter each title is; the anchor stands on the declaration,
+    where the chapter begins. A declaration whose title is no
+    title -- a row of dots, a paragraph the edition did not mark
+    as a heading -- stands as its own entry instead of leaving
+    the chapter unfindable, and a heading stating no numeral
+    gains none. The declaration only joins what follows it
+    directly (a scene break or an image may stand between); body
+    text ends it, so a numeral is never lent to a later heading.
+    """
+    flows = [book_blocks for book_blocks, _ in split]
+    furniture = _title_page_furniture(
+        [block for flow in flows for block in flow], book, author)
+    found = []
+    previous = ""
+    offset = 0
+    pending = None  # (block, stated, level, offset)
+
+    def settle_pending():
+        nonlocal pending, previous
+        if pending is not None:
+            found.append(pending)
+            previous = _fold_heading(pending[1])
+            pending = None
+
+    for flow in flows:
+        for block in flow:
+            if not isinstance(block, str):
+                continue
+            kind = getattr(block, "kind", "p")
+            text = _plain_block_text(block)
+            here, offset = offset, offset + len(block)
+            if kind == "hr":
+                continue
+            if text is None:
+                settle_pending()  # a section or figure is body
+                continue
+            heading = kind in ("h1", "h2", "h3", "h4", "h5", "h6")
+            level = min(4, int(kind[1])) if heading else 3
+            # A bare numeral under a waiting declaration is that
+            # chapter's title (a chapter really titled "13"), not
+            # a division of its own; a stated one still is.
+            if (heading or kind == "p") and _chapter_declaration(
+                    text, heading=heading and pending is None) \
+                    is not None:
+                settle_pending()
+                pending = (block, text, level, here)
+                continue
+            if heading and id(block) not in furniture \
+                    and (kind in ("h1", "h2", "h3", "h4")
+                         or pending is not None) \
+                    and _indexable_heading(
+                        text, book, author, previous):
+                if pending is not None:
+                    found.append((
+                        pending[0], f"{pending[1]} — {text}",
+                        level, pending[3]))
+                    pending = None
+                else:
+                    found.append((block, text, level, here))
+                previous = _fold_heading(text)
+                continue
+            settle_pending()
+    settle_pending()
+    return found, offset
+
+
+def _shown_link_anchors(book, split) -> dict:
+    """Generated anchor numbers by block identity, for the places
+    the display budget actually reaches -- and every link past
+    it settled as words only.
+
+    The walk is the rendering's own order and charge: the book
+    blocks chapter by chapter, a section's and a figure's inner
+    blocks where they stand, then the source's words with
+    whatever budget is left. A block starting inside the budget
+    is on the page, cut or whole; a link to a block (or a whole
+    chapter) starting past it would point at an anchor the page
+    does not carry, so it keeps its words and loses its click,
+    exactly as a place extraction could not know does.
+    """
+    _load_text_extractors()
+    shown = set()
+    chapters = set()
+    offset = [0]
+
+    def note(blocks) -> None:
+        for block in blocks:
+            if isinstance(block, EpubDetails):
+                if offset[0] < MAX_READ_CHARS:
+                    shown.add(id(block))
+                note(block.summary_blocks)
+                note(block.blocks)
+            elif isinstance(block, EpubFigure):
+                if offset[0] < MAX_READ_CHARS:
+                    shown.add(id(block))
+                note(block.ordered_blocks)
+            elif isinstance(block, str):
+                if offset[0] < MAX_READ_CHARS:
+                    shown.add(id(block))
+                offset[0] += len(block)
+
+    for position, (book_blocks, _source) in enumerate(split):
+        if offset[0] < MAX_READ_CHARS:
+            chapters.add(position)
+        note(book_blocks)
+    for _book_blocks, source_blocks in split:
+        note(source_blocks)
+    anchors = {id(block): number
+               for number, block in book.link_targets.items()
+               if id(block) in shown}
+    numbers = set(anchors.values())
+    for chapter in book.chapters:
+        seen = set()
+        for segment in _link_segments(chapter.blocks):
+            if id(segment) in seen or not isinstance(
+                    segment, EpubLink):
+                continue
+            seen.add(id(segment))
+            if segment.anchor is not None:
+                if segment.anchor not in numbers:
+                    segment.unresolved = True
+            elif segment.chapter is not None \
+                    and segment.chapter not in chapters:
+                segment.unresolved = True
+    return anchors
+
+
+def _target_span(state: dict, block: object) -> str:
+    """The generated anchor one block answers to, or "" -- a name
+    built from a bounded integer, never the book's own."""
+    number = (state.get("target_anchors") or {}).get(id(block))
+    if isinstance(number, int) and not isinstance(number, bool) \
+            and 0 < number <= 100_000:
+        return f'<span id="alvo-{number}"></span>'
+    return ""
+
+
 def _block_html(block: object, inner: str,
                 anchor_id: str = "") -> str:
     """One extracted block in the book's own structure: a heading
@@ -5560,7 +5898,12 @@ def _block_html(block: object, inner: str,
                 f"<p>{inner}</p></blockquote>")
     if kind == "pre":
         return f"<pre{direction}{language}{align}>{inner}</pre>"
-    return f"<p{direction}{language}{align}>{inner}</p>"
+    # A chapter declaration an edition set as a plain paragraph
+    # can earn the index anchor a heading earns, checked by the
+    # same shape.
+    anchor = (f' id="{anchor_id}"' if re.fullmatch(
+        r"titulo-[0-9]+", anchor_id or "") else "")
+    return f"<p{anchor}{direction}{language}{align}>{inner}</p>"
 
 
 FOOTER_LINE = "LIV keeps, VOX speaks — copies live on volunteers' shelves."
@@ -6335,6 +6678,80 @@ class Reader:
                     note.note if note else "",
                     place=anchor, place_label=heading)
         raise ValueError("that chapter is not in this book's index")
+
+    def chapter_jump(self, work_id: str, query: str):
+        """Ask this book's index for a chapter, without script.
+
+        Returns ``(anchor, None)`` for the one chapter asked for,
+        ``(None, page)`` when several match (a choice, never a
+        guess) or none does (said plainly), and None when the
+        work is not a held EPUB. The question may be the number
+        (``55``), the Roman numeral the edition stated
+        (``CXXIX``), a named division (``parte 12``), or part of
+        a title; Roman and Arabic are the same number, whichever
+        the body stated, and a bare number means the chapter of
+        that number when the book has one. Only an anchor this
+        book's index really carries can come back, so the
+        redirect built from it never leaves the book, whatever
+        the question says. The index is the kept showing's own,
+        so asking costs no new extraction of a book already read.
+        """
+        records = self.node.records_for(work_id)
+        if not any(r.format == "epub" for r in records):
+            return None
+        try:
+            data = self.node.get_work(work_id)
+        except (KeyError, IntegrityError):
+            return None
+        _, entries, _total = self._epub_body(data, work_id)
+        asked = " ".join((query or "").split())[:80]
+        folded = _fold_heading(asked)
+        declared = _chapter_declaration(asked)
+        bare = (_numeral_value(folded)
+                if re.fullmatch(r"[0-9]{1,4}[oa]?|[ivxlcdm]{1,15}",
+                                folded) else None)
+        if declared is not None:
+            matches = [entry for entry in entries
+                       if _label_declaration(entry[1]) == declared]
+        elif bare is not None:
+            matches = [entry for entry in entries
+                       if (_label_declaration(entry[1])
+                           or ("", None))[1] == bare]
+            chapters = [entry for entry in matches
+                        if (_label_declaration(entry[1])
+                            or ("", None))[0] == "chapter"]
+            matches = chapters or matches
+        elif folded:
+            matches = [entry for entry in entries
+                       if folded in _fold_heading(entry[1])]
+        else:
+            matches = []
+        if len(matches) == 1:
+            return matches[0][0], None
+        title = records[0].title
+        if matches:
+            body = (
+                f"<h1>{_esc(title)}</h1><p>"
+                + self._tf("Which one do you mean? These chapters "
+                           "match “{0}”.", _esc(asked))
+                + "</p><ul>"
+                + "".join(
+                    f'<li><a href="/read/{quote(work_id)}#{anchor}">'
+                    f"{_esc(heading)}</a></li>"
+                    for anchor, heading, _ in matches)
+                + "</ul>")
+        else:
+            body = (
+                f"<h1>{_esc(title)}</h1><p>"
+                + self._tf(
+                    "No chapter in this book's index matches "
+                    "“{0}”. Try the number, the Roman numeral, or "
+                    "part of the title — some old editions mark "
+                    "only part of the chapters.", _esc(asked))
+                + "</p>")
+        body += (f'<p><a href="/read/{quote(work_id)}">'
+                 + self._t("Back to the book") + "</a></p>")
+        return None, self._render(title, body)
 
     def _continue_action(self, entry, record) -> str:
         """One click back into the book, at the saved place.
@@ -9253,7 +9670,7 @@ class Reader:
                 # The Continue-reading card lands here without the
                 # home page ever opening the book.
                 epub = re.sub(
-                    rf'(<h[1-6] id="{re.escape(target[0])}")',
+                    rf'(<(?:h[1-6]|p) id="{re.escape(target[0])}")',
                     r'<span id="continuar"></span>\1', epub, count=1)
             return self._render(
                 title, header + self._reading_strip(entry, target, exact)
@@ -9323,7 +9740,7 @@ class Reader:
                             if writing else "")
                         piece = (f"<span{language}{style}>"
                                  f"{piece}</span>")
-                    pieces.append(piece)
+                    pieces.append(_target_span(state, block) + piece)
                 else:
                     pieces.append(
                         _esc(block[:state["budget"]]))
@@ -9581,6 +9998,14 @@ class Reader:
             if in_dl and not is_definition:
                 parts.append("</dl>")
                 in_dl = False
+            # The place a vetted link names, under the generated
+            # name the link clicks. A group answers before itself;
+            # a text block carries it inside, below.
+            target = _target_span(state, block)
+            if target and isinstance(
+                    block, (EpubDetails, EpubFigure)):
+                parts.append(target)
+                target = ""
             if isinstance(block, EpubDetails):
                 parts.append(self._details_html(
                     block, work_id, state, depth))
@@ -9607,7 +10032,22 @@ class Reader:
                     inner = _paragraph_html(block)
                 else:
                     inner = _esc(block[:state["budget"]])
+                if target and getattr(block, "kind", "p") == "hr":
+                    parts.append(target)  # a bare rule holds nothing
+                    target = ""
+                elif target and not (
+                        is_row and len(block) <= state["budget"]):
+                    inner = target + inner
+                    target = ""
                 if is_row and len(block) <= state["budget"]:
+                    if target:
+                        # A row a link names answers just before its
+                        # table, never as a span inside the grid.
+                        if in_table:
+                            parts.append("</table></div>")
+                            in_table = False
+                        parts.append(target)
+                        target = ""
                     # Consecutive rows are one table, wrapped
                     # so a wide one scrolls sideways on a
                     # small screen instead of breaking the page.
@@ -9922,8 +10362,12 @@ class Reader:
         script, captioned figures rebuilt as bare
         ``<figure>``/``<figcaption>`` with the book's own
         caption attached, and the book's internal
-        links (footnotes, cross-references) jumping between
-        chapters. The book's markup was parsed only to recover its
+        links (a contents page, footnotes, cross-references)
+        jumping to the block each fragment names, under a name
+        this reader generated; a place that is not knowable, or
+        past the display budget, is words only, never the file's
+        start standing in for it. The book's markup was parsed
+        only to recover its
         words, image references, and link targets (``epub_text``);
         script, style, and layout never reach this page, a
         link pointing outside the book is plain text here, and an
@@ -9936,7 +10380,10 @@ class Reader:
         section at the end and its auto-split chunk titles dropped
         — their chapter anchors stay, so internal links still land
         — and a book carrying at least three real headings gets an
-        index built from those headings instead of the spine list.
+        index built from those headings instead of the spine list,
+        each chapter carrying the numeral the body states for it
+        and a plain form to ask for one by number or title
+        (``_book_index``, ``chapter_jump``).
         Too few headings in an ordinary book keeps the plain spine
         contents; too few in a source edition gets no list at all,
         never the artifact titles back, and never a fake index.
@@ -9976,24 +10423,9 @@ class Reader:
             records[0].title if records else "")
         folded_author = _fold_heading(
             records[0].author if records else "")
-        found = []  # (block, heading, level, offset)
-        previous = ""
-        offset = 0
-        for book_blocks, _ in split:
-            for block in book_blocks:
-                if not isinstance(block, str):
-                    continue
-                kind = getattr(block, "kind", "p")
-                text = (_plain_block_text(block)
-                        if kind in ("h1", "h2", "h3", "h4")
-                        else None)
-                if text is not None and _indexable_heading(
-                        text, folded_title, folded_author, previous):
-                    found.append(
-                        (block, text, int(kind[1]), offset))
-                    previous = _fold_heading(text)
-                offset += len(block)
-        total = offset
+        found, total = _book_index(
+            split, folded_title, folded_author)
+        target_anchors = _shown_link_anchors(book, split)
         # The index only promises headings the display budget
         # actually reaches: the book renders first, so a heading
         # starting inside the budget is on the page.
@@ -10006,10 +10438,11 @@ class Reader:
             "<p class=\"meta\">Read here as plain text extracted "
             "from the EPUB: chapters in reading order, with the "
             "images each chapter embeds shown where the chapter "
-            "places them. Links inside the book jump between "
-            "chapters; links pointing outside it are shown as "
-            "text only. Download the verified copy for the full "
-            "book.</p>")]
+            "places them. Links inside the book jump to the "
+            "place they point at; a link whose place this showing "
+            "does not carry, or that points outside the book, is "
+            "shown as text only. Download the verified copy for "
+            "the full book.</p>")]
         if entries:
             items = "".join(
                 f'<li class="lvl-{level}">'
@@ -10026,7 +10459,17 @@ class Reader:
                     "Built from the headings this edition carries; "
                     "some old editions mark only part of the "
                     "chapters.")
-                + f"</p><ul>{items}</ul></details>")
+                + "</p>"
+                + f'<form action="/read/{quote(work_id)}/chapter" '
+                  'method="get">'
+                + f"<label>{self._t('Go to a chapter')} "
+                  '<input type="text" name="capitulo" '
+                  'maxlength="80" placeholder="'
+                + self._t("55, CXXIX, or part of the title")
+                + '"></label> '
+                + f"<button type=\"submit\">{self._t('Go')}"
+                  "</button></form>"
+                + f"<ul>{items}</ul></details>")
         elif len(book.chapters) > 1 and not source_edition:
             items = "".join(
                 f'<li><a href="#chapter-{position}">'
@@ -10037,7 +10480,8 @@ class Reader:
                 f"<h2>{self._t('Contents')}</h2><ol>{items}</ol>")
         state = {"budget": MAX_READ_CHARS,
                  "truncated": book.truncated, "cut": False,
-                 "heading_ids": heading_ids}
+                 "heading_ids": heading_ids,
+                 "target_anchors": target_anchors}
         for position, (chapter, (book_blocks, _)) in enumerate(
                 zip(book.chapters, split)):
             if state["budget"] <= 0:
@@ -11796,6 +12240,28 @@ def make_reader_server(
                         editions_page=editions_page,
                         editions_error=editions_error,
                         notice=notice))
+            elif path.startswith("/read/") \
+                    and path.endswith("/chapter"):
+                # /read/<work-id>/chapter?capitulo=55: the index
+                # form, answered by the book's own index. The only
+                # redirect is to an anchor that index carries, in
+                # this book; a choice or a miss is a page here.
+                work_id = path.removeprefix(
+                    "/read/").removesuffix("/chapter")
+                result = (reader.chapter_jump(
+                    work_id,
+                    parse_qs(parsed.query).get(
+                        "capitulo", [""])[0][:80])
+                    if is_valid_work_id(work_id) else None)
+                if result is None:
+                    self._html(None)
+                elif result[0] is not None:
+                    self._send(
+                        b"", "text/plain; charset=utf-8", status=303,
+                        extra={"Location":
+                               f"/read/{quote(work_id)}#{result[0]}"})
+                else:
+                    self._html(result[1])
             elif path.startswith("/read/"):
                 work_id = path.removeprefix("/read/")
                 if not is_valid_work_id(work_id):

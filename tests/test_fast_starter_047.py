@@ -16,8 +16,9 @@ The same cycle stops an update charging the first opening again:
 kept showings were stamped with the software version, so every
 patch -- however unrelated to reading -- discarded them. Showings
 now carry a renderer version, bumped only when the showing itself
-changes; the 0.4.4-0.4.6 stamps name that same renderer and still
-load, authenticated as before.
+changes; the 0.4.4-0.4.6 stamps named that same renderer and
+loaded while it lasted. Renderer/2 changed the showing itself,
+so those stamps no longer load -- the test below says why.
 """
 
 import json
@@ -182,17 +183,23 @@ def test_showings_carry_the_renderer_not_the_software_version(tmp_path):
     assert len(RenderCache(tmp_path)) == 1
 
 
-@pytest.mark.parametrize("stamp", ["0.4.4", "0.4.5", "0.4.6"])
-def test_showings_kept_before_the_renderer_stamp_still_load(
+@pytest.mark.parametrize("stamp", ["0.4.4", "0.4.5", "0.4.6",
+                                   "renderer/1"])
+def test_showings_kept_by_the_old_renderer_no_longer_load(
         tmp_path, stamp):
-    # Those releases rendered the identical showing and stamped it
-    # with the software version; an update must not charge the
-    # first opening of every book again for that.
+    # Those releases rendered renderer/1 and, while the showing
+    # stayed identical, their stamps loaded so an update did not
+    # charge the first opening again. The showing has since
+    # changed -- a book link lands where it points, the index
+    # carries the chapter numeral (renderer/2) -- so serving a
+    # kept renderer/1 page would serve its wrong links forever.
+    # The book is prepared again once, as the preparation page
+    # says it can be when the way books are shown changes.
     cache, work = _kept_cache(tmp_path)
     _restamp(tmp_path, cache, stamp)
     again = RenderCache(tmp_path)
     assert again.get(work, "epub", "pt-BR",
-                     context_digest("T", "A")) is not None
+                     context_digest("T", "A")) is None
 
 
 @pytest.mark.parametrize("stamp", ["0.0.1", "0.4.3", "renderer/0",
