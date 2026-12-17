@@ -465,3 +465,33 @@ def seed_starter(node, identity) -> dict:
         "follow_id": collection.follow_id,
         "name": collection.name,
     }
+
+
+def restore_starter_work(node, work_id: str) -> bool:
+    """Put one bundled starter work's bytes back, unsigned.
+
+    Removing a book keeps its catalog record, so bringing a
+    bundled classic back needs no new signature and signs no
+    duplicate: the exact bytes that ship with the software are
+    re-pinned under the record already here, and the earlier
+    removal is lifted. Returns False when the work is not one of
+    the bundled starter works (it then needs a source, or the
+    file again). A work with no catalog record here is not
+    restored either: bytes without a record would be a shelf
+    entry nobody catalogued -- seeding the starter works is the
+    explicit act for that.
+    """
+    if not node.records_for(work_id):
+        return False
+    for work in _starter_works():
+        manifest, chunks = split_work(work.data)
+        if manifest.work_id != work_id:
+            continue
+        node.pending.pop(work_id, None)
+        node.declined.discard(work_id)
+        node.manifests[work_id] = manifest
+        node.chunks.update(chunks)
+        node.pinned.add(work_id)
+        node._save()
+        return True
+    return False

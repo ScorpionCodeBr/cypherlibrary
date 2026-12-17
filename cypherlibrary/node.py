@@ -2817,6 +2817,11 @@ class Node:
         """Works an active pledge currently binds this shelf to keep."""
         return self._collection_works_for(self._active_pledge_targets(now))
 
+    def is_pledged(self, work_id: str) -> bool:
+        """Whether an active pledge binds this shelf to keep a work,
+        so a reader can explain the refusal before ``unpin``."""
+        return work_id in self._pledged_works()
+
     def pledge_collection(
         self, target: str, *, until: int | None = None, note: str = "",
         now: int | None = None,

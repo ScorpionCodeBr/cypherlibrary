@@ -4886,6 +4886,24 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.3.0 (2026-12-17): a book can leave your shelf,
+  inside the app. Until now the only way to stop keeping a work
+  was the terminal (`unpin`), so a person who installed the LIV
+  as software could add books and never take one off. The work
+  page now offers removal with a confirmation step that says
+  plainly what it does and does not do: the copy on this computer
+  goes and the book leaves the shelf listings, the catalog record
+  stays, sync does not quietly bring it back, nobody else's shelf
+  is touched, and reading progress is kept. "Books you removed"
+  is the way back -- a bundled starter classic returns at once
+  from the bytes that ship with the software, under the record
+  already here (no duplicate signature); any other book is
+  allowed again and its copy returns only from a source online
+  or the file again. A pledged work refuses in plain words, with
+  no terminal in the path; every state change is a token-guarded
+  POST, and the help page now says that no delete switch means
+  nobody erases a book from every shelf -- your own shelf is
+  yours.
 - [x] Release 0.2.7 (2026-12-17): reading inside the app opens
   with the book. Every bundled classic used to greet the reader
   with the source edition's English opening notes and a contents

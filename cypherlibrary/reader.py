@@ -108,7 +108,7 @@ from .node import Node
 from .notes import MAX_NOTE_TEXT
 from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
-from .starter import seed_starter
+from .starter import restore_starter_work, seed_starter
 from .search import SearchFilters
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
@@ -5666,7 +5666,7 @@ def _kind_tabs(node, active: str = "",
     counts = {kind: 0 for kind in KIND_TABS}
     seen = set()
     for record in node.records.values():
-        if record.work_id in seen:
+        if record.work_id in seen or record.work_id in node.declined:
             continue
         seen.add(record.work_id)
         kind = getattr(record, "kind", "") or ""
@@ -6287,6 +6287,8 @@ class Reader:
                 + "</a>.</p>"), 1
         resolvable = []
         for entry in self.reading.by_status("reading"):
+            if entry.work_id in self.node.declined:
+                continue
             records = self.node.records_for(entry.work_id)
             if records:
                 resolvable.append((entry, records[0]))
@@ -6923,6 +6925,15 @@ class Reader:
             "open a folded section first if you want it on paper.</p>"
             "<h2>Bringing works in</h2>")
             + self._first_run_guide().split("</h2>", 1)[1]
+            + self._t(
+                "<h2>Taking a book off your shelf</h2>"
+                "<p>No delete switch means nobody can erase a "
+                "book from every shelf — your own shelf is "
+                "yours. Open the book and choose Remove from my "
+                "shelf: the copy on this computer goes, the "
+                "catalog record stays, sync does not bring it "
+                "back behind your back, and Books you removed "
+                "is the way back.</p>")
             + self._t(
                 "<h2>The network</h2>"
                 "<p>The <a href=\"/network\">network page</a> "
@@ -7831,6 +7842,14 @@ class Reader:
             if record.title == SHOWCASE_TITLE and \
                     self.node.has_work(record.work_id):
                 return record.work_id
+        # A removed showcase book comes back alone: clicking Read
+        # on the showcase must not reseed every classic the reader
+        # took off the shelf on purpose.
+        for record in self.node.records.values():
+            if record.title == SHOWCASE_TITLE and \
+                    restore_starter_work(self.node, record.work_id):
+                self.network.note_local_change()
+                return record.work_id
         self.seed_starter_works()
         for record in self.node.records.values():
             if record.title == SHOWCASE_TITLE and \
@@ -7974,7 +7993,8 @@ class Reader:
         # looks like an empty shelf.
         catalog = _dedupe_by_work(list(
             r for r in self.node.records.values()
-            if (getattr(r, "kind", "") or "") == kind))
+            if (getattr(r, "kind", "") or "") == kind
+            and r.work_id not in self.node.declined))
         if sort == "relevance":
             catalog.sort(key=lambda r: (
                 -self.node.article_relevance(r), r.title.lower()))
@@ -8098,6 +8118,7 @@ class Reader:
                    "the catalog bring them.</p>")
                    if kind else self._first_run_guide()))
             + pager
+            + self._removed_link()
         )
         return self._render(self._t("LIV — Library"), body)
 
@@ -8379,7 +8400,14 @@ class Reader:
             parts.append(
                 "<p>" + self._t("That did not work:") + " "
                 + _esc(self._t(network_error)) + "</p>")
-        if held:
+        if work_id in self.node.declined and not held:
+            parts.append(self._t(
+                "<p><span class=\"badge\">removed</span> You "
+                "removed this book from your shelf. The catalog "
+                "record stays, and sync will not bring it back "
+                "unless you ask.</p>")
+                + self._restore_form(work_id))
+        elif held:
             readable = any(r.format in _READABLE_FORMATS for r in records)
             if readable:
                 parts.append(f"<p><a href=\"/read/{quote(work_id)}\">{self._t('Read here')}</a> · ")
@@ -8557,10 +8585,148 @@ class Reader:
                              available_on_network=self.network.running)
                              for r in shown)
                          + pager)
+        if work_id not in self.node.declined or held:
+            parts.append(
+                self._t("<h2>On your shelf</h2>")
+                + f'<p><a href="/remove/{quote(work_id)}">'
+                + self._t("Remove from my shelf") + "</a></p>"
+                + self._t(
+                    "<p class=\"meta\">Removing is local and "
+                    "reversible: the next screen says exactly "
+                    "what goes and what stays, before anything "
+                    "happens.</p>"))
         parts.append(
             f"<p class=\"meta\">{self._t('Work ID:')} "
             f"<code>{_esc(work_id)}</code></p>")
         return self._render(title, "".join(parts))
+
+    # -- removing a book, and the way back -----------------------
+    def _removed_link(self) -> str:
+        count = len(self.node.declined)
+        if not count:
+            return ""
+        return ('<p class="meta"><a href="/removed">'
+                + self._tf("Books you removed ({0})",
+                           self._num(count))
+                + "</a></p>")
+
+    def _restore_form(self, work_id: str) -> str:
+        return (
+            f'<form action="/restore/{quote(work_id)}" '
+            'method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            '<button type="submit">'
+            + self._t("Bring it back") + "</button></form>")
+
+    def restore_work(self, work_id: str) -> bool:
+        """Undo a removal. A bundled starter classic returns at
+        once from the bytes that ship with the software, under
+        the record already here; any other book is simply allowed
+        again -- this fetches nothing, and its bytes return only
+        from a source online or the file again. Returns whether
+        the bytes are back now."""
+        if restore_starter_work(self.node, work_id):
+            self.network.note_local_change()
+            return True
+        self.node.allow_work(work_id)
+        self.network.note_local_change()
+        return self.node.has_work(work_id)
+
+    def remove_page(self, work_id: str,
+                    error: str = "") -> bytes | None:
+        """The confirmation step: what removal does and does not
+        do, in plain words, before anything happens. Looking at
+        this page removes nothing; only the token-guarded POST
+        does. A pledged work is explained, never offered."""
+        records = self.node.records_for(work_id)
+        if not records and work_id not in self.node.manifests:
+            return None
+        title = records[0].title if records else work_id
+        held = self.node.has_work(work_id)
+        parts = [self._t("<h1>Remove this book?</h1>"),
+                 f"<p><strong>{_esc(title)}</strong></p>"]
+        if error:
+            parts.append(f"<p><strong>{_esc(error)}</strong></p>")
+        if self.node.is_pledged(work_id):
+            parts.append(self._t(
+                "<p>This book is covered by a preservation "
+                "commitment on this shelf, so it cannot be "
+                "removed while that commitment is active. The "
+                "protection exists so a book this shelf promised "
+                "to keep never goes away by accident.</p>"))
+        else:
+            parts.append(self._t(
+                "<p>Removing deletes <strong>the copy kept on "
+                "this computer</strong> and takes the book off "
+                "your shelf listings.</p>") if held else self._t(
+                "<p>This book is only in the catalog here — "
+                "there is no copy on this computer. Removing "
+                "takes it off your shelf listings.</p>"))
+            parts.append(self._t(
+                "<p>The catalog record stays, so the book is not "
+                "erased from existence: sync does not bring it "
+                "back behind your back, nobody else's shelf is "
+                "touched, and your reading progress is kept. "
+                "You can bring it back any time from Books you "
+                "removed. A classic that ships with the LIV "
+                "returns at once; any other book needs a source "
+                "online, or the file again.</p>"))
+            parts.append(
+                f'<form action="/remove/{quote(work_id)}" '
+                'method="post">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                '<button type="submit">'
+                + self._t("Yes, remove it") + "</button></form>")
+        parts.append(
+            f'<p><a href="/work/{quote(work_id)}">'
+            + self._t("Cancel — keep this book") + "</a></p>")
+        return self._render(self._t("Remove this book?"),
+                            "".join(parts))
+
+    def removed_page(self) -> bytes:
+        """Every book removed here, each with its way back. The
+        catalog record stayed, so titles are real; a removal
+        with no record (an operator unpin) shows its ID."""
+        parts = [self._t("<h1>Books you removed</h1>")]
+        removed = sorted(self.node.declined)
+        if not removed:
+            parts.append(self._t(
+                "<p>You have not removed any book. Removing a "
+                "book is local and reversible, and it would "
+                "wait here to come back.</p>"))
+        else:
+            parts.append(self._t(
+                "<p class=\"meta\">These books are off your "
+                "shelf, and sync will not bring them back unless "
+                "you ask. A classic that ships with the LIV "
+                "returns at once; any other book is allowed "
+                "again and its copy returns from a source "
+                "online, or the file again.</p>"))
+            rows = []
+            for work_id in removed:
+                records = self.node.records_for(work_id)
+                title = (records[0].title if records
+                         else work_id)
+                author = (records[0].author if records else "")
+                rows.append((title.lower(), work_id, title,
+                             author, bool(records)))
+            for _, work_id, title, author, known in sorted(rows):
+                label = (f'<a href="/work/{quote(work_id)}">'
+                         f"{_esc(title)}</a>" if known
+                         else f"<code>{_esc(title)}</code>")
+                parts.append(
+                    '<div class="work"><div class="work-body">'
+                    f'<div class="work-title">{label}</div>'
+                    + (f'<div class="work-author">{_esc(author)}'
+                       "</div>" if author else "")
+                    + self._restore_form(work_id)
+                    + "</div></div>")
+        parts.append('<p><a href="/shelf">'
+                     + self._t("Back to your shelf") + "</a></p>")
+        return self._render(self._t("Books you removed"),
+                            "".join(parts))
 
     def read_page(self, work_id: str) -> bytes | None:
         """TXT/MD in place, escaped; EPUB/PDF in place as extracted
@@ -10499,6 +10665,69 @@ def make_reader_server(
                            extra={"Location":
                                   f"/work/{quote(work_id)}?{flag}"})
                 return
+            if path.startswith(("/remove/", "/restore/")):
+                # Removing a book (or bringing it back) changes
+                # this shelf, so it carries the same per-process
+                # form token as add/write: another website can
+                # post a form at 127.0.0.1 but cannot read the
+                # token off our pages, so it cannot empty
+                # someone else's shelf.
+                removing = path.startswith("/remove/")
+                work_id = path.removeprefix(
+                    "/remove/" if removing else "/restore/")
+                if not is_valid_work_id(work_id) or (
+                    not reader.node.records_for(work_id)
+                    and work_id not in reader.node.manifests
+                    and work_id not in reader.node.declined
+                ):
+                    self._html(None)
+                    return
+                try:
+                    length = int(
+                        self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                fields = {
+                    key: values[0] for key, values in parse_qs(
+                        self.rfile.read(length).decode(
+                            "utf-8", "replace")).items()
+                }
+                if not _token_matches(
+                        fields.get("token", ""), reader.form_token):
+                    self._send(reader._t("bad form token").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=403)
+                    return
+                if removing:
+                    if reader.node.is_pledged(work_id):
+                        # Plain words, no terminal: the page that
+                        # explains the commitment is the refusal.
+                        self._html(reader.remove_page(work_id),
+                                   status=400)
+                        return
+                    try:
+                        reader.node.unpin(work_id)
+                    except ValueError as error:
+                        self._html(reader.remove_page(
+                            work_id,
+                            error=reader._friendly(error)),
+                            status=400)
+                        return
+                    reader.network.note_local_change()
+                    target = "/removed"
+                else:
+                    reader.restore_work(work_id)
+                    target = (f"/work/{quote(work_id)}"
+                              if reader.node.records_for(work_id)
+                              else "/removed")
+                self._send(b"", "text/plain; charset=utf-8",
+                           status=303, extra={"Location": target})
+                return
             if path.startswith("/block/"):
                 # Blocking is local moderation: purge and refuse
                 # this key on this shelf only. Same form token.
@@ -10880,6 +11109,12 @@ def make_reader_server(
                 self._html(reader.help_page())
             elif path == "/display":
                 self._html(reader.display_page())
+            elif path == "/removed":
+                self._html(reader.removed_page())
+            elif path.startswith("/remove/"):
+                work_id = path.removeprefix("/remove/")
+                self._html(reader.remove_page(work_id)
+                           if is_valid_work_id(work_id) else None)
             elif path == "/following":
                 self._html(reader.following_page())
             elif path == "/my-articles":
