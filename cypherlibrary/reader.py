@@ -72,8 +72,10 @@ from .display import (
     TYPEFACES,
     DisplaySettings,
 )
-from .i18n import (format_date, format_number, format_template,
-                   translate)
+from .i18n import (display_format, display_language, display_size,
+                   display_tags, format_date, format_number,
+                   format_template, known_edition, known_license,
+                   known_provenance, translate)
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
     BoundedThreadingHTTPServer,
@@ -367,6 +369,8 @@ th{background:var(--wash)}
 dt{font-weight:bold;margin-top:.6rem} dd{margin-left:1.5rem}
 mark{background:var(--mark-bg);color:var(--mark-ink);padding:0 .1rem}
 details{margin:1rem 0} summary{cursor:pointer}
+details.record-details{margin:.7rem 0 0}
+details.record-details summary{color:var(--link);font-weight:600}
 details.book-index,details.source-rights{background:var(--wash);
 border:1px solid var(--rule);border-top:3px solid var(--gold);
 border-radius:.9rem;padding:.85rem 1.05rem;margin:1rem 0}
@@ -6278,7 +6282,8 @@ def _record_line(node: Node, record: CatalogRecord,
             "in the catalog, waiting for a source" if kind else
             "catalog only — the copy is not here yet"))
     year = f" ({record.year})" if record.year else ""
-    fmt = f" · {_esc(record.format)}" if record.format else ""
+    fmt = (f" · {_esc(display_format(language, record.format))}"
+           if record.format else "")
     initials = "".join(
         word[0].upper() for word in record.title.split()[:2]
         if word and word[0].isalnum()) or "L"
@@ -9419,22 +9424,81 @@ class Reader:
                         records_last_page)
                     + "</p>")
             for record in shown:
+                # A person first, the audit one fold away: codes
+                # spelled out, a readable size, and LIV's own
+                # signed templates in the reader's language --
+                # while words a curator wrote freely appear
+                # exactly as written, and every signed value a
+                # plain line stood in for (plus ISBN/DOI and the
+                # exact byte count) waits untouched in the record
+                # details. Translation is a reading aid here,
+                # never a new claim about rights or origin.
+                edition_plain = known_edition(
+                    self.lang, record.edition or "")
+                license_plain = known_license(
+                    self.lang, record.license or "")
+                provenance_plain = known_provenance(
+                    self.lang, record.provenance or "")
+                language_plain = display_language(
+                    self.lang, record.language or "")
+                format_plain = display_format(
+                    self.lang, record.format or "")
+                tags_plain = display_tags(self.lang, record.tags)
                 rows = [
                     ("Author", record.author), ("Year", record.year),
-                    ("Language", record.language), ("Edition", record.edition),
-                    ("Format", record.format), ("ISBN", record.isbn),
-                    ("DOI", record.doi), ("License / rights", record.license),
-                    ("Provenance", record.provenance),
-                    ("Tags", ", ".join(record.tags)),
+                    ("Language", language_plain),
+                    ("Edition", edition_plain or record.edition),
+                    ("Format", format_plain),
+                    ("License / rights",
+                     license_plain or record.license),
+                    ("Provenance",
+                     provenance_plain or record.provenance),
+                    ("Tags", tags_plain),
+                    ("Size", display_size(self.lang, record.size)
+                     if record.size else ""),
+                ]
+                detail_rows = [
+                    ("Language", record.language
+                     if language_plain != record.language else ""),
+                    ("Edition", record.edition if edition_plain
+                     else ""),
+                    ("Format", record.format
+                     if format_plain != record.format else ""),
+                    ("ISBN", record.isbn), ("DOI", record.doi),
+                    ("License / rights", record.license
+                     if license_plain else ""),
+                    ("Provenance", record.provenance
+                     if provenance_plain else ""),
+                    ("Tags", ", ".join(record.tags)
+                     if tags_plain != ", ".join(record.tags)
+                     else ""),
                     ("Size", self._tf("{0} [[0:byte|bytes]]",
                                       self._num(record.size))
                      if record.size else ""),
                 ]
+                details = ""
+                if any(v not in ("", None) for _, v in detail_rows):
+                    details = (
+                        '<details class="record-details"><summary>'
+                        + _esc(self._t("Record details"))
+                        + '</summary><p class="meta">'
+                        + _esc(self._t(
+                            "The exact values of the signed record, "
+                            "untranslated. The plain lines above "
+                            "only spell out codes and LIV's own "
+                            "templates; this is what the curator "
+                            "actually signed."))
+                        + "</p>" + "".join(
+                            f"<div><strong>{_esc(self._t(k))}:"
+                            f"</strong> {_esc(v)}</div>"
+                            for k, v in detail_rows
+                            if v not in ("", None))
+                        + "</details>")
                 parts.append("<div class=\"work\">" + "".join(
                     f"<div><strong>{_esc(self._t(k))}:</strong> "
                     f"{_esc(v)}</div>"
                     for k, v in rows if v not in ("", None)
-                ))
+                ) + details)
                 parts.append(
                     f"<div class=\"meta\">{self._t('catalogued by ')}"
                     f"<a href=\"/curator/{quote(record.curator)}\">"

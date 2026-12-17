@@ -17,9 +17,13 @@ no catalog entry falls back to the English source, which keeps a
 missed string readable instead of blank; the test suite asserts the
 common path carries no English leftovers.
 
-What is never translated: book content, catalog metadata (titles,
-authors, licenses a curator stated), curator pseudonyms, and note
-text. Those are other people's words, shown as written. The CLI
+What is never translated: book content, titles, authors, curator
+pseudonyms, note text, and any catalog words a curator wrote
+freely. Those are other people's words, shown as written. The one
+narrow exception is display of the known: language and format
+codes, a human size, and the exact license / provenance / edition
+templates LIV itself signs (see the record-display helpers below),
+with every signed value kept untouched under "Record details". The CLI
 also stays English: it is the operator/developer surface, and its
 output is quoted in documentation and scripts.
 """
@@ -98,6 +102,246 @@ def format_date(language: str, timestamp: float) -> str:
     if language == "pt-BR":
         return moment.strftime("%d/%m/%Y")
     return moment.strftime("%Y-%m-%d")
+
+# -- a signed record, shown to a person -------------------------
+#
+# Catalog metadata is a curator's signed claim, so free words are
+# never translated, summarised, or hidden. What display may do is
+# narrow and known: spell out a language or format code, write a
+# size the way a person reads it, and translate the exact
+# templates LIV itself signs (the bundled classics' license,
+# provenance and edition prose, its own tags, "written in the
+# reader"). A template is matched whole or not at all -- a changed
+# word makes it somebody else's sentence again, shown as written.
+# The work page keeps every signed value untouched under "Record
+# details", so translation here is a reading aid, never a new
+# claim, and a provenance address stays the true address.
+
+_LANGUAGE_NAMES = {
+    "pt-BR": {
+        "pt": "português", "pt-br": "português (Brasil)",
+        "pt-pt": "português (Portugal)", "en": "inglês",
+        "es": "espanhol", "fr": "francês", "de": "alemão",
+        "it": "italiano", "ru": "russo", "la": "latim",
+        "el": "grego", "nl": "holandês", "ca": "catalão",
+        "gl": "galego", "ja": "japonês", "zh": "chinês",
+        "ar": "árabe", "he": "hebraico", "pl": "polonês",
+        "sv": "sueco", "da": "dinamarquês", "no": "norueguês",
+        "fi": "finlandês", "cs": "tcheco", "hu": "húngaro",
+        "tr": "turco", "ko": "coreano", "hi": "hindi",
+        "uk": "ucraniano", "ro": "romeno", "bg": "búlgaro",
+    },
+    "en": {
+        "pt": "Portuguese", "pt-br": "Portuguese (Brazil)",
+        "pt-pt": "Portuguese (Portugal)", "en": "English",
+        "es": "Spanish", "fr": "French", "de": "German",
+        "it": "Italian", "ru": "Russian", "la": "Latin",
+        "el": "Greek", "nl": "Dutch", "ca": "Catalan",
+        "gl": "Galician", "ja": "Japanese", "zh": "Chinese",
+        "ar": "Arabic", "he": "Hebrew", "pl": "Polish",
+        "sv": "Swedish", "da": "Danish", "no": "Norwegian",
+        "fi": "Finnish", "cs": "Czech", "hu": "Hungarian",
+        "tr": "Turkish", "ko": "Korean", "hi": "Hindi",
+        "uk": "Ukrainian", "ro": "Romanian", "bg": "Bulgarian",
+    },
+}
+
+
+def display_language(language: str, value: str) -> str:
+    """A known language code spelled out; anything else as written."""
+    names = _LANGUAGE_NAMES.get(language, _LANGUAGE_NAMES["en"])
+    return names.get(value.strip().lower().replace("_", "-"), value)
+
+
+def display_format(language: str, value: str) -> str:
+    """A known format the way its name is written; else as written."""
+    known = {"epub": "EPUB", "pdf": "PDF", "mobi": "MOBI",
+             "azw3": "AZW3", "html": "HTML", "docx": "DOCX",
+             "odt": "ODT", "rtf": "RTF"}
+    code = value.strip().lower()
+    if code in known:
+        return known[code]
+    if code == "txt":
+        return "texto (TXT)" if language == "pt-BR" else "text (TXT)"
+    if code == "md":
+        return ("texto Markdown (MD)" if language == "pt-BR"
+                else "Markdown text (MD)")
+    return value
+
+
+def display_size(language: str, value: int) -> str:
+    """A size a person can read (227,3 KB), decimal units.
+
+    The exact byte count stays in the record details; this is the
+    number that answers "is this big?", not an audit figure.
+    """
+    if value < 1000:
+        return f"{value} byte" + ("" if value == 1 else "s")
+    amount = float(value)
+    for unit in ("KB", "MB", "GB", "TB"):
+        amount /= 1000
+        if amount < 1000 or unit == "TB":
+            text = f"{amount:.1f}"
+            if text.endswith(".0"):
+                text = text[:-2]
+            if language == "pt-BR":
+                text = text.replace(".", ",")
+            return f"{text} {unit}"
+    return f"{value} bytes"  # unreachable; the loop always returns
+
+
+_OWN_TAGS_PT = {
+    "classic": "clássico", "public-domain": "domínio público",
+    "starter-commons": "coleção inicial",
+    "collection-channel": "canal da coleção",
+    "preservation": "preservação", "libraries": "bibliotecas",
+    "guide": "guia", "volunteers": "voluntários",
+    "fiction": "ficção", "short-story": "conto",
+}
+
+
+def display_tags(language: str, tags) -> str:
+    """LIV's own tags in Portuguese; a curator's own tags as written."""
+    if language != "pt-BR":
+        return ", ".join(tags)
+    return ", ".join(_OWN_TAGS_PT.get(tag, tag) for tag in tags)
+
+
+def known_license(language: str, value: str) -> str | None:
+    """LIV's own license templates in Portuguese, or None.
+
+    None means "not ours to translate": the caller shows the
+    curator's words exactly as written.
+    """
+    if language != "pt-BR":
+        return None
+    match = re.fullmatch(
+        r"Public domain: the author died in ([0-9]{3,4}), so a "
+        r"life-plus-70-years term has expired, and the source "
+        r"catalog states this copy is public domain in the USA\. "
+        r"The operator checks the edition in hand before signing\.",
+        value)
+    if match:
+        return (
+            "Domínio público — o autor morreu em "
+            f"{match.group(1)}, o prazo de vida + 70 anos já "
+            "venceu, e o catálogo de origem declara esta cópia "
+            "em domínio público nos Estados Unidos.")
+    match = re.fullmatch(
+        r"Public domain: the author died in ([0-9]{3,4}) and this "
+        r"named English translation is itself in the public "
+        r"domain; the source catalog states this copy is public "
+        r"domain in the USA\. A modern translation would not be: "
+        r"the operator checks the edition in hand before "
+        r"signing\.", value)
+    if match:
+        return (
+            "Domínio público — o autor morreu em "
+            f"{match.group(1)} e esta tradução para o inglês, "
+            "nomeada na ficha, também está em domínio público; "
+            "uma tradução moderna não estaria.")
+    if value == ("CC0 1.0 (public domain dedication, stated in "
+                 "the work)"):
+        return ("CC0 1.0 — dedicação ao domínio público, "
+                "declarada na própria obra")
+    if value in ("Public domain", "Public domain."):
+        return "Domínio público"
+    return None
+
+
+def known_provenance(language: str, value: str) -> str | None:
+    """LIV's own provenance templates in Portuguese, or None.
+
+    An address inside a template is carried over byte for byte;
+    translating the sentence never rewrites where a copy came
+    from.
+    """
+    if language != "pt-BR":
+        return None
+    match = re.fullmatch(
+        r"Curated public-domain source copy, source eBook "
+        r"#([0-9]+) \(catalog page (https://[^\s)]+)\); fetched "
+        r"from the stated address and checked by the operator "
+        r"before signing\.", value)
+    if match:
+        return (
+            "cópia de domínio público escolhida para a coleção, "
+            f"eBook de origem nº {match.group(1)} — página no "
+            f"catálogo de origem: {match.group(2)}")
+    match = re.fullmatch(
+        r"Curated public-domain source copy: a mechanical scan "
+        r"of the ([0-9]{4}) third edition, stated public domain "
+        r"in Brazil and the USA on its file page "
+        r"(https://[^\s;]+); fetched from the stated address "
+        r"and checked by the operator before signing\.", value)
+    if match:
+        return (
+            "cópia de domínio público escolhida para a coleção: "
+            f"digitalização da terceira edição, de {match.group(1)}, "
+            "declarada em domínio público no Brasil e nos "
+            f"Estados Unidos na página do arquivo: {match.group(2)}")
+    if value == ("Written for the CypherLibrary starter commons "
+                 "and bundled with the software "
+                 "(cypherlibrary/starter.py); no third-party text "
+                 "is included."):
+        return ("escrita para a coleção inicial do LIV e incluída "
+                "no próprio software; nenhum texto de terceiros")
+    if value == "Written in the LIV reader":
+        return "escrito no próprio LIV"
+    return None
+
+
+_EDITION_LANGUAGES_PT = {
+    "Portuguese": "português", "Spanish": "espanhol",
+    "English": "inglês", "French": "francês",
+    "German": "alemão", "Italian": "italiano",
+    "Russian": "russo",
+}
+
+
+def known_edition(language: str, value: str) -> str | None:
+    """LIV's own edition templates in Portuguese, or None.
+
+    A parenthetical the template carries ("1890 edition with a
+    biographical notice") is not half-translated here: the plain
+    line says what the copy is, and the exact signed edition,
+    parenthetical and all, waits in the record details.
+    """
+    if language != "pt-BR":
+        return None
+    names = "|".join(_EDITION_LANGUAGES_PT)
+    match = re.fullmatch(
+        rf"Original ({names}) text, Tome ([IVX]+) of five, "
+        r"source eBook #([0-9]+)", value)
+    if match:
+        return (
+            "texto original em "
+            f"{_EDITION_LANGUAGES_PT[match.group(1)]}, tomo "
+            f"{match.group(2)} de cinco, eBook de origem "
+            f"nº {match.group(3)}")
+    match = re.fullmatch(
+        rf"Original ({names}) text(?: \(.+\))?, source eBook "
+        r"#([0-9]+)", value)
+    if match:
+        return (
+            "texto original em "
+            f"{_EDITION_LANGUAGES_PT[match.group(1)]}, eBook de "
+            f"origem nº {match.group(2)}")
+    if value == ("Original Portuguese text, third corrected "
+                 "edition scan (1905)"):
+        return ("texto original em português, digitalização da "
+                "terceira edição corrigida (1905)")
+    match = re.fullmatch(
+        r"English translation by (.+?) \(([0-9]{4}(?:-[0-9]{4})?)\), "
+        r"itself in the public domain; not the Russian original, "
+        r"source eBook #([0-9]+)", value)
+    if match:
+        return (
+            f"tradução para o inglês de {match.group(1)} "
+            f"({match.group(2)}), também em domínio público; não "
+            "é o original em russo, eBook de origem "
+            f"nº {match.group(3)}")
+    return None
 
 
 # The catalog. Keys are the exact English source strings the reader
@@ -461,6 +705,8 @@ _PT_BR: dict[str, str] = {
     'Provenance': 'Proveniência',
     'Tags': 'Etiquetas',
     'Size': 'Tamanho',
+    'Record details': 'Detalhes da ficha',
+    'The exact values of the signed record, untranslated. The plain lines above only spell out codes and LIV\'s own templates; this is what the curator actually signed.': 'Os valores exatos da ficha assinada, sem tradução. As linhas simples acima só escrevem por extenso códigos e os modelos do próprio LIV; isto é o que o curador assinou de fato.',
     'About this work': 'Sobre esta obra',
     'Contents': 'Sumário',
     'Book index · {0} [[0:part or chapter|parts and chapters]]': 'Índice do livro · {0} [[0:parte ou capítulo|partes e capítulos]]',

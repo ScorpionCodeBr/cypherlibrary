@@ -4886,6 +4886,30 @@ not code.
 - [ ] Many independent volunteer nodes across jurisdictions, syncing
   without any of them being load-bearing.
 
+- [x] Release 0.4.10 (2026-12-17): a book's record page speaks
+  to its reader. Reproduced on the exact published 0.4.9: Dom
+  Casmurro's page said language "pt", format "epub", "227.279
+  bytes", and showed the license, provenance and tags as raw
+  English template prose -- the first book a Brazilian reader
+  opened greeted them with bureaucracy. Display now translates
+  only what is known: language and format codes spelled out, a
+  human size, LIV's own tags, and the exact license / provenance /
+  edition templates LIV itself signs, matched whole or not at all,
+  with a provenance address carried over byte for byte. Words a
+  curator wrote freely are never translated, summarised, or
+  hidden -- an unknown language, license, provenance or edition
+  appears exactly as written, escaped, with no invented rights
+  claim -- and every signed value a plain line stood in for, plus
+  ISBN/DOI and the exact byte count, waits untouched under
+  "Record details". The shelf card agrees (EPUB, not epub).
+  Honest limits: a reading aid, not verification -- a curator who
+  signs a LIV-shaped template gets the same plain rendering of
+  their own claim, and the signed original in the details is what
+  was actually asserted; templates LIV does not write stay in
+  their own language; no live volunteer network exists, the
+  network is opt-in and off by default; Wine emulation does not
+  prove real SmartScreen, antivirus or Edge, and the author's
+  Windows 11 retest is the final proof.
 - [x] Release 0.4.9 (2026-12-17): a file is what its name says,
   and a removed book's card tells the truth. A photo renamed
   `book.epub` used to walk onto the shelf whenever the person
