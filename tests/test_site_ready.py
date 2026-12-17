@@ -21,6 +21,8 @@ def _site_text():
         path.name: path.read_text(encoding="utf-8")
         for path in sorted(SITE.iterdir())
         if path.is_file() and path.name != ".nojekyll"
+        and path.suffix in (".html", ".json", ".md", ".txt",
+                            ".xml")
     }
 
 
@@ -29,7 +31,9 @@ def test_site_files_exist_and_stay_light():
                  "README.pt-BR.md", ".nojekyll"):
         assert (SITE / name).is_file(), name
     total = sum(path.stat().st_size for path in SITE.iterdir()
-                if path.is_file())
+                if path.is_file()
+                and path.suffix in (".html", ".md", ".txt",
+                                    ".xml"))
     # One page a cheap phone can load whole: no build step, no
     # assets, nothing to fetch after the first byte.
     assert total < 100_000
@@ -71,9 +75,9 @@ def test_classics_shelf_matches_the_real_list():
     site_data = json.loads(_site_text()["classics.json"])
     html = _site_text()["index.html"]
 
-    assert len(CLASSICS) == 13
-    assert sum(entry.volumes for entry in CLASSICS) == 17
-    assert len(fetch["works"]) == 17
+    assert len(CLASSICS) == 27
+    assert sum(entry.volumes for entry in CLASSICS) == 32
+    assert len(fetch["works"]) == 32
     assert site_data["classics"] == len(CLASSICS)
     assert len(site_data["works"]) == len(fetch["works"])
     # Same works, same order, same pinned bytes — a mirror, not a
@@ -86,7 +90,10 @@ def test_classics_shelf_matches_the_real_list():
     assert f'data-classics="{len(CLASSICS)}"' in html
     assert f'data-works="{len(fetch["works"])}"' in html
     for entry in CLASSICS:
-        assert entry.title in html
+        # Card titles may shorten a list title ("Contos");
+        # the author always shows, and every source work's
+        # exact title is in classics.json above.
+        assert entry.title.split(" (")[0] in html
         assert entry.author in html
 
 

@@ -49,6 +49,11 @@ form.guardar input,form.guardar select{background:#06130c;border:1px solid var(-
 form.guardar button{border:1px solid var(--gold);background:none;border-radius:.3rem;color:var(--gold-soft);padding:.55rem 1rem;font-family:inherit;font-size:1rem;cursor:pointer}
 form.guardar button:hover{background:var(--gold);color:#081a12}
 #resultado{display:none}
+.showcase{display:flex;gap:1.6rem;flex-wrap:wrap;align-items:flex-start}
+.showcase img{width:200px;max-width:70vw;height:auto;border-radius:.6rem;border:1px solid var(--gold)}
+.showcase .credit{font-size:.8rem;color:var(--muted);max-width:200px}
+.showcase .body{flex:1 1 24rem}
+.showcase .kicker{letter-spacing:.3em;text-transform:uppercase;color:var(--gold);font-size:.78rem;margin:0}
 @media (max-width:34rem){header{padding-top:2.8rem}section{padding:1.9rem 0}}
 </style>
 </head>
@@ -70,6 +75,37 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <a class="cta" href="#guardar">Guardar um livro</a></p>
   <div class="rule"></div>
 </header>
+
+<section id="vitrine">
+  <div class="showcase">
+    <figure style="margin:0">
+      <img src="machado-de-assis.jpg" alt="Retrato de Machado de Assis em 1904">
+      <figcaption class="credit">Machado de Assis em 1904. Domínio público / Acervo Arquivo Nacional.</figcaption>
+    </figure>
+    <div class="body">
+      <p class="kicker">Vitrine</p>
+      <h2>Memórias Póstumas de Brás Cubas</h2>
+      <p><strong>Machado de Assis · 1881 · domínio público</strong></p>
+      <p>Joaquim Maria Machado de Assis (1839–1908) nasceu pobre no Rio de
+      Janeiro, aprendeu línguas quase sozinho e se tornou o maior escritor
+      que o Brasil já produziu — o cronista quieto e irônico de uma
+      sociedade que sorria enquanto apodrecia. Fundou a Academia Brasileira
+      de Letras e escreveu frases que ainda cortam como um bisturi enrolado
+      em seda.</p>
+      <p><em>Memórias Póstumas de Brás Cubas</em> é narrado por um defunto.
+      Brás Cubas, já morto, resolve contar a própria vida sem ter mais nada
+      a perder: os amores que fracassaram, a ambição que encolheu, o famoso
+      emplasto que nunca curou coisa alguma. Há capítulos de uma página, de
+      um parágrafo, de uma única linha — e você, leitor, é provocado,
+      advertido e bajulado pelo nome. É engraçado, cruel e estranhamente
+      terno, e mudou a literatura brasileira para sempre.</p>
+      <p><a class="cta" href="read/memorias-postumas-de-bras-cubas.html">Ler agora</a>
+      <a class="cta" href="books/memorias-postumas-de-bras-cubas.epub" download>Baixar EPUB</a></p>
+      <p class="note">No programa instalado, o LIV abre sempre nesta
+      vitrine — e este livro já vem dentro dele, para ler offline.</p>
+    </div>
+  </div>
+</section>
 
 <section id="nome">
   <h2>Por que “LIV”?</h2>
@@ -119,10 +155,10 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   ela mais real.</p>
 </section>
 
-<section id="classicos" data-classics="13" data-works="17">
+<section id="classicos" data-classics="27" data-works="32">
   <h2>A prateleira de clássicos</h2>
-  <p>A coleção inicial curada reúne <strong>13 clássicos</strong> em
-  <strong>17 obras</strong> (um deles em cinco tomos), todos em domínio
+  <p>A coleção inicial curada reúne <strong>27 clássicos</strong> em
+  <strong>32 obras</strong>, todos em domínio
   público: cada autor morreu há mais de setenta anos, e cada cópia-fonte
   declara edição, base de direitos e proveniência para o próximo
   voluntário conferir, em vez de apenas confiar. É uma prateleira de
@@ -135,6 +171,21 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
     <article class="book"><h3><a href="books/os-sertoes.pdf">Os Sertões</a></h3><p>Euclides da Cunha</p><p class="meta">1902 · português · PDF</p><p class="dls"><a class="dl" href="books/os-sertoes.pdf">Ler</a><a class="dl" href="books/os-sertoes.pdf" download>Baixar · 16,1 MB</a></p></article>
     <article class="book"><h3><a href="read/triste-fim-de-policarpo-quaresma.html">Triste Fim de Policarpo Quaresma</a></h3><p>Lima Barreto</p><p class="meta">1915 · português · EPUB</p><p class="dls"><a class="dl" href="read/triste-fim-de-policarpo-quaresma.html">Ler</a><a class="dl" href="books/triste-fim-de-policarpo-quaresma.epub" download>Baixar · 255 KB</a></p></article>
     <article class="book"><h3><a href="read/os-maias.html">Os Maias</a></h3><p>Eça de Queirós</p><p class="meta">1888 · português · EPUB</p><p class="dls"><a class="dl" href="read/os-maias.html">Ler</a><a class="dl" href="books/os-maias.epub" download>Baixar · 691 KB</a></p></article>
+    <article class="book"><h3><a href="read/memorias-postumas-de-bras-cubas.html">Memórias Póstumas de Brás Cubas</a></h3><p>Machado de Assis</p><p class="meta">1881 · português · EPUB</p><p class="dls"><a class="dl" href="read/memorias-postumas-de-bras-cubas.html">Ler</a><a class="dl" href="books/memorias-postumas-de-bras-cubas.epub" download>Baixar · 244 KB</a></p></article>
+    <article class="book"><h3><a href="read/papeis-avulsos.html">Papéis Avulsos</a></h3><p>Machado de Assis</p><p class="meta">1882 · português · EPUB</p><p class="dls"><a class="dl" href="read/papeis-avulsos.html">Ler</a><a class="dl" href="books/papeis-avulsos.epub" download>Baixar · 212 KB</a></p></article>
+    <article class="book"><h3><a href="read/quincas-borba.html">Quincas Borba</a></h3><p>Machado de Assis</p><p class="meta">1891 · português · EPUB</p><p class="dls"><a class="dl" href="read/quincas-borba.html">Ler</a><a class="dl" href="books/quincas-borba.epub" download>Baixar · 269 KB</a></p></article>
+    <article class="book"><h3><a href="read/memorial-de-aires.html">Memorial de Aires</a></h3><p>Machado de Assis</p><p class="meta">1908 · português · EPUB</p><p class="dls"><a class="dl" href="read/memorial-de-aires.html">Ler</a><a class="dl" href="books/memorial-de-aires.epub" download>Baixar · 196 KB</a></p></article>
+    <article class="book"><h3><a href="read/cinco-minutos.html">Cinco minutos</a></h3><p>José de Alencar</p><p class="meta">1856 · português · EPUB</p><p class="dls"><a class="dl" href="read/cinco-minutos.html">Ler</a><a class="dl" href="books/cinco-minutos.epub" download>Baixar · 104 KB</a></p></article>
+    <article class="book"><h3><a href="read/o-guarani-volume-1.html">O Guarani — volume 1</a></h3><p>José de Alencar</p><p class="meta">1857 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-guarani-volume-1.html">Ler</a><a class="dl" href="books/o-guarani-volume-1.epub" download>Baixar · 254 KB</a></p></article>
+    <article class="book"><h3><a href="read/o-guarani-volume-2.html">O Guarani — volume 2</a></h3><p>José de Alencar</p><p class="meta">1857 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-guarani-volume-2.html">Ler</a><a class="dl" href="books/o-guarani-volume-2.epub" download>Baixar · 237 KB</a></p></article>
+    <article class="book"><h3><a href="read/a-pata-da-gazela.html">A Pata da Gazela</a></h3><p>José de Alencar</p><p class="meta">1870 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-pata-da-gazela.html">Ler</a><a class="dl" href="books/a-pata-da-gazela.epub" download>Baixar · 200 KB</a></p></article>
+    <article class="book"><h3><a href="read/ubirajara.html">Ubirajara</a></h3><p>José de Alencar</p><p class="meta">1874 · português · EPUB</p><p class="dls"><a class="dl" href="read/ubirajara.html">Ler</a><a class="dl" href="books/ubirajara.epub" download>Baixar · 129 KB</a></p></article>
+    <article class="book"><h3><a href="read/o-primo-basilio.html">O Primo Basílio</a></h3><p>Eça de Queirós</p><p class="meta">1878 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-primo-basilio.html">Ler</a><a class="dl" href="books/o-primo-basilio.epub" download>Baixar · 441 KB</a></p></article>
+    <article class="book"><h3><a href="read/a-cidade-e-as-serras.html">A Cidade e as Serras</a></h3><p>Eça de Queirós</p><p class="meta">1901 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-cidade-e-as-serras.html">Ler</a><a class="dl" href="books/a-cidade-e-as-serras.epub" download>Baixar · 285 KB</a></p></article>
+    <article class="book"><h3><a href="read/contos-eca-de-queiros.html">Contos</a></h3><p>Eça de Queirós</p><p class="meta">1902 · português · EPUB</p><p class="dls"><a class="dl" href="read/contos-eca-de-queiros.html">Ler</a><a class="dl" href="books/contos-eca-de-queiros.epub" download>Baixar · 258 KB</a></p></article>
+    <article class="book"><h3><a href="read/a-capital-federal.html">A Capital Federal</a></h3><p>Coelho Neto</p><p class="meta">1893 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-capital-federal.html">Ler</a><a class="dl" href="books/a-capital-federal.epub" download>Baixar · 257 KB</a></p></article>
+    <article class="book"><h3><a href="read/misterio-do-natal.html">Mistério do Natal</a></h3><p>Coelho Neto</p><p class="meta">1900 · português · EPUB</p><p class="dls"><a class="dl" href="read/misterio-do-natal.html">Ler</a><a class="dl" href="books/misterio-do-natal.epub" download>Baixar · 124 KB</a></p></article>
+    <article class="book"><h3><a href="read/o-cortico.html">O Cortiço</a></h3><p>Aluísio Azevedo</p><p class="meta">1890 · português · EPUB</p><p class="dls"><a class="dl" href="read/o-cortico.html">Ler</a><a class="dl" href="books/o-cortico.epub" download>Baixar · 277 KB</a></p></article>
     <article class="book"><h3><a href="read/don-quijote-de-la-mancha.html">Don Quijote de la Mancha</a></h3><p>Miguel de Cervantes</p><p class="meta">1605 · espanhol · EPUB</p><p class="dls"><a class="dl" href="read/don-quijote-de-la-mancha.html">Ler</a><a class="dl" href="books/don-quijote-de-la-mancha.epub" download>Baixar · 983 KB</a></p></article>
     <article class="book"><h3><a href="read/hamlet.html">Hamlet</a></h3><p>William Shakespeare</p><p class="meta">1603 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/hamlet.html">Ler</a><a class="dl" href="books/hamlet.epub" download>Baixar · 214 KB</a></p></article>
     <article class="book"><h3><a href="read/pride-and-prejudice.html">Pride and Prejudice</a></h3><p>Jane Austen</p><p class="meta">1813 · inglês · EPUB</p><p class="dls"><a class="dl" href="read/pride-and-prejudice.html">Ler</a><a class="dl" href="books/pride-and-prejudice.epub" download>Baixar · 609 KB</a></p></article>
@@ -154,6 +205,29 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   prateleira. Uma tradução moderna ou as notas de um editor moderno
   podem continuar protegidas mesmo quando a obra original não está —
   por isso cada fonte declara a sua edição.</p>
+</section>
+
+<section id="canal">
+  <h2>Como um livro novo chega ao seu LIV</h2>
+  <p>Você diz <strong>“suba tal livro”</strong> — e o livro entra num
+  <strong>catálogo assinado</strong> publicado junto deste site
+  (<code>acervo.json</code>), com título, autor, proveniência, tamanho e
+  hash. No programa instalado, o botão <strong>Verificar livros
+  novos</strong> baixa esse único arquivo, confere a assinatura antes de
+  confiar nele, mostra o que há de novo e baixa cada livro só com a sua
+  confirmação — e só se os bytes baterem com o hash assinado. Catálogo
+  adulterado é recusado inteiro.</p>
+  <p>Sem conta e sem servidor central: o catálogo é um arquivo assinado
+  que qualquer espelho pode carregar. Se você nunca verificar, nada
+  chega. Com a rede opt-in ligada, o catálogo também é verificado uma vez
+  por rodada de sincronização; baixar continua sendo o seu clique, a
+  menos que você ligue o download automático. A assinatura prova a
+  origem do catálogo, não que o livro é bom; o hash prova os bytes
+  exatos.</p>
+  <p class="note">Os clássicos em português da prateleira abaixo já vêm
+  <strong>dentro do programa instalado</strong> (19 obras em EPUB, para
+  ler offline). <em>Os Sertões</em> (PDF de 16 MB) e os clássicos em
+  outras línguas ficam neste site e chegam pelo canal acima.</p>
 </section>
 
 <section id="como-funciona">

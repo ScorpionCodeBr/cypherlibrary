@@ -92,6 +92,276 @@
       "size": 691272
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/54829/pg54829.epub",
+      "title": "Memórias Póstumas de Brás Cubas",
+      "author": "Machado de Assis",
+      "year": 1881,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #54829",
+      "license": "Public domain: the author died in 1908, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #54829 (catalog page https://www.gutenberg.org/ebooks/54829); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "a7f5d0fd047b90cb7464862eb674129ef0ba058111ff257b2ae914cfe14ff4e4",
+      "size": 244281
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/57001/pg57001.epub",
+      "title": "Papéis Avulsos",
+      "author": "Machado de Assis",
+      "year": 1882,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #57001",
+      "license": "Public domain: the author died in 1908, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #57001 (catalog page https://www.gutenberg.org/ebooks/57001); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "3d537f19319678fd5f8cdc82f0d193307d8ae537111a42e1ca2a3208c4924e39",
+      "size": 212311
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/55682/pg55682.epub",
+      "title": "Quincas Borba",
+      "author": "Machado de Assis",
+      "year": 1891,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #55682",
+      "license": "Public domain: the author died in 1908, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #55682 (catalog page https://www.gutenberg.org/ebooks/55682); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "31bbd56b8ff0651a264e1fe7955819c7f2ee2f9d4a4d0c47194434485ba4cbf6",
+      "size": 269310
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/55797/pg55797.epub",
+      "title": "Memorial de Aires",
+      "author": "Machado de Assis",
+      "year": 1908,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #55797",
+      "license": "Public domain: the author died in 1908, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #55797 (catalog page https://www.gutenberg.org/ebooks/55797); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "b7a3b1a8cfdf8c744af7ea609f65632c816ea8a8c500ec893974fc04b4680832",
+      "size": 195809
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/44540/pg44540.epub",
+      "title": "Cinco minutos",
+      "author": "José de Alencar",
+      "year": 1856,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #44540",
+      "license": "Public domain: the author died in 1877, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #44540 (catalog page https://www.gutenberg.org/ebooks/44540); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "2991b7f6e5ecca9daccb6a05059ab5b00f19e55f295988acbede0045e4c55713",
+      "size": 103513
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/67724/pg67724.epub",
+      "title": "O Guarani — volume 1",
+      "author": "José de Alencar",
+      "year": 1857,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #67724",
+      "license": "Public domain: the author died in 1877, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #67724 (catalog page https://www.gutenberg.org/ebooks/67724); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "54fcaac89defc937d364487aab4f6eeabbe14e609b3f21a9d92d881c346cba22",
+      "size": 254093
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/67725/pg67725.epub",
+      "title": "O Guarani — volume 2",
+      "author": "José de Alencar",
+      "year": 1857,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #67725",
+      "license": "Public domain: the author died in 1877, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #67725 (catalog page https://www.gutenberg.org/ebooks/67725); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "b6f9a56debcae8fed60401acf22986231d21de741669c9367226203b67df6536",
+      "size": 236590
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/67831/pg67831.epub",
+      "title": "A Pata da Gazela",
+      "author": "José de Alencar",
+      "year": 1870,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #67831",
+      "license": "Public domain: the author died in 1877, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #67831 (catalog page https://www.gutenberg.org/ebooks/67831); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "48da895cd73e86ba68c6401f3d6918e9efc14c6542f7a1e6ed02fc58d8c8f65e",
+      "size": 200020
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/38496/pg38496.epub",
+      "title": "Ubirajara",
+      "author": "José de Alencar",
+      "year": 1874,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #38496",
+      "license": "Public domain: the author died in 1877, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #38496 (catalog page https://www.gutenberg.org/ebooks/38496); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "c2f3b14396da62efda65e04398d9caf6d9b66b5c18459d6338218a29531e8639",
+      "size": 128784
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/42942/pg42942.epub",
+      "title": "O Primo Basílio",
+      "author": "Eça de Queirós",
+      "year": 1878,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #42942",
+      "license": "Public domain: the author died in 1900, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #42942 (catalog page https://www.gutenberg.org/ebooks/42942); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "58d54f5d9994adb52e349a8cd09d612d8a13a2e3d81fd87ff44ffbed7c3c278b",
+      "size": 441115
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/18220/pg18220.epub",
+      "title": "A Cidade e as Serras",
+      "author": "Eça de Queirós",
+      "year": 1901,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #18220",
+      "license": "Public domain: the author died in 1900, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #18220 (catalog page https://www.gutenberg.org/ebooks/18220); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "c793b25a51c213365f5196b3459dda7e48ae0f66f38c59c7046a95392874f0a7",
+      "size": 284908
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/31347/pg31347.epub",
+      "title": "Contos",
+      "author": "Eça de Queirós",
+      "year": 1902,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #31347",
+      "license": "Public domain: the author died in 1900, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #31347 (catalog page https://www.gutenberg.org/ebooks/31347); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "fb3db62978cabf2241609a305827d07991dfb6dfbdd337453b7037af9045139d",
+      "size": 257615
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/70121/pg70121.epub",
+      "title": "A Capital Federal",
+      "author": "Coelho Neto",
+      "year": 1893,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #70121",
+      "license": "Public domain: the author died in 1934, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #70121 (catalog page https://www.gutenberg.org/ebooks/70121); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "3e7b21d6429a0d4572c9eb14875db42f3ddb5e4be467f7478e9c2f17dfca38f2",
+      "size": 257121
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/34750/pg34750.epub",
+      "title": "Mistério do Natal",
+      "author": "Coelho Neto",
+      "year": 1900,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #34750",
+      "license": "Public domain: the author died in 1934, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #34750 (catalog page https://www.gutenberg.org/ebooks/34750); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "38c2645f65b015ea17f3721b447ae1166d1655c67f9a4f2fa1cb0ebf32c6febb",
+      "size": 124118
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/69187/pg69187.epub",
+      "title": "O Cortiço",
+      "author": "Aluísio Azevedo",
+      "year": 1890,
+      "language": "pt",
+      "edition": "Original Portuguese text, source eBook #69187",
+      "license": "Public domain: the author died in 1913, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #69187 (catalog page https://www.gutenberg.org/ebooks/69187); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "26705e9badb4eebfdb2f28633bdace2e73f0f689e214cbcc25474e3b020ee54a",
+      "size": 276728
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

@@ -10,8 +10,12 @@ list, and states the rights basis for each: every author here died
 in or before 1955, so even a life-plus-70-years copyright term has
 expired everywhere that term applies.
 
-Honest limits, stated plainly: no text is bundled and nothing is
-fetched by this module. What it now also carries is one curated
+The Portuguese-language EPUB classics on this list are also
+bundled with the software itself (see ``classics_bundled`` and
+``starter``), so a fresh shelf reads real books offline; the
+16 MB scan of Os Sertões and the non-Portuguese classics stay
+site/channel downloads, declared as such. Nothing is fetched
+by this module. What it now also carries is one curated
 public-domain source copy per classic (five for the five tomes of
 Les Misérables), as a ready ``fetch-list`` document
 (``classics_fetch_list``, shipped as ``classics-fetch-list.json``):
@@ -27,9 +31,10 @@ are sourced in named public-domain English translations, stated
 as such; every other source is the original language. Every
 source carries the sha256 and size of the exact copy that was
 fetched, checked against its stated edition, and shelved on
-2026-12-16 (13 of 13 classics, 17 works, replicated to a second
-shelf that served a work hash-identically after the origin was
-switched off), so a later fetch refuses different bytes instead
+2026-12-16 (13 classics, 17 works) and extended on 2026-12-17
+with 14 more Portuguese-language classics (15 works: Machado,
+Alencar, Eça, Coelho Neto, Aluísio Azevedo), each fetched from
+its stated address and pinned from the exact bytes in hand, so a later fetch refuses different bytes instead
 of silently signing whatever the address serves that day. A
 source that legitimately re-issues its file will fail the pin
 until a curator re-checks the new copy and updates it.
@@ -151,6 +156,63 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "The Portuguese realist novel at its sharpest, included "
         "so the Portuguese-language shelf spans both sides of "
         "the Atlantic.",
+    ),
+    _entry(
+        "Memórias Póstumas de Brás Cubas", "Machado de Assis", 1908, 1881, "pt",
+        "A dead narrator tells his life with no illusions left; the founding joke and wound of Brazilian realism.",
+    ),
+    _entry(
+        "Papéis Avulsos", "Machado de Assis", 1908, 1882, "pt",
+        "Short stories including 'O Alienista', Machado at his most surgical about power and madness.",
+    ),
+    _entry(
+        "Quincas Borba", "Machado de Assis", 1908, 1891, "pt",
+        "'To the winner, the potatoes': ambition, philosophy and ruin in the Empire's capital.",
+    ),
+    _entry(
+        "Memorial de Aires", "Machado de Assis", 1908, 1908, "pt",
+        "Machado's last novel, a diary of old age and quiet observation; the shelf keeps the whole arc.",
+    ),
+    _entry(
+        "Cinco minutos", "José de Alencar", 1877, 1856, "pt",
+        "A five-minute delay, a veiled woman, a chase: Alencar's first romance, short enough to finish tonight.",
+    ),
+    _entry(
+        "O Guarani", "José de Alencar", 1877, 1857, "pt",
+        "Peri and Cecília in colonial Brazil; the founding adventure romance of Brazilian literature, in two volumes.",
+        volumes=2,
+    ),
+    _entry(
+        "A Pata da Gazela", "José de Alencar", 1877, 1870, "pt",
+        "A lost shoe, two suitors, and Rio society under Alencar's romantic microscope.",
+    ),
+    _entry(
+        "Ubirajara", "José de Alencar", 1877, 1874, "pt",
+        "A Tupi legend of love and honour before the Europeans arrived.",
+    ),
+    _entry(
+        "O Primo Basílio", "Eça de Queirós", 1900, 1878, "pt",
+        "Adultery and blackmail in Lisbon; Eça's scalpel on bourgeois respectability.",
+    ),
+    _entry(
+        "A Cidade e as Serras", "Eça de Queirós", 1900, 1901, "pt",
+        "Parisian civilisation against the Portuguese hills; Eça's late, warm answer to his own realism.",
+    ),
+    _entry(
+        "Contos (Eça de Queirós)", "Eça de Queirós", 1900, 1902, "pt",
+        "Eça's short stories, from 'Singularidades de uma rapariga loira' onward, in the posthumous collection.",
+    ),
+    _entry(
+        "A Capital Federal", "Coelho Neto", 1934, 1893, "pt",
+        "A sertanejo's impressions of the new federal capital; Brazil looking at itself after the Republic.",
+    ),
+    _entry(
+        "Mistério do Natal", "Coelho Neto", 1934, 1900, "pt",
+        "Christmas tales by the most prolific Brazilian writer of his generation.",
+    ),
+    _entry(
+        "O Cortiço", "Aluísio Azevedo", 1913, 1890, "pt",
+        "A Rio tenement as a living organism; the great Brazilian naturalist novel.",
     ),
     _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
@@ -327,6 +389,66 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "romantica', both volumes in one file), source "
         "eBook #40409",
         _source_license(1900), 40409, "2ce710fe2255186a9b8c1fcb944b234a972d66a0baf4cb89f6b52c92ac01f450", 691272),
+    _epub_source(
+        "Memórias Póstumas de Brás Cubas", "Memórias Póstumas de Brás Cubas", "Machado de Assis", 1881, "pt",
+        "Original Portuguese text, source eBook #54829",
+        _source_license(1908), 54829, "a7f5d0fd047b90cb7464862eb674129ef0ba058111ff257b2ae914cfe14ff4e4", 244281),
+    _epub_source(
+        "Papéis Avulsos", "Papéis Avulsos", "Machado de Assis", 1882, "pt",
+        "Original Portuguese text, source eBook #57001",
+        _source_license(1908), 57001, "3d537f19319678fd5f8cdc82f0d193307d8ae537111a42e1ca2a3208c4924e39", 212311),
+    _epub_source(
+        "Quincas Borba", "Quincas Borba", "Machado de Assis", 1891, "pt",
+        "Original Portuguese text, source eBook #55682",
+        _source_license(1908), 55682, "31bbd56b8ff0651a264e1fe7955819c7f2ee2f9d4a4d0c47194434485ba4cbf6", 269310),
+    _epub_source(
+        "Memorial de Aires", "Memorial de Aires", "Machado de Assis", 1908, "pt",
+        "Original Portuguese text, source eBook #55797",
+        _source_license(1908), 55797, "b7a3b1a8cfdf8c744af7ea609f65632c816ea8a8c500ec893974fc04b4680832", 195809),
+    _epub_source(
+        "Cinco minutos", "Cinco minutos", "José de Alencar", 1856, "pt",
+        "Original Portuguese text, source eBook #44540",
+        _source_license(1877), 44540, "2991b7f6e5ecca9daccb6a05059ab5b00f19e55f295988acbede0045e4c55713", 103513),
+    _epub_source(
+        "O Guarani", "O Guarani — volume 1", "José de Alencar", 1857, "pt",
+        "Original Portuguese text, source eBook #67724",
+        _source_license(1877), 67724, "54fcaac89defc937d364487aab4f6eeabbe14e609b3f21a9d92d881c346cba22", 254093),
+    _epub_source(
+        "O Guarani", "O Guarani — volume 2", "José de Alencar", 1857, "pt",
+        "Original Portuguese text, source eBook #67725",
+        _source_license(1877), 67725, "b6f9a56debcae8fed60401acf22986231d21de741669c9367226203b67df6536", 236590),
+    _epub_source(
+        "A Pata da Gazela", "A Pata da Gazela", "José de Alencar", 1870, "pt",
+        "Original Portuguese text, source eBook #67831",
+        _source_license(1877), 67831, "48da895cd73e86ba68c6401f3d6918e9efc14c6542f7a1e6ed02fc58d8c8f65e", 200020),
+    _epub_source(
+        "Ubirajara", "Ubirajara", "José de Alencar", 1874, "pt",
+        "Original Portuguese text, source eBook #38496",
+        _source_license(1877), 38496, "c2f3b14396da62efda65e04398d9caf6d9b66b5c18459d6338218a29531e8639", 128784),
+    _epub_source(
+        "O Primo Basílio", "O Primo Basílio", "Eça de Queirós", 1878, "pt",
+        "Original Portuguese text, source eBook #42942",
+        _source_license(1900), 42942, "58d54f5d9994adb52e349a8cd09d612d8a13a2e3d81fd87ff44ffbed7c3c278b", 441115),
+    _epub_source(
+        "A Cidade e as Serras", "A Cidade e as Serras", "Eça de Queirós", 1901, "pt",
+        "Original Portuguese text, source eBook #18220",
+        _source_license(1900), 18220, "c793b25a51c213365f5196b3459dda7e48ae0f66f38c59c7046a95392874f0a7", 284908),
+    _epub_source(
+        "Contos (Eça de Queirós)", "Contos", "Eça de Queirós", 1902, "pt",
+        "Original Portuguese text, source eBook #31347",
+        _source_license(1900), 31347, "fb3db62978cabf2241609a305827d07991dfb6dfbdd337453b7037af9045139d", 257615),
+    _epub_source(
+        "A Capital Federal", "A Capital Federal", "Coelho Neto", 1893, "pt",
+        "Original Portuguese text, source eBook #70121",
+        _source_license(1934), 70121, "3e7b21d6429a0d4572c9eb14875db42f3ddb5e4be467f7478e9c2f17dfca38f2", 257121),
+    _epub_source(
+        "Mistério do Natal", "Mistério do Natal", "Coelho Neto", 1900, "pt",
+        "Original Portuguese text, source eBook #34750",
+        _source_license(1934), 34750, "38c2645f65b015ea17f3721b447ae1166d1655c67f9a4f2fa1cb0ebf32c6febb", 124118),
+    _epub_source(
+        "O Cortiço", "O Cortiço", "Aluísio Azevedo", 1890, "pt",
+        "Original Portuguese text, source eBook #69187",
+        _source_license(1913), 69187, "26705e9badb4eebfdb2f28633bdace2e73f0f689e214cbcc25474e3b020ee54a", 276728),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

@@ -58,6 +58,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from .catalog import ARTICLE_KINDS, CatalogRecord, Collection
+from .channel import (ChannelError, check_channel,
+                      download_book, new_books)
 from .display import (
     ALIGNMENTS,
     LINE_SPACINGS,
@@ -200,6 +202,9 @@ from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
 from .starter import seed_starter
 from .search import SearchFilters
+from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
+                       SHOWCASE_TITLE, SHOWCASE_YEAR,
+                       portrait_bytes)
 from .work import IntegrityError, is_hex, is_valid_work_id, work_id_for
 
 MAX_QUERY_LENGTH = 500
@@ -364,6 +369,22 @@ padding:.5rem 1rem;background:var(--shelf);font-size:.98rem}
 border-color:var(--mast);font-weight:700;
 box-shadow:inset 0 -3px 0 var(--gold)}
 .kind-tabs .count{opacity:.75;font-size:.85em;margin-left:.35rem}
+.shelf-group{margin:1.6rem 0 .6rem;padding-bottom:.35rem;
+border-bottom:2px solid var(--gold);font-size:1.25rem}
+.shelf-group .count{opacity:.75;font-size:.8em;margin-left:.4rem}
+.showcase{display:flex;gap:1.4rem;flex-wrap:wrap;margin:1.2rem 0;
+padding:1.2rem;border:1px solid var(--line);border-top:3px solid var(--gold);
+border-radius:.6rem;background:var(--card)}
+.showcase img{width:180px;max-width:60vw;height:auto;border-radius:.4rem;
+border:1px solid var(--line)}
+.showcase .showcase-body{flex:1 1 22rem;min-width:min(22rem,100%)}
+.showcase h2{margin:.1rem 0 .3rem;font-size:1.7rem;line-height:1.2}
+.showcase .kicker{text-transform:uppercase;letter-spacing:.12em;
+font-size:.75rem;color:var(--gold);font-weight:700}
+.showcase .credit{font-size:.78rem;opacity:.75}
+.showcase .actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem}
+.showcase .actions button,.showcase .actions a{font-size:1.05rem;
+padding:.55rem 1.1rem}
 .kind-badge{font-size:.74rem;text-transform:uppercase;
 letter-spacing:.07em;color:var(--mast-ink);background:var(--mast);
 border-radius:999px;padding:.14rem .6rem;white-space:nowrap}
@@ -5474,13 +5495,15 @@ def _page(title: str, body: str, body_class: str = "",
         "<p class=\"brand\"><a href=\"/\">CypherLibrary "
         "<span class=\"liv\">(LIV)</span></a></p>"
         f"<p class=\"tagline\">{t('A library no one can burn.')}</p>"
-        f"<nav aria-label=\"{t('Library')}\"><a href=\"/\">{t('Shelf')}</a>"
+        f"<nav aria-label=\"{t('Library')}\"><a href=\"/\">{t('Showcase')}</a>"
+        f"<a href=\"/shelf\">{t('Shelf')}</a>"
         f"<a href=\"/add\">{t('Add a book')}</a>"
         f"<a href=\"/write\">{t('Write')}</a>"
         f"<a href=\"/my-articles\">{t('My articles')}</a>"
         f"<a href=\"/collections\">{t('Collections')}</a>"
         f"<a href=\"/following\">{t('Following')}</a>"
         f"<a href=\"/network\">{t('Network')}</a>"
+        f"<a href=\"/channel\">{t('New books')}</a>"
         f"<a href=\"/display\">{t('Display')}</a>"
         f"<a href=\"/help\">{t('Help')}</a></nav></header>"
         f"<main id=\"main\" tabindex=\"-1\">{body}</main>"
@@ -5562,7 +5585,7 @@ def _kind_tabs(node, active: str = "",
             counts[kind] += 1
     parts = [f'<nav class="kind-tabs" aria-label="{t("Kind")}">']
     for kind in KIND_TABS:
-        href = "/" if kind == "" else f"/?kind={kind}"
+        href = "/shelf" if kind == "" else f"/shelf?kind={kind}"
         cls = ' class="active"' if kind == active else ""
         current = ' aria-current="page"' if kind == active else ""
         parts.append(
@@ -5705,6 +5728,29 @@ def _filters_from_params(params: dict,
         kinds=tuple(v for v in
                     (params.get("kind", [""])[0].strip(),) if v),
         held_only=params.get("held", [""])[0] == "1")
+
+
+SHELF_GROUPS = (
+    ("classics", "Public-domain classics"),
+    ("mine", "My shelf"),
+    ("network", "Available on the network"),
+)
+
+
+def _shelf_group(node: Node, record: CatalogRecord) -> str:
+    """Which labelled shelf a book sits on.
+
+    Classics are recognised by the signed tags every curated
+    copy carries; anything else held here is the reader's own
+    shelf; catalog-only works are what the network can bring.
+    Nothing is mixed without a label.
+    """
+    tags = set(getattr(record, "tags", ()) or ())
+    if "classic" in tags and "public-domain" in tags:
+        return "classics"
+    if node.has_work(record.work_id):
+        return "mine"
+    return "network"
 
 
 def _record_line(node: Node, record: CatalogRecord,
@@ -7465,6 +7511,230 @@ class Reader:
             f'<button type="submit">{self._t("Block")}</button>'
             "</form>")
 
+    def _grouped_books(self, catalog, records) -> str:
+        """Book cards under labelled shelf headings with counts."""
+        if not records:
+            return ""
+        totals = {}
+        for record in catalog:
+            group = _shelf_group(self.node, record)
+            totals[group] = totals.get(group, 0) + 1
+        labels = dict(SHELF_GROUPS)
+        parts = []
+        current = None
+        for record in records:
+            group = _shelf_group(self.node, record)
+            if group != current:
+                current = group
+                parts.append(
+                    f'<h3 class="shelf-group">'
+                    f'{_esc(self._t(labels[group]))}'
+                    f'<span class="count">'
+                    f'{self._num(totals[group])}</span></h3>')
+            parts.append(_record_line(
+                self.node, record, self.display.language,
+                available_on_network=self.network.running))
+        return "".join(parts)
+
+    # -- showcase (vitrine) --------------------------------------
+    def vitrine_page(self) -> bytes:
+        """The home screen: the showcase first, shelves one tap away.
+
+        The software always opens here. The featured book leads,
+        then obvious navigation to the labelled shelves and the
+        article tabs, with counts this shelf can honestly state.
+        """
+        stats = self.node.stats()
+        body = (
+            self._t("<h1>Showcase</h1>")
+            + "<p class=\"meta\">"
+            + self._tf(
+                "{0} work(s) held here, {1} catalog record(s). "
+                "Search runs locally; nothing leaves this "
+                "machine unless you connect to the network.",
+                self._num(stats["works_held"]),
+                self._num(stats["records"]))
+            + "</p>"
+            + self._network_strip()
+            + self._showcase_html()
+            + _search_form(language=self.display.language)
+            + _kind_tabs(self.node, "", self.display.language)
+            + self._t(
+                "<p class=\"meta\">Open a shelf above: books "
+                "organised as public-domain classics, your own "
+                "shelf, and what the network can bring; articles "
+                "by kind, highlighted by likes and comments. "
+                "New public-domain books arrive through "
+                "<a href=\"/channel\">Check for new books</a>; "
+                "the opt-in network lives on the "
+                "<a href=\"/network\">network page</a>.</p>"))
+        return self._render(self._t("LIV — Library"), body)
+
+    def _showcase_html(self) -> str:
+        held = None
+        for record in self.node.records.values():
+            if record.title == SHOWCASE_TITLE and \
+                    self.node.has_work(record.work_id):
+                held = record
+                break
+        if held is not None:
+            read = (f'<a class="work-action" '
+                    f'href="/read/{quote(held.work_id)}">'
+                    f'{self._t("Read now")}</a>')
+        else:
+            read = (
+                '<form action="/showcase/read" method="post">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                f'<button type="submit">{self._t("Read now")}'
+                "</button></form>")
+        return (
+            '<section class="showcase">'
+            '<figure style="margin:0">'
+            f'<img src="/showcase/machado.jpg" '
+            f'alt="{_esc(SHOWCASE_AUTHOR)}">'
+            f'<figcaption class="credit">'
+            f'{_esc(self._t(PORTRAIT_CREDIT))}</figcaption>'
+            "</figure>"
+            '<div class="showcase-body">'
+            f'<p class="kicker">{self._t("Showcase")}</p>'
+            f"<h2>{_esc(SHOWCASE_TITLE)}</h2>"
+            f'<p class="meta">{_esc(SHOWCASE_AUTHOR)} · '
+            f"{SHOWCASE_YEAR} · "
+            f'{self._t("public domain")}</p>'
+            + self._t(
+                "<p>Joaquim Maria Machado de Assis (1839–1908) "
+                "was born poor in Rio de Janeiro, learned "
+                "languages almost alone, and became the greatest "
+                "writer Brazil has produced — the quiet, ironic "
+                "chronicler of a society that smiled while it "
+                "rotted. He founded the Brazilian Academy of "
+                "Letters and wrote sentences that still cut "
+                "like a scalpel wrapped in silk.</p>")
+            + self._t(
+                "<p><em>Memórias Póstumas de Brás Cubas</em> is "
+                "told by a dead man. Brás Cubas, having died, "
+                "decides to narrate his life with nothing left "
+                "to lose: the loves that failed, the ambition "
+                "that shrank, the famous plaster that never "
+                "cured anything. Chapters last a page, a "
+                "paragraph, a single line — and the reader is "
+                "teased, warned and flattered by name. It is "
+                "funny, cruel and strangely tender, and it "
+                "changed Brazilian literature forever.</p>")
+            + '<div class="actions">' + read
+            + f'<a class="work-action" href="/showcase/book.epub" '
+              f'download>{self._t("Download EPUB")}</a>'
+            + "</div></div></section>")
+
+    def showcase_read_work_id(self) -> str:
+        """Shelve the bundled showcase book if needed; its ID."""
+        for record in self.node.records.values():
+            if record.title == SHOWCASE_TITLE and \
+                    self.node.has_work(record.work_id):
+                return record.work_id
+        self.seed_starter_works()
+        for record in self.node.records.values():
+            if record.title == SHOWCASE_TITLE and \
+                    self.node.has_work(record.work_id):
+                return record.work_id
+        raise ValueError("the showcase book could not be shelved")
+
+    # -- collection channel --------------------------------------
+    def channel_page(self, error: str = "",
+                     notice: str = "") -> bytes:
+        books = getattr(self, "_channel_books", None)
+        auto = bool(getattr(self.network.settings,
+                            "channel_auto", False))
+        parts = [self._t("<h1>Check for new books</h1>")]
+        parts.append(self._t(
+            "<p class=\"meta\">New public-domain books enter a "
+            "signed catalog published with the site. Checking "
+            "downloads that one signed file, verifies its "
+            "signature before trusting it, and shows what is new "
+            "for your shelf. Each book then downloads only when "
+            "you confirm, and only if its bytes match the signed "
+            "hash. There is no account and no central server: "
+            "the catalog is a signed file any mirror can carry. "
+            "If you never check, nothing arrives. With the "
+            "opt-in network on, the catalog is also checked once "
+            "per sync round and new books are listed here; "
+            "downloading stays your click unless you switch on "
+            "automatic download below.</p>"))
+        if error:
+            parts.append("<p><strong>" + self._t("That did not work:")
+                         + "</strong> " + _esc(error) + "</p>")
+        if notice:
+            parts.append("<p><strong>" + _esc(notice) + "</strong></p>")
+        parts.append(
+            '<form action="/channel/check" method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<p><button type="submit">'
+            f'{self._t("Check for new books")}</button></p></form>')
+        parts.append(
+            '<form action="/channel/options" method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<p><label><input type="checkbox" name="channel_auto" '
+            f'value="1"{" checked" if auto else ""}> '
+            + self._t("Download new catalog classics automatically "
+                      "while the network is on")
+            + '</label></p>'
+            f'<p><button type="submit">{self._t("Save")}</button>'
+            "</p></form>")
+        if books is not None:
+            fresh = new_books(self.node, books)
+            if not fresh:
+                parts.append(self._t(
+                    "<p>Your shelf already holds every book in "
+                    "the signed catalog. Nothing new.</p>"))
+            else:
+                parts.append(
+                    "<h2>" + self._tf(
+                        "{0} new book(s) in the catalog",
+                        self._num(len(fresh))) + "</h2>")
+                for book in fresh:
+                    size_kb = max(1, round(book.size / 1000))
+                    parts.append(
+                        '<div class="work work-card"><div '
+                        'class="work-body">'
+                        f'<div class="work-title">'
+                        f'{_esc(book.title)}</div>'
+                        f'<div class="meta">{_esc(book.author)} · '
+                        f'{book.year} · {size_kb} KB · '
+                        f'{_esc(book.format)}</div>'
+                        '<form action="/channel/download" '
+                        'method="post">'
+                        f'<input type="hidden" name="token" '
+                        f'value="{self.form_token}">'
+                        f'<input type="hidden" name="sha256" '
+                        f'value="{_esc(book.sha256)}">'
+                        f'<button type="submit">'
+                        f'{self._t("Download verified copy")}'
+                        "</button></form></div></div>")
+        return self._render(self._t("New books"), "".join(parts))
+
+    def channel_check(self) -> list:
+        books = check_channel()
+        self._channel_books = books
+        return books
+
+    def channel_download(self, sha256: str) -> dict:
+        books = getattr(self, "_channel_books", None)
+        if books is None:
+            books = self.channel_check()
+        for book in books:
+            if book.sha256 == sha256:
+                with self._add_lock:
+                    report = download_book(
+                        self.node, self._curator_identity(), book)
+                self.network.note_local_change()
+                return report
+        raise ChannelError(
+            "that book is not in the signed catalog this shelf "
+            "checked; check again and pick from the list")
+
     def home(self, page: int = 1, error: str = "",
              reading_page: int = 1,
              reading_error: str = "",
@@ -7484,7 +7754,7 @@ class Reader:
                     + "<p>" + self._tf(
                         "That page number does not work: {0}. "
                         "Nothing was listed; ", _esc(error))
-                    + "<a href=\"/\">"
+                    + "<a href=\"/shelf\">"
                     + self._t("go to the first page of the catalog")
                     + "</a>.</p>")
             return self._render(self._t("LIV — Library"), body)
@@ -7505,8 +7775,17 @@ class Reader:
         elif sort == "recent":
             catalog.sort(key=lambda r: (
                 -r.created_at, r.title.lower()))
-        else:
+        elif kind:
             catalog.sort(key=lambda r: r.title.lower())
+        else:
+            # Books sit on labelled shelves — public-domain
+            # classics, my shelf, available on the network —
+            # alphabetical by author, then title, inside each.
+            order = {name: i for i, (name, _label)
+                     in enumerate(SHELF_GROUPS)}
+            catalog.sort(key=lambda r: (
+                order[_shelf_group(self.node, r)],
+                (r.author or "").lower(), r.title.lower()))
         last_page = max(1, -(-len(catalog) // MAX_RESULTS))
         page = min(max(page, 1), last_page)
         start = (page - 1) * MAX_RESULTS
@@ -7538,11 +7817,11 @@ class Reader:
             links = []
             if page > 1:
                 links.append(
-                    f"<a href=\"/?page={page - 1}{suffix}\">"
+                    f"<a href=\"/shelf?page={page - 1}{suffix}\">"
                     + self._t("Previous page") + "</a>")
             if page < last_page:
                 links.append(
-                    f"<a href=\"/?page={page + 1}{suffix}\">"
+                    f"<a href=\"/shelf?page={page + 1}{suffix}\">"
                     + self._t("Next page") + "</a>")
             pager = ("<p class=\"meta\">" + " · ".join(links)
                      + "</p>")
@@ -7562,6 +7841,7 @@ class Reader:
                 self._num(stats["collections"]))
             + "</p>"
             + self._network_strip()
+            + (self._showcase_html() if not kind else "")
             + _search_form(language=self.display.language)
             + (self._t(
                 "<p><strong>The starter works are on your shelf "
@@ -7576,7 +7856,7 @@ class Reader:
             + f"<h2>{_esc(_kind_label(kind, self.display.language))}</h2>"
             + (("<p class=\"sort-links\">"
                 + "".join(
-                    f'<a href="/?kind={kind}&amp;sort={value}"'
+                    f'<a href="/shelf?kind={kind}&amp;sort={value}"'
                     + (' class="active"' if sort == value else "")
                     + f">{self._t(label)}</a>"
                     for value, label in (
@@ -7601,8 +7881,11 @@ class Reader:
                 "follow the author and your shelf becomes a new "
                 "source.</p>") if kind else "")
             + note
-            + ("".join(_record_line(self.node, r, self.display.language,
-                       available_on_network=self.network.running) for r in records)
+            + ((self._grouped_books(catalog, records) if not kind
+                else "".join(_record_line(
+                    self.node, r, self.display.language,
+                    available_on_network=self.network.running)
+                    for r in records))
                or (self._t(
                    "<p>No articles of this kind on this shelf "
                    "yet. <a href=\"/write\">Write the first "
@@ -9655,6 +9938,85 @@ def make_reader_server(
                     return
                 self._html(reader.network_page(notice=notice))
                 return
+            if path == "/showcase/read":
+                try:
+                    length = int(
+                        self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                fields = {
+                    key: values[0] for key, values in parse_qs(
+                        self.rfile.read(length).decode(
+                            "utf-8", "replace")).items()
+                }
+                if not secrets.compare_digest(
+                        fields.get("token", ""), reader.form_token):
+                    self._send(reader._t("bad form token").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=403)
+                    return
+                try:
+                    work_id = reader.showcase_read_work_id()
+                except ValueError as error:
+                    self._html(reader.home(
+                        starter_error=str(error)), status=400)
+                    return
+                self._send(b"", "text/plain; charset=utf-8",
+                           status=303,
+                           extra={"Location":
+                                  f"/read/{quote(work_id)}"})
+                return
+            if path.startswith("/channel/"):
+                # Checking/downloading changes this shelf, so it
+                # carries the same per-process form token.
+                action = path.removeprefix("/channel/")
+                try:
+                    length = int(
+                        self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                fields = {
+                    key: values[0] for key, values in parse_qs(
+                        self.rfile.read(length).decode(
+                            "utf-8", "replace")).items()
+                }
+                if not secrets.compare_digest(
+                        fields.get("token", ""), reader.form_token):
+                    self._send(reader._t("bad form token").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=403)
+                    return
+                try:
+                    if action == "check":
+                        reader.channel_check()
+                        self._html(reader.channel_page())
+                    elif action == "download":
+                        report = reader.channel_download(
+                            fields.get("sha256", ""))
+                        self._html(reader.channel_page(notice=reader._tf(
+                            "{0} is on your shelf now, verified "
+                            "against the signed catalog.",
+                            report["title"])))
+                    elif action == "options":
+                        reader.network.set_channel_auto(
+                            fields.get("channel_auto") == "1")
+                        self._html(reader.channel_page())
+                    else:
+                        self._html(None)
+                except (ChannelError, ValueError) as error:
+                    self._html(reader.channel_page(
+                        error=str(error)), status=400)
+                return
             if path == "/starter-works":
                 # Stocking the shelf signs with the curator key, so
                 # it carries the same per-process form token as
@@ -9691,7 +10053,7 @@ def make_reader_server(
                     return
                 self._send(b"", "text/plain; charset=utf-8",
                            status=303,
-                           extra={"Location": "/?starter=1"})
+                           extra={"Location": "/shelf?starter=1"})
                 return
             if path == "/write":
                 # Publishing signs a work onto this shelf, so it
@@ -10023,7 +10385,10 @@ def make_reader_server(
                 return
             parsed = urlparse(self.path)
             path = parsed.path
-            if path == "/":
+            if path == "/" and not parse_qs(parsed.query):
+                # The software always opens on the showcase.
+                self._html(reader.vitrine_page())
+            elif path in ("/", "/shelf"):
                 params = parse_qs(parsed.query)
                 try:
                     page = _page_from_params(params, language=reader.lang)
@@ -10083,6 +10448,18 @@ def make_reader_server(
                 self._html(reader.write_page(values=values))
             elif path == "/network":
                 self._html(reader.network_page())
+            elif path == "/channel":
+                self._html(reader.channel_page())
+            elif path == "/showcase/machado.jpg":
+                self._send(portrait_bytes(), "image/jpeg")
+            elif path == "/showcase/book.epub":
+                from .classics_bundled import BUNDLED_CLASSICS, unpack
+                data = next(unpack(e) for e in BUNDLED_CLASSICS
+                            if e[0] == SHOWCASE_TITLE)
+                self._send(data, "application/epub+zip", extra={
+                    "Content-Disposition":
+                        'attachment; filename="memorias-postumas-'
+                        'de-bras-cubas.epub"'})
             elif path == "/network/invite":
                 try:
                     data = reader.network.invite_bytes()

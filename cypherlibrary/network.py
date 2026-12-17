@@ -225,6 +225,7 @@ class NetworkSettings:
     last_sync_at: int = 0
     last_new_works: int = 0
     total_new_works: int = 0
+    channel_auto: bool = False
 
     @classmethod
     def from_dict(cls, data: object) -> "NetworkSettings":
@@ -246,6 +247,7 @@ class NetworkSettings:
                 MAX_SYNC_INTERVAL_SECONDS,
                 max(MIN_SYNC_INTERVAL_SECONDS, interval))
         settings.allow_lan = data.get("allow_lan") is True
+        settings.channel_auto = data.get("channel_auto") is True
         settings.try_port_mapping = data.get("try_port_mapping") is not False
         settings.manual_peers = _checked_address_list(
             data.get("manual_peers"), MAX_MANUAL_PEERS)
@@ -282,6 +284,7 @@ class NetworkSettings:
             "last_sync_at": self.last_sync_at,
             "last_new_works": self.last_new_works,
             "total_new_works": self.total_new_works,
+            "channel_auto": self.channel_auto,
         }
 
 
@@ -1502,6 +1505,15 @@ class NetworkService:
                         self._sync_round()
             except Exception:
                 pass  # last_error already recorded; next round retries
+            # Collection channel: with the opt-in network on, the
+            # signed catalog is checked once per round (declared
+            # on the channel page). New books are only listed
+            # unless the reader opted in to automatic download.
+            if self.running and generation == self._generation:
+                try:
+                    self._channel_round()
+                except Exception:
+                    pass  # next round retries; sync is unaffected
             if generation != self._generation:
                 return
             if self._mapping is not None and \
@@ -1512,6 +1524,29 @@ class NetworkService:
             self._wake_event.wait(
                 self.settings.sync_interval_seconds)
             self._wake_event.clear()
+
+    def set_channel_auto(self, auto: bool) -> None:
+        """Persist the reader's automatic-download choice."""
+        self.settings.channel_auto = bool(auto)
+        self._save_settings()
+
+    def _save_settings(self) -> None:
+        if self.data_dir is not None:
+            save_settings(self.data_dir, self.settings)
+
+    def _channel_round(self) -> None:
+        from .channel import (check_channel, download_book,
+                              new_books)
+        books = check_channel()
+        self.channel_books = books
+        fresh = new_books(self.node, books)
+        self.channel_new_count = len(fresh)
+        if self.settings.channel_auto:
+            for book in fresh:
+                download_book(self.node, self._node_identity(),
+                              book)
+            if fresh:
+                self.note_local_change()
 
     def wake(self) -> None:
         self._wake_event.set()

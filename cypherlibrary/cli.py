@@ -3422,10 +3422,11 @@ def main(argv: list[str] | None = None) -> int:
                   "the collection on with "
                   f"'{data_flag} commons build "
                   f"{report['follow_id']} starter.json', or serve "
-                  "this shelf so others can sync the works. These "
-                  "are seed works written for CypherLibrary and "
-                  "dedicated to the public domain (CC0) — a starting "
-                  "point, not a curated library of classics yet.")
+                  "this shelf so others can sync the works. The "
+                  "shelf carries the bundled Portuguese "
+                  "public-domain classics plus seed works written "
+                  "for CypherLibrary and dedicated to the public "
+                  "domain (CC0).")
             return 0
         if args.commons_command == "build":
             dest = Path(args.file)

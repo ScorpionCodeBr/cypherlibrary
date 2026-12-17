@@ -201,6 +201,32 @@ readable with the author switched off.
 Likes are signed votes, one per key, retractable; article tabs highlight by local relevance (likes and comments this shelf has seen, followed curators weighing more, 30-day decay). Keys are free to mint, so counts are a local view, never a global ranking.
 
 
+## Showcase, starter classics, and the collection channel
+
+LIV opens on the **showcase**: a featured book with an elegant
+text about its author, a public-domain portrait, a short summary,
+and **Read now** / **Download EPUB** buttons that work offline.
+The first showcase is Machado de Assis, *Memórias Póstumas de
+Brás Cubas* (1881).
+
+The starter shelf carries real books: 19 Portuguese-language
+public-domain EPUB classics are bundled inside the software
+(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio
+Azevedo), readable offline with no network. The curated list is
+27 classics / 32 works; *Os Sertões* (16 MB scan) and the
+non-Portuguese classics live on the site. Books sit on labelled
+shelves — public-domain classics, my shelf, available on the
+network — alphabetical by author and title.
+
+New books arrive through the **collection channel**: a signed
+catalog published with the site (`acervo.json`). **New books →
+Check for new books** verifies the signature before trusting the
+catalog, shows what is new, and downloads each book only on your
+confirmation and only if its bytes match the signed hash. No
+account, no central server; with the opt-in network on, the
+catalog is also checked once per sync round. See
+`docs/CLASSICS.md` and `docs/COLLECTION_CHANNEL.md`.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,

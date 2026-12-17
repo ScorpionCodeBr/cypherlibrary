@@ -129,6 +129,37 @@ _PT_BR: dict[str, str] = {
         "<p class=\"meta\">Ainda nenhum comentário de leitores. Quando alguém comentar e a prateleira dela encontrar a sua pela rede, aparece aqui.</p>",
     "<p class=\"meta\">You have not published an article yet. <a href=\"/write\">Write one</a> — opinion, legal, or academic — and it appears under its tab for every shelf that syncs the catalog.</p>":
         "<p class=\"meta\">Você ainda não publicou um artigo. <a href=\"/write\">Escreva um</a> — de opinião, jurídico ou acadêmico — e ele aparece na aba dele para toda prateleira que sincronizar o catálogo.</p>",
+    "<h1>Showcase</h1>": "<h1>Vitrine</h1>",
+    "{0} work(s) held here, {1} catalog record(s). Search runs locally; nothing leaves this machine unless you connect to the network.":
+        "{0} obra(s) guardada(s) aqui, {1} registro(s) no catálogo. A busca roda localmente; nada sai desta máquina, a menos que você conecte à rede.",
+    "<p class=\"meta\">Open a shelf above: books organised as public-domain classics, your own shelf, and what the network can bring; articles by kind, highlighted by likes and comments. New public-domain books arrive through <a href=\"/channel\">Check for new books</a>; the opt-in network lives on the <a href=\"/network\">network page</a>.</p>":
+        "<p class=\"meta\">Abra uma prateleira acima: livros organizados em clássicos de domínio público, a sua prateleira e o que a rede pode trazer; artigos por tipo, em destaque por curtidas e comentários. Livros novos de domínio público chegam por <a href=\"/channel\">Verificar livros novos</a>; a rede opt-in fica na <a href=\"/network\">página da rede</a>.</p>",
+    "Showcase": "Vitrine",
+    "Read now": "Ler agora",
+    "Download EPUB": "Baixar EPUB",
+    "public domain": "domínio público",
+    "Machado de Assis em 1904. Domínio público / Acervo Arquivo Nacional.":
+        "Machado de Assis em 1904. Domínio público / Acervo Arquivo Nacional.",
+    "<p>Joaquim Maria Machado de Assis (1839–1908) was born poor in Rio de Janeiro, learned languages almost alone, and became the greatest writer Brazil has produced — the quiet, ironic chronicler of a society that smiled while it rotted. He founded the Brazilian Academy of Letters and wrote sentences that still cut like a scalpel wrapped in silk.</p>":
+        "<p>Joaquim Maria Machado de Assis (1839–1908) nasceu pobre no Rio de Janeiro, aprendeu línguas quase sozinho e se tornou o maior escritor que o Brasil já produziu — o cronista quieto e irônico de uma sociedade que sorria enquanto apodrecia. Fundou a Academia Brasileira de Letras e escreveu frases que ainda cortam como um bisturi enrolado em seda.</p>",
+    "<p><em>Memórias Póstumas de Brás Cubas</em> is told by a dead man. Brás Cubas, having died, decides to narrate his life with nothing left to lose: the loves that failed, the ambition that shrank, the famous plaster that never cured anything. Chapters last a page, a paragraph, a single line — and the reader is teased, warned and flattered by name. It is funny, cruel and strangely tender, and it changed Brazilian literature forever.</p>":
+        "<p><em>Memórias Póstumas de Brás Cubas</em> é narrado por um defunto. Brás Cubas, já morto, resolve contar a própria vida sem ter mais nada a perder: os amores que fracassaram, a ambição que encolheu, o famoso emplasto que nunca curou coisa alguma. Há capítulos de uma página, de um parágrafo, de uma única linha — e você, leitor, é provocado, advertido e bajulado pelo nome. É engraçado, cruel e estranhamente terno, e mudou a literatura brasileira para sempre.</p>",
+    "Public-domain classics": "Clássicos de domínio público",
+    "My shelf": "Minha prateleira",
+    "Available on the network": "Disponíveis na rede",
+    "New books": "Livros novos",
+    "Check for new books": "Verificar livros novos",
+    "<h1>Check for new books</h1>": "<h1>Verificar livros novos</h1>",
+    "Save": "Salvar",
+    "Download new catalog classics automatically while the network is on":
+        "Baixar clássicos novos do catálogo automaticamente enquanto a rede estiver ligada",
+    "{0} new book(s) in the catalog": "{0} livro(s) novo(s) no catálogo",
+    "{0} is on your shelf now, verified against the signed catalog.":
+        "{0} já está na sua prateleira, conferido contra o catálogo assinado.",
+    "<p>Your shelf already holds every book in the signed catalog. Nothing new.</p>":
+        "<p>A sua prateleira já guarda todos os livros do catálogo assinado. Nada novo.</p>",
+    "<p class=\"meta\">New public-domain books enter a signed catalog published with the site. Checking downloads that one signed file, verifies its signature before trusting it, and shows what is new for your shelf. Each book then downloads only when you confirm, and only if its bytes match the signed hash. There is no account and no central server: the catalog is a signed file any mirror can carry. If you never check, nothing arrives. With the opt-in network on, the catalog is also checked once per sync round and new books are listed here; downloading stays your click unless you switch on automatic download below.</p>":
+        "<p class=\"meta\">Livros novos de domínio público entram num catálogo assinado publicado junto do site. Verificar baixa esse único arquivo assinado, confere a assinatura antes de confiar nele e mostra o que há de novo para a sua prateleira. Cada livro só baixa quando você confirma, e só se os bytes baterem com o hash assinado. Não há conta nem servidor central: o catálogo é um arquivo assinado que qualquer espelho pode carregar. Se você nunca verificar, nada chega. Com a rede opt-in ligada, o catálogo também é verificado uma vez por rodada de sincronização e os livros novos aparecem aqui; baixar continua sendo o seu clique, a menos que você ligue o download automático abaixo.</p>",
     "Collections": "Coleções",
     "Following": "Seguindo",
     "Display": "Aparência",

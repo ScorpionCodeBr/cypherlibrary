@@ -8,13 +8,18 @@ collection: a few short works written for CypherLibrary (LIV)
 itself, dedicated to the public domain in the text of each work,
 with provenance stated in every signed record.
 
-Honest limits, stated plainly: these are seed works, not a great
-library. They exist so a fresh shelf is not empty, the reader has
-something real to open, and the commons handoff can be rehearsed
-end to end with works whose rights need no one's permission. A
-curated collection of public-domain classics is still future work;
-nothing here pretends otherwise, and no copyrighted text is
-bundled.
+The starter shelf also carries the Portuguese-language
+public-domain classics bundled with the software (Machado de
+Assis, José de Alencar, Eça de Queirós, Lima Barreto, Coelho
+Neto, Aluísio Azevedo — see ``classics_bundled``), so a fresh
+install opens on real, recognizable books, readable offline
+with no network and no terminal. Honest limits, stated plainly:
+the 16 MB scan of Os Sertões and the non-Portuguese classics
+are not bundled (size); they live on the site and arrive through
+the collection channel or the opt-in network. No copyrighted
+text is bundled: every classic's author died more than seventy
+years ago and each copy's edition, license, provenance, and
+pinned hash travel in its signed record.
 
 ``seed_starter`` is idempotent: running it again adds no duplicate
 records and publishes no new collection version when the current
@@ -54,10 +59,12 @@ from .work import split_work
 
 STARTER_COLLECTION_NAME = "CypherLibrary Starter Commons"
 STARTER_DESCRIPTION = (
-    "Seed works written for CypherLibrary (LIV) and dedicated to "
-    "the public domain: why copies keep a library alive, how to "
-    "run a shelf, and a short story to read first. A starting "
-    "point to pin and hand on, not a great library yet."
+    "The starter shelf: Portuguese-language public-domain "
+    "classics bundled with the software (Machado de Assis, "
+    "José de Alencar, Eça de Queirós, Lima Barreto, Coelho "
+    "Neto, Aluísio Azevedo), plus seed works written for "
+    "CypherLibrary (LIV) and dedicated to the public domain. "
+    "Real books to read offline and hand on."
 )
 STARTER_LICENSE = "CC0 1.0 (public domain dedication, stated in the work)"
 STARTER_PROVENANCE = (
@@ -88,14 +95,35 @@ class StarterWork:
     title: str
     language: str
     tags: tuple[str, ...]
-    text: str
+    text: str = ""
+    author: str = ""
+    format: str = "txt"
+    license: str = ""
+    provenance: str = ""
+    year: int = 0
+    bundled_entry: tuple | None = None
 
     @property
     def data(self) -> bytes:
+        if self.bundled_entry is not None:
+            from .classics_bundled import unpack
+            return unpack(self.bundled_entry)
         return self.text.encode("utf-8")
 
+    @property
+    def record_author(self) -> str:
+        return self.author or STARTER_AUTHOR
 
-STARTER_WORKS: tuple[StarterWork, ...] = (
+    @property
+    def record_license(self) -> str:
+        return self.license or STARTER_LICENSE
+
+    @property
+    def record_provenance(self) -> str:
+        return self.provenance or STARTER_PROVENANCE
+
+
+_SEED_WORKS: tuple[StarterWork, ...] = (
     StarterWork(
         title="Why Copies Keep a Library Alive",
         language="en",
@@ -241,16 +269,31 @@ STARTER_WORKS: tuple[StarterWork, ...] = (
 )
 
 
+def _bundled_classic_works() -> tuple[StarterWork, ...]:
+    from .classics_bundled import BUNDLED_CLASSICS
+    return tuple(
+        StarterWork(
+            title=entry[0], language=entry[3],
+            tags=("classic", "public-domain", "starter-commons"),
+            author=entry[1], format="epub", license=entry[5],
+            provenance=entry[6], year=entry[2],
+            bundled_entry=entry)
+        for entry in BUNDLED_CLASSICS)
+
+
+STARTER_WORKS: tuple[StarterWork, ...] = (
+    _SEED_WORKS + _bundled_classic_works())
+
 
 def _starter_record_matches(record, work) -> bool:
     """The fields a commons package copies from the record."""
     return (
         record.title == work.title
-        and record.author == STARTER_AUTHOR
+        and record.author == work.record_author
         and record.language == work.language
-        and record.format == "txt"
-        and record.license == STARTER_LICENSE
-        and record.provenance == STARTER_PROVENANCE
+        and record.format == work.format
+        and record.license == work.record_license
+        and record.provenance == work.record_provenance
     )
 
 
@@ -354,11 +397,12 @@ def seed_starter(node, identity) -> dict:
             work.data,
             identity,
             title=work.title,
-            author=STARTER_AUTHOR,
+            author=work.record_author,
             language=work.language,
-            format="txt",
-            license=STARTER_LICENSE,
-            provenance=STARTER_PROVENANCE,
+            format=work.format,
+            year=work.year or None,
+            license=work.record_license,
+            provenance=work.record_provenance,
             tags=list(work.tags),
         )
         # Drop the operator's own superseded claims for this work

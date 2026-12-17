@@ -204,6 +204,32 @@ artigo continua legível com o autor desligado.
 Curtidas são votos assinados, um por chave, com desfazer; as abas de artigos destacam por relevância local (curtidas e comentários que esta prateleira já viu, curadores seguidos pesando mais, decaimento de 30 dias). Chaves são grátis de criar, então as contagens são uma visão local, nunca um ranking global.
 
 
+## Vitrine, clássicos iniciais e o canal do acervo
+
+O LIV abre na **vitrine**: um livro em destaque, com texto elegante
+sobre o autor, retrato em domínio público, resumo curto e botões
+**Ler agora** / **Baixar EPUB** que funcionam offline. A primeira
+vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
+(1881).
+
+A prateleira inicial traz livros de verdade: 19 clássicos em EPUB
+em português e domínio público vêm dentro do software (Machado,
+Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo), para ler
+offline, sem rede. A lista curada tem 27 clássicos / 32 obras;
+*Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
+no site. Os livros ficam em prateleiras rotuladas — clássicos de
+domínio público, minha prateleira, disponíveis na rede — em ordem
+alfabética por autor e título.
+
+Livros novos chegam pelo **canal do acervo**: um catálogo assinado
+publicado junto do site (`acervo.json`). Em **Livros novos →
+Verificar livros novos**, o programa confere a assinatura antes de
+confiar no catálogo, mostra o que há de novo e baixa cada livro só
+com a sua confirmação e só se os bytes baterem com o hash assinado.
+Sem conta, sem servidor central; com a rede opt-in ligada, o
+catálogo também é verificado uma vez por rodada. Veja
+`docs/CLASSICS.md` e `docs/COLLECTION_CHANNEL.md`.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar
