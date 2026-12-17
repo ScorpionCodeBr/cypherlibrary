@@ -169,7 +169,12 @@ or rotated away on this shelf, or your starter collection is
 forked or duplicated, rather than silently starting a second
 series with the same name. From there, two reviewed passes turn existing collections into signed records
 on your shelf. Both are dry runs until `--apply`; read the plan
-before your key vouches for it.
+before your key vouches for it. A file's name is a claim at every
+door (`add`, `add-many`, the reader's Add a book): bytes that are
+not the EPUB/PDF/TXT/MD the name promises are refused before
+anything is signed — add the file under its real name if it is
+really another kind of file; legacy Windows-1252 and BOM-marked
+UTF-16 texts count as text.
 
 ```bash
 # A folder of EPUB/PDF/TXT/MD you already have:

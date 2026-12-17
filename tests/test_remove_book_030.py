@@ -77,7 +77,7 @@ def test_work_page_offers_removal_and_confirmation_is_honest():
     # What it does, and what it does not do, in plain Portuguese.
     assert "cópia guardada neste computador" in confirm
     assert "catálogo" in confirm
-    assert "não traz" in confirm or "não vai trazer" in confirm
+    assert "não volta sozinho" in confirm  # plain words since 0.4.9
     assert "prateleira de ninguém" in confirm
     assert "progresso" in confirm
     assert "Livro Para Remover" in confirm

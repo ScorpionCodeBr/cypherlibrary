@@ -544,7 +544,9 @@ def is_bundled_starter_work(work_id: str) -> bool:
     pinned sha256), so this names the work without decoding any
     book. It does import the bundled classics on first use, like
     every starter lookup, so callers ask only when the answer
-    changes what they offer -- never on a launch or listing path.
+    changes what they offer -- a record page, or a card whose
+    copy is missing and was not removed; never on a launch path
+    or for a book already held.
     """
     return any(work.work_id == work_id for work in _starter_works())
 

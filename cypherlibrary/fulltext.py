@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .catalog import CatalogRecord
+from .formatcheck import decode_plain_text
 from .search import _fold, _tokens
 from .statefile import read_state_json, write_state_text
 from .work import is_valid_work_id
@@ -71,7 +72,12 @@ READABLE_FORMATS = ("epub", "pdf", "txt", "md")
 # must not be loaded unbounded. Oldest entries are evicted first.
 INDEX_FILENAME = "fulltext_index.json"
 INDEX_KEY_FILENAME = "fulltext_index.key"
-INDEX_FORMAT = "cypherlibrary-fulltext-index/1"
+# /2: TXT/MD now decode in the encoding they were saved in
+# (legacy Windows-1252, BOM-marked UTF-16), so entries extracted
+# as replacement characters under /1 must not be searched again.
+# The index is derived data: an old file loads empty and every
+# work simply re-extracts on its next search.
+INDEX_FORMAT = "cypherlibrary-fulltext-index/2"
 MAX_INDEX_WORKS = 2_000
 # Entries scanned on load: far more than MAX_INDEX_WORKS so a file
 # padded with junk (or unauthenticated) entries cannot crowd the
@@ -139,7 +145,9 @@ def extract_segments(fmt: str, data: bytes) -> list[tuple[str, str]]:
             for page in book.pages if page.lines
         ]
     if fmt in ("txt", "md"):
-        return [("", data.decode("utf-8", errors="replace"))]
+        # The same decoding the reading page shows, so a legacy
+        # text is found by the words the reader sees in it.
+        return [("", decode_plain_text(data))]
     raise ValueError(f"format {fmt!r} has no extractable text here")
 
 

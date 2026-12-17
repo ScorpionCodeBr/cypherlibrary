@@ -39,6 +39,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .formatcheck import plain_text_problem
 from .identity import Identity
 from .metadata import MetadataError, extract_epub_metadata, extract_pdf_metadata
 from .work import work_id_for
@@ -220,6 +221,13 @@ def plan_bulk_import(
             item.license = found.rights or license
             item.tags = _merge_tags(found.tags, shared_tags)
         else:  # .txt / .md: no metadata container to read
+            # The name is still a claim, as EPUB/PDF above: a photo
+            # renamed .txt is skipped with its reason, while a
+            # legacy Windows-1252 or UTF-16 text is text and stays.
+            problem = plain_text_problem(data)
+            if problem:
+                item.reason = f"not plain text: {problem}"
+                continue
             item.title = _filename_title(path)
             if not item.title:
                 item.reason = "filename yields no title"

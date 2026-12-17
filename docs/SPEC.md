@@ -780,7 +780,10 @@ whitespace-bounded chunks and counts distinct words per chunk, so
 a work of small repeated words does not cost a Python fold per
 word on every search. Extracted segments are cached in a
 persistent local index (`fulltext_index.json`, format
-`cypherlibrary-fulltext-index/1`: work ID, claimed format,
+`cypherlibrary-fulltext-index/2` (/2 because TXT/MD now decode
+in the encoding they were saved in, so /1 entries extracted as
+replacement characters re-extract instead of being searched):
+work ID, claimed format,
 location/text segments, and an HMAC over all three under a random
 local key in `fulltext_index.key`, owner-only and never backed up
 or bundled with the index; at most 2,000 works and 20M characters,
@@ -850,7 +853,17 @@ content-addressed work, same signed record, EPUB/PDF metadata
 filling blank fields, a 128 MiB cap, the uploaded filename never
 used as a path, and the same per-process form token as the
 progress/display forms so a cross-site form cannot stock
-someone else's shelf — and, on an empty shelf, a first-run guide
+someone else's shelf, and the file's name held to its bytes before
+anything is signed (`cypherlibrary/formatcheck.py`, the same gate
+at the CLI `add` and bulk `add-many` doors: a photo renamed
+`.epub`, text renamed `.pdf`, or binary renamed `.txt`/`.md` is
+refused in plain words with the typed fields kept, while any other
+file still enters under its real name and a legacy Windows-1252 or
+BOM-marked UTF-16 text is text, read and searched in the encoding
+it was saved in; the gate is structural — the EPUB package
+documents, the `%PDF-` header — never a rendering, so a sound
+package with an empty spine still meets the reader's honest page)
+— and, on an empty shelf, a first-run guide
 naming the ways works arrive (the Add a book button, a
 file/folder by command, sync from another shelf, import a bundle
 or starter-commons package) with exact commands, since the

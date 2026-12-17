@@ -89,6 +89,8 @@ _LAZY_NAMES = {
     'MAX_REASON_LENGTH': 'keystatements',
     'revoke_statement': 'keystatements',
     'rotate_statement': 'keystatements',
+    'ClaimedFormatError': 'formatcheck',
+    'check_claimed_format': 'formatcheck',
     'MetadataError': 'metadata',
     'extract_epub_metadata': 'metadata',
     'extract_pdf_metadata': 'metadata',
@@ -2406,15 +2408,31 @@ def main(argv: list[str] | None = None) -> int:
         language, isbn, doi = args.language, args.isbn, args.doi
         license_text = args.license
         tags = [t.strip() for t in args.tags.split(",") if t.strip()]
+        # The name is a claim, checked before anything is signed,
+        # --title or not: a photo renamed .epub used to be signed
+        # and never open. Only a false EPUB/PDF/TXT/MD claim is
+        # refused; any other file enters under its real name. The
+        # metadata read on the way through is reused below when it
+        # is the metadata the operator asked for.
+        try:
+            checked = check_claimed_format(path.suffix, data)
+        except ClaimedFormatError as error:
+            print(f"Refused: {_printable(str(error))}", file=sys.stderr)
+            return 1
         if args.use_epub_metadata or args.use_pdf_metadata:
             kind = "EPUB" if args.use_epub_metadata else "PDF"
-            extract = (extract_epub_metadata if args.use_epub_metadata
-                       else extract_pdf_metadata)
-            try:
-                found = extract(data)
-            except MetadataError as error:
-                print(f"Refused {kind} metadata: {error}", file=sys.stderr)
-                return 1
+            if checked is not None and \
+                    path.suffix.lower() == "." + kind.lower():
+                found = checked
+            else:
+                extract = (extract_epub_metadata if args.use_epub_metadata
+                           else extract_pdf_metadata)
+                try:
+                    found = extract(data)
+                except MetadataError as error:
+                    print(f"Refused {kind} metadata: {error}",
+                          file=sys.stderr)
+                    return 1
             # Explicit fields win; the file only fills gaps. Rights
             # text is copied verbatim into the license field, not
             # interpreted: check it before you sign the record.

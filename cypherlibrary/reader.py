@@ -100,10 +100,10 @@ def _load_text_extractors() -> None:
     _TEXT_EXTRACTORS_LOADED = True
 from .identity import (Identity, load_identity_file,
                        load_or_create_identity_file, pseudonym_for)
-from .metadata import (
-    MetadataError,
-    extract_epub_metadata,
-    extract_pdf_metadata,
+from .formatcheck import (
+    ClaimedFormatError,
+    check_claimed_format,
+    decode_plain_text,
 )
 from .network import NetworkError, NetworkService
 from .node import Node
@@ -6243,11 +6243,31 @@ def _record_line(node: Node, record: CatalogRecord,
     t = lambda source: translate(language, source)  # noqa: E731
     held = node.has_work(record.work_id)
     kind = getattr(record, "kind", "") or ""
+    # A copy the reader removed, and a book that ships with the
+    # software left incomplete, are neither "waiting for a source"
+    # nor "available on the network": search rightly still finds
+    # them, so the card must say what actually happened and point
+    # at the record page, where the way back already lives. A held
+    # copy wins over both -- removing prunes the bytes, so declined
+    # and held only meet in a hand-edited shelf, and reading a copy
+    # that is really here must keep working. The bundled lookup is
+    # asked only when the copy is missing and was not removed, so a
+    # listing of held books never pays for it.
+    removed = not held and record.work_id in node.declined
+    bundled = (not held and not removed
+               and is_bundled_starter_work(record.work_id))
     badges = []
     if record.work_id in node.pinned and held:
         badges.append(t("on your shelf"))
     elif held:
         badges.append(t("held here"))
+    elif removed:
+        badges.append(t(
+            "you removed this article" if kind in KIND_SINGULAR
+            else "you removed this book"))
+    elif bundled:
+        badges.append(t(
+            "ships with the LIV — the copy here is incomplete"))
     elif available_on_network:
         badges.append(t(
             "in the catalog — download tries the sources "
@@ -6271,6 +6291,15 @@ def _record_line(node: Node, record: CatalogRecord,
         action = (f"<a class=\"work-action\" "
                   f"href=\"/work/{quote(record.work_id)}\">"
                   f"{t('Download verified copy')}</a>")
+    elif removed or bundled:
+        # Never "Download": a removed work returns only when the
+        # reader asks, and a bundled book needs no download at
+        # all. Both buttons live on the record page.
+        label = ("Bring it back" if removed
+                 else "Bring it back from the LIV itself")
+        action = (f"<a class=\"work-action\" "
+                  f"href=\"/work/{quote(record.work_id)}\">"
+                  f"{t(label)}</a>")
     elif available_on_network:
         action = (f"<a class=\"work-action\" "
                   f"href=\"/work/{quote(record.work_id)}\">"
@@ -7462,8 +7491,11 @@ class Reader:
             "and PDF) and reads offline; a work marked "
             "<em>catalog only</em> is known by its signed catalog "
             "record, but its bytes are not on this shelf yet, so it "
-            "cannot be opened until a sync fetches it from a peer "
-            "that holds it. Printing a page prints the work itself "
+            "cannot be opened until you download its copy from "
+            "another shelf that holds it — the "
+            "<a href=\"/network\">network page</a> is where you "
+            "connect, and it stays off unless you switch it on. "
+            "Printing a page prints the work itself "
             "in black on white, without the navigation or forms; "
             "open a folded section first if you want it on paper.</p>"
             "<h2>Bringing works in</h2>")
@@ -7474,8 +7506,9 @@ class Reader:
                 "book from every shelf — your own shelf is "
                 "yours. Open the book and choose Remove from my "
                 "shelf: the copy on this computer goes, the "
-                "catalog record stays, sync does not bring it "
-                "back behind your back, and Books you removed "
+                "catalog record stays, it does not come back on "
+                "its own or behind your back, and Books you "
+                "removed "
                 "is the way back.</p>")
             + self._t(
                 "<h2>The network</h2>"
@@ -7738,6 +7771,31 @@ class Reader:
         return bool(own) and isinstance(curator, str) \
             and curator.strip().lower() == own
 
+    def _wrong_file_words(self, error: ClaimedFormatError) -> str:
+        """A refused file, in the reader's language and plain words:
+        what happened, that nothing was added, and what to do. The
+        gate's English operator detail stays out of the page."""
+        if error.claim == "epub":
+            return self._t(
+                "that file is named like an EPUB, but it is not an "
+                "EPUB LIV can open — nothing was added. Check that "
+                "you picked the right file; if it is a photo or "
+                "another kind of file, add it under its real name "
+                "instead")
+        if error.claim == "pdf":
+            return self._t(
+                "that file is named like a PDF, but it is not a PDF "
+                "LIV can open — nothing was added. Check that you "
+                "picked the right file; if it is a photo or another "
+                "kind of file, add it under its real name instead")
+        return self._tf(
+            "that file is named {0}, but inside it is not plain "
+            "text — it looks like another kind of file with its "
+            "name changed, and nothing was added. Check that you "
+            "picked the right file; if it is a photo, a document, "
+            "or another kind of file, add it under its real name "
+            "instead", "." + error.claim)
+
     def add_upload(self, fields: dict, filename: str,
                    data: bytes) -> tuple[str, bool]:
         """Add one uploaded work; ``(work_id, already_held)``.
@@ -7775,20 +7833,23 @@ class Reader:
                 raise ValueError(self._t("the year must be a whole number"))
             if not 0 <= year <= 2100:
                 raise ValueError(self._t("the year must be between 0 and 2100"))
-        if suffix in (".epub", ".pdf") and not (title and author):
-            extract = (extract_epub_metadata if suffix == ".epub"
-                       else extract_pdf_metadata)
-            try:
-                found = extract(data)
-            except MetadataError:
-                found = None
-            if found is not None:
-                title = title or found.title
-                author = author or found.author
-                year = year if year is not None else found.year
-                language = language or found.language
-                license_text = license_text or found.rights
-                tags = tags or found.tags
+        # The name is a claim, checked before anything is signed,
+        # title typed or not: a photo renamed .epub used to enter
+        # whenever a title was typed, and never open again. Only a
+        # false EPUB/PDF/TXT/MD claim is refused -- any other file
+        # still enters under its real name -- and the metadata read
+        # on the way through is the prefill, never a second read.
+        try:
+            found = check_claimed_format(suffix, data)
+        except ClaimedFormatError as error:
+            raise ValueError(self._wrong_file_words(error)) from error
+        if found is not None and not (title and author):
+            title = title or found.title
+            author = author or found.author
+            year = year if year is not None else found.year
+            language = language or found.language
+            license_text = license_text or found.rights
+            tags = tags or found.tags
         if not title:
             raise ValueError(self._t(
                 "give the work a title — this file does not state "
@@ -9113,12 +9174,20 @@ class Reader:
                or self._t(
                    "<p>No matches with these filters. The filters "
                    "above may be hiding works this shelf already "
-                   "has — clear the filters to see everything, or "
-                   "sync from more peers to widen the catalog.</p>"
+                   "knows — clear the filters to see everything "
+                   "here. Search only sees what this shelf already "
+                   "knows; to know more books, "
+                   "<a href=\"/network\">connect to the "
+                   "network</a> — other shelves' books then appear "
+                   "here — or <a href=\"/add\">add a book you "
+                   "already have</a>.</p>"
                    if filters is not None and filters.active else
-                   "<p>No matches. You only find what this shelf "
-                   "has seen — sync from more peers to widen the "
-                   "catalog.</p>"))
+                   "<p>No matches. Search only sees what this shelf "
+                   "already knows. To know more books, "
+                   "<a href=\"/network\">connect to the "
+                   "network</a> — other shelves' books then appear "
+                   "here — or <a href=\"/add\">add a book you "
+                   "already have</a>.</p>"))
             + pager
         )
         return self._render(self._t("Search"), body)
@@ -9165,7 +9234,14 @@ class Reader:
         if article is not None:
             when = self._date(article.created_at) \
                 if article.created_at else self._t("undated")
+            # A removed article is not waiting for a source and
+            # offers no download: the removed notice below is the
+            # one truth on this page, so the header carries no
+            # state badge and no how-articles-travel paragraph
+            # contradicting it.
+            removed = work_id in self.node.declined and not held
             state = (
+                "" if removed else
                 self._t("available now — held on this shelf")
                 if held else
                 self._t("in the catalog — download tries the "
@@ -9176,8 +9252,10 @@ class Reader:
                 "<p>"
                 f'<span class="kind-badge">'
                 f"{_esc(self._t(KIND_SINGULAR[article.kind]))}"
-                "</span> "
-                f'<span class="badge">{_esc(state)}</span></p>'
+                "</span>"
+                + (f' <span class="badge">{_esc(state)}</span>'
+                   if state else "")
+                + "</p>"
                 f'<p class="meta">{self._t("by ")}'
                 f'<a href="/curator/{quote(article.curator)}">'
                 f"{_esc(article.author or article.curator_pseudonym)}"
@@ -9185,14 +9263,14 @@ class Reader:
                 + self._follow_form(article.curator,
                                     f"/work/{work_id}")
                 + "</p>"
-                + self._t(
+                + ("" if removed else self._t(
                     "<p class=\"meta\">Everyone who syncs the "
                     "catalog sees this article exists. The text "
                     "itself downloads from whoever is online "
                     "holding it — if only the author holds it and "
                     "goes offline, it waits here until a copy "
                     "returns. Downloading it, or following the "
-                    "author, makes your shelf a new source.</p>"))
+                    "author, makes your shelf a new source.</p>")))
             likers = self.node.likers_for(work_id)
             mine = self._curator_identity().public_key_hex
             liked = mine in likers
@@ -9231,9 +9309,18 @@ class Reader:
         if work_id in self.node.declined and not held:
             parts.append(self._t(
                 "<p><span class=\"badge\">removed</span> You "
+                "removed this article from your shelf. The "
+                "catalog record stays, and it does not come back "
+                "on its own — it only returns if you ask. "
+                "Everything you removed waits in "
+                "<a href=\"/removed\">Books you removed</a>.</p>"
+                if article is not None else
+                "<p><span class=\"badge\">removed</span> You "
                 "removed this book from your shelf. The catalog "
-                "record stays, and sync will not bring it back "
-                "unless you ask.</p>")
+                "record stays, and it does not come back on its "
+                "own — it only returns if you ask. Everything you "
+                "removed waits in "
+                "<a href=\"/removed\">Books you removed</a>.</p>")
                 + self._restore_form(work_id))
         elif held:
             readable = any(r.format in _READABLE_FORMATS for r in records)
@@ -9512,8 +9599,9 @@ class Reader:
                 "takes it off your shelf listings.</p>"))
             parts.append(self._t(
                 "<p>The catalog record stays, so the book is not "
-                "erased from existence: sync does not bring it "
-                "back behind your back, nobody else's shelf is "
+                "erased from existence: it does not come back on "
+                "its own or behind your back, nobody else's shelf "
+                "is "
                 "touched, and your reading progress is kept. "
                 "You can bring it back any time from Books you "
                 "removed. A classic that ships with the LIV "
@@ -9546,8 +9634,9 @@ class Reader:
         else:
             parts.append(self._t(
                 "<p class=\"meta\">These books are off your "
-                "shelf, and sync will not bring them back unless "
-                "you ask. A classic that ships with the LIV "
+                "shelf, and they do not come back on their own — "
+                "each one only returns if you ask. A classic that "
+                "ships with the LIV "
                 "returns at once; any other book is allowed "
                 "again and its copy returns from a source "
                 "online, or the file again.</p>"))
@@ -9715,7 +9804,11 @@ class Reader:
                 title, header + self._reading_strip(entry)
                 + f"<article{lang}>" + self._pdf_body(data, work_id)
                 + "</article>" + footer)
-        text = data.decode("utf-8", errors="replace")
+        # In the encoding it was saved in: a legacy Windows-1252
+        # or BOM-marked UTF-16 text reads as its words, not as
+        # replacement characters. Text keeps no kept showing, so
+        # no cache holds the old decoding either.
+        text = decode_plain_text(data)
         truncated = len(text) > MAX_READ_CHARS
         body = (
             header
