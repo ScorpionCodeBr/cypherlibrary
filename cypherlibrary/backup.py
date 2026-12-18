@@ -14,9 +14,18 @@ Both directions work directly on the data directory, like
 :class:`~cypherlibrary.node.Node`: loading a node creates
 directories, rewrites derived state, and refuses to start on some
 corrupt files, and a backup of a damaged shelf must still be
-possible — it faithfully backs up the damage, which is why the
-operator guide says to run ``doctor`` before backing up and after
-restoring. Backup changes nothing on the shelf; restore writes only
+possible. It must not be silent about the damage, though: a chunk
+file's name is the SHA-256 of its bytes, and the hash pass that
+builds the manifest already computes that hash, so creating a
+backup checks every chunk against its name at no extra reading
+cost and reports, by title, the works that are already damaged or
+incomplete on disk (hidden clients 2026-12-18: one flipped byte
+used to ride a silent copy whose manifest hashed the rotten bytes,
+so the copy looked checked and healthy). The copy is still made —
+the healthy works deserve it — but never dressed as a healthy
+shelf; the window warns before the download and asks, and the
+terminal prints the same names. Backup changes nothing on the
+shelf; restore writes only
 into a target that does not exist yet or is an empty directory
 (move the old shelf aside yourself; there is no overwrite and no
 merging), extracting into a staging directory and renaming it into
@@ -89,7 +98,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .statefile import loads_bounded_json
-from .work import is_hex
+from .work import is_hex, is_valid_work_id
 
 BACKUP_FORMAT = "cypherlibrary-backup/1"
 MANIFEST_NAME = "cypherlibrary-backup.json"
@@ -200,6 +209,68 @@ class BackupReport:
     skipped: list[SkippedFile] = field(default_factory=list)
     # Skipped files past MAX_SKIPPED_REPORTED: counted, not named.
     skipped_omitted: int = 0
+    # Damage already on disk when the copy was made: chunks whose
+    # bytes no longer hash to their name, and held works damaged or
+    # incomplete, named by title up to MAX_DAMAGE_REPORTED. A copy
+    # of a damaged shelf is still worth making; pretending it is
+    # healthy is the defect these fields exist to prevent.
+    corrupt_chunks: int = 0
+    unreferenced_corrupt_chunks: int = 0
+    damaged_works: list[DamagedWork] = field(default_factory=list)
+    damaged_works_total: int = 0
+
+    @property
+    def damaged(self) -> bool:
+        return bool(self.corrupt_chunks or self.damaged_works_total)
+
+
+# Damage is named, but the naming is bounded like every other
+# report here: a shelf with ten thousand rotten works must not
+# turn a warning page or a terminal into an unbounded list. Past
+# this many, damaged works and quarantined chunks are counted.
+MAX_DAMAGE_REPORTED = 100
+# Where a restore puts chunk bytes that did not verify: inside the
+# restored shelf, beside (never inside) chunks/, so the node never
+# serves them, a later backup reports the folder as skipped rather
+# than carrying rot forward, and nothing is silently deleted.
+QUARANTINE_DIR = "quarantine"
+
+
+@dataclass(frozen=True)
+class DamagedWork:
+    """One work whose held bytes are not whole, named for a person.
+
+    ``title`` is the catalog's own words (untrusted text: escape or
+    sanitise it at whatever surface shows it), empty when no record
+    names the work. ``corrupt_chunks`` are present but do not hash
+    to their name (or, on restore, did not verify against the
+    archive); ``missing_chunks`` are not there at all.
+    """
+
+    work_id: str
+    title: str
+    corrupt_chunks: int
+    missing_chunks: int
+    total_chunks: int
+
+
+@dataclass(frozen=True)
+class QuarantinedChunk:
+    """One chunk a restore refused to import as a held work's bytes.
+
+    ``reason`` is a stable code the surfaces translate:
+    ``missing`` (listed, absent from the archive), ``mismatch``
+    (bytes disagree with the backup manifest), ``unreadable`` (the
+    archive entry itself cannot be read whole — bad CRC, broken
+    compression), or ``not_its_name`` (the manifest agrees, so the
+    damage predates the backup, but the bytes do not hash to the
+    chunk name). ``kept`` says whether the bytes that could be read
+    are preserved under ``quarantine/``.
+    """
+
+    chunk_id: str
+    reason: str
+    kept: bool
 
 
 @dataclass
@@ -208,6 +279,16 @@ class RestoreReport:
     total_bytes: int
     includes_keys: bool  # key files actually restored
     created_at: int = 0
+    # Chunks that did not verify, quarantined instead of condemning
+    # the whole shelf; named up to MAX_DAMAGE_REPORTED, counted in
+    # full. Works are judged from the restored catalog/manifests:
+    # whole means every chunk present and verified.
+    quarantined: list[QuarantinedChunk] = field(default_factory=list)
+    quarantined_total: int = 0
+    damaged_works: list[DamagedWork] = field(default_factory=list)
+    damaged_works_total: int = 0
+    works_total: int = 0
+    works_whole: int = 0
 
 
 def _is_chunk_path(path: str) -> bool:
@@ -224,6 +305,82 @@ def _hash_stream(handle) -> tuple[int, str]:
         size += len(block)
         hasher.update(block)
     return size, hasher.hexdigest()
+
+
+def _clean_title(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return "".join(char for char in value
+                   if char.isprintable()).strip()[:200]
+
+
+def _assess_works(records_bytes: bytes | None,
+                  manifests_bytes: bytes | None,
+                  corrupt_ids: set[str],
+                  present_ids: set[str],
+                  ) -> tuple[list[DamagedWork], int, int, set[str]]:
+    """Judge held works from catalog words and chunk verdicts.
+
+    Returns ``(damaged, works_total, works_whole, referenced)``.
+    The JSON is shelf state, which travels and can be hostile, so
+    anything malformed simply names nothing — the chunk verdicts
+    themselves never depend on it. Titles are the catalog's claim,
+    shown so a person can recognise their book, never proof of
+    anything; signatures are neither checked nor rewritten here
+    (``doctor`` owns that question). A work is whole when every
+    chunk its manifest names is present and verified; whether the
+    chunks together hash to the work ID is ``doctor``'s deeper
+    check, not repeated on every copy.
+    """
+    titles: dict[str, str] = {}
+    if records_bytes:
+        try:
+            records = loads_bounded_json(records_bytes)
+        except (ValueError, UnicodeDecodeError):
+            records = []
+        if isinstance(records, list):
+            for item in records:
+                if isinstance(item, dict) \
+                        and is_valid_work_id(item.get("work_id")) \
+                        and item["work_id"] not in titles:
+                    titles[item["work_id"]] = _clean_title(
+                        item.get("title"))
+    manifests = []
+    if manifests_bytes:
+        try:
+            loaded = loads_bounded_json(manifests_bytes)
+        except (ValueError, UnicodeDecodeError):
+            loaded = []
+        if isinstance(loaded, list):
+            manifests = loaded
+    damaged: list[DamagedWork] = []
+    referenced: set[str] = set()
+    seen: set[str] = set()
+    whole = 0
+    for item in manifests:
+        if not isinstance(item, dict):
+            continue
+        work_id = item.get("work_id")
+        chunk_ids = item.get("chunk_ids")
+        if not is_valid_work_id(work_id) or work_id in seen \
+                or not isinstance(chunk_ids, list) \
+                or not all(is_hex(chunk, 64) for chunk in chunk_ids):
+            continue
+        seen.add(work_id)
+        unique = set(chunk_ids)
+        referenced.update(unique)
+        corrupt = len(unique & corrupt_ids)
+        missing = len(unique - present_ids - corrupt_ids)
+        if corrupt or missing:
+            damaged.append(DamagedWork(
+                work_id=work_id, title=titles.get(work_id, ""),
+                corrupt_chunks=corrupt, missing_chunks=missing,
+                total_chunks=len(unique)))
+        else:
+            whole += 1
+    damaged.sort(key=lambda work: (work.title.casefold(),
+                                   work.work_id))
+    return damaged, len(seen), whole, referenced
 
 
 # One shelf file the inventory decided to archive: its archive
@@ -454,8 +611,11 @@ def create_backup(data_dir: str | Path, dest_path: str | Path, *,
     """Write a backup archive of the shelf at ``data_dir``.
 
     Read-only on the shelf and never loads a node, so a damaged
-    shelf can still be backed up (damage included — run ``doctor``
-    first). Refuses a missing/non-shelf directory and any existing
+    shelf can still be backed up — damage included, and named in
+    the report: every chunk is checked against the hash that is
+    its name, and damaged or incomplete works are listed by title
+    instead of riding the copy in silence. Refuses a
+    missing/non-shelf directory and any existing
     destination: a backup must never quietly overwrite the previous
     one. The archive is written to a temporary file beside the
     destination and moved into place only when complete, so a
@@ -555,6 +715,56 @@ def create_backup(data_dir: str | Path, dest_path: str | Path, *,
                 "path": item.relative, "size": size,
                 "sha256": digest,
             })
+        # Damage already on disk, judged from the hashes just
+        # computed: a chunk's name is the SHA-256 of its bytes, so
+        # this costs no extra reading of the works themselves. Only
+        # the two small state files that name the works are read
+        # again (bounded; past the bound the damage is still
+        # counted, just not titled), and only through the same
+        # pinned, no-follow open, with the digest re-checked so the
+        # words judged are the words archived.
+        corrupt_ids = {
+            entry["path"][len("chunks/"):]
+            for entry in manifest_files
+            if _is_chunk_path(entry["path"])
+            and entry["sha256"] != entry["path"][len("chunks/"):]}
+        present_ids = {
+            entry["path"][len("chunks/"):]
+            for entry in manifest_files
+            if _is_chunk_path(entry["path"])}
+
+        def archived_state(name: str) -> bytes | None:
+            for item, entry, identity in zip(
+                    included, manifest_files, identities):
+                if item.relative != name \
+                        or entry["size"] > MAX_MANIFEST_BYTES:
+                    continue
+                descriptor, info = shelf.open(item)
+                if (info.st_dev, info.st_ino, info.st_size) != identity:
+                    os.close(descriptor)
+                    raise BackupError(
+                        f"{name} changed while it was being backed "
+                        f"up; stop the shelf and try again so the "
+                        f"archive is one moment, not a blend")
+                with os.fdopen(descriptor, "rb") as handle:
+                    data = handle.read(MAX_MANIFEST_BYTES + 1)
+                if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                    raise BackupError(
+                        f"{name} changed while it was being backed "
+                        f"up; stop the shelf and try again so the "
+                        f"archive is one moment, not a blend")
+                return data
+            return None
+
+        manifests_state = archived_state("manifests.json")
+        damaged_works, _works, _whole, referenced = _assess_works(
+            None, manifests_state, corrupt_ids, present_ids)
+        if damaged_works:
+            # Titles only when there is damage to name: the healthy
+            # path never pays for parsing the catalog.
+            damaged_works, _works, _whole, referenced = _assess_works(
+                archived_state("records.json"), manifests_state,
+                corrupt_ids, present_ids)
         includes_keys = any(
             item.relative in KEY_FILES for item in included)
         manifest = {
@@ -672,7 +882,11 @@ def create_backup(data_dir: str | Path, dest_path: str | Path, *,
         return BackupReport(
             files=len(included), total_bytes=total_bytes,
             includes_keys=includes_keys, skipped=skipped,
-            skipped_omitted=skipped_omitted)
+            skipped_omitted=skipped_omitted,
+            corrupt_chunks=len(corrupt_ids),
+            unreferenced_corrupt_chunks=len(corrupt_ids - referenced),
+            damaged_works=damaged_works[:MAX_DAMAGE_REPORTED],
+            damaged_works_total=len(damaged_works))
 
 
 # ------------------------------------------------------------------
@@ -892,6 +1106,65 @@ def _declared_entry_count(handle) -> int | None:
     return total
 
 
+_REASON_PT = {
+    "missing": "o bloco não estava no arquivo",
+    "mismatch": "os bytes não conferem com a cópia",
+    "unreadable": "o trecho do arquivo não pôde ser lido inteiro",
+    "not_its_name": "o dano já existia antes da cópia",
+}
+_REASON_EN = {
+    "missing": "the chunk was not in the archive",
+    "mismatch": "the bytes disagree with the backup manifest",
+    "unreadable": "the archive entry could not be read whole",
+    "not_its_name": "the damage predates the backup",
+}
+
+
+def _quarantine_note(quarantined: list[QuarantinedChunk],
+                     damaged: list[DamagedWork],
+                     works_total: int, works_whole: int) -> str:
+    """The note left in quarantine/, Portuguese first: the person
+    who finds this folder is the shelf's owner, not its operator."""
+    lines = [
+        "Quarentena da restauração / Restore quarantine",
+        "",
+        f"Voltaram inteiras {works_whole} de {works_total} obras. "
+        "Os blocos abaixo não conferiram, então não entraram como "
+        "livro íntegro e também não foram apagados: os bytes que "
+        "deram para ler estão nesta pasta, com o nome do bloco e "
+        "'.damaged' no fim. Para recuperar uma obra, adicione o "
+        "arquivo dela de novo, restaure outra cópia, ou traga o "
+        "livro inicial de volta pela ficha dele no LIV.",
+        "",
+        f"{works_whole} of {works_total} works came back whole. "
+        "The chunks below did not verify, so they were neither "
+        "imported as a held work nor silently deleted.",
+        "",
+    ]
+    for work in damaged[:MAX_DAMAGE_REPORTED]:
+        name = work.title or work.work_id
+        lines.append(
+            f"- {name}: {work.corrupt_chunks} bloco(s) não "
+            f"conferiram, {work.missing_chunks} faltando, de "
+            f"{work.total_chunks}")
+    if len(damaged) > MAX_DAMAGE_REPORTED:
+        lines.append(
+            f"- ... e mais {len(damaged) - MAX_DAMAGE_REPORTED} "
+            "obra(s) danificada(s)")
+    lines.append("")
+    for item in quarantined[:MAX_DAMAGE_REPORTED]:
+        lines.append(
+            f"- {item.chunk_id}: {_REASON_PT[item.reason]} / "
+            f"{_REASON_EN[item.reason]}"
+            + ("" if item.kept else " (sem bytes para guardar / "
+               "no bytes kept)"))
+    if len(quarantined) > MAX_DAMAGE_REPORTED:
+        lines.append(
+            f"- ... e mais "
+            f"{len(quarantined) - MAX_DAMAGE_REPORTED} bloco(s)")
+    return "\n".join(lines) + "\n"
+
+
 def restore_backup(archive_path: str | Path,
                    data_dir: str | Path) -> RestoreReport:
     """Restore the backup at ``archive_path`` into ``data_dir``.
@@ -899,12 +1172,17 @@ def restore_backup(archive_path: str | Path,
     The archive is hostile input: entry and size caps are checked
     before extraction, every path must be on the shelf allowlist
     (state files, key files only when the manifest admits them,
-    ``chunks/<64-hex>``), traversal/symlink/encrypted entries refuse
+    ``chunks/<64-hex>``), traversal/symlink/encrypted entries,
+    unlisted entries, and damaged or missing state/key files refuse
     the whole archive, and each file streams into a staging
     directory while its size and SHA-256 are verified against the
-    manifest. Only when every file verifies is the staging
-    directory renamed into place, so a failed restore leaves the
-    target absent or untouched. The target must not exist or be an
+    manifest — chunks against their own name as well. One rotten
+    chunk no longer holds the shelf hostage: unverified chunk bytes
+    move to a named ``quarantine/`` folder with a plain-language
+    note, never imported as a held work and never silently deleted,
+    and everything that verifies is renamed into place. A refused
+    restore still leaves the target absent or untouched. The
+    target must not exist or be an
     empty directory — restoring over a shelf is the operator's
     explicit move-aside decision, never a merge.
     """
@@ -1040,23 +1318,34 @@ def restore_backup(archive_path: str | Path,
         listed = {entry["path"] for entry in files}
         present = {name for name, info in by_name.items()
                    if name != MANIFEST_NAME and not info.is_dir()}
-        if present != listed:
-            extra = sorted(present - listed)
-            missing = sorted(listed - present)
+        extra = sorted(present - listed)
+        missing_paths = sorted(listed - present)
+        missing_state = [path for path in missing_paths
+                         if not _is_chunk_path(path)]
+        if extra or missing_state:
+            # Still the whole archive: an entry the manifest does
+            # not list, or a state/key file gone, is not one rotten
+            # book — it is an archive that disagrees with itself
+            # about what shelf this is. A missing chunk is the
+            # opposite: one work's damage, quarantined below by
+            # name while everything verified comes back.
             detail = []
             if extra:
                 detail.append(
                     f"entries the manifest does not list "
                     f"(e.g. {extra[0]!r})")
-            if missing:
+            if missing_state:
                 detail.append(
-                    f"files the manifest lists but the archive "
-                    f"lacks (e.g. {missing[0]!r})")
+                    f"state files the manifest lists but the "
+                    f"archive lacks (e.g. {missing_state[0]!r})")
             raise BackupError(
                 "the archive and its manifest disagree: "
                 + "; ".join(detail)
                 + "; refusing the whole archive")
         for entry in files:
+            if entry["path"] not in by_name \
+                    or _is_chunk_path(entry["path"]):
+                continue  # a chunk's disagreement is quarantined
             declared = by_name[entry["path"]].file_size
             if declared != entry["size"]:
                 raise BackupError(
@@ -1085,8 +1374,17 @@ def restore_backup(archive_path: str | Path,
                 # Exact, whatever the umask: under umask 0 the
                 # chunks directory used to land world-writable.
                 (staging / "chunks").chmod(0o755)
+            quarantined: list[QuarantinedChunk] = []
+            verified_ids: set[str] = set()
+            restored_files = 0
             for entry in files:
                 relative = entry["path"]
+                is_chunk = _is_chunk_path(relative)
+                chunk_id = relative[len("chunks/"):] if is_chunk else ""
+                if is_chunk and relative not in by_name:
+                    quarantined.append(QuarantinedChunk(
+                        chunk_id, "missing", kept=False))
+                    continue
                 destination = staging / relative
                 mode = 0o600 if relative in PRIVATE_FILES else 0o644
                 descriptor = os.open(
@@ -1102,6 +1400,7 @@ def restore_backup(archive_path: str | Path,
                     os.fchmod(descriptor, 0o600)
                 hasher = hashlib.sha256()
                 written = 0
+                oversize = unreadable = False
                 try:
                     with os.fdopen(descriptor, "wb") as out, \
                             archive.open(by_name[relative],
@@ -1110,31 +1409,119 @@ def restore_backup(archive_path: str | Path,
                             block = source.read(_BLOCK)
                             if not block:
                                 break
+                            if written + len(block) > entry["size"]:
+                                # Keep the readable prefix, exactly
+                                # the manifest size and never more:
+                                # a chunk carrying extra bytes is
+                                # quarantined as a mismatch with its
+                                # manifest-sized prefix preserved,
+                                # not truncated to whatever earlier
+                                # reads happened to deliver, and no
+                                # entry ever writes past what the
+                                # manifest allotted it.
+                                block = block[:entry["size"] - written]
+                                written += len(block)
+                                hasher.update(block)
+                                out.write(block)
+                                oversize = True
+                                break
                             written += len(block)
-                            if written > entry["size"]:
-                                raise BackupError(
-                                    f"{relative!r} holds more "
-                                    f"bytes than its manifest "
-                                    f"entry; aborting the restore")
                             hasher.update(block)
                             out.write(block)
-                except BackupError:
-                    raise
-                except (OSError, EOFError, RuntimeError,
-                        NotImplementedError, zipfile.BadZipFile,
-                        zlib.error) as error:
+                except OSError as error:
+                    # The disk, not the archive: a full or failing
+                    # disk must stop the restore, never be filed
+                    # as one book's damage.
                     raise BackupError(
                         f"cannot extract {relative!r} from the "
                         f"archive: {error}") from error
-                if written != entry["size"] or \
-                        hasher.hexdigest() != entry["sha256"]:
-                    raise BackupError(
-                        f"{relative!r} does not match its "
-                        f"manifest size and SHA-256 — the archive "
-                        f"is corrupt or was altered after the "
-                        f"backup was made; aborting, nothing was "
-                        f"restored")
+                except (EOFError, RuntimeError, NotImplementedError,
+                        zipfile.BadZipFile, zlib.error) as error:
+                    if not is_chunk:
+                        raise BackupError(
+                            f"cannot extract {relative!r} from the "
+                            f"archive: {error}") from error
+                    unreadable = True  # bad CRC, broken compression
+                digest = hasher.hexdigest()
+                if not is_chunk:
+                    if oversize or written != entry["size"] or \
+                            digest != entry["sha256"]:
+                        raise BackupError(
+                            f"{relative!r} does not match its "
+                            f"manifest size and SHA-256 — the "
+                            f"archive is corrupt or was altered "
+                            f"after the backup was made; a state or "
+                            f"key file is the shelf itself, so "
+                            f"nothing was restored")
+                else:
+                    # One rotten chunk used to hold the whole shelf
+                    # hostage (hidden clients 2026-12-18: 44 whole
+                    # works, drafts, progress, and the key refused
+                    # for one block). Unverified bytes are never
+                    # imported as a held work and never silently
+                    # deleted: they move to quarantine/, named,
+                    # and everything that verifies comes back. The
+                    # chunk's own name is checked too, so damage
+                    # that predates the backup — manifest faithfully
+                    # hashing rotten bytes — is caught here as well.
+                    reason = ""
+                    if unreadable:
+                        reason = "unreadable"
+                    elif oversize or written != entry["size"] \
+                            or digest != entry["sha256"]:
+                        reason = "mismatch"
+                    elif digest != chunk_id:
+                        reason = "not_its_name"
+                    if reason:
+                        kept = written > 0
+                        if kept:
+                            folder = staging / QUARANTINE_DIR
+                            folder.mkdir(exist_ok=True)
+                            if os.name == "posix":
+                                folder.chmod(0o755)
+                            os.rename(
+                                destination,
+                                folder / f"{chunk_id}.damaged")
+                        else:
+                            destination.unlink()
+                        quarantined.append(QuarantinedChunk(
+                            chunk_id, reason, kept=kept))
+                        continue
+                    verified_ids.add(chunk_id)
+                restored_files += 1
                 total_bytes += written
+            # Name the damage for a person, from the restored
+            # catalog words (bounded; malformed state names
+            # nothing and changes no verdict).
+            def restored_state(name: str) -> bytes | None:
+                path = staging / name
+                try:
+                    if not path.is_file() \
+                            or path.stat().st_size > MAX_MANIFEST_BYTES:
+                        return None
+                    return path.read_bytes()
+                except OSError:
+                    return None
+
+            quarantined_ids = {item.chunk_id for item in quarantined}
+            manifests_state = restored_state("manifests.json")
+            damaged_works, works_total, works_whole, _ref = \
+                _assess_works(None, manifests_state, quarantined_ids,
+                              verified_ids)
+            if damaged_works:
+                damaged_works, works_total, works_whole, _ref = \
+                    _assess_works(restored_state("records.json"),
+                                  manifests_state, quarantined_ids,
+                                  verified_ids)
+            if quarantined:
+                folder = staging / QUARANTINE_DIR
+                folder.mkdir(exist_ok=True)
+                if os.name == "posix":
+                    folder.chmod(0o755)
+                (folder / "README.txt").write_text(
+                    _quarantine_note(quarantined, damaged_works,
+                                     works_total, works_whole),
+                    encoding="utf-8")
             if os.name == "posix":
                 staging.chmod(0o755)
             # Re-check the target at the last moment: extraction
@@ -1178,7 +1565,12 @@ def restore_backup(archive_path: str | Path,
                 shutil.rmtree(staging, ignore_errors=True)
 
     return RestoreReport(
-        files=len(files), total_bytes=total_bytes,
+        files=restored_files, total_bytes=total_bytes,
         includes_keys=any(entry["path"] in KEY_FILES
                           for entry in files),
-        created_at=manifest["created_at"])
+        created_at=manifest["created_at"],
+        quarantined=quarantined[:MAX_DAMAGE_REPORTED],
+        quarantined_total=len(quarantined),
+        damaged_works=damaged_works[:MAX_DAMAGE_REPORTED],
+        damaged_works_total=len(damaged_works),
+        works_total=works_total, works_whole=works_whole)

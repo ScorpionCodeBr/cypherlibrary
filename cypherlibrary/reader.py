@@ -11023,6 +11023,13 @@ class Reader:
                 "dials nobody; a large shelf can take a while, and "
                 "the download starts when the file is ready.</p>")
             + self._t(
+                "<p>Before the file is handed to you, every book "
+                "held here is checked against the hash that names "
+                "it. If a work is already damaged or incomplete on "
+                "this disk, this page says which ones first and "
+                "asks — a safety copy never pretends a damaged "
+                "shelf is healthy.</p>")
+            + self._t(
                 "<p><strong>Keep this file like a password."
                 "</strong> It contains your private key — the "
                 "identity of this shelf — and it is not encrypted: "
@@ -11083,7 +11090,120 @@ class Reader:
                 "quick.</p><p>Until restoring reaches the window, the "
                 "file is still worth keeping: it is the whole shelf, "
                 "checked, and anyone helping you can bring it back "
-                "with the two commands above.</p>"))
+                "with the two commands above.</p>")
+            + self._t(
+                "<p><strong>On Windows, with the installed app, "
+                "there is no <code>cypherlibrary</code> command</strong> "
+                "— the installer never created one, so the two "
+                "commands above would only answer that the command "
+                "does not exist. The program is already on the "
+                "machine, though, inside the app's own folder. Put "
+                "the copy in a folder of its own, open the Terminal "
+                "(PowerShell) in that folder, and run these two "
+                "lines exactly as they stand, one at a time. They "
+                "name the app's usual folder; if you chose another "
+                "folder when installing, that is the only part to "
+                "change:</p>")
+            + '<p><code>&amp; "$env:LOCALAPPDATA\\Programs'
+              '\\CypherLibrary\\python\\python.exe" '
+              '"$env:LOCALAPPDATA\\Programs\\CypherLibrary'
+              '\\cypherlibrary.pyz" --data restored-shelf '
+              f"restore {filename}</code></p>"
+            + '<p><code>&amp; "$env:LOCALAPPDATA\\Programs'
+              '\\CypherLibrary\\python\\python.exe" '
+              '"$env:LOCALAPPDATA\\Programs\\CypherLibrary'
+              '\\cypherlibrary.pyz" --data restored-shelf '
+              "read --open</code></p>"
+            + self._t(
+                "<p>If the copy itself has a rotten stretch — an "
+                "old external drive, a tired pen drive — one "
+                "damaged book no longer condemns the rest: "
+                "everything that checks out comes back, the blocks "
+                "that do not go to a named <code>quarantine</code> "
+                "folder inside the restored shelf, with a note "
+                "saying why each one stayed out, and the final "
+                "summary in the terminal is in Portuguese, naming "
+                "by title what came back whole and what did not. "
+                "Nothing unverified enters as a whole book, and "
+                "nothing is silently deleted.</p>"))
+        return self._render(self._t("Safety copy"), body)
+
+    def backup_damage_page(self, report, filename: str) -> bytes:
+        """The copy was checked and the shelf is already damaged.
+
+        Shown instead of the download, once, with the way onward in
+        the same page: fix first, or take the copy anyway with the
+        damage named. One flipped byte used to ride a silent copy
+        whose manifest hashed the rotten bytes, so months of
+        disciplined copies could all carry the same dead book
+        (hidden clients 2026-12-18). The archive made for this
+        check is discarded; confirming makes it again, so what
+        downloads is the shelf as it stands then.
+        """
+        body = (
+            self._t("<h1>Safety copy</h1>")
+            + '<p role="alert"><strong>'
+            + (self._tf(
+                "Before you download: {0} [[0:work|works]] on this "
+                "shelf [[0:is|are]] already damaged or incomplete "
+                "on this disk.",
+                report.damaged_works_total)
+               if report.damaged_works_total else self._t(
+                "Before you download: no work held here is "
+                "damaged, but some loose blocks on this disk did "
+                "not check out."))
+            + "</strong></p>"
+            + self._t(
+                "<p>Every book was checked against the hash that "
+                "names it, and these did not check out:</p>")
+            + "<ul>")
+        for work in report.damaged_works:
+            body += (
+                f"<li><strong>{_esc(work.title or work.work_id)}"
+                "</strong> — "
+                + self._tf(
+                    "{0} [[0:damaged block|damaged blocks]], {1} "
+                    "missing, of {2}",
+                    work.corrupt_chunks, work.missing_chunks,
+                    work.total_chunks)
+                + "</li>")
+        body += "</ul>"
+        if report.damaged_works_total > len(report.damaged_works):
+            body += "<p>" + self._tf(
+                "And {0} more [[0:damaged work|damaged works]] "
+                "not listed here.",
+                report.damaged_works_total
+                - len(report.damaged_works)) + "</p>"
+        if report.unreferenced_corrupt_chunks:
+            body += "<p>" + self._tf(
+                "{0} [[0:damaged block|damaged blocks]] "
+                "[[0:belongs|belong]] to no work held here.",
+                report.unreferenced_corrupt_chunks) + "</p>"
+        body += (
+            self._t(
+                "<p>The copy is still worth making — every healthy "
+                "work, your drafts, your progress, and your "
+                "identity ride it — but it carries this damage "
+                "exactly as it is; a copy does not repair a book. "
+                "A book that came with LIV itself can be brought "
+                "back from its own record page, and a file of yours "
+                "can be added again if you still have it; fixing "
+                "first and copying after is the better order when "
+                "you can. Either way, you now know, instead of "
+                "finding out on the day you need the copy.</p>")
+            + '<form action="/backup" method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="filename" '
+            f'value="{filename}">'
+            '<input type="hidden" name="confirm_damage" value="1">'
+            + self._t(
+                '<p><button class="primary" type="submit">'
+                "Download the copy anyway, damage included"
+                "</button></p></form>")
+            + self._t(
+                '<p><a href="/backup">Not now — back to the safety '
+                "copy page</a></p>"))
         return self._render(self._t("Safety copy"), body)
 
     @staticmethod
@@ -11125,7 +11245,8 @@ class Reader:
     def make_backup_archive(self, claimed_filename: object = None):
         """One complete archive in a private temporary folder.
 
-        Returns ``(temporary_directory, path, filename)``; the
+        Returns ``(temporary_directory, path, filename, report)``;
+        the report names damage already on disk, and the
         caller streams the file and cleans the directory up. The
         identity rides along on purpose -- a copy that quietly
         dropped the key would restore a stranger who cannot sign
@@ -11142,13 +11263,13 @@ class Reader:
         folder = tempfile.TemporaryDirectory(prefix="liv-backup-")
         try:
             with self._add_lock:
-                create_backup(self.node.path,
-                              Path(folder.name) / filename,
-                              include_keys=True)
+                report = create_backup(self.node.path,
+                                       Path(folder.name) / filename,
+                                       include_keys=True)
         except BaseException:
             folder.cleanup()
             raise
-        return folder, Path(folder.name) / filename, filename
+        return folder, Path(folder.name) / filename, filename, report
 
     def add_page(self, error: str = "",
                  values: dict | None = None,
@@ -18949,7 +19070,7 @@ def make_reader_server(
                     return
                 from .backup import BackupError
                 try:
-                    folder, archive, filename = \
+                    folder, archive, filename, report = \
                         reader.make_backup_archive(
                             fields.get("filename", [""])[0])
                 except (BackupError, OSError) as error:
@@ -18964,6 +19085,17 @@ def make_reader_server(
                         "again; if the network is on and syncing, "
                         "disconnecting first helps.") + f" ({error})"),
                         status=400)
+                    return
+                if report.damaged and fields.get(
+                        "confirm_damage", [""])[0] != "1":
+                    # Checked, and the shelf is already damaged:
+                    # say which works and ask, instead of handing
+                    # over a copy dressed as healthy. Confirming
+                    # makes the archive again from the shelf as it
+                    # stands then.
+                    folder.cleanup()
+                    self._html(reader.backup_damage_page(
+                        report, filename))
                     return
                 try:
                     self._send_file(archive, "application/zip", extra={

@@ -1133,8 +1133,9 @@ def main(argv: list[str] | None = None) -> int:
         "files and chunks, with a size/SHA-256 manifest) without "
         "loading a node or changing the shelf; refuses to overwrite "
         "an existing file. Keys are left out unless --include-keys. "
-        "Run doctor first: a backup of a damaged shelf faithfully "
-        "backs up the damage",
+        "Every chunk is checked against the hash that is its name, "
+        "and works already damaged or incomplete on disk are named "
+        "instead of riding the copy in silence",
     )
     backup.add_argument("file", help="archive file to write")
     backup.add_argument(
@@ -1148,8 +1149,9 @@ def main(argv: list[str] | None = None) -> int:
         help="restore a backup archive into --data, which must not "
         "exist yet or be an empty directory (move the old shelf "
         "aside; restore never merges or overwrites). Every file is "
-        "verified against the archive manifest before anything is "
-        "moved into place, then doctor audits the restored shelf; "
+        "verified against the archive manifest; chunk bytes that do "
+        "not verify move to a named quarantine/ folder instead of "
+        "condemning the whole shelf, then doctor audits the result; "
         "exit code 1 when the archive is refused or the audit "
         "finds problems",
     )
@@ -2359,6 +2361,31 @@ def main(argv: list[str] | None = None) -> int:
                   "Back the keys up separately, or re-run with "
                   "--include-keys and guard the archive like a "
                   "key.")
+        if report.damaged:
+            # The copy is still worth having; pretending it is a
+            # healthy shelf is not. Named by title, in both
+            # languages the shelf's owner may be reading.
+            print(f"WARNING: this shelf was already damaged when "
+                  f"the copy was made — {report.corrupt_chunks} "
+                  f"chunk(s) no longer hash to their name, "
+                  f"{report.damaged_works_total} work(s) damaged or "
+                  f"incomplete. The copy carries that damage; it "
+                  f"does not repair it.")
+            print("Aviso: estas obras já estavam danificadas ou "
+                  "incompletas antes da cópia:")
+            for work in report.damaged_works:
+                print(f"  - {_printable(work.title or work.work_id)}: "
+                      f"{work.corrupt_chunks} bloco(s) danificado(s), "
+                      f"{work.missing_chunks} faltando, de "
+                      f"{work.total_chunks}")
+            if report.damaged_works_total > len(report.damaged_works):
+                print(f"  ... e mais "
+                      f"{report.damaged_works_total - len(report.damaged_works)}"
+                      f" obra(s)")
+            if report.unreferenced_corrupt_chunks:
+                print(f"  ({report.unreferenced_corrupt_chunks} "
+                      f"bloco(s) danificado(s) não pertencem a "
+                      f"nenhuma obra guardada)")
         print("Keep a copy off this machine — a backup on the "
               "same disk protects against neither disk failure "
               "nor theft — and run doctor on the shelf now and "
@@ -2401,6 +2428,38 @@ def main(argv: list[str] | None = None) -> int:
                   "(usually: sync the damaged works from a peer) "
                   "before relying on this shelf.",
                   file=sys.stderr)
+        # The final word in Portuguese, for the person who ran
+        # these commands from the window's page: what came back,
+        # what stayed out, and why — never only an English audit.
+        if report.quarantined_total or report.damaged_works_total:
+            print(f"Restauração concluída, com o dano nomeado: "
+                  f"{report.works_whole} de {report.works_total} "
+                  f"obra(s) voltaram inteiras; o catálogo, os "
+                  f"rascunhos e o progresso que conferiram também "
+                  f"voltaram.")
+            for work in report.damaged_works:
+                print(f"  - {_printable(work.title or work.work_id)}: "
+                      f"{work.corrupt_chunks} bloco(s) não "
+                      f"conferiram, {work.missing_chunks} faltando, "
+                      f"de {work.total_chunks} — esta obra não "
+                      f"voltou inteira")
+            if report.damaged_works_total > len(report.damaged_works):
+                print(f"  ... e mais "
+                      f"{report.damaged_works_total - len(report.damaged_works)}"
+                      f" obra(s) danificada(s)")
+            if report.quarantined_total:
+                print(f"{report.quarantined_total} bloco(s) que não "
+                      f"conferiram estão na pasta quarantine, dentro "
+                      f"da prateleira restaurada, com um bilhete "
+                      f"(README.txt) dizendo o motivo de cada um: "
+                      f"nenhum entrou como livro íntegro e nenhum "
+                      f"foi apagado. Para recuperar uma obra, "
+                      f"adicione o arquivo dela de novo ou restaure "
+                      f"outra cópia.")
+        else:
+            print(f"Restauração concluída: {report.works_whole} de "
+                  f"{report.works_total} obra(s) inteiras, nada em "
+                  f"quarentena.")
         return audit.exit_code
     def _budget(value, default):
         # Flag absent: the node's own default. -1: no limit.
