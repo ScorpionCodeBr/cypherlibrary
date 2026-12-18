@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 41 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 36,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 42 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 37,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -350,6 +350,18 @@
       "edition": "Original Portuguese text, the 1906 H. Garnier, Livreiro-Editor edition (Rio de Janeiro--Paris), the year of the original publication and in the author's lifetime, period spelling -- the title page spells 'Reliquias de Casa Velha', shelved here under today's 'Relíquias de Casa Velha'; the source copy carries two transcription notes, kept at the end of the book exactly as they stand: obvious publisher errors were corrected by the source and the index was moved to the front -- nothing else was corrected here (no translator, no modern editorial apparatus, no interior illustrations, only the typographic 1906 title page, and even the publisher's advertisement for another book before it, as issued), source eBook #67935",
       "file": "books/reliquias-de-casa-velha.epub",
       "read": "read/reliquias-de-casa-velha.html"
+    },
+    {
+      "title": "Histórias sem Data",
+      "author": "Machado de Assis",
+      "year": 1884,
+      "language": "pt",
+      "format": "epub",
+      "size": 208478,
+      "sha256": "2520939c677fb93bf8bf274187affc16f951d35aac7213488d2190f7bcec2b2c",
+      "edition": "Original Portuguese text, the 1884 B. L. Garnier, Livreiro-Editor edition (Rio de Janeiro), the year of the original publication and in the author's lifetime, period spelling -- the title page spells 'Historias sem Data', shelved here under today's 'Histórias sem Data'; the printed errata is kept as issued and the errors it lists were not corrected here, nor the transcription slips (one story is 'SACHRISTAO' in the body and 'SACRISTAO' in the index), and the source copy's {n} page markers stay in the text (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #33056",
+      "file": "books/historias-sem-data.epub",
+      "read": "read/historias-sem-data.html"
     },
     {
       "title": "Don Quijote de la Mancha",
