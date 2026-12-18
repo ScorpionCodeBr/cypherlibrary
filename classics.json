@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 37 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 32,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 38 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 33,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -302,6 +302,18 @@
       "edition": "Original Portuguese text, 1908 edition (Livraria Francisco Alves, in the author's lifetime; first a newspaper serial in the Jornal do Commercio, Rio de Janeiro, 1905, as the edition's own note says), original spelling (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1908 title page), source eBook #67594",
       "file": "books/a-intrusa.epub",
       "read": "read/a-intrusa.html"
+    },
+    {
+      "title": "A Escrava Isaura",
+      "author": "Bernardo Guimarães",
+      "year": 1875,
+      "language": "pt",
+      "format": "epub",
+      "size": 280373,
+      "sha256": "c25d379521577093bd3ec9957a0a97491b50fb7c397595587449b682f9decdf4",
+      "edition": "Original Portuguese text, first edition, 1875 (B. L. Garnier, Rio de Janeiro, in the author's lifetime), spelling of the period -- the source transcription declares, in its own notes at the end of the copy, that punctuation, spelling and evident typographical errors were corrected and inconsistent spellings were unified to the most frequent form, so this is not a letter-for-letter reproduction of the print (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1875 title page), source eBook #74475",
+      "file": "books/a-escrava-isaura.epub",
+      "read": "read/a-escrava-isaura.html"
     },
     {
       "title": "Don Quijote de la Mancha",
