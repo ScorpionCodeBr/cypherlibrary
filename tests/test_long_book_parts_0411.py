@@ -55,10 +55,15 @@ def test_a_long_text_reads_to_its_last_word_in_parts():
     assert FINAL in last
     # The book's words stay escaped, in the last part too.
     assert "<script>nao()" not in last and "&lt;script&gt;" in last
-    # The per-page cap still bounds every part.
+    # The per-page cap still bounds every part's book text (the
+    # reading places' small buttons between the stretches are
+    # chrome, as an EPUB chapter's are, and are not the book).
     for page in (first, last):
-        shown = re.search(r"<pre>(.*)</pre>", page, re.DOTALL).group(1)
-        assert len(shown) <= reader_module.MAX_READ_CHARS + 100
+        stretches = re.findall(
+            r"<pre[^>]*>(.*?)</pre>", page, re.DOTALL)
+        assert stretches
+        assert sum(len(stretch) for stretch in stretches) \
+            <= reader_module.MAX_READ_CHARS + 100
 
 
 def test_a_bad_part_number_clamps_instead_of_erroring():

@@ -5811,8 +5811,22 @@ asserts the at-risk flag, not knowledge of the loss itself.
   time — no percent, no estimate. Closing the program
   mid-stocking keeps every finished work; reopening admits the
   interruption with the real held count and offers to continue.
-  The first opening of a big book and the full-text search still
-  wait without a count.
+  The first opening of a big book still waits without a count.
+  A full-text search in the window runs the same way when it is
+  slow enough to owe a sign of life: one background job at a
+  time under a random name, a state page stating the real count
+  of works read and checked, then searched, out of the works
+  there are, the work being read now, and the elapsed time — no
+  percent, no estimate, no script, with the manual and stopped
+  versions one link away. A search that finishes inside a short
+  grace lands on its results at once, so a warm search pays no
+  artificial wait; the finished report is kept briefly for
+  reloads and result pages, keyed to the query and the shelf it
+  searched, so a changed shelf or a different query searches
+  anew and an old result is never served as new. Few jobs are
+  held, a kept report is hits and snippets only, an abandoned
+  one expires, and a failure is a plain page, never a reload
+  for ever. Searching never turns the network on.
 - **Classics list** (`commons classics [--json]`,
   `cypherlibrary/classics.py`) is the curation step toward that
   library: thirteen named public-domain classics,

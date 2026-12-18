@@ -59,6 +59,7 @@ import shlex
 import time
 import threading
 import unicodedata
+from bisect import bisect_left, bisect_right
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -175,6 +176,40 @@ MAX_STOCKING_STEPS = 8
 # page, never dressed as live.
 STOCKING_REFRESH_SECONDS = 15
 STOCKING_RESULT_SECONDS = 600
+# A search inside the books, running behind a state page when it
+# is slow enough to owe one. The first search of a session reads,
+# verifies and indexes every held work -- seconds on an ordinary
+# shelf, more on a weak computer -- and the click used to answer
+# nothing until it was done, a still screen indistinguishable
+# from a stuck one. The stocking pattern carries it: the work
+# runs in the background under a strong random name, the page
+# says the real count the node itself reports, and meta refresh
+# (no script runs here) asks again. Three numbers differ from
+# the stocking's, on purpose. A search that finishes inside the
+# grace below never shows a state page at all -- a warm search
+# lands on its results exactly as before, with no artificial
+# wait added to buy the sign of life. The refresh is two
+# seconds, not fifteen: stocking can take minutes, so fifteen
+# seconds of staleness is small against it, while a search is
+# usually seconds and a fifteen-second reload would hold the
+# finished results hostage far longer than the search took.
+# The accessibility cost the stocking page names is real here
+# too, so the same answers ride along -- the count takes the
+# focus on each arrival, updating by hand is the prominent way,
+# and a version that never reloads by itself is one link away,
+# with the reload said plainly on the page. And a finished
+# search is kept, not claimed once: searching changes nothing,
+# so reloading, going back, and walking the result pages all
+# read the same kept report instead of searching the shelf
+# again -- until it expires, the shelf changes, or a different
+# query asks, any of which searches anew. Few jobs, one running
+# at a time (the rest wait their turn, said on their page), and
+# a kept report is hits and snippets only, never book texts, so
+# clicks cannot pin memory.
+FULL_TEXT_SEARCH_GRACE_SECONDS = 1.0
+FULL_TEXT_SEARCH_REFRESH_SECONDS = 2
+FULL_TEXT_SEARCH_RESULT_SECONDS = 600
+MAX_FULL_TEXT_SEARCH_JOBS = 4
 # A file that is not a known book format, waiting for its separate
 # confirmation: kept whole in memory on this machine, under a
 # strong random name, so confirming never means picking the file
@@ -269,6 +304,27 @@ RECORD_ARTICLE_EXCERPT_CHARS = 3_000
 # book past an extractor's cap keeps its honest "shown in part"
 # note at the end of its last part.
 MAX_SHOWING_CHARS = 16_000_000
+# Reading places in a book with no chapter index of its own -- the
+# TXT, MD, and PDF a person brings, where "Continue where you
+# stopped" used to land at the top of a one-page book whatever the
+# percent said, with nothing to mark (hidden clients, 2026-12-18).
+# A place stands about every few printed pages (the density a real
+# novel's chapters already have here), on the work's own headings
+# or pages when it carries them and at paragraph starts through a
+# long stretch without one, so a marked place is exact and a typed
+# percent lands at the last place at or before it, said as the
+# approximation it is. The bounds are declared and hard: a text
+# shorter than one interval reads in one sitting and keeps the
+# page it always had, and no book, however enormous or hostile
+# (a hundred thousand headings, two thousand pages), carries more
+# than ``MAX_READING_PLACES`` -- the interval grows and structural
+# places are spaced instead, never a select of ten thousand.
+PLACE_INTERVAL_CHARS = 6_000
+MAX_READING_PLACES = 1_000
+# Of that budget, what the work's own headings or pages may take
+# before they are spaced: the rest stays for the long stretches
+# between them, which are exactly where a reader gets lost.
+_MAX_STRUCTURAL_PLACES = 800
 
 _TAG_MARKUP = re.compile(r"<[^>]+>")
 _VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr",
@@ -675,7 +731,8 @@ def _chapter_marks(markup: str, chunks, labels) -> list:
     if labels:
         wanted = [(match.start(), labels[match.group(1)])
                   for match in re.finditer(
-                      r' id="(titulo-[0-9]+)"', markup)
+                      r' id="((?:titulo|ponto|page)-[0-9]+'
+                      r'|md-[a-z0-9-]+)"', markup)
                   if match.group(1) in labels]
     if not wanted:
         for match in re.finditer(
@@ -692,6 +749,240 @@ def _chapter_marks(markup: str, chunks, labels) -> list:
         marks.append((chunks[at][0] if at < len(chunks)
                       else chunks[-1][1], label))
     return marks
+
+
+def _place_interval(total: int) -> int:
+    """Characters between reading places: a few printed pages,
+    growing only so an enormous book stays inside the declared
+    place budget instead of carrying ten thousand buttons."""
+    return max(PLACE_INTERVAL_CHARS,
+               -(-total // MAX_READING_PLACES))
+
+
+def _place_label(language: str, offset: int, total: int,
+                 words: str) -> str:
+    """A place LIV put through the text, named honestly: where it
+    stands in the book and the book's own first words there, never
+    dressed as a chapter the work does not have. Plain text; the
+    caller escapes it like any other book words."""
+    percent = min(99, max(1, round(offset * 100 / total))) \
+        if total > 0 else 0
+    snippet = " ".join(words.split())
+    if len(snippet) > 48:
+        cut = snippet[:48]
+        if " " in cut[24:]:
+            cut = cut[:cut.rfind(" ")]
+        snippet = cut.rstrip() + "…"
+    if snippet:
+        return format_template(
+            language, "{0}% of the book · “{1}”", percent, snippet)
+    return format_template(language, "{0}% of the book", percent)
+
+
+_PARAGRAPH_START = re.compile(r"(?:\r?\n[ \t]*){2,}")
+_LINE_START = re.compile(r"\r?\n[ \t]*")
+
+
+def _text_place_offset(text: str, target: int, window: int) -> int:
+    """The start of the paragraph nearest ``target`` -- a line, a
+    word, and only for one unbroken run the target itself, so a
+    place never lands mid-word in a book that has words. Only the
+    window around the target is scanned, in C, however long the
+    book: the places cost a pass over it, not a scan per place."""
+    low = max(1, target - window)
+    high = min(len(text) - 1, target + window)
+    for pattern in (_PARAGRAPH_START, _LINE_START):
+        starts = [match.end() for match in
+                  pattern.finditer(text, low, high)
+                  if 0 < match.end() < len(text)]
+        if starts:
+            return min(starts,
+                       key=lambda start: (abs(start - target), start))
+    spaces = [place + 1 for place in
+              (text.rfind(" ", low, target),
+               text.find(" ", target, high)) if place >= 0]
+    offset = min(spaces, key=lambda start: abs(start - target)) \
+        if spaces else target
+    while offset < len(text) and text[offset] in "\r\n":
+        offset += 1
+    return offset
+
+
+def _text_places(text: str, language: str) -> list:
+    """``[(anchor, label, offset)]`` through a plain text: the
+    same shape an EPUB's chapter index has, so marking, Continue,
+    and the search's place names are one mechanism for every
+    format. Deterministic in the verified text alone -- the same
+    book earns the same anchors on every opening, which is what
+    makes a saved place still that place months later. A text too
+    short to get lost in earns none and keeps its old page."""
+    total = len(text)
+    if total < PLACE_INTERVAL_CHARS:
+        return []
+    interval = _place_interval(total)
+    offsets: list[int] = []
+    target = interval
+    while target < total - interval // 3 \
+            and len(offsets) < MAX_READING_PLACES:
+        offset = _text_place_offset(text, target, interval // 2)
+        if (offsets[-1] if offsets else 0) + interval // 4 \
+                < offset < total:
+            offsets.append(offset)
+        target += interval
+    return [(f"ponto-{number}",
+             _place_label(language, offset, total,
+                          text[offset:offset + 90]),
+             offset)
+            for number, offset in enumerate(offsets, 1)]
+
+
+# LIV's own words at the top of a showing, by the markup only this
+# reader generates (see _CHROME_BLOCK): they are not the book, so
+# they count nothing toward a place's percent and never carry one.
+_CHROME_ELEMENTS = ('<details class="reading-note"',
+                    '<h2 class="reading-contents"',
+                    '<ol class="reading-contents"',
+                    '<div class="reading-chrome"',
+                    '<p class="meta">')
+_MD_HEADING = re.compile(
+    r'<h([2-6]) id="(md-[a-z0-9-]+)">(.*)</h\1>$', re.DOTALL)
+_PDF_PAGE = re.compile(r'<h2 id="page-([0-9]{1,6})">')
+_PLAIN_BLOCK = re.compile(
+    r'<(p|pre)((?:\s[^>]*)?)>([^<]*)</\1>$', re.DOTALL)
+
+
+def _spaced(items: list, cap: int) -> list:
+    """``cap`` of ``items``, evenly through the book: a hostile or
+    enormous work's headings or pages are spaced, never truncated
+    to its first stretch and never carried whole."""
+    if len(items) <= cap:
+        return items
+    step = len(items) / cap
+    return [items[int(number * step)] for number in range(cap)]
+
+
+def _html_places(showing: str, kind: str, language: str):
+    """``(showing, entries, total)`` for a Markdown or PDF showing:
+    its own headings or pages as places, with a reading place at a
+    block start through every long stretch without one.
+
+    The showing comes back with only generated ``id`` attributes
+    added to blocks that carry a place (a heading and a page keep
+    the anchor they already had), so the book's words, its links,
+    and a search's counts are exactly what they were -- the anchor
+    rides the block itself, never an empty span a part boundary
+    could leave behind in the previous part. One plain paragraph
+    longer than two intervals (a PDF page's whole text, a Markdown
+    file with no blank lines) is read as blocks at word starts, so
+    it too can carry places; a giant block full of inline markup
+    is never cut, and Continue then lands at the last place before
+    it, said as approximate -- the honest edge. Offsets count the
+    characters a reader sees of the book alone, LIV's chrome
+    excluded. Deterministic in the showing, bounded by
+    ``MAX_READING_PLACES``: headings past their budget lose their
+    deepest level first, then are spaced, so a hundred thousand
+    headings cost a scan, not a hundred thousand buttons. A short
+    work earns no places and keeps its old page byte for byte; a
+    PDF of two pages or more always earns its pages, a scanned one
+    included, whose text is only its page headings."""
+    def scan(elements):
+        offsets, sizes, structural = [], [], []
+        total = 0
+        for index, element in enumerate(elements):
+            chrome = element.startswith(_CHROME_ELEMENTS)
+            size = 0 if chrome else _visible_chars(element)
+            offsets.append(total)
+            sizes.append(size)
+            total += size
+            if kind == "md":
+                heading = _MD_HEADING.match(element)
+                if heading:
+                    label = " ".join(html.unescape(_TAG_MARKUP.sub(
+                        " ", heading.group(3))).split())[:160]
+                    if label:
+                        structural.append(
+                            (index, heading.group(2), label,
+                             int(heading.group(1))))
+            else:
+                page = _PDF_PAGE.match(element)
+                if page:
+                    structural.append(
+                        (index, f"page-{page.group(1)}",
+                         format_template(language, "Page {0}",
+                                         int(page.group(1))), 2))
+        return offsets, sizes, structural, total
+
+    elements = _top_elements(showing)
+    offsets, sizes, structural, total = scan(elements)
+    if total < PLACE_INTERVAL_CHARS and not (
+            kind == "pdf" and len(structural) >= 2):
+        return showing, [], total
+    interval = _place_interval(total)
+    expanded = []
+    for element in elements:
+        plain = _PLAIN_BLOCK.match(element)
+        if plain is None or len(plain.group(3)) <= 2 * interval \
+                or element.startswith(_CHROME_ELEMENTS):
+            expanded.append(element)
+            continue
+        name, attrs, inner = plain.groups()
+        bare = re.sub(r'\s id="[^"]*"', "", attrs)
+        expanded.extend(
+            f"<{name}{attrs if number == 0 else bare}>{chunk}"
+            f"</{name}>"
+            for number, chunk in
+            enumerate(_split_text(inner, interval)))
+    if len(expanded) != len(elements):
+        elements = expanded
+        offsets, sizes, structural, total = scan(elements)
+    while len(structural) > _MAX_STRUCTURAL_PLACES \
+            and len({place[3] for place in structural}) > 1:
+        deepest = max(place[3] for place in structural)
+        structural = [place for place in structural
+                      if place[3] < deepest]
+    structural = _spaced(structural, _MAX_STRUCTURAL_PLACES)
+    chosen = {index: (anchor, label)
+              for index, anchor, label, _level in structural}
+    bounds = sorted({0, total}
+                    | {offsets[index] for index in chosen})
+    synthetic: list[int] = []
+    placed = set(chosen)
+    for start, finish in zip(bounds, bounds[1:]):
+        target = start + interval
+        while target < finish - interval // 3 \
+                and len(chosen) + len(synthetic) < MAX_READING_PLACES:
+            low = bisect_left(offsets, target - interval // 2)
+            high = bisect_right(offsets, target + interval // 2)
+            eligible = []
+            for index in range(low, min(high, len(elements))):
+                element = elements[index]
+                opening = re.match(
+                    r'<([a-z][\w-]*)((?:\s[^>]*)?)>', element)
+                if index not in placed \
+                        and sizes[index] > 0 and offsets[index] > 0 \
+                        and opening is not None \
+                        and ' id="' not in opening.group(2) \
+                        and not element.startswith(_CHROME_ELEMENTS):
+                    eligible.append(index)
+            if eligible:
+                nearest = min(
+                    eligible,
+                    key=lambda index: abs(offsets[index] - target))
+                synthetic.append(nearest)
+                placed.add(nearest)
+            target += interval
+    for number, index in enumerate(sorted(synthetic), 1):
+        anchor = f"ponto-{number}"
+        elements[index] = re.sub(
+            r'^<([a-z][\w-]*)', rf'<\1 id="{anchor}"',
+            elements[index], count=1)
+        chosen[index] = (anchor, _place_label(
+            language, offsets[index], total,
+            html.unescape(_TAG_MARKUP.sub(
+                " ", elements[index][:4_000]))))
+    entries = [(chosen[index][0], chosen[index][1], offsets[index])
+               for index in sorted(chosen)]
+    return "".join(elements), entries, total
 
 
 def _occurrence_snippet(text: str, start: int, end: int) -> str:
@@ -7911,6 +8202,13 @@ class Reader:
         # count so far, never a percent or an estimate.
         self._stocking_jobs: dict[str, dict] = {}
         self._stocking_lock = threading.Lock()
+        # Searches inside the books, running or kept, by their
+        # random name: the query, the shelf they searched, the
+        # real count so far, and the report when there is one.
+        # One runs at a time; the run lock is the queue.
+        self._full_text_jobs: dict[str, dict] = {}
+        self._full_text_lock = threading.Lock()
+        self._full_text_run_lock = threading.Lock()
         # Non-book files waiting for their confirmation, by their
         # one-time name: (fields, filename, bytes, kind, expiry).
         self._pending_uploads: dict[str, tuple] = {}
@@ -8177,6 +8475,13 @@ class Reader:
                 "Changing only the bookmark note keeps that exact "
                 "chapter. If you change the percent or the status, "
                 "the exact chapter is let go on purpose, and "
+                "Continue uses the new percent (and the part you "
+                "are on, when you save from the reading page) "
+                "instead."
+                if entry.place.startswith("titulo-") else
+                "Changing only the bookmark note keeps that exact "
+                "place. If you change the percent or the status, "
+                "the exact place is let go on purpose, and "
                 "Continue uses the new percent (and the part you "
                 "are on, when you save from the reading page) "
                 "instead.") + "</p>"
@@ -9043,7 +9348,8 @@ class Reader:
             _split_showing(showing, MAX_READ_CHARS)).get(anchor)
 
     def _reading_strip(self, entry, target=None, exact=False,
-                       part_place=None) -> str:
+                       part_place=None, places=False,
+                       beginning=False) -> str:
         """Saved progress at the top of the reading page, where the
         reader lands, instead of only in the form at the bottom of
         a whole book. ``target`` is ``(anchor, heading)`` when the
@@ -9069,6 +9375,8 @@ class Reader:
                     + self._tf("Continue from where you stopped: {0}",
                                _esc(heading))
                     + "</a> " + self._t(
+                        "That is the place you marked; no scroll "
+                        "position is tracked." if places else
                         "That is the chapter you marked; no scroll "
                         "position is tracked."))
             else:
@@ -9079,6 +9387,12 @@ class Reader:
                         "(approximate): {0}", _esc(heading))
                     + "</a> "
                     + self._t(
+                        "No exact place was saved with this "
+                        "progress, so this jumps to the last "
+                        "reading place at or before the percent "
+                        "you typed, not a tracked scroll position. "
+                        "“Mark here” in the text keeps the exact "
+                        "place from now on." if places else
                         "The percent is the one you typed, not a tracked "
                         "scroll position, so this jumps to the last "
                         "chapter at or before it."))
@@ -9109,16 +9423,30 @@ class Reader:
                         "typed, not a tracked scroll position. "
                         "Saving your progress from the reading "
                         "page keeps the exact part."))
+        elif beginning:
+            # A typed percent still before the first reading
+            # place: the beginning is the nearest honest landing,
+            # and it says so instead of promising the top was
+            # where the person stopped.
+            strip += " " + self._t(
+                "Continue opens at the beginning (approximate): "
+                "the percent you typed still falls before the "
+                "first reading place in this book. “Mark here” "
+                "in the text keeps the exact place from now on.")
         return strip + "</p>"
 
-    def _chapter_mark_form(self, work_id, entries, entry) -> str:
-        """Mark the place by chapter name, not by typed percent.
+    def _chapter_mark_form(self, work_id, entries, entry,
+                           kind: str = "") -> str:
+        """Mark the place by name, not by typed percent.
 
         No script runs in this reader, so nothing can follow the
         scroll; the honest no-script way is one collapsed choice
-        of the book's own indexed chapters. The server recomputes
-        the percent from the verified book -- the form carries
-        only the anchor, never a claim about the book."""
+        of the book's own indexed chapters -- or, in a TXT, MD, or
+        PDF, of its reading places (``kind``), with what those
+        places are said plainly, never dressed as chapters the
+        work does not have. The server recomputes the percent
+        from the verified book -- the form carries only the
+        anchor, never a claim about the book."""
         if not entries:
             return ""
         current = entry.place if entry else ""
@@ -9128,24 +9456,85 @@ class Reader:
             f"{' selected' if anchor == current else ''}>"
             f"{_esc(named[anchor])}</option>"
             for anchor, _heading, _ in entries)
+        said = {
+            "text": self._t(
+                "This file has no chapters of its own, so LIV "
+                "puts reading places through the text, at "
+                "paragraph starts a few pages apart — nothing "
+                "in the text is changed. The percent is worked "
+                "out from the book itself; Continue reading then "
+                "opens right at that place. Kept only on this "
+                "machine."),
+            "md": self._t(
+                "The places are this work's own headings, with "
+                "a reading place added where a stretch runs "
+                "long without one — nothing in the text is "
+                "changed. The percent is worked out from the "
+                "book itself; Continue reading then opens right "
+                "at that place. Kept only on this machine."),
+            "pdf": self._t(
+                "The places are this PDF's own pages — spaced, "
+                "in a very long PDF — with a reading place "
+                "added where a page runs long. The percent is "
+                "worked out from the book itself; Continue "
+                "reading then opens right at that place. Kept "
+                "only on this machine."),
+        }.get(kind)
         return (
             '<details class="chapter-mark"><summary>'
             + self._t("Mark where you stopped")
             + "</summary>"
             f'<form action="/progress/{quote(work_id)}" method="post">'
             f'<input type="hidden" name="token" value="{self.form_token}">'
-            f"<label>{self._t('Chapter where you stopped')} "
+            "<label>" + self._t(
+                'Place where you stopped' if kind
+                else 'Chapter where you stopped') + " "
             f'<select name="chapter">{options}</select></label> '
             f"<button type=\"submit\">{self._t('Save this place')}"
             "</button></form><p class=\"meta\">"
-            + self._t(
+            + (said if said is not None else self._t(
                 "The percent is worked out from the book itself; "
                 "Continue reading then opens right at this chapter. "
-                "Kept only on this machine.")
+                "Kept only on this machine."))
             + " " + self._t(
-                "In the text itself, “Mark here” under a chapter "
-                "saves that chapter, with nothing to pick.")
+                "In the text itself, “Mark here” at a place "
+                "saves that place, with nothing to pick." if kind
+                else "In the text itself, “Mark here” under a "
+                "chapter saves that chapter, with nothing to "
+                "pick.")
             + "</p></details>")
+
+    def _mark_here_control(self, work_id: str, anchor: str,
+                           label: str, marked: str,
+                           places: bool = False) -> str:
+        """The one "Mark here" control, whatever the format: the
+        existing progress route with the one anchor already
+        chosen, or the plain word that this is already the saved
+        place. The anchor is one this reader generated and the
+        label is escaped, so a hostile heading names its button
+        and nothing more."""
+        if anchor == marked:
+            return ('<p class="mark-here">'
+                    + self._t(
+                        "You stopped here — your bookmark is "
+                        "saved at this place, only on this "
+                        "machine." if places else
+                        "You stopped here — your bookmark is "
+                        "saved at this chapter, only on this "
+                        "machine.")
+                    + "</p>")
+        return (
+            f'<form class="mark-here" '
+            f'action="/progress/{quote(work_id)}" '
+            'method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="chapter" '
+            f'value="{anchor}">'
+            '<button type="submit" aria-label="'
+            + self._tf("Mark here: save your place at {0}",
+                       _esc(label))
+            + f'">{self._t("Mark here")}</button></form>')
 
     def _with_mark_here(self, shown: str, work_id: str, entries,
                         entry) -> str:
@@ -9182,26 +9571,8 @@ class Reader:
             anchor = match.group(2) or match.group(3)
             if anchor not in named:
                 return match.group(0)
-            if anchor == marked:
-                return (match.group(0) + '<p class="mark-here">'
-                        + self._t(
-                            "You stopped here — your bookmark is "
-                            "saved at this chapter, only on this "
-                            "machine.")
-                        + "</p>")
-            return (
-                match.group(0)
-                + f'<form class="mark-here" '
-                  f'action="/progress/{quote(work_id)}" '
-                  'method="post">'
-                f'<input type="hidden" name="token" '
-                f'value="{self.form_token}">'
-                f'<input type="hidden" name="chapter" '
-                f'value="{anchor}">'
-                '<button type="submit" aria-label="'
-                + self._tf("Mark here: save your place at {0}",
-                           _esc(named[anchor]))
-                + f'">{self._t("Mark here")}</button></form>')
+            return match.group(0) + self._mark_here_control(
+                work_id, anchor, named[anchor], marked)
 
         # A numeral and the title right under it are one chapter
         # opening (``LV`` / ``Olhos de ressaca``), so the control
@@ -9215,21 +9586,197 @@ class Reader:
             r'(?:<h[1-6][^>]*>.*?</h[1-6]>)?',
             control, shown, flags=re.DOTALL)
 
-    def mark_chapter(self, work_id: str, anchor: str):
-        """Save an indexed chapter as the reader's place.
+    def _with_place_marks(self, shown: str, work_id: str, entries,
+                          entry, named) -> str:
+        """One small "Mark here" at each reading place of the part
+        being read: under a heading or a page title, as an EPUB
+        chapter carries its own, and just before the paragraph a
+        place stands on, so the button is where the person stopped
+        and the anchor below it is the text itself. Put on the page
+        as it is assembled, never into a kept showing, exactly as
+        the EPUB control is; a place this part does not show gets
+        no button, and printing leaves them out."""
+        if not entries:
+            return shown
+        marked = entry.place if entry else ""
+        pieces = []
+        cursor = 0
+        for match in re.finditer(
+                r'<([a-z][\w-]*)\b[^>]*\sid="([^"]+)"[^>]*>', shown):
+            anchor = match.group(2)
+            if match.start() < cursor or anchor not in named:
+                continue
+            control = self._mark_here_control(
+                work_id, anchor, named[anchor], marked, places=True)
+            if re.fullmatch(r"h[2-6]", match.group(1)):
+                close = shown.find(f"</{match.group(1)}>",
+                                   match.end())
+                if close < 0:
+                    continue
+                end = close + len(match.group(1)) + 3
+                pieces.append(shown[cursor:end])
+                pieces.append(control)
+                cursor = end
+            else:
+                pieces.append(shown[cursor:match.start()])
+                pieces.append(control)
+                cursor = match.start()
+        pieces.append(shown[cursor:])
+        return "".join(pieces)
 
-        The anchor must be one this book's index really carries
-        right now; percent and label come from the verified book,
-        the reader's note is kept, and a book with no index (or no
-        such chapter) refuses instead of storing a guess."""
+    @staticmethod
+    def _continue_place(entry, entries, total: int, named):
+        """``((anchor, label), exact)`` for Continue in a book with
+        reading places, or ``(None, False)``. A marked place is
+        exact; progress saved before places existed, or a percent
+        typed by hand, lands at the last place at or before that
+        percent and is declared approximate wherever it is shown
+        -- a percent never dressed as a place that was kept, and
+        never the top of the book in silence again."""
+        if entry is None or not entries:
+            return None, False
+        if entry.place:
+            for anchor, _label, _offset in entries:
+                if anchor == entry.place:
+                    return (anchor, named[anchor]), True
+        if entry.status != "reading" \
+                or not 0 < entry.percent < 100 or total <= 0:
+            return None, False
+        wanted = entry.percent * total / 100
+        target = None
+        for anchor, _label, offset in entries:
+            if offset > wanted:
+                break
+            target = (anchor, named[anchor])
+        return target, False
+
+    def _placed_reading(self, work_id: str, showing: str, entries,
+                        total: int, kind: str, entry, *, before: str,
+                        after_strip: str = "", article: str,
+                        part, destination: str, find: str,
+                        passage: int, list_page: int, left_out: str,
+                        footer, end: str) -> str:
+        """One TXT, MD, or PDF reading page, with its places: the
+        EPUB page's own contract, in one place so the three formats
+        cannot drift apart. A marked place beats everything; a part
+        really saved from the reading page beats a typed percent
+        that lands in another part (inside that part, the percent's
+        place is the better landing, still said approximate); a
+        percent alone lands at its place; and a book with no places
+        keeps the part behaviour it always had. The ``continuar``
+        span is put on the part being shown, after the split, so a
+        part boundary can never leave it behind."""
+        named = _chapter_display_labels(entries, self.lang) \
+            if entries else {}
+        target, exact = self._continue_place(
+            entry, entries, total, named)
+        parts = _split_showing(showing, MAX_READ_CHARS) or [""]
+        anchors = _anchor_parts(parts)
+        if target is not None and target[0] not in anchors:
+            target, exact = None, False
+        saved = (entry.part if entry is not None and entry.part
+                 and entry.part_total == len(parts)
+                 and len(parts) > 1 else 0)
+        part_place = None
+        if target is not None and not exact and saved \
+                and anchors[target[0]] != saved:
+            target = None
+            part_place = (saved, len(parts), True)
+        elif target is not None and not exact and not saved:
+            # Never an earlier part than the percent itself falls
+            # in: where places run sparse (one giant block nobody
+            # may cut), the top of the percent's own part is the
+            # nearer honest landing, still said approximate.
+            percent_part = self._continue_part(parts, entry)
+            if percent_part is not None \
+                    and anchors[target[0]] < percent_part[0]:
+                target = None
+                part_place = percent_part
+        elif target is None:
+            part_place = self._continue_part(parts, entry)
+        chosen = self._choose_part(
+            parts, part, destination,
+            continue_part=(anchors[target[0]] if target
+                           else part_place[0] if part_place else 0))
+        chosen, shown, passage_strip = self._with_passages(
+            parts, chosen, find, work_id,
+            movable=part is None and destination != "continuar",
+            passage=passage, list_page=list_page,
+            chapter_labels=named or None, left_out=left_out)
+        if target is not None:
+            shown = re.sub(
+                rf'(<[a-z][\w-]*\b[^>]*\sid="{re.escape(target[0])}")',
+                r'<span id="continuar"></span>\1', shown, count=1)
+        strip = self._rewrite_anchor_links(
+            self._reading_strip(
+                entry, target, exact, part_place=part_place,
+                places=bool(entries),
+                beginning=bool(
+                    entries and target is None
+                    and part_place is None and entry is not None
+                    and entry.status == "reading"
+                    and 0 < entry.percent < 100)),
+            work_id, chosen, anchors)
+        form = self._chapter_mark_form(
+            work_id, entries, entry, kind=kind)
+        return (
+            before + strip + after_strip + passage_strip + form
+            + self._parts_nav(work_id, chosen, len(parts),
+                              opening=True)
+            + article
+            + self._with_place_marks(
+                self._rewrite_anchor_links(
+                    shown, work_id, chosen, anchors),
+                work_id, entries, entry, named)
+            + "</article>"
+            + self._parts_nav(work_id, chosen, len(parts))
+            + footer(chosen, len(parts), form, end=end))
+
+    def _places_of(self, records, data: bytes, work_id: str):
+        """``(entries, total)`` a held work's reading page carries,
+        recomputed from the verified bytes in the reading page's
+        own dispatch order -- an EPUB's chapters, a PDF's pages
+        and places, a Markdown work's headings and places (plain
+        text past the Markdown bound, as it reads), a text's
+        places -- so a place saved by anchor is checked against
+        the book itself, never against the form that asked."""
+        if any(r.format == "epub" for r in records):
+            _, entries, total = self._epub_body(data, work_id)
+            return entries, total
+        if any(r.format == "pdf" for r in records):
+            _, entries, total = _html_places(
+                self._pdf_body(data, work_id), "pdf", self.lang)
+            return entries, total
+        if not any(r.format in ("txt", "md") for r in records):
+            return [], 0
+        text, _unreadable = decode_plain_text_report(data)
+        if any(r.format == "md" for r in records) \
+                and len(text) <= MAX_MARKDOWN_CHARS:
+            _, entries, total = _html_places(
+                render_markdown(
+                    text,
+                    image_label=self._t("Image (not loaded)"),
+                    notes_label=self._t("Footnotes")),
+                "md", self.lang)
+            return entries, total
+        return _text_places(text, self.lang), len(text)
+
+    def mark_chapter(self, work_id: str, anchor: str):
+        """Save an indexed chapter or a reading place as the
+        reader's place.
+
+        The anchor must be one this book really carries right
+        now; percent and label come from the verified book, the
+        reader's note is kept, and a book with no places (or no
+        such place) refuses instead of storing a guess."""
         records = self.node.records_for(work_id)
-        if not any(r.format == "epub" for r in records):
+        if not any(r.format in _READABLE_FORMATS for r in records):
             raise ValueError("this work has no chapter index here")
         try:
             data = self.node.get_work(work_id)
         except (KeyError, IntegrityError) as error:
             raise ValueError("this work is not on your shelf") from error
-        _, entries, total = self._epub_body(data, work_id)
+        entries, total = self._places_of(records, data, work_id)
         named = _chapter_display_labels(entries, self.lang)
         for found, heading, offset in entries:
             if found == anchor:
@@ -10994,10 +11541,16 @@ class Reader:
                 "<h2>Continue reading</h2><p>Nothing here is tracked "
                 "by itself: opening a book remembers nothing, and no "
                 "scroll position is followed. <em>Continue "
-                "reading</em> shows only what you saved by hand. In "
-                "an EPUB with chapters, <em>Mark where you "
-                "stopped</em> on the reading page lets you pick the "
-                "chapter and save that place; or use the progress "
+                "reading</em> shows only what you saved by hand. "
+                "On the reading page, <em>Mark where you "
+                "stopped</em> and the small <em>Mark here</em> "
+                "buttons in the text save the exact place — an "
+                "EPUB's chapter, a Markdown work's heading, a "
+                "PDF's page, or a reading place LIV puts through "
+                "a plain text, a few pages apart; a percent typed "
+                "by hand instead lands at the last place at or "
+                "before it, said as approximate. Or use the "
+                "progress "
                 "form on the work — set the status to "
                 "<em>reading</em>, type a percent or a bookmark note, "
                 "and save. What is marked <em>reading</em> then "
@@ -14694,6 +15247,588 @@ class Reader:
         )
         return self._render(self._t("LIV — Library"), body)
 
+    def _full_text_shelf_key(self) -> tuple:
+        """What a full-text result depends on, cheaply.
+
+        Every catalog record by its content-addressed ID (a
+        corrected title is a different record), and every
+        manifest with whether its work is actually held here --
+        so a work added, removed, arrived or lost makes a
+        different shelf, and a kept report is never served as
+        the answer for it. The held bytes themselves are not
+        re-hashed to build this: verifying them is the search,
+        and a chunk corrupted in memory under its own name
+        between a search and its expiry is the declared limit
+        the expiry bounds.
+        """
+        node = self.node
+        return (tuple(sorted(node.records)),
+                tuple(sorted((work_id, node.has_work(work_id))
+                             for work_id in node.manifests)))
+
+    def _prune_full_text_jobs(self, now: float) -> None:
+        """Drop kept searches nobody came back for; caller holds
+        the lock. A running or waiting search is never pruned,
+        however slow the computer."""
+        self._full_text_jobs = {
+            name: job for name, job in self._full_text_jobs.items()
+            if not job["event"].is_set()
+            or job["finished"] + FULL_TEXT_SEARCH_RESULT_SECONDS > now}
+
+    def _full_text_search(self, query: str, page: int) -> bytes:
+        """A search inside the books, with a sign of life.
+
+        The same query over the same shelf is the same job --
+        a double click, a reload, a second tab and the next
+        result page all read the one search instead of running
+        it again -- and a different query or a changed shelf is
+        a new search, never an old report dressed as new. A
+        search that finishes inside the grace lands on its
+        results at once, exactly the page the synchronous path
+        always rendered; only a search still running past it
+        owes the state page, and gets it.
+        """
+        shelf = self._full_text_shelf_key()
+        starting = None
+        with self._full_text_lock:
+            self._prune_full_text_jobs(time.monotonic())
+            name = job = None
+            for candidate, kept in self._full_text_jobs.items():
+                if (kept["query"] == query and kept["shelf"] == shelf
+                        and not kept["error"]):
+                    name, job = candidate, kept
+                    break
+            if job is None:
+                while len(self._full_text_jobs) \
+                        >= MAX_FULL_TEXT_SEARCH_JOBS:
+                    finished = [
+                        n for n, j in self._full_text_jobs.items()
+                        if j["event"].is_set()]
+                    if not finished:
+                        break
+                    del self._full_text_jobs[min(
+                        finished,
+                        key=lambda n: self._full_text_jobs[n]["finished"])]
+                if len(self._full_text_jobs) \
+                        >= MAX_FULL_TEXT_SEARCH_JOBS:
+                    job = None
+                else:
+                    name = secrets.token_urlsafe(32)
+                    while name in self._full_text_jobs:
+                        name = secrets.token_urlsafe(32)
+                    job = {"query": query, "shelf": shelf,
+                           "created": time.monotonic(), "started": 0.0,
+                           "phase": "", "done": 0, "total": 0,
+                           "current": "", "report": None,
+                           "error": False, "finished": 0.0,
+                           "event": threading.Event()}
+                    self._full_text_jobs[name] = job
+                    starting = job
+        if job is None:
+            return self._full_text_busy_page(query)
+        if starting is not None:
+            threading.Thread(
+                target=self._full_text_worker, args=(starting,),
+                daemon=True, name="liv-search-inside").start()
+        job["event"].wait(FULL_TEXT_SEARCH_GRACE_SECONDS)
+        if job["event"].is_set():
+            return self._full_text_finished_page(job, page)
+        return self._full_text_state_page(name, job, page)
+
+    def _full_text_worker(self, job: dict) -> None:
+        # One search inside the books at a time: a second one
+        # waits its turn on this lock, said on its own page, so
+        # two cold searches never halve a weak computer between
+        # them. The shelf key is taken again as the search
+        # really starts -- a search that waited reads the shelf
+        # as it is now, and is keyed to that shelf, not to the
+        # one its click saw.
+        with self._full_text_run_lock:
+            with self._full_text_lock:
+                job["started"] = time.monotonic()
+                job["shelf"] = self._full_text_shelf_key()
+
+            def progress(phase: str, done: int, total: int,
+                         current: str) -> None:
+                with self._full_text_lock:
+                    job.update(phase=phase, done=done, total=total,
+                               current=current)
+
+            report = None
+            try:
+                # The bounded scan already collects and ranks
+                # every hit before its limit cuts the list, so
+                # asking for all of them costs no extra scan and
+                # lets the pages walk the hits in ranked order,
+                # like catalog search. Hits cannot outnumber
+                # held works, which cannot outnumber manifests.
+                report = self.node.search_full_text(
+                    job["query"],
+                    limit=max(len(self.node.manifests), MAX_RESULTS),
+                    progress=progress)
+            except Exception as error:  # a bug: a plain answer,
+                # never a page reloading for ever
+                try:
+                    print(f"search inside the books failed: "
+                          f"{type(error).__name__}: {error}",
+                          file=sys.stderr)
+                except OSError:
+                    pass  # even the log saying no must not strand
+                    # the page: the ending below is the answer
+            finally:
+                with self._full_text_lock:
+                    job["report"] = report
+                    job["error"] = report is None
+                    job["finished"] = time.monotonic()
+                job["event"].set()
+
+    def _full_text_finished_page(self, job: dict, page: int) -> bytes:
+        if job["error"]:
+            return self._full_text_error_page(job["query"])
+        return self._full_text_report_page(
+            job["query"], job["report"], page,
+            shelf_changed=self._full_text_shelf_key() != job["shelf"])
+
+    def full_text_search_status(self, name: str, page: int = 1,
+                                automatic: bool = True) -> bytes | None:
+        """One search's state, or its results; nothing, invented.
+
+        Unlike a stocking, a finished search is not claimed
+        once: searching changed nothing, so this address answers
+        the same kept results on every reload until they expire.
+        An invented or expired name is the same nothing, so
+        probing learns nothing either.
+        """
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name or ""):
+            return None
+        with self._full_text_lock:
+            self._prune_full_text_jobs(time.monotonic())
+            job = self._full_text_jobs.get(name)
+        if job is None:
+            return None
+        if job["event"].is_set():
+            return self._full_text_finished_page(job, page)
+        return self._full_text_state_page(name, job, page,
+                                          automatic=automatic)
+
+    def _full_text_count(self, phase: str, done: int,
+                         total: int) -> str:
+        if phase == "searching":
+            return self._tf(
+                "{0} of {1} [[1:work|works]] searched.",
+                self._num(done), self._num(total))
+        return self._tf(
+            "{0} of {1} [[1:work|works]] read and checked.",
+            self._num(done), self._num(total))
+
+    def _full_text_state_page(self, name: str, job: dict, page: int,
+                              automatic: bool = True) -> bytes:
+        """The search as it really stands, updating itself.
+
+        The phase and the count of works done out of the works
+        there are, and the work being read now -- the numbers
+        ``Node.search_full_text`` itself reports, never a
+        percent, never an estimate -- a bar proportional to
+        that count with the count in words beside it, the
+        elapsed time, and plain permission to live meanwhile.
+        The two passes are said, so the count starting over
+        reads as the second pass, not as a restart.
+        """
+        with self._full_text_lock:
+            phase, done, total, current = (
+                job["phase"], job["done"], job["total"],
+                job["current"])
+            started, query = job["started"], job["query"]
+        params = {} if page <= 1 else {"page": page}
+        step = f"/searching/{name}" + (
+            "?" + urlencode(params) if params else "")
+        manual = f"/searching/{name}?" + urlencode(
+            {**params, "manual": "1"})
+        if not started:
+            state = (
+                '<p class="reading-strip" id="estado" '
+                'tabindex="-1" autofocus>'
+                + self._t(
+                    "Another search inside the books is running "
+                    "first. This one starts by itself as soon as "
+                    "that one finishes -- one at a time, so "
+                    "neither slows the other down.")
+                + "</p>")
+        elif total:
+            count = self._full_text_count(phase, done, total)
+            now = (self._tf("Now: {0}.", _esc(current)) if current
+                   else self._t("Finishing this pass."))
+            state = (
+                '<p class="reading-strip" id="estado" '
+                'tabindex="-1" autofocus><strong>' + count
+                + "</strong> " + now + "</p>"
+                + f'<p><progress value="{done}" max="{total}">'
+                + count + "</progress></p>"
+                + '<p class="meta">'
+                + self._t(
+                    "No estimate is promised: the count is the real "
+                    "work already done.")
+                + " " + self._tf(
+                    "It started {0} [[0:second|seconds]] ago.",
+                    self._num(int(time.monotonic() - started)))
+                + "</p>")
+        else:
+            state = (
+                '<p class="reading-strip" id="estado" '
+                'tabindex="-1" autofocus>'
+                + self._t(
+                    "Starting -- checking what is kept on your "
+                    "shelf.")
+                + "</p>")
+        # The stocking page's no-script answers, kept whole at
+        # this page's faster reload (see the constants): the
+        # count takes the focus on each arrival, updating by
+        # hand is prominent, a version that never reloads by
+        # itself is one link away, and ``aria-live`` is absent
+        # because nothing here changes in place -- the native
+        # ``<progress>`` and the count in words are what
+        # assistive technology really gets.
+        if automatic:
+            said = self._tf(
+                "This page reloads itself every {0} seconds -- "
+                "the whole page, so a screen reader starts over: "
+                "the focus lands on the count each time, but "
+                "wherever you had tabbed to is lost. If that gets "
+                "in your way, stop the automatic updating and "
+                "update when you want; the search continues "
+                "either way, and you can use the rest of LIV "
+                "meanwhile.",
+                self._num(FULL_TEXT_SEARCH_REFRESH_SECONDS))
+            controls = (
+                f'<p><a class="work-action" href="{_esc(step)}">'
+                + self._t("Update now") + "</a> "
+                + f'<a href="{_esc(manual)}">'
+                + self._t("Stop updating by itself")
+                + "</a></p>")
+        else:
+            said = self._t(
+                "This page will not reload by itself: update when "
+                "you want to see the count, and when the search "
+                "is done, updating shows the results. The search "
+                "continues here meanwhile, and you can use the "
+                "rest of LIV.")
+            controls = (
+                f'<p><a class="work-action" href="{_esc(manual)}">'
+                + self._t("Update now") + "</a> "
+                + f'<a href="{_esc(step)}">'
+                + self._t("Go back to updating by itself")
+                + "</a></p>")
+        body = (
+            self._t("<h1>Searching inside your books</h1>")
+            + '<p class="meta">'
+            + self._tf("Your search: {0}", _esc(query)) + "</p>"
+            + state
+            + "<p>" + self._t(
+                "There are two passes: first every kept work is "
+                "read and checked against its fingerprint, then "
+                "the words are searched -- so the count starts "
+                "over once, and that is progress, not a restart. "
+                "The first search of a session is the slow one; "
+                "later searches answer from what this session "
+                "already read.") + "</p>"
+            + '<p class="meta">' + self._t(
+                "Nothing is downloaded and the network stays as "
+                "you left it: this only reads the works kept on "
+                "this computer.") + "</p>"
+            + controls
+            + "<p>" + said + "</p>"
+            + '<p><a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(
+            self._t("Searching inside your books"), body,
+            refresh_url=step if automatic else "",
+            refresh_seconds=FULL_TEXT_SEARCH_REFRESH_SECONDS)
+
+    def _full_text_error_page(self, query: str) -> bytes:
+        """A search that failed, in plain words -- never a state
+        page reloading for ever over work that already stopped.
+        The failed job is never reused, so trying again really
+        searches again."""
+        body = (
+            self._t("<h1>This search did not finish</h1>")
+            + "<p>" + self._t(
+                "Something went wrong while searching inside "
+                "your books, so there are no results to show -- "
+                "nothing on your shelf was changed. Try the same "
+                "search again; if it keeps happening, the shelf "
+                "itself is still there to browse.") + "</p>"
+            + '<p><a class="work-action" href="/search?'
+            + _esc(urlencode({"q": query, "full": "1"}))
+            + '">' + self._t("Try this search again") + "</a></p>"
+            + '<p><a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(self._t("This search did not finish"),
+                            body)
+
+    def _full_text_busy_page(self, query: str) -> bytes:
+        """More searches inside the books than this computer is
+        asked to hold at once: said, with the way back, instead
+        of a queue without end."""
+        body = (
+            self._t("<h1>Searching inside your books</h1>")
+            + "<p>" + self._tf(
+                "{0} searches inside the books are already "
+                "running or waiting, so this one did not start. "
+                "Give them a moment and try again -- nothing was "
+                "searched now.",
+                self._num(MAX_FULL_TEXT_SEARCH_JOBS)) + "</p>"
+            + '<p><a class="work-action" href="/search?'
+            + _esc(urlencode({"q": query, "full": "1"}))
+            + '">' + self._t("Try this search again") + "</a></p>"
+            + '<p><a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(
+            self._t("Searching inside your books"), body)
+
+    def full_text_search_gone_page(self) -> bytes:
+        """A search address that no longer counts, in plain
+        words. The words searched are not in the address, so an
+        old link cannot be answered with them -- typing them
+        again searches the shelf as it is."""
+        body = (
+            self._t("<h1>This search no longer counts</h1>")
+            + "<p>" + self._t(
+                "It expired, or the address is old, so nothing "
+                "was searched now. Type the words again and LIV "
+                "searches the shelf as it is.") + "</p>"
+            + '<p><a class="work-action" href="/search">'
+            + self._t("Search") + "</a></p>"
+            + '<p><a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(self._t("This search no longer counts"),
+                            body)
+
+    def _full_text_report_page(self, query: str, report,
+                               page: int = 1,
+                               shelf_changed: bool = False) -> bytes:
+        """One full-text report as its results page, paged.
+
+        The identical page however the report arrived -- inside
+        the grace, behind the state page, or kept for the next
+        result page -- because there is one rendering, not a
+        fast one and a slow one to drift apart. A page past the
+        end clamps to the last page, like the other listings.
+        """
+        total = report.total_hits
+        last_page = max(1, -(-total // MAX_RESULTS))
+        page = min(max(page, 1), last_page)
+        start = (page - 1) * MAX_RESULTS
+        hits = report.hits[start:start + MAX_RESULTS]
+        matched = (
+            self._tf(
+                "Showing {0}–{1} of {2} held [[2:work|works]] that "
+                "[[2:matches|match]] inside [[2:its|their]] text (page {3} of {4})",
+                self._num(start + 1),
+                self._num(start + len(hits)),
+                self._num(total), page, last_page)
+            if last_page > 1 else
+            self._tf("{0} held [[0:work|works]] [[0:matches|match]] inside [[0:its|their]] text",
+                     self._num(len(hits))))
+        # Whole and in part, counted apart: a book with a
+        # skipped chapter used to swell "47 held works
+        # searched" unqualified, and its zero swore about a
+        # word standing in that chapter (hidden clients,
+        # 0.27.0). The budget's giants and the books read in
+        # part are one set here -- a cut giant is one book,
+        # not two -- and each kind is named below.
+        part_ids = {r.work_id for r in
+                    report.partial + report.in_part}
+        searched = (
+            self._tf("{0} held [[0:work|works]] searched "
+                     "whole, {1} only in part",
+                     self._num(report.scanned - len(part_ids)),
+                     self._num(len(part_ids)))
+            if part_ids else
+            self._tf("{0} held [[0:work|works]] searched",
+                     self._num(report.scanned)))
+        parts = [
+            self._t("<h1>Search</h1>")
+            + _search_form(query, full_text=True,
+                           language=self.lang, node=self.node),
+            f"<p class=\"meta\">{matched}; " + searched
+            + (self._tf(
+                ", {0} skipped (unparseable as claimed, "
+                "oversized, or unverifiable)",
+                self._num(report.skipped))
+               if report.skipped else "")
+            + self._t(". Catalog-only works are never fetched "
+                      "to search them.</p>"),
+            '<p class="meta">' + self._t(
+                "Quotes find the exact phrase, like "
+                "\u201colhos de ressaca\u201d; without quotes, "
+                "every word must appear as a whole word.") + "</p>",
+        ]
+        if shelf_changed:
+            # The report is the shelf as this search read it;
+            # a work that arrived or left since is not in it,
+            # and an old result is never dressed as a new one.
+            parts.append(
+                "<p><strong>" + self._t(
+                    "Your shelf changed after this search ran, "
+                    "so these results are the shelf as it was "
+                    "searched.") + "</strong> "
+                + '<a href="/search?'
+                + _esc(urlencode({"q": query, "full": "1"}))
+                + '">' + self._t("Search the shelf as it is now")
+                + "</a></p>")
+        def named(records):
+            titles = ", ".join(_esc(r.title) for r in records[:5])
+            if len(records) > 5:
+                titles += " " + self._tf(
+                    "and {0} more", self._num(len(records) - 5))
+            return titles
+        if report.partial:
+            parts.append(
+                '<p class="meta">' + self._tf(
+                    "Very long books share the search limit, so "
+                    "one giant book never blinds the rest. "
+                    "Searched only in part: {0}.",
+                    named(report.partial)) + "</p>")
+        if report.in_part:
+            parts.append(
+                '<p class="meta">' + self._tf(
+                    "In part here — a skipped chapter, a cut, "
+                    "or pages that could not be read stayed "
+                    "out, so a word may be in the book and not "
+                    "answer: {0}.",
+                    named(report.in_part)) + "</p>")
+        if report.unsearched:
+            parts.append(
+                '<p class="meta">' + self._tf(
+                    "Not searched this time, past the limit of "
+                    "books per search: {0}.",
+                    named(report.unsearched)) + "</p>")
+        for hit in hits:
+            where = f" · {_esc(hit.location)}" if hit.location else ""
+            # What the number is, or no number: common words
+            # summed read as relevance and were not, so only an
+            # exactly counted thing carries a count here.
+            how = {
+                "exact": self._tf(
+                    "the exact phrase appears {0} "
+                    "[[0:time|times]]",
+                    self._num(hit.occurrences)),
+                "near": self._t(
+                    "all the words appear close together "
+                    "in this passage"),
+                "scattered": self._t(
+                    "the words never appear together in "
+                    "one passage"),
+            }.get(hit.kind) or self._tf(
+                "{0} [[0:occurrence|occurrences]]",
+                self._num(hit.occurrences))
+            if hit.record.work_id in part_ids:
+                # The count itself carries its limit, where the
+                # number is read -- not only in a note above.
+                how += " " + self._t(
+                    "(in the text searched; this book is in "
+                    "part here)")
+            parts.append(
+                _record_line(self.node, hit.record, self.display.language,
+                         available_on_network=self.network.running,
+                         own_key=self._own_curator_key(),
+                         heading_level=2)
+                + "<div class=\"meta\">" + how
+                + f"{where}</div><div>{_esc(hit.snippet)}</div>"
+                + f'<div><a href="/read/'
+                  f'{quote(hit.record.work_id)}?'
+                  + _esc(urlencode({"achar": query}))
+                  + '#trecho-1">' + self._t(
+                      "Read in the part with this passage")
+                  + "</a></div>"
+            )
+        if not hits:
+            # Zero inside the text is never a dead end either.
+            # The catalog zero was given its next steps and this
+            # one was forgotten: a person whose words are in a
+            # book this shelf does not keep, or one letter off,
+            # or inside quotes the text never joins, was left
+            # with a full stop.  Nothing is searched, stocked,
+            # or downloaded until they click.
+            parts.append(self._t(
+                "<p>No matches in the text searched. A work "
+                "searched only in part may still carry the "
+                "word in what stayed out.</p>"
+                if part_ids or report.unsearched else
+                "<p>No matches inside held works.</p>"))
+            where_books_come_from = self._t(
+                "New public-domain books arrive through "
+                "<a href=\"/channel\">New books</a>, or "
+                "<a href=\"/add\">add a book you already "
+                "have</a>. There is no living network of "
+                "volunteers yet, so the network is not where "
+                "a missing book comes from today.")
+            if not any(self.node.has_work(work_id)
+                       for work_id in self.node.manifests):
+                parts.append(
+                    "<p><strong>" + self._t(
+                        "This shelf keeps no books yet. The "
+                        "starter works already come with LIV — "
+                        "nothing is downloaded — and anything "
+                        "you removed stays removed.")
+                    + "</strong></p>" + self._starter_form()
+                    + "<p>" + where_books_come_from + "</p>")
+            else:
+                parts.append("<p>" + self._t(
+                    "This search only reads the works kept "
+                    "here, whole word by whole word — a book "
+                    "this shelf does not keep cannot answer. "
+                    "Accents, capitals, and old spelling do "
+                    "not matter — teoria finds theoria, janela "
+                    "finds janella — but some old forms still "
+                    "slip through (throno, jornaes, machina). "
+                    "Check for a typo, or try fewer words.")
+                    + "</p>")
+                unquoted = " ".join(
+                    query.translate(
+                        {ord(mark): " "
+                         for mark in '\"“”«»'}).split())
+                if unquoted and unquoted != query.strip():
+                    parts.append(
+                        '<p><a href="/search?'
+                        + _esc(urlencode(
+                            {"q": unquoted, "full": "1"}))
+                        + '">' + self._t(
+                            "Search the same words without "
+                            "the quotes") + "</a>"
+                        + self._t(
+                            " — they may all be in a book, "
+                            "just not side by side.") + "</p>")
+                parts.append(
+                    '<p><a href="/search?'
+                    + _esc(urlencode({"q": query}))
+                    + '">' + self._t(
+                        "Search the catalog with the same "
+                        "words") + "</a>"
+                    + self._t(
+                        " — titles, authors, and tags, "
+                        "including works not kept here. ")
+                    + where_books_come_from + "</p>")
+        if last_page > 1:
+            links = []
+            if page > 1:
+                links.append(
+                    "<a href=\"/search?"
+                    + _esc(urlencode(
+                        {"q": query, "full": "1",
+                         "page": page - 1}))
+                    + "\">" + self._t("Previous page") + "</a>")
+            if page < last_page:
+                links.append(
+                    "<a href=\"/search?"
+                    + _esc(urlencode(
+                        {"q": query, "full": "1",
+                         "page": page + 1}))
+                    + "\">" + self._t("Next page") + "</a>")
+            parts.append(
+                "<p class=\"meta\">" + " · ".join(links) + "</p>")
+        return self._render(self._t("Search"), "".join(parts))
+
     def search(
         self, query: str, full_text: bool = False,
         filters: SearchFilters | None = None, error: str = "",
@@ -14732,217 +15867,7 @@ class Reader:
                         "remember from the text.</p>"))
             return self._render(self._t("Search"), body)
         if full_text:
-            # The bounded scan already collects and ranks every
-            # hit before its limit cuts the list, so asking for
-            # all of them costs no extra scan and lets the pages
-            # walk the hits in ranked order, like catalog search
-            # below. Hits cannot outnumber held works, which
-            # cannot outnumber manifests. A page past the end
-            # clamps to the last page, like the other listings.
-            report = self.node.search_full_text(
-                query,
-                limit=max(len(self.node.manifests), MAX_RESULTS))
-            total = report.total_hits
-            last_page = max(1, -(-total // MAX_RESULTS))
-            page = min(max(page, 1), last_page)
-            start = (page - 1) * MAX_RESULTS
-            hits = report.hits[start:start + MAX_RESULTS]
-            matched = (
-                self._tf(
-                    "Showing {0}–{1} of {2} held [[2:work|works]] that "
-                    "[[2:matches|match]] inside [[2:its|their]] text (page {3} of {4})",
-                    self._num(start + 1),
-                    self._num(start + len(hits)),
-                    self._num(total), page, last_page)
-                if last_page > 1 else
-                self._tf("{0} held [[0:work|works]] [[0:matches|match]] inside [[0:its|their]] text",
-                         self._num(len(hits))))
-            # Whole and in part, counted apart: a book with a
-            # skipped chapter used to swell "47 held works
-            # searched" unqualified, and its zero swore about a
-            # word standing in that chapter (hidden clients,
-            # 0.27.0). The budget's giants and the books read in
-            # part are one set here -- a cut giant is one book,
-            # not two -- and each kind is named below.
-            part_ids = {r.work_id for r in
-                        report.partial + report.in_part}
-            searched = (
-                self._tf("{0} held [[0:work|works]] searched "
-                         "whole, {1} only in part",
-                         self._num(report.scanned - len(part_ids)),
-                         self._num(len(part_ids)))
-                if part_ids else
-                self._tf("{0} held [[0:work|works]] searched",
-                         self._num(report.scanned)))
-            parts = [
-                self._t("<h1>Search</h1>")
-                + _search_form(query, full_text=True,
-                               language=self.lang, node=self.node),
-                f"<p class=\"meta\">{matched}; " + searched
-                + (self._tf(
-                    ", {0} skipped (unparseable as claimed, "
-                    "oversized, or unverifiable)",
-                    self._num(report.skipped))
-                   if report.skipped else "")
-                + self._t(". Catalog-only works are never fetched "
-                          "to search them.</p>"),
-                '<p class="meta">' + self._t(
-                    "Quotes find the exact phrase, like "
-                    "\u201colhos de ressaca\u201d; without quotes, "
-                    "every word must appear as a whole word.") + "</p>",
-            ]
-            def named(records):
-                titles = ", ".join(_esc(r.title) for r in records[:5])
-                if len(records) > 5:
-                    titles += " " + self._tf(
-                        "and {0} more", self._num(len(records) - 5))
-                return titles
-            if report.partial:
-                parts.append(
-                    '<p class="meta">' + self._tf(
-                        "Very long books share the search limit, so "
-                        "one giant book never blinds the rest. "
-                        "Searched only in part: {0}.",
-                        named(report.partial)) + "</p>")
-            if report.in_part:
-                parts.append(
-                    '<p class="meta">' + self._tf(
-                        "In part here — a skipped chapter, a cut, "
-                        "or pages that could not be read stayed "
-                        "out, so a word may be in the book and not "
-                        "answer: {0}.",
-                        named(report.in_part)) + "</p>")
-            if report.unsearched:
-                parts.append(
-                    '<p class="meta">' + self._tf(
-                        "Not searched this time, past the limit of "
-                        "books per search: {0}.",
-                        named(report.unsearched)) + "</p>")
-            for hit in hits:
-                where = f" · {_esc(hit.location)}" if hit.location else ""
-                # What the number is, or no number: common words
-                # summed read as relevance and were not, so only an
-                # exactly counted thing carries a count here.
-                how = {
-                    "exact": self._tf(
-                        "the exact phrase appears {0} "
-                        "[[0:time|times]]",
-                        self._num(hit.occurrences)),
-                    "near": self._t(
-                        "all the words appear close together "
-                        "in this passage"),
-                    "scattered": self._t(
-                        "the words never appear together in "
-                        "one passage"),
-                }.get(hit.kind) or self._tf(
-                    "{0} [[0:occurrence|occurrences]]",
-                    self._num(hit.occurrences))
-                if hit.record.work_id in part_ids:
-                    # The count itself carries its limit, where the
-                    # number is read -- not only in a note above.
-                    how += " " + self._t(
-                        "(in the text searched; this book is in "
-                        "part here)")
-                parts.append(
-                    _record_line(self.node, hit.record, self.display.language,
-                             available_on_network=self.network.running,
-                             own_key=self._own_curator_key(),
-                             heading_level=2)
-                    + "<div class=\"meta\">" + how
-                    + f"{where}</div><div>{_esc(hit.snippet)}</div>"
-                    + f'<div><a href="/read/'
-                      f'{quote(hit.record.work_id)}?'
-                      + _esc(urlencode({"achar": query}))
-                      + '#trecho-1">' + self._t(
-                          "Read in the part with this passage")
-                      + "</a></div>"
-                )
-            if not hits:
-                # Zero inside the text is never a dead end either.
-                # The catalog zero was given its next steps and this
-                # one was forgotten: a person whose words are in a
-                # book this shelf does not keep, or one letter off,
-                # or inside quotes the text never joins, was left
-                # with a full stop.  Nothing is searched, stocked,
-                # or downloaded until they click.
-                parts.append(self._t(
-                    "<p>No matches in the text searched. A work "
-                    "searched only in part may still carry the "
-                    "word in what stayed out.</p>"
-                    if part_ids or report.unsearched else
-                    "<p>No matches inside held works.</p>"))
-                where_books_come_from = self._t(
-                    "New public-domain books arrive through "
-                    "<a href=\"/channel\">New books</a>, or "
-                    "<a href=\"/add\">add a book you already "
-                    "have</a>. There is no living network of "
-                    "volunteers yet, so the network is not where "
-                    "a missing book comes from today.")
-                if not any(self.node.has_work(work_id)
-                           for work_id in self.node.manifests):
-                    parts.append(
-                        "<p><strong>" + self._t(
-                            "This shelf keeps no books yet. The "
-                            "starter works already come with LIV — "
-                            "nothing is downloaded — and anything "
-                            "you removed stays removed.")
-                        + "</strong></p>" + self._starter_form()
-                        + "<p>" + where_books_come_from + "</p>")
-                else:
-                    parts.append("<p>" + self._t(
-                        "This search only reads the works kept "
-                        "here, whole word by whole word — a book "
-                        "this shelf does not keep cannot answer. "
-                        "Accents, capitals, and old spelling do "
-                        "not matter — teoria finds theoria, janela "
-                        "finds janella — but some old forms still "
-                        "slip through (throno, jornaes, machina). "
-                        "Check for a typo, or try fewer words.")
-                        + "</p>")
-                    unquoted = " ".join(
-                        query.translate(
-                            {ord(mark): " "
-                             for mark in '\"“”«»'}).split())
-                    if unquoted and unquoted != query.strip():
-                        parts.append(
-                            '<p><a href="/search?'
-                            + _esc(urlencode(
-                                {"q": unquoted, "full": "1"}))
-                            + '">' + self._t(
-                                "Search the same words without "
-                                "the quotes") + "</a>"
-                            + self._t(
-                                " — they may all be in a book, "
-                                "just not side by side.") + "</p>")
-                    parts.append(
-                        '<p><a href="/search?'
-                        + _esc(urlencode({"q": query}))
-                        + '">' + self._t(
-                            "Search the catalog with the same "
-                            "words") + "</a>"
-                        + self._t(
-                            " — titles, authors, and tags, "
-                            "including works not kept here. ")
-                        + where_books_come_from + "</p>")
-            if last_page > 1:
-                links = []
-                if page > 1:
-                    links.append(
-                        "<a href=\"/search?"
-                        + _esc(urlencode(
-                            {"q": query, "full": "1",
-                             "page": page - 1}))
-                        + "\">" + self._t("Previous page") + "</a>")
-                if page < last_page:
-                    links.append(
-                        "<a href=\"/search?"
-                        + _esc(urlencode(
-                            {"q": query, "full": "1",
-                             "page": page + 1}))
-                        + "\">" + self._t("Next page") + "</a>")
-                parts.append(
-                    "<p class=\"meta\">" + " · ".join(links) + "</p>")
-            return self._render(self._t("Search"), "".join(parts))
+            return self._full_text_search(query, page)
         # The search already scores every record before its
         # limit cuts the list, so asking for all matches costs
         # no extra scan and lets the pages walk distinct
@@ -16553,29 +17478,19 @@ class Reader:
                            "extracted from this PDF — only its "
                            "outline and internal links could be "
                            "read here.") not in showing else "")
-            parts = _split_showing(showing, MAX_READ_CHARS)
-            part_place = self._continue_part(parts, entry)
-            chosen = self._choose_part(
-                parts, part, destination,
-                continue_part=part_place[0] if part_place else 0)
-            chosen, shown, passage_strip = self._with_passages(
-                parts, chosen, find, work_id,
-                movable=part is None and destination != "continuar",
+            # Its pages are places to stop at, a scanned PDF's
+            # included; a PDF that did not read here earns none.
+            showing, entries, total = _html_places(
+                showing, "pdf", self.lang)
+            return self._render(title, self._placed_reading(
+                work_id, showing, entries if pdf_end else [],
+                total, "pdf", entry, before=header,
+                article=f"<article{lang}>", part=part,
+                destination=destination, find=find,
                 passage=passage, list_page=list_page,
                 left_out=(self._search_left_out(showing, pdf_end)
-                          if find else ""))
-            return self._render(
-                title, header
-                + self._reading_strip(entry, part_place=part_place)
-                + passage_strip
-                + self._parts_nav(work_id, chosen, len(parts),
-                                  opening=True)
-                + f"<article{lang}>"
-                + self._rewrite_anchor_links(
-                    shown, work_id, chosen, _anchor_parts(parts))
-                + "</article>"
-                + self._parts_nav(work_id, chosen, len(parts))
-                + footer(chosen, len(parts), end=pdf_end))
+                          if find else ""),
+                footer=footer, end=pdf_end))
         # In the encoding it was saved in: a legacy Windows-1252
         # or BOM-marked UTF-16 text reads as its words, not as
         # replacement characters. Text keeps no kept showing, so
@@ -16616,28 +17531,18 @@ class Reader:
                 text,
                 image_label=self._t("Image (not loaded)"),
                 notes_label=self._t("Footnotes"))
-            parts = _split_showing(showing, MAX_READ_CHARS) or [""]
-            part_place = self._continue_part(parts, entry)
-            chosen = self._choose_part(
-                parts, part, destination,
-                continue_part=part_place[0] if part_place else 0)
-            chosen, shown, passage_strip = self._with_passages(
-                parts, chosen, find, work_id,
-                movable=part is None and destination != "continuar",
+            # Its own headings are places to stop at, with a
+            # reading place through a long stretch without one.
+            showing, entries, total = _html_places(
+                showing, "md", self.lang)
+            return self._render(title, self._placed_reading(
+                work_id, showing, entries, total, "md", entry,
+                before=header + damage,
+                article=f'<article class="markdown"{lang}>',
+                part=part, destination=destination, find=find,
                 passage=passage, list_page=list_page,
-                left_out=text_left_out)
-            return self._render(
-                title, header + damage
-                + self._reading_strip(entry, part_place=part_place)
-                + passage_strip
-                + self._parts_nav(work_id, chosen, len(parts),
-                                  opening=True)
-                + f'<article class="markdown"{lang}>'
-                + self._rewrite_anchor_links(
-                    shown, work_id, chosen, _anchor_parts(parts))
-                + "</article>"
-                + self._parts_nav(work_id, chosen, len(parts))
-                + footer(chosen, len(parts), end=text_end))
+                left_out=text_left_out, footer=footer,
+                end=text_end))
         oversized = ""
         if any(r.format == "md" for r in records):
             oversized = self._t(
@@ -16645,6 +17550,31 @@ class Reader:
                 "large to show with formatting here, so it reads "
                 "as plain text, whole, in parts. The verified "
                 "download is the exact file.</p>")
+        entries = _text_places(text, self.lang)
+        if entries:
+            # The same plain text, whole and escaped, in one
+            # ``<pre>`` a stretch so each place's anchor rides the
+            # paragraph it stands on: the stretches join back to
+            # the file's words character for character, nothing
+            # reflowed, nothing cut, and a search counts the same
+            # words it always did. A text too short for places
+            # keeps the one plain block below, byte for byte.
+            cuts = [0] + [offset for _a, _l, offset in entries] \
+                + [len(text)]
+            showing = "".join(
+                (f'<pre id="{anchor}">' if anchor else "<pre>")
+                + _esc(text[start:finish]) + "</pre>"
+                for (start, finish), anchor in zip(
+                    zip(cuts, cuts[1:]),
+                    [None] + [a for a, _l, _o in entries]))
+            return self._render(title, self._placed_reading(
+                work_id, showing, entries, len(text), "text",
+                entry, before=header + damage,
+                after_strip=oversized, article=f"<article{lang}>",
+                part=part, destination=destination, find=find,
+                passage=passage, list_page=list_page,
+                left_out=text_left_out, footer=footer,
+                end=text_end))
         parts = _split_text(text, MAX_READ_CHARS) or [""]
         part_place = self._continue_part(parts, entry)
         chosen = self._choose_part(
@@ -20831,14 +21761,20 @@ def make_reader_server(
             if fields.get("chapter", [""])[0]:
                 try:
                     reader.mark_chapter(
-                        work_id, fields["chapter"][0][:32])
+                        work_id, fields["chapter"][0][:128])
                 except ValueError:
                     self._html(reader.progress_error_page(
                         work_id, reader._t(
                             "that chapter is not in this book's "
                             "index here, so nothing was changed. "
                             "Open the book and pick a chapter from "
-                            "its own list."),
+                            "its own list."
+                            if any(r.format == "epub" for r in
+                                   reader.node.records_for(work_id))
+                            else "that place is not in this book "
+                            "here, so nothing was changed. Open "
+                            "the book and pick a place from its "
+                            "own list."),
                         return_to="read"), status=400)
                     return
                 except OSError:
@@ -21002,6 +21938,35 @@ def make_reader_server(
                     self._html(reader.search(
                         query, full_text=full, filters=filters,
                         page=page))
+            elif path.startswith("/searching/"):
+                # One search inside the books, by the random name
+                # only its state page carried: the real count
+                # while it runs, the same kept results on every
+                # reload once it is done, and the same nothing
+                # for an invented or expired name. The words
+                # searched never travel in this address.
+                # ``manual=1`` and ``page`` are the only words it
+                # reads; a malformed page is reported, never a
+                # silent first page.
+                params = parse_qs(parsed.query)
+                try:
+                    page = _page_from_params(params,
+                                             language=reader.lang)
+                except ValueError as error:
+                    self._html(reader.search("", full_text=True,
+                                             error=str(error)),
+                               status=400)
+                else:
+                    answer = reader.full_text_search_status(
+                        path.removeprefix("/searching/"), page,
+                        automatic=params.get(
+                            "manual", [""])[0] != "1")
+                    if answer is None:
+                        self._html(
+                            reader.full_text_search_gone_page(),
+                            status=400)
+                    else:
+                        self._html(answer)
             elif path == "/add":
                 self._html(reader.add_page())
             elif path == "/write":
