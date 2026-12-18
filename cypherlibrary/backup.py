@@ -408,6 +408,19 @@ def _inventory(data_dir: Path, include_keys: bool,
                 except OSError as error:
                     raise BackupError(
                         f"cannot list {entry.path}: {error}") from error
+            elif name == "peers.json":
+                # The addresses this shelf learned are this
+                # machine's network state, and the backup page
+                # says that stays out (hidden clients 0.21.0
+                # found it inside). It stays in STATE_FILES so an
+                # older backup carrying it still restores; a new
+                # backup never takes it, and a restored shelf
+                # learns peers again only if the network is
+                # turned on.
+                skip(name, "peer addresses, excluded — this "
+                           "machine's network state stays out of "
+                           "the copy; a restored shelf starts "
+                           "with the network off")
             elif name in STATE_FILES:
                 consider(name, entry)
             elif name in KEY_FILES:

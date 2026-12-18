@@ -751,6 +751,7 @@ _PT_BR: dict[str, str] = {
     'Your text (plain text or Markdown, up to {0} characters)': 'Seu texto (texto puro ou Markdown, até {0} caracteres)',
     '<p><button type="submit">Publish on my shelf</button></p></form>': '<p><button type="submit">Publicar na minha prateleira</button></p></form>',
     'Publish on my shelf': 'Publicar na minha prateleira',
+    '<p class="meta">Pressing Enter in a field keeps a draft — it never publishes. Publishing happens only on the Publish button, and a published work cannot be edited or erased.</p>': '<p class="meta">Apertar Enter num campo guarda um rascunho — nunca publica. Publicar acontece só no botão Publicar, e uma obra publicada não se edita nem se apaga.</p>',
     'Keep a draft on this machine': 'Guardar rascunho nesta máquina',
     'Discard draft': 'Descartar rascunho',
     '<h1>Discard this draft?</h1>': '<h1>Descartar este rascunho?</h1>',

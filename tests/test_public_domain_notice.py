@@ -83,7 +83,7 @@ def test_write_page_own_text_exception_and_third_party_rule():
     assert "O seu texto é seu para publicar." in pt
     assert "obra de terceiro só entra aqui se for de domínio público" in pt
     assert pt_page.index("rights-note") < pt_page.index(
-        '<form action="/write"')
+        '<form action="/write/draft"')  # Enter keeps a draft
     en = _text(_reader("en").write_page())
     assert "Your own text is yours to publish." in en
     assert ("a third party's work belongs here only if it is in "

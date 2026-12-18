@@ -10701,14 +10701,19 @@ class Reader:
                 "work belongs here only if it is in the public "
                 "domain — bring that file through "
                 "<a href=\"/add\">Add a book</a> instead.</p>"))
-            # The conflict form has one job, so it posts there
-            # itself: Enter in a field rescues the words as a new
-            # draft instead of meeting the same 409, or publishing.
+            # Enter in a field must never publish: a published work
+            # cannot be edited or erased, and Enter is the most
+            # ordinary form gesture (hidden clients 0.21.0, where
+            # it published a signed article by accident). The form
+            # itself and its first button keep a draft; publishing
+            # is one explicit click on its own button. In a
+            # conflict the same form rescues the words as a new
+            # draft instead of meeting the same 409.
             + ('<form id="write-form" action="/write/draft" '
                'method="post">'
                '<input type="hidden" name="draft_mode" value="new">'
                if conflict is not None else
-               "<form action=\"/write\" method=\"post\">")
+               "<form action=\"/write/draft\" method=\"post\">")
             + f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
             f"<input type=\"hidden\" name=\"draft_id\" "
@@ -10760,11 +10765,12 @@ class Reader:
             # changed the words below before choosing.
             + (("<p>" + self._keep_as_new_button() + "</p>")
                if conflict is not None else
-               ("<p><button type=\"submit\">"
-                + self._t("Publish on my shelf")
-                + "</button> "
-                "<button type=\"submit\" formaction=\"/write/draft\">"
+               ("<p><button type=\"submit\" "
+                "formaction=\"/write/draft\">"
                 + self._t("Keep a draft on this machine")
+                + "</button> "
+                "<button type=\"submit\" formaction=\"/write\">"
+                + self._t("Publish on my shelf")
                 + "</button> "
                 "<button type=\"submit\" "
                 "formaction=\"/write/preview\">"
@@ -10776,6 +10782,11 @@ class Reader:
                    if v.get("draft_id") else "")
                 + "</p>"))
             + "</form>"
+            + ("" if conflict is not None else self._t(
+                "<p class=\"meta\">Pressing Enter in a field "
+                "keeps a draft — it never publishes. Publishing "
+                "happens only on the Publish button, and a "
+                "published work cannot be edited or erased.</p>"))
             + ("" if conflict is not None else self._t(
                 "<p class=\"meta\">Drafts stay only on this "
                 "machine — never published, signed, or shared — "
