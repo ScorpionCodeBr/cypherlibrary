@@ -422,6 +422,22 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "line, transcription marks and limits declared.",
     ),
     _entry(
+        "Amor de Salvação", "Camilo Castelo Branco",
+        # 1864 is the year of this Porto edition, in the
+        # author's lifetime; its title page states no edition
+        # number -- never a first-edition claim; see below.
+        1890, 1864, "pt",
+        "The declared counterpoint of Amor de Perdição, already "
+        "on this shelf: Affonso de Teive is lost by his passion "
+        "for Theodora and saved by Mafalda's love, as the "
+        "author's own OBSERVAÇÃO explains the title. Shelved "
+        "here in the Porto edition of 1864, in his lifetime -- "
+        "the title page states no edition number, so no "
+        "first-edition claim is made -- period spelling, the "
+        "dedication and the OBSERVAÇÃO his own, and the copy's "
+        "limits declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1121,6 +1137,61 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "copy is public domain in the USA. The operator checks "
         "the edition in hand before signing.",
         18082, "02c37e86c08b76b4c4ff54b96b39e88847999480fb971f2f14746b5b463d9ec2", 138701),
+    _epub_source(
+        "Amor de Salvação",
+        "Amor de Salvação", "Camilo Castelo Branco",
+        1864, "pt",
+        "Original Portuguese text, the Porto edition of 1864, "
+        "in the author's lifetime, proved on its own title "
+        "page ('AMOR DE SALVAÇÃO / POR / CAMILLO "
+        "CASTELLO-BRANCO', Porto, 1864); the title page states "
+        "no edition number, so 1864 is this edition's year, "
+        "not a first edition and none claimed from outside the "
+        "copy; period spelling as transcribed ('céo', 'mez', "
+        "'ella', 'Affonso', 'Theodora', 'humilimamente', "
+        "'sosinha'), no cleanup claimed; the dedication 'A "
+        "JOSÉ GOMES MONTEIRO' and the OBSERVAÇÃO are the "
+        "author's own, signed in the copy; the title-page "
+        "epigraphs are Byron (Don Juan, died 1824) and Victor "
+        "Hugo (Les Misérables, died 1885), and the short "
+        "quotations found inside are Almeida Garrett (died "
+        "1854) and António Feliciano de Castilho (died 1875); "
+        "declared limit: that enumeration of internal "
+        "quotations comes from directed sweeps (likely author "
+        "names, attribution verbs, quoted passages, headings) "
+        "plus sampling, not a line-by-line reading of the "
+        "whole novel -- an unnoticed short quotation would "
+        "still be text printed in this 1864 edition; no "
+        "translator, no illustrations and no modern editorial "
+        "apparatus, notes or introduction; chapters I to XXIII "
+        "and the CONCLUSÃO whole and in order, the printed "
+        "'FIM' kept where the edition prints it, none "
+        "invented; the title stands twice at the front "
+        "(half-title and title page), kept twice; only the "
+        "source-generated cover, not a period cover; "
+        "completeness by the title page, the chapter sequence, "
+        "the printed pagination and the FIM, not page by page "
+        "against a facsimile, and transcription slips may "
+        "exist, kept exactly; source eBook #26988",
+        "Public domain, piece by piece: the author died in "
+        "1890, so under Brazilian Law 9.610/1998, article 41 "
+        "(life plus 70 years), his text -- novel, dedication "
+        "and OBSERVAÇÃO, in an edition of his lifetime -- has "
+        "been public domain since 1961; the title-page "
+        "epigraphs are Byron (died 1824) and Victor Hugo "
+        "(died 1885), the short quotations found inside are "
+        "Almeida Garrett (died 1854) and António Feliciano de "
+        "Castilho (died 1875), every term long expired; that "
+        "enumeration is by directed sweeps plus sampling, not "
+        "a line-by-line reading, declared here rather than "
+        "hidden, and any unnoticed short quotation was in any "
+        "case printed in 1864; no modern edition, translation, "
+        "notes or apparatus; the source transcription credits "
+        "and license in the exact bytes are the source's own, "
+        "and the source catalog states this copy is public "
+        "domain in the USA. The operator checks the edition "
+        "in hand before signing.",
+        26988, "f6f7e9e4f7407823c95a9184328a9542db39103fdb78d10d5cf91587135e7a76", 208850),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",
