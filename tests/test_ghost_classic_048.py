@@ -20,6 +20,7 @@ only way back is still the reader's own explicit click.
 
 import http.client
 import re
+import time
 import urllib.parse
 
 import pytest
@@ -135,7 +136,7 @@ def test_catalog_only_stranger_has_no_terminal_jargon():
 
 def test_full_disk_on_starter_button_is_explained_in_portuguese(
         monkeypatch):
-    def full(self):
+    def full(self, progress=None):
         raise OSError(28, "No space left on device")
     monkeypatch.setattr(Reader, "seed_starter_works", full)
     server, base = serve_reader_in_thread(Node(name="ghost-full"))
@@ -150,7 +151,14 @@ def test_full_disk_on_starter_button_is_explained_in_portuguese(
         step = re.search(
             r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
             waiting).group(1)
-        status, _, page = _request(base, "GET", step)
+        # The work runs in the background now (2026-12-18): follow
+        # the state page to the refusal it lands on.
+        deadline = time.monotonic() + 60
+        while True:
+            status, _, page = _request(base, "GET", step)
+            if status != 200 or time.monotonic() > deadline:
+                break
+            time.sleep(0.05)
     finally:
         server.shutdown()
     assert status == 400

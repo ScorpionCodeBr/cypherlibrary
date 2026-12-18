@@ -53,9 +53,22 @@ shelves are theirs to keep or drop.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
-from .work import split_work, work_id_for
+from .statefile import write_state_text
+from .work import is_valid_work_id, split_work, work_id_for
+
+# A stocking that began and has not finished, named on this
+# machine only: the planned work IDs, nothing personal, never
+# synced, signed, or backed up (backup.py keeps it local). It is
+# written before the first change and cleared only by a stocking
+# that finishes, so closing the program mid-stocking -- the very
+# thing a person does when a screen looks stuck -- is admitted on
+# reopening with the real held count, never a pretend first run.
+STOCKING_MARKER = "stocking.json"
+_MAX_MARKED_WORKS = 1000
+_MAX_MARKER_BYTES = 256 * 1024
 
 STARTER_COLLECTION_NAME = "CypherLibrary Starter Commons"
 STARTER_DESCRIPTION = (
@@ -354,7 +367,56 @@ def _held_bytes_verify(node, work: StarterWork) -> bool:
         return False
 
 
-def seed_starter(node, identity, respect_declined: bool = False) -> dict:
+def interrupted_stocking(node) -> tuple[int, int] | None:
+    """``(held, planned)`` when a stocking here never finished.
+
+    The marker names only the planned work IDs; the held count is
+    counted from the shelf itself, so the number a person reads
+    is the works really here, never what a file claims was done.
+    No marker, an in-memory shelf, or a marker that is corrupt,
+    oversized, duplicated, or shaped like something else all
+    answer the same nothing -- a planted file can neither crash
+    the shelf nor accuse it of an interruption in invented words.
+    Looking only: the bundled classics are never imported for
+    this, so a launch can ask cheaply.
+    """
+    path = getattr(node, "path", None)
+    if not path:
+        return None
+    marker = path / STOCKING_MARKER
+    try:
+        if marker.is_symlink() or not marker.is_file() \
+                or marker.stat().st_size > _MAX_MARKER_BYTES:
+            return None
+        data = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    works = data.get("works") if isinstance(data, dict) else None
+    if not isinstance(works, list) or not works \
+            or len(works) > _MAX_MARKED_WORKS \
+            or len(set(map(str, works))) != len(works) \
+            or not all(is_valid_work_id(work) for work in works):
+        return None
+    return sum(1 for work in works if node.has_work(work)), len(works)
+
+
+def _mark_stocking(node, planned_ids: list[str]) -> None:
+    if getattr(node, "path", None):
+        node.path.mkdir(parents=True, exist_ok=True)
+        write_state_text(node.path / STOCKING_MARKER,
+                         json.dumps({"works": planned_ids}))
+
+
+def _clear_stocking(node) -> None:
+    if getattr(node, "path", None):
+        try:
+            (node.path / STOCKING_MARKER).unlink()
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+
+
+def seed_starter(node, identity, respect_declined: bool = False,
+                 progress=None) -> dict:
     """Pin the bundled starter works and publish their collection.
 
     Returns a report: works added vs already recorded by this
@@ -364,6 +426,17 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
     nothing signed or pinned) when the operator's key is blocked
     or dead on this shelf, or their starter collection is forked,
     duplicated, or renamed — see the module docstring.
+
+    ``progress(done, planned, title)``, when given, is told the
+    real work as it happens: works finished out of the works
+    planned for this shelf (a removed work is in neither number),
+    and the work being done now -- ``""`` while the collection
+    list itself is finished. No percent and no estimate exist
+    here to invent. Each changed work is saved as soon as it is
+    ready and the interruption marker is written before the
+    first change, so a process closed mid-stocking keeps every
+    finished work and is admitted on reopening; running this
+    again verifies what is here and does only what is missing.
     """
     own_key = identity.public_key_hex
     # Preflight, before any signing or pinning: a refusal must
@@ -418,20 +491,44 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
             "silently start a second one; nothing was signed or "
             "pinned")
 
-    work_ids: list[str] = []
+    works = _starter_works()
+    work_ids = [work.work_id for work in works]
+    planned = [work for work in works if not (
+        respect_declined and work.work_id in node.declined)]
+    collection_current = bool(
+        existing and existing[0].series
+        and existing[0].work_ids == work_ids
+        and existing[0].description == STARTER_DESCRIPTION)
+    marked = False
+
+    def mark() -> None:
+        nonlocal marked
+        if not marked and planned:
+            _mark_stocking(node, [w.work_id for w in planned])
+            marked = True
+
+    # The marker lands before the work a person can see missing,
+    # so any count the window ever showed is a count reopening
+    # can admit and continue. A repair only the loop below can
+    # see (held bytes, stale words) marks lazily, still before
+    # its first change; a run with nothing to do marks nothing.
+    if planned and (not collection_current or any(
+            not node.has_work(work.work_id) for work in planned)):
+        mark()
     added = 0
     already = 0
     skipped_removed = 0
-    # One save for the whole stocking, not two per book: every save
-    # walks the shelf's state, and the process dying mid-stocking
-    # leaves the shelf on disk as it was instead of half-stocked
-    # (a refusal the reader catches can still hold the partial
-    # stocking in memory; stocking again is idempotent and
-    # finishes it). A run with nothing to do saves nothing.
-    changed = False
-    for work in _starter_works():
+    done = 0
+    # One save per changed work, not one for the whole stocking
+    # and not two per book. The old single save made closing the
+    # program mid-stocking lose everything and reopen on a
+    # pretend first run (hidden clients, 2026-12-18); a save here
+    # rewrites only what changed -- measured tens of milliseconds
+    # on a stocked shelf -- and buys that every finished work
+    # stays finished. A run with nothing to do still saves
+    # nothing, and a refusal above still touches nothing.
+    for work in works:
         work_id = work.work_id
-        work_ids.append(work_id)
         if respect_declined and work_id in node.declined:
             # The app's starter button stocks a shelf; it does not
             # undo removals. Bringing one back is its own click,
@@ -440,6 +537,8 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
             # the shelf is what this reader keeps.
             skipped_removed += 1
             continue
+        if progress is not None:
+            progress(done, len(planned), work.title)
         own = [
             record for record in node.records_for(work_id)
             if record.curator == own_key and record.verify()
@@ -456,15 +555,18 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
                 # Held and correctly recorded but unpinned (or
                 # declined): seeding is the operator asking to
                 # keep it, so pin without signing a duplicate.
+                mark()
                 node.pinned.add(work_id)
                 node.declined.discard(work_id)
                 for record in stale:
                     node.records.pop(record.record_id, None)
-                changed = True
+                node._save()
             already += 1
+            done += 1
             continue
         # The one decode this work needs, only when it really is
         # shelved or repaired, under its pinned hash check.
+        mark()
         node.add_work(
             work.data,
             identity,
@@ -485,21 +587,20 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
         for record in own:
             if not _starter_record_matches(record, work):
                 node.records.pop(record.record_id, None)
-        changed = True
-        added += 1
-
-    if changed:
         node._save()
+        added += 1
+        done += 1
 
-    if existing and existing[0].series \
-            and existing[0].work_ids == work_ids \
-            and existing[0].description == STARTER_DESCRIPTION:
+    if progress is not None and planned:
+        progress(len(planned), len(planned), "")
+    if collection_current:
         collection = existing[0]
         action = "already-current"
     elif existing:
         # A legacy (unversioned) starter collection updates into
         # a series even when its list already matches, so the
         # report always carries a follow ID to hand on.
+        mark()
         collection = node.update_collection(
             identity,
             existing[0].collection_id,
@@ -508,6 +609,7 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
         )
         action = "updated"
     else:
+        mark()
         collection = node.publish_collection(
             identity,
             STARTER_COLLECTION_NAME,
@@ -516,12 +618,16 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
         )
         action = "published"
 
+    # Finished, whole: the marker goes, including a stale one a
+    # no-op run just proved complete. Anything that raised above
+    # leaves it standing, which is the admission reopening reads.
+    _clear_stocking(node)
     return {
         "works": len(work_ids),
         "skipped_removed": skipped_removed,
         "added": added,
         "already": already,
-        "total_bytes": sum(work.size for work in _starter_works()),
+        "total_bytes": sum(work.size for work in works),
         "collection_action": action,
         "collection_id": collection.collection_id,
         "follow_id": collection.follow_id,

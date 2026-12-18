@@ -54,7 +54,7 @@ def _classics():
     return [w for w in _starter_works() if w.bundled_entry is not None]
 
 
-def test_fresh_seed_decodes_each_classic_once_and_saves_once(
+def test_fresh_seed_decodes_each_classic_once_and_saves_each_work(
         tmp_path, unpacks, monkeypatch):
     node = Node(path=tmp_path / "shelf", name="fast-starter-047")
     saves = []
@@ -66,9 +66,12 @@ def test_fresh_seed_decodes_each_classic_once_and_saves_once(
     classics = _classics()
     assert report["added"] == report["works"] == len(_starter_works())
     assert sorted(unpacks) == sorted(w.title for w in classics)
-    # One save for the works, plus the collection's own -- never
-    # two whole-shelf saves per book again.
-    assert len(saves) <= 2
+    # One save per changed work, plus the collection's own --
+    # never two whole-shelf saves per book again. (The single
+    # save this once pinned made closing the program mid-stocking
+    # lose everything and reopen on a pretend first run; hidden
+    # clients 2026-12-18, see test_stocking_progress_0922.)
+    assert report["works"] <= len(saves) <= report["works"] + 2
     assert report["total_bytes"] == sum(w.size for w in _starter_works())
     # What was shelved is the pinned bytes, under the pinned IDs.
     for work in classics:
@@ -222,10 +225,11 @@ def test_a_hostile_stamp_shape_is_dropped_not_a_crash(tmp_path, stamp):
     assert len(RenderCache(tmp_path)) == 0
 
 
-def test_a_failure_mid_stocking_leaves_the_disk_as_it_was(
+def test_a_failure_mid_stocking_keeps_the_finished_works(
         tmp_path, monkeypatch):
-    # One save for the whole stocking also means a crash or refusal
-    # halfway cannot leave a half-stocked shelf on disk.
+    # Each work saved as soon as it is ready: dying at the third
+    # keeps the first two on disk, admitted by the marker instead
+    # of an empty shelf pretending a first run (2026-12-18).
     node = Node(path=tmp_path / "shelf", name="fast-starter-crash")
     real_add = node.add_work
     calls = []
@@ -240,7 +244,9 @@ def test_a_failure_mid_stocking_leaves_the_disk_as_it_was(
     with pytest.raises(ValueError):
         seed_starter(node, Identity.generate(), respect_declined=True)
     again = Node(path=tmp_path / "shelf", name="fast-starter-crash")
-    assert again.records == {} and again.manifests == {}
+    from cypherlibrary.starter import interrupted_stocking
+    assert len(again.records) == 2 and len(again.manifests) == 2
+    assert interrupted_stocking(again) == (2, len(_starter_works()))
 
 
 def test_display_choices_live_outside_the_kept_showing(monkeypatch):
@@ -275,8 +281,8 @@ def test_display_choices_live_outside_the_kept_showing(monkeypatch):
 
 def test_a_repair_persists_even_when_the_collection_is_current(
         tmp_path, unpacks):
-    # The one save must not hide behind the collection's: with the
-    # collection already current, only the stocking's own save can
+    # The work's save must not hide behind the collection's: with
+    # the collection already current, only the stocking's own can
     # put a repair (or a re-pin) on disk.
     node = Node(path=tmp_path / "shelf", name="fast-starter-persist")
     identity = Identity.generate()

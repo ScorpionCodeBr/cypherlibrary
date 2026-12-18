@@ -7,6 +7,7 @@ section, off the common path.
 """
 
 import http.client
+import time
 
 from cypherlibrary import Identity, Node, serve_reader_in_thread
 from cypherlibrary.reader import Reader
@@ -124,11 +125,19 @@ def test_starter_button_stocks_empty_shelf_in_one_click(tmp_path):
         step = re.search(
             r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
             waiting).group(1)
-        conn = http.client.HTTPConnection(host, timeout=60)
-        conn.request("GET", step)
-        response = conn.getresponse()
-        response.read()
-        conn.close()
+        # Claiming the step starts the stocking in the background
+        # and answers its real count (2026-12-18); follow the
+        # state page the way its own refresh does, to the landing.
+        deadline = time.monotonic() + 180
+        while True:
+            conn = http.client.HTTPConnection(host, timeout=60)
+            conn.request("GET", step)
+            response = conn.getresponse()
+            response.read()
+            conn.close()
+            if response.status != 200 or time.monotonic() > deadline:
+                break
+            time.sleep(0.1)
         assert response.status == 303
         assert response.getheader("Location") == "/shelf?starter=1"
         assert node.records and node.manifests
