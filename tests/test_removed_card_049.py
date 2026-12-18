@@ -184,7 +184,8 @@ def test_english_is_plain_too(monkeypatch):
     assert "you removed this book" in page
     assert ">Download</a>" not in page
     empty = reader.search("nothing like this here").decode()
-    assert '<a href="/network">connect to the network</a>' in empty
+    assert '<a href="/channel">New books</a>' in empty
+    assert "no living network of volunteers yet" in empty
     assert '<a href="/add">add a book you already have</a>' in empty
     assert "sync from more peers" not in empty
     work = reader.work_page(record.work_id).decode()

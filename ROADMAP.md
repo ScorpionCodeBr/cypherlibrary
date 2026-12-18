@@ -4997,6 +4997,35 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.20.0 (2026-12-18): react where you finish reading,
+  an ancient year keeps its sign, and Inocencia joins the shelf. An
+  article's last reading part carries the same like row and comments
+  as its record page (one rendering each, allowlisted return), a
+  short article's progress folds to one line, books gain no social
+  block, every comment form says a signed comment that travelled
+  cannot be called back, an article comment is text and a button
+  with forged stars dropped server-side, a refused comment is its
+  own visible page, article tabs fold their theory, and your own
+  article's record speaks to you; self-like stays queued. The
+  terminal and the folder plan name the placeholder they discarded
+  (nothing typed filtered), a file dated 44 BC is no longer signed
+  as AD 44, year 0 and out-of-bounds years are refused by name at
+  the signing door while an old year 0 still verifies on ingest, and
+  a future year is warned about and signed as stated; the window
+  still shows (-44) and refuses a typed BC year, declared.
+  Inocencia (Visconde de Taunay, 1872) enters in the illustrated
+  1906 edition, exact EPUB, XXXVII kept, 123 notes, the source
+  license never mid-novel, catalog re-signed: 44 classics, 49
+  files, 45 cards, 36 Portuguese EPUBs inside the program, starter
+  40; in the program most of its notes still glue the number to the
+  first word. Integrator, from the hidden clients on 0.19.0: the
+  book index itself now carries the section above a repeated
+  chapter (renderer stamp bumped, anchors unmoved) and zero-result
+  search points first to New books, not the not-yet-living network.
+  Declared limits: backup terminal-only, long first waits without
+  progress, no did-you-mean, no pagination/compression, independent
+  attestation of the starter works still the author's decision.
+
 - [x] Release 0.19.0 (2026-12-18): search begins words, your own
   key says you, and a repeated chapter says where. Free-text
   catalog tokens must start a word ("Eca" 48 to 8 on the starter

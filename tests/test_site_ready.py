@@ -222,7 +222,9 @@ def test_download_button_and_how_it_works():
     # failed him twice); no Python prerequisite, honestly unsigned.
     assert "instalador, passo a passo" in html
     assert "ícone do LIV na sua área de trabalho" in html
-    assert "19,4 MB" in html  # 19,386,356-byte installer
+    installer = SITE / "download" / f"CypherLibrary-Setup-{__version__}.exe"
+    shown_mb = f"{installer.stat().st_size / 1_000_000:.1f}".replace(".", ",")
+    assert f"{shown_mb} MB" in html  # the button states the measured size
     assert "assinatura digital" in html
 
 

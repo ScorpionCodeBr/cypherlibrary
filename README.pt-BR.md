@@ -367,6 +367,32 @@ guardado. Limites honestos: ainda sem paginação ou compressão numa
 prateleira grande, e a busca no texto inteiro ainda leva segundos
 sem mostrar progresso.
 
+Você reage onde terminou de ler: a última parte da leitura de um
+artigo carrega a mesma curtida e os mesmos comentários da ficha,
+comentário de artigo é só texto e botão (o servidor descarta
+estrelas forjadas em vez de assinar elas), um comentário recusado
+ganha página própria com o erro visível, e todo formulário de
+comentário diz antes o que assinar significa — depois que viajou
+para outra prateleira, não pode ser chamado de volta, sem botão de
+apagar nem de editar; com a rede desligada, fica só aqui. Livro não
+ganha bloco social na leitura. O índice do livro em si agora carrega
+a seção acima de um capítulo repetido (clientes ocultos mediram
+numerais nus lá, contra a promessa do site), e uma busca sem
+resultado aponta primeiro para o canal assinado de livros novos,
+nunca para a rede que ainda não vive. No terminal, um ano antigo
+guarda o sinal: um arquivo datado 44 a.C. não é mais assinado como
+44 d.C., o relatório nomeia o placeholder que deixou de lado, e nada
+do que você digita é filtrado; a janela ainda recusa um ano a.C.
+digitado — limite declarado. A prateleira ganha *Inocência* (1872),
+do Visconde de Taunay, na edição ilustrada de 1906: a gralha famosa
+do XXXVII mantida e declarada, 123 notas de glossário, a licença da
+fonte nunca a meio do romance — 44 clássicos, 49 arquivos, 36 EPUBs
+em português dentro do programa. Limites honestos: a cópia de
+segurança ainda é só pelo terminal, as primeiras esperas longas
+ainda não mostram progresso, a maioria das notas desse livro ainda
+cola o número na primeira palavra no programa, e ainda não há
+paginação nem compressão.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar
@@ -579,7 +605,7 @@ adulterado é rejeitado.
 | Reparo seguro da prateleira: `repair` é o conserto estreito depois do `doctor`, direto no diretório de dados e sem carregar um nó. Simulação por padrão — ele relata exatamente o que mudaria e não muda nada; só o `--apply` altera. Ele apaga só dados comprovadamente inutilizáveis: blocos órfãos que nenhum manifesto mantido ou pendente referencia, e blocos referenciados cujos bytes não fazem mais hash para o próprio nome (o manifesto, a fixação e o registro do catálogo ficam, então uma sincronização posterior busca os blocos que faltam). Ele reescreve `records.json`/`collections.json`/`peers.json`/`holder_statements.json` descartando só entradas que falham na leitura estrutural ou na verificação de assinatura, além de anúncios/declarações expirados, mantendo cada entrada válida como lida, e descarta entradas malformadas do `pinned.json` mantendo fixações válidas mesmo quando o manifesto delas falta. Reescritas de estado são escrever-e-substituir; `--json` serve a scripts; código de saída 1 significa problemas que o reparo não resolve, 0 significa nada a reparar ou reparos aplicados sem erro. Ele sugere rodar `backup` antes e `doctor` depois, e não cria backup nenhum | Recuperar bytes perdidos — apagar um bloco corrompido deixa a obra incompleta até uma sincronização de um par que a tenha (ou a restauração de um backup) trazer o bloco de volta, e se nenhum par a tiver, aquela cópia se perdeu. Arquivos de chave, os arquivos de escolha do operador de falha fechada (trust/policy/declined/pledges/key statements), manifestos, arquivos desconhecidos e links simbólicos são relatados, nunca tocados nem seguidos; um arquivo de estado que não é JSON legível é deixado exatamente como está e precisa de restauração de backup ou ação manual, e a limpeza de órfãos é recusada enquanto qualquer manifesto estiver ilegível, porque aí "não referenciado por nada" não pode ser provado. Os dias ruins em forma de rede são ensaiados pelo `drill` abaixo |
 | Exercícios dos dias ruins: `drill [--json] [mass-node-loss|key-compromise]` ensaia de ponta a ponta, em diretórios temporários, os dois dias ruins em forma de rede — uma origem e a maioria das prateleiras são apagadas e um leitor novo, sincronizando só com a sobrevivente, precisa recuperar as obras byte a byte e verificadas enquanto o `health` as marca em risco (e uma obra cujos detentores sumiram todos precisa continuar honestamente indisponível: o `get` falha, a saúde diz órfã, sincronizar com prateleiras que não a têm não conjura nada); lixo assinado com uma chave de curador vazada fixa numa prateleira, depois a revogação assinada do dono, nomeando uma sucessora, se propaga por sincronização e por pacote de catálogo, apaga o lixo, passa a ser recusada, deixa os registros de outros curadores e os bytes fixados exatamente como documentado, deixa a sucessora publicar, e assinar com a chave morta é recusado. Obras sintéticas, sincronização só no processo, nada disca para a rede, a sua prateleira (`--data`) nunca é aberta, lida ou criada, código de saída 0 só quando todos os passos passam | Prova sobre o mundo real — um exercício é um ensaio no processo, numa máquina só: mostra que os mecanismos se compõem, não que exista uma rede viva de voluntários independentes ou que alguma prateleira real seja alcançável. A saúde conta fontes vistas servindo, então uma prateleira perdida continua contando até o avistamento expirar; e se nenhum nó mantiver uma obra, ela desaparece — o exercício afirma que o software diz isso em vez de fingir sucesso |
 | Reputação local de pares: esta prateleira lembra o que ela mesma observou em cada endereço de par — catálogos que responderam ou falharam, blocos cujos bytes verificaram e blocos cujos bytes não verificaram (`reputation list`, `reputation reset [endereço]`) — e o `sync-known` disca primeiro para os pares melhores, escolhe o melhor endereço conhecido de cada par e pula por um tempo limitado (um minuto dobrando até no máximo uma hora; `sync-known --force` disca mesmo assim, e um `sync <url>` explícito nunca é pulado) um endereço que vive falhando. A busca de blocos também pergunta primeiro aos pares mais bem conhecidos. Um bloco ausente não conta nada (a maioria dos pares legitimamente não tem a maioria dos blocos), e uma falha de catálogo através de um proxy SOCKS5 não é culpa do par, pois pode ser do proxy. O arquivo é carregado como entrada hostil (ele viaja em prateleiras copiadas): varredura limitada, o duplicado mais novo vence, entradas sem nenhuma observação são descartadas e cada termo da nota satura, para um contador plantado ou antigo não fixar a ordem de discagem. A chave do endereço é canônica (caixa do hospedeiro, ponto final, porta padrão, grafias alternativas de IP literal e segmentos de ponto no caminho nomeiam o mesmo ponto), então um par não escapa do tempo de espera reanunciando outra grafia, e um endereço com query nunca é registrado — dobrá-lo sobre o endereço puro deixaria um anúncio hostil envenenar o histórico de uma prateleira saudável | Reputação compartilhada — de propósito: uma nota propagada seria uma máquina de Sybil e difamação, pois chaves novas são grátis e uma nota que ninguém aqui observou não prova nada. Uma nota boa só compra ser perguntado primeiro; cada registro e bloco é verificado exatamente como o de um par desconhecido |
-| 4144 testes passando e demonstração de ponta a ponta | Qualquer servidor central, conta ou botão de apagar |
+| 4203 testes passando e demonstração de ponta a ponta | Qualquer servidor central, conta ou botão de apagar |
 
 **Estado:** ~80% rumo à v1.0, definida como software completo
 (semente, endurecimento adversarial, descoberta com arquivos de diretório de pares,

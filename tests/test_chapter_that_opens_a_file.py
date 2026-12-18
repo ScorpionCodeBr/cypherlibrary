@@ -168,9 +168,15 @@ def test_a_repeated_title_and_an_orphan_title_both_stay():
     reader, record = shelf(data)
     page = reader.read_page(record.work_id).decode()
     labels = index_labels(page)
+    # Every entry stays, in order, none deduplicated; since
+    # 0.20.0 the index itself carries the selector's naming, so
+    # a repeated label gains the heading above its run or its
+    # position instead of standing bare twice.
     assert labels == [
-        "I", "III", "A carta de sempre", "III",
-        "A carta de sempre", "Título órfão", "V"]
+        "I", "III", "A carta de sempre (1 of 2 with this name)",
+        "A carta de sempre · III",
+        "A carta de sempre (2 of 2 with this name)",
+        "Título órfão", "V"]
     assert "Nome Só No Arquivo" not in index_of(page)
     anchors = re.findall(r'href="#(titulo-[0-9]+)"', index_of(page))
     assert len(anchors) == len(set(anchors)) == 7

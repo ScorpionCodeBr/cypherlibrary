@@ -356,6 +356,30 @@ the saved place. Honest limits: no pagination or compression on a
 large shelf yet, and full-text search still takes seconds with no
 progress shown.
 
+You react where you finish reading: an article's last reading part
+carries the same like row and comments as its record page, an
+article comment is text and a button (the server drops forged
+stars instead of signing them), a refused comment is its own page
+with the error visible, and every comment form says first what
+signing means -- once it has travelled to another shelf it cannot
+be called back, with no delete or edit; with the network off it
+stays only here. Books gain no social block in the reading. The
+book index itself now carries the section above a repeated chapter
+(hidden clients measured bare numerals there, against the site's
+promise), and a search with no matches points first to the signed
+new-books channel, never to the not-yet-living network. In the
+terminal, an ancient year keeps its sign: a file dated 44 BC is no
+longer signed as AD 44, the report names the placeholder it
+discarded, and nothing typed is filtered; the window still refuses
+a typed BC year -- a declared limit. The shelf gains *Inocencia*
+(1872), by the Visconde de Taunay, in the illustrated 1906 edition:
+its famous XXXVII misprint kept and declared, 123 glossary notes,
+the source license never mid-novel -- 44 classics, 49 files, 36
+Portuguese EPUBs inside the program. Honest limits: backup is
+still terminal-only, long first waits still show no progress, most
+of that book's notes still glue their number to the first word in
+the program, and no pagination or compression yet.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,
@@ -570,7 +594,7 @@ The work outlived its origin node, and a forgery was refused.
 | Safe shelf repair: `repair` is the narrow fix after `doctor`, directly on the data directory and never loading a node. Dry run by default — it reports exactly what would change and changes nothing; only `--apply` mutates. It deletes only provably unusable data: orphan chunks no held or pending manifest references, and referenced chunks whose bytes no longer hash to their name (the manifest, pin, and catalog record stay, so a later sync re-fetches the missing chunks). It rewrites `records.json`/`collections.json`/`peers.json`/`holder_statements.json` dropping only entries that fail structural parsing or signature verification, plus expired announcements/statements, keeping every valid entry as parsed, and drops malformed `pinned.json` entries while keeping valid pins even when their manifest is missing. State rewrites are write-then-replace; `--json` serves scripts; exit code 1 means unrepairable problems remain, 0 means nothing to repair or the repairs applied cleanly. It suggests running `backup` first and `doctor` after, and creates no backup itself | Recovering lost bytes — deleting a corrupt chunk makes the work incomplete until a sync from a peer that holds it (or a backup restore) brings the chunk back, and if no peer holds it, that copy is lost. Key files, the fail-closed operator-choice files (trust/policy/declined/pledges/key statements), manifests, unknown files, and symlinks are reported, never touched or followed; a state file that is not parseable JSON at all is left exactly as it is and needs a backup restore or manual action, and orphan cleanup is refused while any manifest is unreadable, because then "referenced by nothing" cannot be proven. The network-shaped bad days are rehearsed by `drill` below |
 | Bad-days drills: `drill [--json] [mass-node-loss|key-compromise]` rehearses the two network-shaped bad days end to end in temporary directories — an origin and most shelves are deleted and a fresh reader syncing only from the survivor must retrieve byte-identical verified works while `health` flags them at-risk (and a work whose every holder is gone must stay honestly unavailable: `get` fails, health says orphan, syncing from shelves that lack it conjures nothing); junk signed with a leaked curator key pins on a shelf, then the owner's signed revocation naming a successor propagates by sync and by catalog bundle, purges the junk, is refused thereafter, leaves other curators' records and pinned bytes exactly as documented, lets the successor publish, and signing with the dead key is refused. Synthetic works, in-process sync only, nothing dials the network, your shelf (`--data`) is never opened, read, or created, exit code 0 only when every step passes | Proof about the real world — a drill is an in-process rehearsal on one machine: it shows the mechanisms compose, not that a living network of independent volunteers exists or that any real shelf is reachable. Health counts sources seen serving, so a lost shelf keeps counting until its sighting expires; and if no node keeps a work, it disappears — the drill asserts the software says so instead of faking success |
 | Local peer reputation: this shelf remembers what it itself observed at each peer address — catalog fetches that succeeded or failed, chunks whose bytes verified, chunks whose bytes did not (`reputation list`, `reputation reset [address]`) — and `sync-known` dials better peers first, picks a peer's best-known address, and skips an address that keeps failing for a bounded backoff (a minute doubling to at most an hour; `sync-known --force` dials anyway, and an explicit `sync <url>` is never skipped). Chunk fetching likewise asks better-known peers first. A missing chunk counts for nothing (most peers legitimately lack most chunks), and a catalog failure through a SOCKS5 proxy is not blamed on the peer, since it may be the proxy's. The file is loaded as hostile input (it travels in copied shelves): bounded scan, newest duplicate wins, no-observation entries dropped, and every score term saturates so a planted or ancient counter cannot pin the dialing order. The address key is canonical (host case, trailing dot, default port, alternate IP-literal spellings, and path dot segments all name the same endpoint), so a peer cannot shed its backoff by re-announcing a respelling, and an address carrying a query string is never recorded — folding it onto the bare address would let a hostile announcement poison a healthy shelf's history | Shared reputation — deliberately: a gossiped score would be a Sybil and defamation machine, since fresh keys are free and a score nobody here observed proves nothing. A good score buys only being asked first; every record and chunk is verified exactly as for an unknown peer, and a peer that behaves for a while and then corrupts is caught by the same hashes, just asked first once |
-| 4144 passing tests and an end-to-end demo | Any central server, account, or delete switch |
+| 4203 passing tests and an end-to-end demo | Any central server, account, or delete switch |
 
 **Status:** ~80% toward v1.0, defined as complete software (seed,
 adversarial ingest hardening, discovery with peer directory files,
