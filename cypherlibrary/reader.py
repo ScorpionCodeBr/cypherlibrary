@@ -132,6 +132,7 @@ from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
 from .rendercache import context_digest
 from .starter import (STARTER_COLLECTION_NAME,
+                       STARTER_DESCRIPTION,
                        interrupted_stocking,
                        is_bundled_starter_work,
                        restore_starter_work, seed_starter,
@@ -8368,10 +8369,28 @@ class Reader:
         question this sentence does not decide; it only stops
         hiding the present answer.
         """
+        # Order, not hiding (hidden clients, 2026-12-18): the
+        # legal-length paragraph used to be the first thing a new
+        # reader met, 312 words before the first button. The fact
+        # consent needs -- whose key signs, editions unchecked by
+        # you, nothing leaves -- now stands in one plain sentence
+        # before the click, and the whole detail stays on the
+        # page, folded under its own summary, still before the
+        # button in the document and one tap from anyone who
+        # wants it in full. No truth was removed or softened.
         return (
             '<form action="/starter-works" method="post">'
             f'<input type="hidden" name="token" '
             f'value="{self.form_token}">'
+            + self._t(
+                "<p class=\"meta\">Their catalog records are signed "
+                "with this shelf's own key, even though you did "
+                "not check these editions yourself; nothing "
+                "leaves this computer unless you switch the "
+                "network on.</p>")
+            + "<details><summary>"
+            + self._t("The honest detail, in full")
+            + "</summary>"
             + self._t(
                 "<p class=\"meta\">One honest detail before the "
                 "click: putting these works here signs their "
@@ -8383,6 +8402,7 @@ class Reader:
                 "their cards say “catalogued by you (this "
                 "shelf)”. Nothing leaves this computer unless "
                 "you switch the network on.</p>")
+            + "</details>"
             + self._t(
                 "<p><button class=\"primary\" type=\"submit\">Continue from "
                 "where it stopped</button></p></form>"
@@ -8728,6 +8748,24 @@ class Reader:
         return self._render(self._t("This step no longer counts"),
                             body)
 
+    def _search_form_if_works(self) -> str:
+        """The search box only when there is something to search.
+
+        A virgin shelf used to offer a search and six filters
+        over zero works (hidden clients, 2026-12-18) -- controls
+        that can only answer nothing, above the books a new
+        reader came for. With no catalog record at all the guide
+        on the page is the way in, and the box returns by itself
+        with the first record, removed works included: search
+        rightly still finds those. Asking for the search page by
+        address still shows its form; only the showcase and the
+        shelf stop offering a search over zero.
+        """
+        if not self.node.records:
+            return ""
+        return _search_form(language=self.display.language,
+                            node=self.node)
+
     def _first_run_guide(self, help_link: bool = True) -> str:
         """What an empty shelf shows instead of a dead end.
 
@@ -8752,17 +8790,33 @@ class Reader:
                 "them in: CypherLibrary (LIV) has no central "
                 "catalogue and no account to sign into, so nothing "
                 "is added until you use one of these ways.</p>")
+        # The first screen is a library, not a contract (hidden
+        # clients, 2026-12-18): one sentence and the button first,
+        # the honest detail folded after it, the other doors
+        # next, and the network last and named as it is today --
+        # optional, off, and still no living network of
+        # volunteers, never "step 2" of getting started, as if a
+        # crowd were waiting. Every truth the old order stated is
+        # still on the page: no central catalogue, no account,
+        # what ships with LIV, rights per work, whose key signs
+        # (in the form itself), catalog only versus on your
+        # shelf, and nothing behind your back.
         return (
             "<div class=\"empty-shelf\">"
             + self._t("<h2>Getting your first works</h2>")
-            + intro
             + self._t(
-                "<p class=\"steps\"><strong>Step 1 of 2 — stock "
-                "your shelf.</strong> <strong>Step 2, whenever you "
-                "want — connect to the network</strong> so works "
-                "from other shelves appear here. Both are optional "
-                "and reversible; nothing happens behind your "
-                "back.</p>")
+                "<p><strong>Complete public-domain classics in "
+                "Portuguese already come with LIV</strong> — one "
+                "click puts the starter works on your shelf, "
+                "ready to read offline, with nothing accessed on "
+                "the network. It is optional, and works you do "
+                "not want can be removed.</p>")
+            + self._starter_form()
+            + "<details><summary>"
+            + self._t("What comes with LIV, and why nothing "
+                      "arrives by itself")
+            + "</summary>"
+            + intro
             + self._t(
                 "<p><strong>Start with the starter works that come "
                 "with the LIV</strong> — complete public-domain "
@@ -8775,7 +8829,7 @@ class Reader:
                 "and they are here, ready to read offline. It is a "
                 "starter shelf: it grows with the books you bring "
                 "and the shelves you connect to.</p>")
-            + self._starter_form()
+            + "</details>"
             + self._t(
                 "<p><strong>Or bring your own — a work of yours, or "
                 "one in the public domain:</strong> <a "
@@ -8793,11 +8847,18 @@ class Reader:
                if help_link else "")
             + "</p>"
             + self._t(
-                "<p>Or <a href=\"/network\">connect to the "
-                "network</a>: it is off until you switch it on, "
-                "and then works other people put on their "
-                "shelves appear in your catalog to download, "
-                "while your shelf helps keep works alive.</p>")
+                "<p><strong>The network is optional, and today "
+                "there is still no living network of volunteers."
+                "</strong> It stays off until you switch it on, "
+                "and you can switch it off again; connecting now "
+                "may find nobody, and no book "
+                "here depends on it. If shelves do meet one day, "
+                "works other people put on theirs can appear in "
+                "your catalog to download, while your shelf "
+                "helps keep works alive. The <a "
+                "href=\"/network\">network page</a> explains it "
+                "before any switch; nothing happens behind your "
+                "back.</p>")
             + "</div>"
         )
 
@@ -8806,7 +8867,7 @@ class Reader:
 
         A person who only writes -- articles published, drafts in
         progress, no classics -- used to be greeted with the
-        whole empty-shelf guide, "step 1 of 2", as if they had
+        whole empty-shelf guide, as if they had
         never started. What is already here is named and linked
         instead, and the starter classics stay a short invitation.
         The full guide remains for a shelf that really has nothing.
@@ -12271,7 +12332,7 @@ class Reader:
             # progress, nothing shown.
             + self._continue_reading(limit=5)[0]
             + self._showcase_html()
-            + _search_form(language=self.display.language, node=self.node)
+            + self._search_form_if_works()
             + _kind_tabs(self.node, "", self.display.language)
             + self._t(
                 "<p class=\"meta\">Open a shelf above: books "
@@ -12558,7 +12619,7 @@ class Reader:
             sort = "relevance" if kind else "author"
         if error:
             body = (self._t("<h1>Your shelf</h1>")
-                    + _search_form(language=self.lang, node=self.node)
+                    + self._search_form_if_works()
                     + "<p>" + self._tf(
                         "That page number does not work: {0}. "
                         "Nothing was listed; ", _esc(error))
@@ -12729,7 +12790,7 @@ class Reader:
                 self._num(stats["collections"]))
             + "</p>"
             + self._network_strip()
-            + _search_form(language=self.display.language, node=self.node)
+            + self._search_form_if_works()
             + (self._t(
                 "<p><strong>The starter works are on your shelf "
                 "now.</strong> Open one below and read — they are "
@@ -15469,6 +15530,72 @@ class Reader:
         return (self._is_own_key(collection.curator)
                 and collection.name == STARTER_COLLECTION_NAME)
 
+    def _collection_display_name(self, collection: Collection) -> str:
+        """A collection's name as the window shows it.
+
+        Only the one known starter collection -- this shelf's own
+        key, the exact name LIV itself signs -- is shown in the
+        reader's language (hidden clients, 2026-12-18: the only
+        collection a new reader had was an English title over an
+        English description). Display only: the signed record is
+        never rewritten, its signed words stay on the collection
+        page under their own summary, and anyone else's list,
+        even one copied under the same name, keeps its curator's
+        words exactly as signed.
+        """
+        if self._is_starter_collection(collection):
+            return self._t(STARTER_COLLECTION_NAME)
+        return collection.name
+
+    def _collection_display_description(
+            self, collection: Collection) -> str:
+        """The starter description in the reader's language, but
+        only when the signed words are exactly the ones LIV signs
+        today: a different signed description -- older, edited
+        by hand, whatever it is -- is shown as signed, never
+        replaced by a translation of words it does not say."""
+        if (self._is_starter_collection(collection)
+                and collection.description == STARTER_DESCRIPTION):
+            return self._t(STARTER_DESCRIPTION)
+        return collection.description
+
+    def _starter_collection_words(
+            self, collection: Collection) -> str:
+        """Whose the starter list is, and the signed words in full.
+
+        "Starter, kept by LIV" beside "by you (this shelf)" read
+        as two authors at once. Both halves are true and neither
+        was explained: LIV put the list together and keeps it up
+        to date, and this shelf's key signed the record here when
+        the starter works were put on it. Said once, in plain
+        words; and when the window shows the name or description
+        in another language, the signed original stands folded
+        below, verbatim, so display never passes for the record.
+        """
+        parts = [self._t(
+            "<p class=\"meta\"><strong>Whose list this is:</strong> "
+            "it came with LIV and LIV keeps it up to date — you "
+            "did not put it together. On this shelf the record "
+            "was signed with this shelf's own key (yours), when "
+            "the starter works were put here, which is why your "
+            "key stands on it. The signed record itself was not "
+            "rewritten.</p>")]
+        if (self._collection_display_name(collection)
+                != collection.name
+                or self._collection_display_description(collection)
+                != collection.description):
+            parts.append(
+                "<details><summary>"
+                + self._t("The signed name and description, as "
+                          "signed")
+                + "</summary>"
+                + f"<p><strong>{_esc(collection.name)}</strong></p>"
+                + ("<p>" + _esc(collection.description)
+                   .replace("\n", "<br>") + "</p>"
+                   if collection.description else "")
+                + "</details>")
+        return "".join(parts)
+
     def _own_current_collections(self) -> list:
         own = self._own_curator_key()
         if not own:
@@ -16326,17 +16453,21 @@ class Reader:
 
         items += "".join(
             "<div class=\"work\">"
-            f"<a href=\"/collection/{quote(cid)}\">{_esc(c.name)}</a>"
+            f"<a href=\"/collection/{quote(cid)}\">"
+            f"{_esc(self._collection_display_name(c))}</a>"
             + badge(cid, c)
             + f" <span class=\"meta\">"
             + self._tf("{0} [[0:work|works]]", self._num(len(c.work_ids)))
             + (self._tf(", version {0}", c.version)
                if c.series else "")
-            + ", " + self._t("by") + " "
-            + _curator_link_html(c.curator, c.curator_pseudonym,
-                                 own_key, self.lang)
+            + (self._t(" · it came with LIV, signed on this "
+                       "shelf with your key")
+               if self._is_starter_collection(c) else
+               ", " + self._t("by") + " "
+               + _curator_link_html(c.curator, c.curator_pseudonym,
+                                    own_key, self.lang))
             + "</span>"
-            f"{'<div>' + _esc(c.description) + '</div>' if c.description else ''}</div>"
+            f"{'<div>' + _esc(self._collection_display_description(c)) + '</div>' if c.description else ''}</div>"
             for cid, c in collections
         )
         # Forked series are capped like every other listing: a
@@ -16374,7 +16505,7 @@ class Reader:
                               + "</span>")
             items += (
                 "<div class=\"work\">"
-                f"{_esc(leaders[0][1].name)} "
+                f"{_esc(self._collection_display_name(leaders[0][1]))} "
                 + self._t("<span class=\"badge\">forked</span>")
                 + fork_badge
                 + self._t(
@@ -16419,7 +16550,8 @@ class Reader:
         collection: Collection | None = self.node.collections.get(collection_id)
         if collection is None:
             return None
-        parts = [f"<h1>{_esc(collection.name)}</h1>"]
+        shown_name = self._collection_display_name(collection)
+        parts = [f"<h1>{_esc(shown_name)}</h1>"]
         if notice:
             parts.append(
                 f"<p><strong>{_esc(self._t(notice))}</strong></p>")
@@ -16429,18 +16561,26 @@ class Reader:
                 + " " + _esc(action_error) + "</strong></p>")
         if collection.description:
             parts.append(
-                "<p>" + _esc(collection.description)
-                .replace("\n", "<br>") + "</p>")
+                "<p>"
+                + _esc(self._collection_display_description(
+                    collection)).replace("\n", "<br>")
+                + "</p>")
+        if self._is_starter_collection(collection):
+            parts.append(self._starter_collection_words(collection))
         version = (
             self._tf(" · version {0}", collection.version)
             if collection.series
             else self._t(" · unversioned (signed before collection updates)")
         )
         parts.append(
-            f"<p class=\"meta\">{self._t('by')} "
-            + _curator_link_html(
-                collection.curator, collection.curator_pseudonym,
-                self._own_curator_key(), self.lang)
+            "<p class=\"meta\">"
+            + (self._t("starter, kept by LIV")
+               if self._is_starter_collection(collection) else
+               f"{self._t('by')} "
+               + _curator_link_html(
+                   collection.curator,
+                   collection.curator_pseudonym,
+                   self._own_curator_key(), self.lang))
             + " · "
             + self._tf("{0} [[0:work|works]]",
                        self._num(len(collection.work_ids)))
@@ -16497,7 +16637,7 @@ class Reader:
                 + f"<a href=\"/collection/{quote(collection_id)}\">"
                 + self._t("go to the first page of this collection")
                 + "</a>.</p>")
-            return self._render(collection.name, "".join(parts))
+            return self._render(shown_name, "".join(parts))
         # Pages are consecutive MAX_RESULTS slices of the order
         # the curator listed the works in, like the home catalog
         # and the collections list; a page past the end clamps to
@@ -16558,7 +16698,7 @@ class Reader:
                 )
         if pager:
             parts.append(pager)
-        return self._render(collection.name, "".join(parts))
+        return self._render(shown_name, "".join(parts))
 
     def _curator_collections(
             self, curator: str, collections: list,
@@ -16637,7 +16777,8 @@ class Reader:
                      + "</p>")
         return (self._t("<h2>Collections</h2>") + note + "".join(
             f"<div class=\"work\"><a href=\"/collection/{quote(cid)}\">"
-            f"{_esc(c.name)}</a></div>" for cid, c in shown
+            f"{_esc(self._collection_display_name(c))}</a></div>"
+            for cid, c in shown
         ) + pager), collections_page
 
     def curator_page(self, curator: str, page: int = 1,
@@ -16666,16 +16807,52 @@ class Reader:
             else own_notes[0].curator_pseudonym if own_notes
             else statement.curator_pseudonym
         )
+        # Your own page has your name on it (hidden clients,
+        # 2026-12-18): a reader who already writes here under a
+        # pen name was still greeted by "curator-<hash>" as the
+        # title and the heading, with a 64-hex key for an
+        # identity. The pen name this shelf already remembers
+        # leads, said for what it is -- the name on your own
+        # texts, no account, nothing verified -- and the code
+        # and full key stay on the page as the technical detail
+        # they are. With no pen name yet, "you" still beats a
+        # hash; anyone else keeps their pseudonym, the only name
+        # that curator has here.
+        own = self._is_own_key(curator)
+        pen_name = self._pen_name() if own else ""
+        shown_name = (pen_name or self._t("You (this shelf)")
+                      if own else pseudonym)
+        if pen_name:
+            identity = self._t(
+                "<p class=\"meta\">You, on this shelf. That is the "
+                "pen name on the texts you wrote here — not an "
+                "account, and not a verified name: the key below "
+                "is what signs.</p>")
+        elif own:
+            identity = self._t(
+                "<p class=\"meta\">This shelf's own curator key. "
+                "When you write here under a pen name, this page "
+                "takes that name.</p>")
+        else:
+            identity = self._t(
+                "<p class=\"meta\">A pseudonymous curator key. "
+                "Following a curator means trusting their "
+                "judgement, not an account or a name.</p>")
+        key_line = (
+            f"<p class=\"meta\">"
+            + (self._t("Technical detail — key code")
+               + f" <code>{_esc(pseudonym)}</code> · "
+               if own else "")
+            + f"{self._t('Curator key:')} "
+            f"<code>{_esc(curator)}</code></p>")
         parts = [
-            f"<h1>{_esc(pseudonym)}</h1>",
-            self._t("<p class=\"meta\">A pseudonymous curator key. Following a curator "
-            "means trusting their judgement, not an account or a name.</p>"),
-            f"<p class=\"meta\">{self._t('Curator key:')} "
-            f"<code>{_esc(curator)}</code></p>",
+            f"<h1>{_esc(shown_name)}</h1>",
+            identity,
+            key_line,
             (self._t("<p class=\"meta\">This is this shelf's own "
                      "curator key, so there is no Follow or Block "
                      "here.")
-             if self._is_own_key(curator) else
+             if own else
              self._t("<p class=\"meta\">Following is local to this shelf "
                      "and never published."))
             + self._follow_form(curator, f"/curator/{curator}")
@@ -16742,7 +16919,7 @@ class Reader:
                 + f"<a href=\"{href}\">"
                 + self._t("go to the first page of this curator")
                 + "</a>.</p>")
-            return self._render(pseudonym, "".join(parts))
+            return self._render(shown_name, "".join(parts))
         if records:
             # One line per distinct work, paged like a
             # collection's works; the note counts distinct works,
@@ -16793,7 +16970,7 @@ class Reader:
                              available_on_network=self.network.running,
                              own_key=self._own_curator_key()) for r in shown
             ) + pager)
-        return self._render(pseudonym, "".join(parts))
+        return self._render(shown_name, "".join(parts))
 
 
 def _is_loopback_name(host: str) -> bool:
