@@ -763,7 +763,9 @@ font-size:1.35rem;letter-spacing:.05em;text-align:center}
 .cover-1{background:#0d5c46}.cover-2{background:#123528}
 .cover-3{background:#27513c}
 .work-body{flex:1 1 auto;min-width:0}
-.work-title{font-size:1.28rem;font-weight:600;line-height:1.3}
+.work-title{font-size:1.28rem;font-weight:600;line-height:1.3;
+margin:0;color:inherit;letter-spacing:normal;border-bottom:0;
+padding-bottom:0}
 .work-title a{text-decoration:none;color:var(--ink)}
 .work-title a:hover{color:var(--link);text-decoration:underline}
 .work-author{color:var(--muted);margin:.15rem 0 .45rem}
@@ -909,6 +911,8 @@ letter-spacing:normal;text-decoration:none}
 text-decoration:underline}
 h2.help-section{scroll-margin-top:1.2rem}
 h2.help-section:focus{outline:3px solid var(--link);
+outline-offset:2px}
+p[role="alert"]:focus,#estado:focus{outline:3px solid var(--link);
 outline-offset:2px}
 .reading-strip{background:var(--wash);border:1px solid var(--rule);
 border-left:3px solid var(--gold);border-radius:.9rem;
@@ -7207,11 +7211,46 @@ def _curator_link_html(curator, pseudonym: str, own_key: str,
             f"{_esc(label)}</a>")
 
 
+def _card_heading_level(level: object) -> int:
+    """The heading level a work card may really carry.
+
+    A card's title is a heading now, so a screen reader can jump
+    book to book instead of walking every badge and link (hidden
+    clients, 2026-12-18) -- but which level is true depends on
+    what stands above the list: the page's own title, a section,
+    or a labelled shelf. Callers state that level; anything that
+    is not a plain level below the page title falls back to the
+    section case, so no caller can smuggle a second ``h1`` or
+    markup onto a page.
+    """
+    if isinstance(level, int) and not isinstance(level, bool) \
+            and 2 <= level <= 6:
+        return level
+    return 3
+
+
+def _action_label_attr(label: str, title: str) -> str:
+    """A repeated card action, named for assistive technology.
+
+    A shelf of dozens of works carried dozens of links all
+    called only "Read here" (hidden clients, 2026-12-18): a
+    screen reader's link list could not tell one book from
+    another. The accessible name keeps the visible words first
+    -- voice control still matches what the eye sees -- and adds
+    the work's own title, escaped like every catalog claim.
+    The curator link beside it is deliberately not renamed:
+    every "you (this shelf)" leads to the same page, so one
+    name for one destination is the truth.
+    """
+    return f' aria-label="{_esc(label)}: {_esc(title)}"'
+
+
 def _record_line(node: Node, record: CatalogRecord,
                  language: str = "pt-BR",
                  available_on_network: bool = False,
                  show_similar: bool = True,
-                 own_key: str = "") -> str:
+                 own_key: str = "",
+                 heading_level: int = 3) -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     held = node.has_work(record.work_id)
     kind = getattr(record, "kind", "") or ""
@@ -7264,13 +7303,12 @@ def _record_line(node: Node, record: CatalogRecord,
         if word and word[0].isalnum()) or "L"
     cover_class = sum(record.work_id.encode()) % 4
     if held and record.format in _READABLE_FORMATS:
-        action = (f"<a class=\"work-action\" "
-                  f"href=\"/read/{quote(record.work_id)}\">"
-                  f"{t('Read here')}</a>")
+        action_label, action_href = (
+            t('Read here'), f"/read/{quote(record.work_id)}")
     elif held:
-        action = (f"<a class=\"work-action\" "
-                  f"href=\"/work/{quote(record.work_id)}\">"
-                  f"{t('Download verified copy')}</a>")
+        action_label, action_href = (
+            t('Download verified copy'),
+            f"/work/{quote(record.work_id)}")
     elif removed or bundled:
         # Never "Download": a removed work returns only when the
         # reader asks, and a bundled book needs no download at
@@ -7279,19 +7317,20 @@ def _record_line(node: Node, record: CatalogRecord,
                  else "Bring it back from the LIV itself"
                  if bundled_incomplete
                  else "Put it on my shelf")
-        action = (f"<a class=\"work-action\" "
-                  f"href=\"/work/{quote(record.work_id)}\">"
-                  f"{t(label)}</a>")
+        action_label, action_href = (
+            t(label), f"/work/{quote(record.work_id)}")
     elif available_on_network:
-        action = (f"<a class=\"work-action\" "
-                  f"href=\"/work/{quote(record.work_id)}\">"
-                  + t("See the record"
-                      if declared_non_book_kind(record.format)
-                      else "Download") + "</a>")
+        action_label, action_href = (
+            t("See the record"
+              if declared_non_book_kind(record.format)
+              else "Download"),
+            f"/work/{quote(record.work_id)}")
     else:
-        action = (f"<a class=\"work-action\" "
-                  f"href=\"/work/{quote(record.work_id)}\">"
-                  f"{t('See the record')}</a>")
+        action_label, action_href = (
+            t('See the record'), f"/work/{quote(record.work_id)}")
+    action = (f'<a class="work-action"'
+              f'{_action_label_attr(action_label, record.title)} '
+              f'href="{action_href}">{action_label}</a>')
     # Twin editions must not look identical in a list: the newer
     # one says so, and the superseded one says a newer exists
     # (likes and comments stay on the edition they were left on).
@@ -7369,8 +7408,9 @@ def _record_line(node: Node, record: CatalogRecord,
         f"<div class=\"cover cover-{cover_class}\" "
         f"aria-hidden=\"true\">{_esc(initials)}</div>"
         "<div class=\"work-body\">"
-        f"<div class=\"work-title\">"
-        f"<a href=\"/work/{quote(record.work_id)}\">{_esc(record.title)}</a></div>"
+        f"<h{_card_heading_level(heading_level)} class=\"work-title\">"
+        f"<a href=\"/work/{quote(record.work_id)}\">{_esc(record.title)}</a>"
+        f"</h{_card_heading_level(heading_level)}>"
         f"<div class=\"work-author\">"
         f"{_esc(record.author or t('unknown author'))}{year}{fmt}</div>"
         + counters
@@ -7743,6 +7783,28 @@ class Reader:
             "and try again; a book left incomplete can be brought "
             "back from its own page.")
 
+    def _form_error(self, message_html: str,
+                    focus: bool = True) -> str:
+        """A refused form, announced and landed on, no script.
+
+        The refusal used to be a plain paragraph (hidden clients,
+        2026-12-18): whoever hears the page had to sweep it whole
+        to learn what failed, on exactly the flows that refuse
+        most. Now it is an alert with its own anchor, and plain
+        HTML ``autofocus`` on a focusable paragraph puts keyboard
+        and screen reader on the refusal itself when the page
+        arrives -- the form with everything typed stands right
+        below it. A page whose proven flow already focuses
+        something safer (the batch file picker, the draft
+        conflict's keep-both button) says ``focus=False``: one
+        focus per page, never two claims. The message arrives
+        already escaped by the caller, like every other claim.
+        """
+        return ('<p role="alert" id="erro" tabindex="-1"'
+                + (" autofocus" if focus else "") + "><strong>"
+                + self._t("That did not work:") + "</strong> "
+                + message_html + "</p>")
+
     def _render(self, title: str, body: str,
                 refresh_url: str = "",
                 refresh_seconds: int = 0) -> bytes:
@@ -7858,8 +7920,7 @@ class Reader:
                 if readable else "")
         body = (
             f"<h1>{_esc(title)}</h1>"
-            + "<p><strong>" + self._t("That did not work:")
-            + "</strong> " + _esc(message) + "</p>"
+            + self._form_error(_esc(message))
             + self._progress_form(work_id, return_to=return_to,
                                   values=values, part=part,
                                   part_total=part_total)
@@ -8471,16 +8532,18 @@ class Reader:
         copy is not here never promises reading."""
         if not (self.node.has_work(entry.work_id)
                 and record.format in _READABLE_FORMATS):
-            return (f'<br><a class="work-action" '
-                    f'href="/work/{quote(entry.work_id)}">'
-                    f"{self._t('See the record')}</a>")
-        if entry.place or entry.part or 0 < entry.percent < 100:
-            return (f'<br><a class="work-action" '
-                    f'href="/read/{quote(entry.work_id)}?to=continuar#continuar">'
-                    f"{self._t('Continue where you stopped')}</a>")
-        return (f'<br><a class="work-action" '
-                f'href="/read/{quote(entry.work_id)}">'
-                f"{self._t('Read here')}</a>")
+            label, href = (self._t('See the record'),
+                           f"/work/{quote(entry.work_id)}")
+        elif entry.place or entry.part or 0 < entry.percent < 100:
+            label, href = (
+                self._t('Continue where you stopped'),
+                f"/read/{quote(entry.work_id)}?to=continuar#continuar")
+        else:
+            label, href = (self._t('Read here'),
+                           f"/read/{quote(entry.work_id)}")
+        return (f'<br><a class="work-action"'
+                f'{_action_label_attr(label, record.title)} '
+                f'href="{href}">{label}</a>')
 
     def _stopped_part(self, entry) -> str:
         """The saved part in words, when no chapter names the
@@ -8521,9 +8584,9 @@ class Reader:
             f"<div class=\"cover cover-{cover_class}\" "
             f"aria-hidden=\"true\">{_esc(initials)}</div>"
             "<div class=\"work-body\">"
-            f"<div class=\"work-title\">"
+            f"<h3 class=\"work-title\">"
             f"<a href=\"/work/{quote(entry.work_id)}\">"
-            f"{_esc(record.title)}</a></div>"
+            f"{_esc(record.title)}</a></h3>"
             f"<div class=\"work-author\">"
             f"{_esc(record.author or self._t('unknown author'))}</div>"
             f"<span class=\"badge\">{badge}</span>"
@@ -9031,7 +9094,8 @@ class Reader:
             now = (self._tf("Now: {0}.", _esc(current)) if current
                    else self._t("Finishing the list of starter works."))
             state = (
-                '<p class="reading-strip"><strong>'
+                '<p class="reading-strip" id="estado" '
+                'tabindex="-1" autofocus><strong>'
                 + self._stocking_count(done, total)
                 + "</strong> " + now + "</p>"
                 + f'<p><progress value="{done}" max="{total}">'
@@ -9051,7 +9115,8 @@ class Reader:
                     "it stopped.") + "</p>")
         else:
             state = (
-                '<p class="reading-strip">'
+                '<p class="reading-strip" id="estado" '
+                'tabindex="-1" autofocus>'
                 + self._t(
                     "Starting -- checking what is already on your "
                     "shelf.")
@@ -9068,17 +9133,25 @@ class Reader:
         # deliberately absent: nothing here changes in place, so
         # claiming a live region would be a lie; the native
         # ``<progress>`` and the count in words are what assistive
-        # technology really gets. The work, the count, and the
-        # landing are the same in both versions -- updating a
+        # technology really gets -- plus, since the next hidden
+        # round, the one honest thing a reload can still do: the
+        # count itself takes the focus (plain HTML autofocus, no
+        # script), so each arrival lands keyboard and screen
+        # reader on the new count instead of at the top of the
+        # masthead, and the stop link is a few Tabs away, not a
+        # hunt against the clock. Wherever the reader had tabbed
+        # to is still lost, and the page says so. The work, the
+        # count, and the landing are the same in both versions -- updating a
         # finished stocking by hand claims the same ending the
         # reload would have.
         manual = step + "?manual=1"
         if automatic:
             said = self._tf(
                 "This page reloads itself every {0} seconds -- "
-                "the whole page, so a screen reader starts over "
-                "and keyboard focus is lost, and the count can be "
-                "that old. If that gets in your way, stop the "
+                "the whole page, so a screen reader starts over: "
+                "the focus lands on the count each time, but "
+                "wherever you had tabbed to is lost, and the count "
+                "can be that old. If that gets in your way, stop the "
                 "automatic updating and update when you want; the "
                 "work continues either way. You can use the rest "
                 "of LIV while this runs -- your shelf shows the "
@@ -9539,8 +9612,7 @@ class Reader:
                 f"<p><strong>{_esc(self._t(notice))}</strong></p>")
         if error:
             parts.append(
-                "<p>" + self._t("That did not work:") + " "
-                + _esc(self._t(error)) + "</p>")
+                self._form_error(_esc(self._t(error))))
         # The explanation comes before the switch, always.
         parts.append(self._t(
             "<p>Connecting joins this shelf to the other LIV "
@@ -10570,8 +10642,9 @@ class Reader:
 
         body = (
             self._t("<h1>Add a book</h1>")
-            + (f"<p><strong>{self._t('That did not work:')}</strong> "
-               f"{_esc(error)}</p>" if error else "")
+            + (self._form_error(_esc(error),
+                                focus=not batch_error)
+               if error else "")
             + self._t(
                 "<p>Pick a book file from this machine and it goes "
                 "onto your shelf: stored by its content hash, "
@@ -11403,8 +11476,7 @@ class Reader:
         body = (
             self._t("<h1>This is not a book format — keep it "
                     "anyway?</h1>")
-            + (f"<p><strong>{self._t('That did not work:')}</strong> "
-               f"{_esc(error)}</p>" if error else "")
+            + (self._form_error(_esc(error)) if error else "")
             + "<p><strong>" + self._t(what) + "</strong> "
             + self._t(
                 "Nothing was added yet. LIV cannot open this file "
@@ -11597,10 +11669,11 @@ class Reader:
 
         body = (
             self._t("<h1>Write</h1>")
-            + (f"<p><strong>{self._t('That did not work:')}</strong> "
-               f"{_esc(error)} "
-               + self._t("Your text is still below, untouched.")
-               + "</p>" if error else "")
+            + (self._form_error(
+                   f"{_esc(error)} "
+                   + self._t("Your text is still below, untouched."),
+                   focus=conflict is None)
+               if error else "")
             + (f"<p>{_esc(notice)}</p>" if notice else "")
             + (self._t(
                 "<p><strong>A draft file on this machine could not "
@@ -12936,7 +13009,9 @@ class Reader:
             parts.append(_record_line(
                 self.node, record, self.display.language,
                 available_on_network=self.network.running,
-                own_key=self._own_curator_key()))
+                own_key=self._own_curator_key(),
+                # Under the labelled shelf's own heading.
+                heading_level=4))
         return "".join(parts)
 
     # -- showcase (vitrine) --------------------------------------
@@ -12983,6 +13058,7 @@ class Reader:
         return self._render(self._t("LIV — Library"), body)
 
     def _showcase_html(self) -> str:
+        consent = ""
         held = None
         for record in self.node.records.values():
             if record.title == SHOWCASE_TITLE and \
@@ -12999,16 +13075,20 @@ class Reader:
                 f'<input type="hidden" name="token" '
                 f'value="{self.form_token}">'
                 f'<button type="submit">{self._t("Read now")}'
-                "</button></form>"
-                # This click stocks the starter works too, signed
-                # with this shelf's key like the button that says
-                # so at length; a shorter door is no excuse for
-                # silence about whose key signs.
-                + self._t(
-                    "<p class=\"meta\">The first time, the starter "
-                    "works come with it — signed with this shelf's "
-                    "own key, even though you did not check these "
-                    "editions yourself.</p>"))
+                "</button></form>")
+            # This click stocks the starter works too, signed
+            # with this shelf's key like the button that says so
+            # at length; a shorter door is no excuse for silence
+            # about whose key signs. And the words stand BEFORE
+            # the button in the document, not after it: whoever
+            # walks by Tab or screen reader used to meet -- and
+            # could press -- "Read now" before ever hearing what
+            # the first press signs (hidden clients, 2026-12-18).
+            consent = self._t(
+                "<p class=\"meta\">The first time, the starter "
+                "works come with it — signed with this shelf's "
+                "own key, even though you did not check these "
+                "editions yourself.</p>")
         return (
             '<section class="showcase">'
             '<figure style="margin:0">'
@@ -13043,6 +13123,7 @@ class Reader:
                 "teased, warned and flattered by name. It is "
                 "funny, cruel and strangely tender, and it "
                 "changed Brazilian literature forever.</p>")
+            + consent
             + '<div class="actions">' + read
             + f'<a class="work-action" href="/showcase/book.epub" '
               f'download>{self._t("Download EPUB")}</a>'
@@ -13107,8 +13188,7 @@ class Reader:
             "downloading stays your click unless you switch on "
             "automatic download below.</p>"))
         if error:
-            parts.append("<p><strong>" + self._t("That did not work:")
-                         + "</strong> " + _esc(error) + "</p>")
+            parts.append(self._form_error(_esc(error)))
         if notice:
             parts.append("<p><strong>" + _esc(notice) + "</strong></p>")
         parts.append(
@@ -13146,8 +13226,8 @@ class Reader:
                     parts.append(
                         '<div class="work work-card"><div '
                         'class="work-body">'
-                        f'<div class="work-title">'
-                        f'{_esc(book.title)}</div>'
+                        f'<h3 class="work-title">'
+                        f'{_esc(book.title)}</h3>'
                         '<div class="meta">'
                         + _esc(" · ".join(part for part in (
                             book.author,
@@ -13453,8 +13533,7 @@ class Reader:
                 + "</a>.</p>")
                if starter_notice and starter_skipped_removed > 0
                else "")
-            + (("<p>" + self._t("That did not work:")
-                + " " + _esc(starter_error) + "</p>")
+            + (self._form_error(_esc(starter_error))
                if starter_error else "")
             + stocking
             + continue_reading
@@ -13631,7 +13710,8 @@ class Reader:
                 parts.append(
                     _record_line(self.node, hit.record, self.display.language,
                              available_on_network=self.network.running,
-                             own_key=self._own_curator_key())
+                             own_key=self._own_curator_key(),
+                             heading_level=2)
                     + "<div class=\"meta\">" + how
                     + f"{where}</div><div>{_esc(hit.snippet)}</div>"
                     + f'<div><a href="/read/'
@@ -13861,7 +13941,8 @@ class Reader:
             + next_steps
             + ("".join(_record_line(self.node, r, self.lang,
                              available_on_network=self.network.running,
-                             own_key=self._own_curator_key())
+                             own_key=self._own_curator_key(),
+                             heading_level=2)
                        for r in results)
                or self._t(
                    "<p>No matches with these filters. The filters "
@@ -14113,8 +14194,7 @@ class Reader:
             parts.append(f"<p><strong>{_esc(self._t(notice))}</strong></p>")
         if network_error:
             parts.append(
-                "<p>" + self._t("That did not work:") + " "
-                + _esc(self._t(network_error)) + "</p>")
+                self._form_error(_esc(self._t(network_error))))
         # A declared non-book says so on its page in every state,
         # not only while the network fetch question is up: whoever
         # received a program, or meets it offline, gets the same
@@ -14831,7 +14911,7 @@ class Reader:
                          else f"<code>{_esc(title)}</code>")
                 parts.append(
                     '<div class="work"><div class="work-body">'
-                    f'<div class="work-title">{label}</div>'
+                    f'<h2 class="work-title">{label}</h2>'
                     + (f'<div class="work-author">{_esc(author)}'
                        "</div>" if author else "")
                     + self._restore_form(work_id)
@@ -17021,8 +17101,7 @@ class Reader:
             "cannot be called back, which is why there is no "
             "delete button.</p>"))
         if error:
-            parts.append("<p><strong>" + self._t("That did not work:")
-                         + " " + _esc(error) + "</strong></p>")
+            parts.append(self._form_error(_esc(error)))
         action = (f"/collections/edit/{quote(collection_id)}"
                   if base else "/collections/new")
         parts.append(
@@ -17488,8 +17567,7 @@ class Reader:
                 f"<p><strong>{_esc(self._t(notice))}</strong></p>")
         if action_error:
             parts.append(
-                "<p><strong>" + self._t("That did not work:")
-                + " " + _esc(action_error) + "</strong></p>")
+                self._form_error(_esc(action_error)))
         if collection.description:
             parts.append(
                 "<p>"
@@ -17620,7 +17698,8 @@ class Reader:
             if records:
                 parts.append(_record_line(self.node, records[0], self.lang,
                                        available_on_network=self.network.running,
-                                       own_key=self._own_curator_key()))
+                                       own_key=self._own_curator_key(),
+                                       heading_level=2))
             else:
                 parts.append(
                     f"<div class=\"work\"><code>{_esc(work_id)}</code> "
