@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 38 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 33,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 39 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 34,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -314,6 +314,18 @@
       "edition": "Original Portuguese text, first edition, 1875 (B. L. Garnier, Rio de Janeiro, in the author's lifetime), spelling of the period -- the source transcription declares, in its own notes at the end of the copy, that punctuation, spelling and evident typographical errors were corrected and inconsistent spellings were unified to the most frequent form, so this is not a letter-for-letter reproduction of the print (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1875 title page), source eBook #74475",
       "file": "books/a-escrava-isaura.epub",
       "read": "read/a-escrava-isaura.html"
+    },
+    {
+      "title": "Helena",
+      "author": "Machado de Assis",
+      "year": 1876,
+      "language": "pt",
+      "format": "epub",
+      "size": 214606,
+      "sha256": "b6265299a1d2c7de9186f4a3867509307cc06b4e0bc7d96a28d29512993fda6b",
+      "edition": "Original Portuguese text, first edition, 1876 (B. L. Garnier, Rio de Janeiro, in the author's lifetime), original spelling -- the source copy carries no transcription notes and has at least one probable transcription slip already in chapter I ('acompanharam o fim do até a morada ultima', where the sense asks for 'finado'), kept exactly as in the copy and declared on the book page, never silently corrected (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1876 title page), source eBook #67162",
+      "file": "books/helena.epub",
+      "read": "read/helena.html"
     },
     {
       "title": "Don Quijote de la Mancha",
