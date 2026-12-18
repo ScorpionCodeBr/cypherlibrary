@@ -208,6 +208,27 @@ WRITE_LICENSES = (
     "CC0 1.0 (public domain dedication)",
     "All rights reserved",
 )
+# What a person reads before signing one of the values above. The
+# signed values never move -- records old and new, and the search
+# that knows their codes, keep speaking them -- but nobody should
+# sign a rights claim in a language, or a code, they cannot read:
+# each label keeps the recognisable code and says the practical
+# effect in plain words, translated like the rest of the chrome.
+WRITE_LICENSE_LABELS = {
+    "CC BY 4.0":
+        "CC BY 4.0 — others may copy, share, and adapt it, "
+        "even commercially, crediting you",
+    "CC BY-SA 4.0":
+        "CC BY-SA 4.0 — others may copy, share, and adapt it, "
+        "crediting you; adaptations must keep this same license",
+    "CC0 1.0 (public domain dedication)":
+        "CC0 1.0 (public domain) — you give up your rights as "
+        "far as the law allows: anyone may copy and adapt it "
+        "without asking permission or crediting you",
+    "All rights reserved":
+        "All rights reserved — you give no permission to copy "
+        "or adapt it; whoever wants to use it must ask you",
+}
 # In-place reading is for comfort, not bulk transfer: one page
 # carries at most this many characters of the book. A longer book
 # is read whole, part by part, under the same per-page cap -- the
@@ -8820,6 +8841,60 @@ class Reader:
             return moment.strftime("%d/%m/%Y às %H:%M")
         return moment.strftime("%Y-%m-%d %H:%M")
 
+    def _published_audience_html(self) -> str:
+        """Who can see what this shelf published, as it stands now.
+
+        "Publish" must not promise an audience that does not exist
+        (hidden clients, 2026-12-18): the network is off by
+        default and there is still no living volunteer network,
+        yet an own article's record described everyone who syncs
+        seeing it, in the present tense. The comment box already
+        said it honestly -- with the network off it stays only
+        here -- so the record, the Write form, and My articles
+        now say the same, from this shelf's real state: off,
+        switched on but not connected, or on with no readers
+        promised. The future stays conditional, and a copy that
+        travelled being signed and unrecallable is said in every
+        state.
+        """
+        if self.network.running:
+            return self._t(
+                "<p class=\"meta\"><strong>The network is on on "
+                "this shelf.</strong> Shelves that sync with you "
+                "may see what you published and copy the text "
+                "while a copy is online — but that promises no "
+                "readers: there is still no living network of "
+                "volunteers, and nobody may turn up. Once a copy "
+                "has travelled it is signed, with no deleting it "
+                "or calling it back. "
+                "<a href=\"/network\">Network page</a></p>")
+        if self.network.settings.enabled:
+            return self._t(
+                "<p class=\"meta\"><strong>The network is "
+                "switched on, but not connected right now."
+                "</strong> Nothing leaves here at this moment: "
+                "what you publish now stays only on this shelf, "
+                "and today only you see it. There is still no "
+                "living network of volunteers with readers "
+                "waiting. If it connects, shelves that sync with "
+                "you may see what you published and copy the "
+                "text; once a copy has travelled it is signed, "
+                "with no deleting it or calling it back. Copies "
+                "that already travelled earlier stay where they "
+                "are. <a href=\"/network\">Network page</a></p>")
+        return self._t(
+            "<p class=\"meta\"><strong>The network is off on "
+            "this shelf.</strong> Nothing leaves here now: what "
+            "you publish with it off stays only on this shelf, "
+            "and today only you see it. There is still no living "
+            "network of volunteers with readers waiting. If you "
+            "connect one day, shelves that sync with you may see "
+            "what you published and copy the text; once a copy "
+            "has travelled it is signed, with no deleting it or "
+            "calling it back. Copies that already travelled "
+            "earlier stay where they are. "
+            "<a href=\"/network\">Network page</a></p>")
+
     def _network_strip(self) -> str:
         status = self.network.status()
         if status["running"]:
@@ -10616,11 +10691,22 @@ class Reader:
             # edition, or a refused form keeps what it carried,
             # blank included.
             v["language"] = "pt" if self.lang == "pt-BR" else "en"
-        license_choice = v.get("license_choice", WRITE_LICENSES[0])
-        options = "".join(
-            f"<option value=\"{_esc(name)}\""
-            f"{' selected' if name == license_choice else ''}>"
-            f"{_esc(name)}</option>"
+        license_choice = v.get("license_choice", "")
+        # A new form marks CC BY and says why below; a kept draft
+        # or edition keeps its own choice, and words of its own
+        # preselect no list license the work never had.
+        license_defaulted = (
+            license_choice not in WRITE_LICENSES
+            and not str(v.get("license_custom", "")).strip())
+        if license_defaulted:
+            license_choice = WRITE_LICENSES[0]
+        license_options = "".join(
+            "<p><label>"
+            f"<input type=\"radio\" name=\"license_choice\" "
+            f"value=\"{_esc(name)}\""
+            f"{' checked' if name == license_choice else ''}> "
+            f"{_esc(self._t(WRITE_LICENSE_LABELS[name]))}"
+            "</label></p>"
             for name in WRITE_LICENSES)
 
         def field(name, label, size=40):
@@ -10726,20 +10812,38 @@ class Reader:
                 "<p class=\"meta\">Articles appear under their "
                 "own tab, with a comment box below them that "
                 "readers sign with their key. You read the "
-                "comments on your articles in My articles. The "
-                "catalog record spreads by gossip; the text "
-                "downloads from whoever is online holding it, "
-                "so readers who download become new sources.</p>")
+                "comments on your articles in My articles.</p>")
+            + self._published_audience_html()
             + field("author", self._t(
                 "Author (your pen name — the name readers will "
                 "see; LIV remembers it from what you publish)"))
             + field("language", self._t("Language (pt, en, es, fr…)"), size=12)
-            + self._t("<p><label>License / rights<br>")
-            + f"<select name=\"license_choice\">{options}</select>"
-            "</label></p>"
+            + "<fieldset><legend>" + self._t("License / rights")
+            + "</legend>"
+            + (self._t(
+                "<p class=\"meta\">On a new form, CC BY comes "
+                "marked because it lets the text circulate with "
+                "your name on it; change it if that is not what "
+                "you want — nothing is signed until you "
+                "publish.</p>") if license_defaulted else "")
+            + license_options
+            + self._t(
+                "<p class=\"meta\">This choice is the rights "
+                "claim signed with your work. A CC or CC0 "
+                "permission already given to copies that "
+                "travelled cannot be withdrawn later, and a "
+                "license is not a technical lock: with the "
+                "network on, shelves that sync with you can "
+                "still copy the file — the license says what you "
+                "allow, not what the software can stop.</p>")
+            + self._t(
+                "<p class=\"meta\">If you fill in your own "
+                "license, the field below is what stays signed, "
+                "instead of the marked option.</p>")
             + field("license_custom",
-                    self._t("…or state your own license / rights")
-)            + field("tags", self._t("Tags, comma-separated"))
+                    self._t("…or state your own license / rights"))
+            + "</fieldset>"
+            + field("tags", self._t("Tags, comma-separated"))
             + field("edition_of",
                     self._t("New edition of (work ID, optional)"), size=60)
             + "<p><label>"
@@ -11307,7 +11411,8 @@ class Reader:
                      "left on them. Comments travel by gossip "
                      "like the catalog, so new ones appear here "
                      "as shelves meet — there is no account and "
-                     "no server holding them for you.</p>")]
+                     "no server holding them for you.</p>"),
+                 self._published_audience_html()]
         parts.append(self._t("<h2>Comments on my articles</h2>"))
         if not comments:
             parts.append(self._t(
@@ -11349,8 +11454,7 @@ class Reader:
                 "<p class=\"meta\">You have not published an "
                 "article yet. <a href=\"/write\">Write one</a> "
                 "— opinion, legal, or academic — and it appears "
-                "under its tab for every shelf that syncs the "
-                "catalog.</p>"))
+                "under its tab on this shelf.</p>"))
         seen = set()
         for record in articles:
             if record.work_id in seen:
@@ -12937,22 +13041,19 @@ class Reader:
                 + self._follow_form(article.curator,
                                     f"/work/{work_id}")
                 + "</p>"
-                + ("" if removed else self._t(
-                    "<p class=\"meta\">This article is yours, "
-                    "signed with this shelf's key. Everyone who "
-                    "syncs the catalog sees it exists, and the text "
-                    "itself downloads from whoever is online holding "
-                    "it — while your shelf is the only one holding "
-                    "it, other shelves wait when it goes offline, "
-                    "and every reader who downloads it becomes a "
-                    "new source.</p>" if own_article else
-                    "<p class=\"meta\">Everyone who syncs the "
-                    "catalog sees this article exists. The text "
-                    "itself downloads from whoever is online "
-                    "holding it — if only the author holds it and "
-                    "goes offline, it waits here until a copy "
-                    "returns. Downloading it, or following the "
-                    "author, makes your shelf a new source.</p>")))
+                + ("" if removed else
+                   (self._t(
+                       "<p class=\"meta\">This article is yours, "
+                       "signed with this shelf's key.</p>")
+                    + self._published_audience_html())
+                   if own_article else self._t(
+                       "<p class=\"meta\">Everyone who syncs the "
+                       "catalog sees this article exists. The text "
+                       "itself downloads from whoever is online "
+                       "holding it — if only the author holds it and "
+                       "goes offline, it waits here until a copy "
+                       "returns. Downloading it, or following the "
+                       "author, makes your shelf a new source.</p>")))
             parts.append(self._like_html(work_id))
         if notice:
             parts.append(f"<p><strong>{_esc(self._t(notice))}</strong></p>")

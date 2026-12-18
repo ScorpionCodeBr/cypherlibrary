@@ -215,10 +215,14 @@ de volta ao artigo. Sem conta, sem servidor guardando: os
 comentários chegam conforme as prateleiras se encontram na rede que
 você ligou.
 
-A disponibilidade é declarada com honestidade em cada artigo. A
-ficha no catálogo se espalha de prateleira em prateleira, então todo
-mundo enxerga que o artigo existe; o texto baixa de quem estiver
-online segurando ele. Se só o autor segura e ele sair, o artigo
+A disponibilidade é declarada com honestidade em cada artigo. Com a
+rede desligada — o padrão, e ainda não existe uma rede viva de
+voluntários — o que você publica fica só na sua prateleira, e a
+página dele diz isso. Quando prateleiras sincronizam, a ficha no
+catálogo se espalha de prateleira em prateleira, então uma
+prateleira que sincronizou com quem guarda enxerga que o artigo
+existe; o texto baixa de quem estiver online segurando ele.
+Conectar não promete leitores. Se só o autor segura e ele sair, o artigo
 espera no catálogo até uma cópia voltar. Baixar o artigo, ou seguir
 o autor, faz a sua prateleira virar uma nova fonte — depois disso o
 artigo continua legível com o autor desligado.

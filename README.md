@@ -211,9 +211,13 @@ articles and the comments on them, newest first, each linking back
 to the article. No account, no server holding them: comments arrive
 as shelves meet through the opt-in network.
 
-Availability is stated honestly on every article. The catalog
-record spreads by gossip, so everyone sees the article exists; the
-text downloads from whoever is online holding it. If only the
+Availability is stated honestly on every article. With the
+network off -- the default, and there is still no living volunteer
+network -- what you publish stays only on your shelf, and its page
+says so. When shelves do sync, the catalog record spreads by
+gossip, so a shelf that synced with a holder sees the article
+exists; the text downloads from whoever is online holding it.
+Connecting promises no readers. If only the
 author holds it and goes offline, the article waits in the catalog
 until a copy returns. Downloading it, or following the author,
 makes your shelf a new source — after that the article stays
