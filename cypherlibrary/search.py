@@ -98,10 +98,62 @@ def _tokens(text: str) -> list[str]:
     return _TOKEN.findall(_fold(text))
 
 
+_APOSTROPHE_WORD = re.compile(r"[^\W_]+(?:['’ʼ][^\W_]+)+", re.UNICODE)
+_ORDINAL = re.compile(r"(\d{1,4})[oa]")
+
+
+def _field_tokens(text: str) -> list[str]:
+    """The words a record field answers to: its folded words, plus
+    the forms ordinary typing produces. An apostrophe may be typed
+    away, so ``d'Ávila`` also answers ``davila`` (measured: the
+    glued spelling found nothing); an ordinal answers its bare
+    number, so ``O 3º Ato`` -- folded ``3o`` -- also answers ``3``,
+    as a whole word only, never as the start of 30 or of a year.
+    Query tokens stay plain :func:`_tokens`, so a query spelled
+    either way meets the field, and full-text search, which counts
+    the book's own words, is untouched."""
+    words = _tokens(text)
+    if any(mark in text for mark in "'’ʼ"):
+        for glued in _APOSTROPHE_WORD.findall(_fold(text)):
+            words.append(re.sub(r"['’ʼ]", "", glued))
+    for word in list(words):
+        ordinal = _ORDINAL.fullmatch(word)
+        if ordinal:
+            words.append(ordinal.group(1))
+    return words
+
+
+# The license codes and names a person would type, and nothing
+# else of a license. A license is a sentence -- "the author died
+# in 1908, so a life-plus-70-years term has expired" -- and
+# indexing its words would make a death year answer like a
+# publication year and "died" return the shelf. The codes are the
+# searchable fact: measured, "cc0" found none of the CC0 texts the
+# shelf announces. "mit" needs its license beside it, since alone
+# it is an ordinary German word.
+_LICENSE_NAMES = (
+    re.compile(r"\bcc0\b"),
+    re.compile(r"\bcc[\s-]+by(?:[\s-]+(?:nc|nd|sa))*\b"),
+    re.compile(r"\bcreative\s+commons\b"),
+    re.compile(r"\bpublic\s+domain\b"),
+    re.compile(r"\bdominio\s+publico\b"),
+    re.compile(r"\b(?:agpl|lgpl|gfdl|gpl|mpl|bsd|unlicense|apache)\b"),
+    re.compile(r"\bmit\s+(?:license|licenca)\b"
+               r"|\b(?:license|licenca)\s+mit\b"),
+)
+
+
+def _license_words(license_text: str) -> list[str]:
+    folded = _fold(license_text)
+    return [word for pattern in _LICENSE_NAMES
+            for match in pattern.findall(folded)
+            for word in _TOKEN.findall(match)]
+
+
 class _RecordParts(NamedTuple):
     """One record prepared for searching: each weighted field as its
     distinct folded words joined by spaces and padded with a space
-    at both ends, LIV's own tag codes (exact matches only, see
+    at both ends, LIV's own tags (whole words only, see
     :func:`_build_parts`), and the folded tag set. A query token
     contains no space, so ``" " + token in joined`` is true exactly
     when the token begins one of the field's words, and
@@ -115,7 +167,12 @@ class _RecordParts(NamedTuple):
     fields: tuple[tuple[int, str], ...]
     folded_tags: frozenset[str]
     chars: int
-    tag_codes: str = ""
+    whole_tag_words: str = ""
+    license_words: str = ""
+    # Per tag, (prefix-matched words, whole-word-only words), so
+    # the tag filter can hold a value to one tag instead of letting
+    # its words scatter across several.
+    tags: tuple[tuple[str, str], ...] = ()
 
 
 def _joined(words: list[str]) -> str:
@@ -165,41 +222,57 @@ def _tag_words(tag: str) -> tuple[str, ...]:
 
 
 def _build_parts(record: CatalogRecord) -> _RecordParts:
-    # A curator's own tag is searched as written, prefixes included,
-    # and so are the Portuguese words the reader shows for LIV's own
-    # tags. The signed code behind those words (``starter-commons``,
-    # ``public-domain``) is vocabulary nobody sees on the shelf, so
-    # it answers only its whole words: "commons" and "domain" still
-    # find what they name, but "com" no longer returns every starter
-    # work as a prefix of a hidden code, and "star" finds nothing
-    # the reader did not show. The tag *filter* keeps both forms
-    # whole, as before.
-    visible_tags: list[str] = []
-    code_tags: list[str] = []
+    # A curator's own tag is specific -- "zzzsecreta",
+    # "biblioteconomia" -- so it is searched as written, prefixes
+    # included. LIV's own tags sit on nearly every work and the
+    # card does not show them, so they answer whole words only, in
+    # the Portuguese words shown and in the signed code alike:
+    # measured on the published shelf, "dom" returned 35 works as
+    # a prefix of the hidden ``domínio público`` tag, and "dom"
+    # plus author "machado" returned 9, not Dom Casmurro alone;
+    # the code already answered whole words only for the same
+    # reason ("com" must not return every starter work). A whole
+    # word typed on purpose -- "clássico", "domínio público",
+    # "commons" -- still finds everything it names, because that
+    # is what was asked. The tag filter holds a value to these
+    # same rules, per tag, so the two ways of asking cannot split
+    # again ("zzz" once found a work free and nothing filtered).
+    curator_tags: list[str] = []
+    own_tags: list[str] = []
+    tags: list[tuple[str, str]] = []
     for tag in record.tags:
         shown = own_tag_display(tag)
         if shown:
-            visible_tags.extend(_tokens(shown))
-            code_tags.extend(_tokens(tag))
+            words = _field_tokens(shown) + _field_tokens(tag)
+            own_tags.extend(words)
+            tags.append(("", _joined(words)))
         else:
-            visible_tags.extend(_tokens(tag))
+            words = _field_tokens(tag)
+            curator_tags.extend(words)
+            tags.append((_joined(words), ""))
     fields = (
-        (5, _joined(_tokens(record.title))),
-        (3, _joined(_tokens(record.author))),
-        (2, _joined(visible_tags)),
-        (1, _joined(_tokens(" ".join([
+        (5, _joined(_field_tokens(record.title))),
+        (3, _joined(_field_tokens(record.author))),
+        (2, _joined(curator_tags)),
+        (1, _joined(_field_tokens(" ".join([
             record.language, record.format, record.edition,
             record.isbn, record.doi, str(record.year or ""),
         ])))),
     )
-    tag_codes = _joined(code_tags)
+    # Distinct tags only: a record repeating one tag 64 times must
+    # not prepare, or be walked, 64 times.
+    tags = list(dict.fromkeys(tags))
+    whole_tag_words = _joined(own_tags)
+    license_words = _joined(_license_words(record.license))
     folded_tags = frozenset(
         _fold_tag(words) for tag in record.tags
         for words in _tag_words(tag))
-    chars = (sum(len(text) for _, text in fields) + len(tag_codes)
+    chars = (sum(len(text) for _, text in fields)
+             + len(whole_tag_words) + len(license_words)
+             + sum(len(a) + len(b) for a, b in tags)
              + sum(len(tag) for tag in folded_tags))
-    return _RecordParts(fields, folded_tags, chars, tag_codes)
-
+    return _RecordParts(fields, folded_tags, chars, whole_tag_words,
+                        license_words, tuple(tags))
 
 # Prepared records, keyed by the exact field values they were built
 # from, so a mutated or corrected record can never be searched as
@@ -216,7 +289,7 @@ def _record_parts(record: CatalogRecord) -> _RecordParts:
     try:
         key = (record.title, record.author, tuple(record.tags),
                record.language, record.format, record.edition,
-               record.isbn, record.doi, record.year)
+               record.isbn, record.doi, record.year, record.license)
         hash(key)
     except TypeError:
         # Unhashable field values (a record that never passed
@@ -383,6 +456,9 @@ class SearchFilters:
         # made a filtered search pay that work catalog-size times.
         object.__setattr__(self, "_folded_tags",
                            frozenset(_fold_tag(tag) for tag in self.tags))
+        object.__setattr__(self, "_tag_tokens",
+                           tuple(tuple(_tokens(tag))
+                                 for tag in self.tags))
         object.__setattr__(self, "_author_tokens",
                            tuple(_tokens(self.author)))
 
@@ -393,6 +469,33 @@ class SearchFilters:
                     or self.year_to is not None or self.curator or self.kinds
                     or self.held_only)
 
+    def _tags_match(self, parts: _RecordParts) -> bool:
+        """One rule for the filter and free text: an exact tag in
+        either form, or a value whose every word matches one tag
+        the way free text would -- a curator tag by word starts
+        ("zzz", "história" for ``história-local``), LIV's own
+        shelf-wide tags by whole words only, so the filter cannot
+        flood on "dom" where free text no longer does. Held to one
+        tag, never scattered across several: no tag says "domínio
+        inicial", although free text honestly finds those works."""
+        if self._folded_tags & parts.folded_tags:
+            return True
+        for tokens in self._tag_tokens:
+            if not tokens:
+                continue
+            # Quick reject on the combined tag words before walking
+            # the tags one by one over a whole catalog.
+            if not all(_match_kind(token, parts.fields[2][1])
+                       or f" {token} " in parts.whole_tag_words
+                       for token in tokens):
+                continue
+            if any(all(_match_kind(token, prefix)
+                       or f" {token} " in whole
+                       for token in tokens)
+                   for prefix, whole in parts.tags):
+                return True
+        return False
+
     def matches(self, record: CatalogRecord) -> bool:
         if self.languages and not _language_matches(
                 self.languages, record.language):
@@ -400,9 +503,8 @@ class SearchFilters:
         if self.formats and record.format.strip().lower().lstrip(".") \
                 not in self.formats:
             return False
-        if self.tags:
-            if not self._folded_tags & _record_parts(record).folded_tags:
-                return False
+        if self.tags and not self._tags_match(_record_parts(record)):
+            return False
         if self.author:
             # fields[1] is the author field's padded distinct words;
             # the filter matches word starts exactly as free text
@@ -450,12 +552,16 @@ def search_records(
     the metadata (language, format, edition, ISBN, DOI, year). A token
     matches a field when it begins one of the field's words — "mach"
     finds Machado, "eca" finds only Eça and never ``colecao`` — and
-    a one-character token only when it is a whole word. Field weight
-    ranks first; among records of equal weight, the one matching
-    more tokens as whole words comes before a prefix-only match
-    ("dom" puts Dom Casmurro ahead of every ``domínio público``
-    tag on weight alone, and an exact title word ahead of a longer
-    title word it merely begins). There is no stemming and no typo
+    a one-character token only when it is a whole word. LIV's own
+    shelf-wide tags and license codes answer whole words only, so
+    "dom" is Dom Casmurro alone, never every ``domínio público``
+    tag, while "clássico" and "cc0" typed whole find what they
+    name; a curator's specific tag keeps its prefixes. An
+    apostrophe may be typed away ("davila") and an ordinal answers
+    its bare number ("3" for ``3º``). Field weight ranks first;
+    among records of equal weight, the one matching more tokens as
+    whole words comes before a prefix-only match. There is no
+    stemming and no typo
     correction, and the middle of an ISBN no longer matches: its
     start, or the whole number, does. With no query tokens, active
     filters browse their slice in title order; with neither, the
@@ -491,10 +597,17 @@ def search_records(
                 if kind:
                     best = max(best, weight)
                     exact = exact or kind == 2
-            if parts.tag_codes and f" {token} " in parts.tag_codes:
-                # A hidden own-tag code, whole word only, at tag
-                # weight (see _build_parts).
+            if parts.whole_tag_words \
+                    and f" {token} " in parts.whole_tag_words:
+                # One of LIV's own shelf-wide tags, whole word only,
+                # at tag weight (see _build_parts).
                 best = max(best, 2)
+                exact = True
+            if parts.license_words \
+                    and f" {token} " in parts.license_words:
+                # A license code or name ("cc0"), never the license
+                # sentence (see _LICENSE_NAMES).
+                best = max(best, 1)
                 exact = True
             if best == 0:
                 matched_all = False
