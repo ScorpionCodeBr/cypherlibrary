@@ -891,7 +891,7 @@ _PT_BR: dict[str, str] = {
     "Now: {0}.": "Agora: {0}.",
     "Finishing the list of starter works.": "Terminando a lista das obras iniciais.",
     "No estimate is promised: the count is the real work already done.": "Nenhuma estimativa é prometida: a contagem é o trabalho real já feito.",
-    "Started {0} [[0:second|seconds]] ago.": "Começou há {0} [[0:segundo|segundos]].",
+    "This time, it started {0} [[0:second|seconds]] ago.": "Desta vez, começou há {0} [[0:segundo|segundos]].",
     "Each work is kept as soon as it is ready, so closing LIV now loses none of the works already ready; if any are still missing when you reopen, LIV says so and offers to continue from where it stopped.":
         "Cada obra fica guardada assim que fica pronta, então fechar o LIV agora não perde nenhuma das obras já prontas; se alguma ainda faltar quando você reabrir, o LIV diz isso e oferece continuar de onde parou.",
     "Starting -- checking what is already on your shelf.": "Começando — conferindo o que já está na sua prateleira.",
@@ -901,8 +901,8 @@ _PT_BR: dict[str, str] = {
     "The starter works are being put on your shelf.": "As obras iniciais estão sendo colocadas na sua prateleira.",
     "See how it is going": "Ver como está andando",
     "Putting the starter works here was interrupted.": "Colocar as obras iniciais aqui foi interrompido.",
-    "{0} of {1} [[1:work|works]] [[0:is|are]] already on your shelf. What arrived is kept and readable; nothing was lost and nothing needs to start over.":
-        "{0} de {1} [[1:obra|obras]] já [[0:está|estão]] na sua prateleira. O que entrou ficou guardado e legível; nada se perdeu e nada precisa começar de novo.",
+    "{0} of {1} [[1:work|works]] [[0:is|are]] already on your shelf, kept and readable. The work that was being put here when it stopped may be incomplete; continuing completes it, and nothing needs to start over.":
+        "{0} de {1} [[1:obra|obras]] já [[0:está|estão]] na sua prateleira, [[0:guardada|guardadas]] e [[0:legível|legíveis]]. A obra que estava sendo colocada quando parou pode estar incompleta; continuar completa ela, e nada precisa começar de novo.",
     '<p><button class="primary" type="submit">Continue from where it stopped</button></p></form>': '<p><button class="primary" type="submit">Continuar de onde parou</button></p></form>',
     "This step no longer counts": "Este passo não vale mais",
     "<h1>This step no longer counts</h1>": "<h1>Este passo não vale mais</h1>",

@@ -42,8 +42,11 @@ series with the same name and call it the starter commons). A
 work counts as already seeded only when the operator's newest
 record for it states the bundled metadata and the held bytes
 verify against the bundled text — a same-title record claiming
-different rights, or a tampered chunk, is repaired by signing and
-pinning afresh, never waved through as already current. The
+different rights is repaired by signing and pinning afresh, and
+a missing or tampered copy under a record already stating the
+bundled metadata is completed unsigned under that record, so
+resuming an interrupted stocking never signs a work twice; neither
+is waved through as already current. The
 operator's own records for a bundled work that state different
 metadata are removed from this shelf when seeding, so a later
 ``commons build`` cannot package the wrong rights claim for a
@@ -567,19 +570,41 @@ def seed_starter(node, identity, respect_declined: bool = False,
         # The one decode this work needs, only when it really is
         # shelved or repaired, under its pinned hash check.
         mark()
-        node.add_work(
-            work.data,
-            identity,
-            save=False,
-            title=work.title,
-            author=work.record_author,
-            language=work.language,
-            format=work.format,
-            year=work.year or None,
-            license=work.record_license,
-            provenance=work.record_provenance,
-            tags=list(work.tags),
-        )
+        if any(_starter_record_matches(record, work)
+               for record in own):
+            # This key already catalogued the work in these words;
+            # only the copy is missing or hurt. That is the normal
+            # shape of a stocking closed mid-save -- the record
+            # file lands before the chunk files -- and signing
+            # afresh here is what left a resumed shelf with 43
+            # catalog records for 42 works, for good, the twin
+            # ready to travel the network (hidden clients,
+            # 2026-12-18). Complete the exact bundled bytes under
+            # the record already signed, the way bringing a removed
+            # classic back does; a duplicate an older resume
+            # already signed is neither rewritten nor silently
+            # erased, it just never grows another.
+            if not bytes_verify:
+                manifest, chunks = split_work(work.data)
+                node.manifests[work_id] = manifest
+                node.chunks.update(chunks)
+            node.pending.pop(work_id, None)
+            node.declined.discard(work_id)
+            node.pinned.add(work_id)
+        else:
+            node.add_work(
+                work.data,
+                identity,
+                save=False,
+                title=work.title,
+                author=work.record_author,
+                language=work.language,
+                format=work.format,
+                year=work.year or None,
+                license=work.record_license,
+                provenance=work.record_provenance,
+                tags=list(work.tags),
+            )
         # Drop the operator's own superseded claims for this work
         # locally, so building a package from the seeded
         # collection cannot pick the wrong rights line (records

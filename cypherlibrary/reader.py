@@ -8508,7 +8508,13 @@ class Reader:
                                     job["current"])
             started = job["started"]
         step = f"/stocking/{name}"
-        elapsed = int(time.monotonic() - started)
+        # This run's clock, from its first page: hiding it for the
+        # first seconds read as no elapsed time at all, and a
+        # resumed stocking must not seem to time the attempt that
+        # was interrupted (hidden clients, 2026-12-18).
+        elapsed = self._tf(
+            "This time, it started {0} [[0:second|seconds]] ago.",
+            self._num(int(time.monotonic() - started)))
         if total:
             now = (self._tf("Now: {0}.", _esc(current)) if current
                    else self._t("Finishing the list of starter works."))
@@ -8523,9 +8529,7 @@ class Reader:
                 + self._t(
                     "No estimate is promised: the count is the real "
                     "work already done.")
-                + ((" " + self._tf(
-                        "Started {0} [[0:second|seconds]] ago.",
-                        self._num(elapsed))) if elapsed >= 2 else "")
+                + " " + elapsed
                 + "</p>"
                 + "<p>" + self._t(
                     "Each work is kept as soon as it is ready, so "
@@ -8540,10 +8544,7 @@ class Reader:
                     "Starting -- checking what is already on your "
                     "shelf.")
                 + "</p>"
-                + (('<p class="meta">' + self._tf(
-                        "Started {0} [[0:second|seconds]] ago.",
-                        self._num(elapsed)) + "</p>")
-                   if elapsed >= 2 else ""))
+                + '<p class="meta">' + elapsed + "</p>")
         body = (
             self._t("<h1>Putting works on your shelf</h1>")
             + state
@@ -8601,8 +8602,10 @@ class Reader:
             + "</strong> "
             + self._tf(
                 "{0} of {1} [[1:work|works]] [[0:is|are]] already "
-                "on your shelf. What arrived is kept and readable; "
-                "nothing was lost and nothing needs to start over.",
+                "on your shelf, kept and readable. The work that was "
+                "being put here when it stopped may be incomplete; "
+                "continuing completes it, and nothing needs to "
+                "start over.",
                 self._num(held), self._num(planned))
             + "</p>"
             + self._starter_form(continuing=True)
