@@ -4997,6 +4997,33 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.13.0 (2026-12-18): your own
+  collections in the window, a search that leads on, and the tag on
+  screen searchable. Collections stops being a read-only showcase:
+  create a signed list of your own from the works kept here (empty
+  allowed), edit it as the next version of the same series the CLI
+  always had, add or remove one work from its own page; no delete,
+  because a signed list that travelled cannot be called back, and
+  the starter collection LIV maintains by name is protected from
+  edits the next stocking would revert or refuse. Following is the
+  node's preservation pledge, not the pinning policy's narrowing
+  filter: later syncs bring and keep the current version's works,
+  a followed work cannot be removed by accident, nothing downloads
+  or switches the network on by itself. Zero in the catalog offers
+  the same query inside the books kept here (a quoted phrase above
+  all), or the starter works on a shelf keeping no books yet. LIV's
+  own tags are indexed by the Portuguese words shown for them, from
+  the display map itself, so `clássico` and `domínio público` find
+  `classic` and `public-domain` in the tag filter and in free text.
+  And the shelf gains *O Mandarim* (1880) by Eca de Queiros,
+  the fantastic novella of the bell and the millions, in the 1880
+  Ernesto Chardron edition, period spelling; the old source copy
+  marks no paragraphs, so the site page separates them by the
+  copy's own double breaks without touching a word, transcription
+  slips and the missing title-page ornament declared on the book
+  page, no interior illustrations -- 38 classics, 43 works, 30
+  Portuguese EPUBs bundled.
+
 - [x] Release 0.12.0 (2026-12-18): Markdown reads as an article,
   your own work enters as yours, and Historias sem Data joins the
   shelf. Markdown now reads rendered -- headings, emphasis, lists,

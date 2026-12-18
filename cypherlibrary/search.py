@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from .catalog import ARTICLE_KINDS, CatalogRecord
+from .i18n import own_tag_display
 
 # Kind filter values: "book" (no article kind), "article" (any
 # article kind), or one exact article kind.
@@ -117,17 +118,40 @@ def _joined(words: list[str]) -> str:
     return " ".join(dict.fromkeys(words))
 
 
+def _fold_tag(tag: str) -> str:
+    """One tag as the filter compares it: folded, with the
+    separators a code uses (``public-domain``) and the spaces a
+    person types (``domínio público``) meaning the same thing."""
+    return " ".join(re.split(r"[-_\s]+", _fold(tag.strip()))).strip()
+
+
+def _tag_words(tag: str) -> tuple[str, ...]:
+    """A signed tag plus, for LIV's own tags, the Portuguese words
+    the reader shows for it. The shelf displays ``clássico`` and
+    ``domínio público`` while the signed codes stay ``classic``
+    and ``public-domain``; indexing only the code made the words
+    on screen find nothing, in the tag filter and in free text
+    alike. A curator's own tag has no display words and is
+    searched exactly as written."""
+    shown = own_tag_display(tag)
+    return (tag, shown) if shown else (tag,)
+
+
 def _build_parts(record: CatalogRecord) -> _RecordParts:
     fields = (
         (5, _joined(_tokens(record.title))),
         (3, _joined(_tokens(record.author))),
-        (2, _joined([t for tag in record.tags for t in _tokens(tag)])),
+        (2, _joined([t for tag in record.tags
+                     for words in _tag_words(tag)
+                     for t in _tokens(words)])),
         (1, _joined(_tokens(" ".join([
             record.language, record.format, record.edition,
             record.isbn, record.doi, str(record.year or ""),
         ])))),
     )
-    folded_tags = frozenset(_fold(tag) for tag in record.tags)
+    folded_tags = frozenset(
+        _fold_tag(words) for tag in record.tags
+        for words in _tag_words(tag))
     chars = (sum(len(text) for _, text in fields)
              + sum(len(tag) for tag in folded_tags))
     return _RecordParts(fields, folded_tags, chars)
@@ -314,7 +338,7 @@ class SearchFilters:
         # set and re-tokenizing the author filter for every record
         # made a filtered search pay that work catalog-size times.
         object.__setattr__(self, "_folded_tags",
-                           frozenset(_fold(tag) for tag in self.tags))
+                           frozenset(_fold_tag(tag) for tag in self.tags))
         object.__setattr__(self, "_author_tokens",
                            tuple(_tokens(self.author)))
 

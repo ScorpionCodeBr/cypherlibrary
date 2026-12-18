@@ -234,10 +234,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 29 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 30 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 37 clássicos / 42 obras;
+offline, sem rede. A lista curada tem 38 clássicos / 43 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -253,6 +253,28 @@ com a sua confirmação e só se os bytes baterem com o hash assinado.
 Sem conta, sem servidor central; com a rede opt-in ligada, o
 catálogo também é verificado uma vez por rodada. Veja
 `docs/CLASSICS.md` e `docs/COLLECTION_CHANNEL.md`.
+
+**As suas coleções vivem na janela.** **Coleções → Criar uma coleção
+sua** assina uma lista sua com a chave desta prateleira — nome,
+descrição opcional, as obras guardadas aqui marcadas numa lista,
+vazia também serve — e a página de cada obra adiciona ela às suas
+listas ou tira ela delas. Editar assina a próxima versão da mesma
+série assinada que o terminal sempre teve; as versões antigas ficam
+no histórico, e não há botão de excluir, porque uma lista assinada
+que já viajou para outra prateleira não pode ser chamada de volta
+(esvaziar ela assina a versão mais nova). A coleção inicial é mantida
+atualizada pelo próprio LIV e não é editada ali. **Seguir** a coleção
+de outra pessoa é de verdade: é o compromisso local de preservação
+desta prateleira com a lista, então as próximas sincronizações
+trazem e guardam as obras da versão atual, atualizações incluídas, e
+uma obra seguida não pode ser removida por acidente — sem baixar nada
+sozinho e sem ligar rede nenhuma. Uma busca de catálogo que não acha
+nada leva adiante em vez de terminar: as mesmas palavras, uma frase
+entre aspas acima de tudo, são oferecidas dentro dos livros já
+guardados aqui, e uma prateleira que ainda não guarda nenhum livro
+recebe a oferta das obras iniciais que vêm com o LIV. A etiqueta em
+português na tela é a etiqueta que você pode buscar: `clássico` e
+`domínio público` acham o que `classic` e `public-domain` assinaram.
 
 ## O limite honesto
 

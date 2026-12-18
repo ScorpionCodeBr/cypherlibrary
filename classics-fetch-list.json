@@ -542,6 +542,24 @@
       "size": 208478
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/16384/pg16384.epub",
+      "title": "O Mandarim",
+      "author": "Eça de Queirós",
+      "year": 1880,
+      "language": "pt",
+      "edition": "Original Portuguese text, the 1880 Livraria Internacional de Ernesto Chardron edition (Porto e Braga), in the author's lifetime -- the novella ran as a serial in July 1880 and came out enlarged in book form the same year; period spelling ('Theodoro', 'QUEIROZ' on the title page, 'phantasia'), the printer's colophon kept at the end; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's typographic ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #16384",
+      "license": "Public domain: the author died in 1900, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #16384 (catalog page https://www.gutenberg.org/ebooks/16384); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "3262e7b16c0e7c08e971b6532be35851a7196067f64fb3ad9f508bdead318735",
+      "size": 142837
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

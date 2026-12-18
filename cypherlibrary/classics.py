@@ -305,6 +305,15 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "here, as declared on the book page.",
     ),
     _entry(
+        "O Mandarim", "Eça de Queirós", 1900, 1880, "pt",
+        "Eca's fantastic novella: a poor Lisbon clerk can kill "
+        "a distant mandarin in China by ringing a bell and "
+        "inherit his millions, and spends the rest of the book "
+        "learning the price. Shelved here in the 1880 Ernesto "
+        "Chardron edition, period spelling, the old source "
+        "copy's limits declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -671,6 +680,26 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "illustrations, only the source-generated cover), "
         "source eBook #33056",
         _source_license(1908), 33056, "2520939c677fb93bf8bf274187affc16f951d35aac7213488d2190f7bcec2b2c", 208478),
+    _epub_source(
+        "O Mandarim", "O Mandarim",
+        "Eça de Queirós",
+        1880, "pt",
+        "Original Portuguese text, the 1880 Livraria "
+        "Internacional de Ernesto Chardron edition (Porto e "
+        "Braga), in the author's lifetime -- the novella ran as "
+        "a serial in July 1880 and came out enlarged in book "
+        "form the same year; period spelling ('Theodoro', "
+        "'QUEIROZ' on the title page, 'phantasia'), the "
+        "printer's colophon kept at the end; the source copy is "
+        "old HTML with no marked paragraphs, so the site page "
+        "separates them by the copy's own double breaks without "
+        "touching a word, transcription slips kept exactly, and "
+        "the title page's typographic ornament did not come as "
+        "an image in the copy, only an empty marker (no "
+        "translator, no modern editorial apparatus, no interior "
+        "illustrations, only the source-generated cover), "
+        "source eBook #16384",
+        _source_license(1900), 16384, "3262e7b16c0e7c08e971b6532be35851a7196067f64fb3ad9f508bdead318735", 142837),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

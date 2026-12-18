@@ -280,6 +280,16 @@ def display_tags(language: str, tags) -> str:
     return ", ".join(_OWN_TAGS_PT.get(tag, tag) for tag in tags)
 
 
+def own_tag_display(tag: str) -> str | None:
+    """The Portuguese words LIV shows for one of its own tags, or None.
+
+    Search indexes these words beside the signed code, from this
+    one map, so a tag a reader can see (``clássico``) is always a
+    tag they can search — the display and the search can never
+    drift apart into two vocabularies again."""
+    return _OWN_TAGS_PT.get(tag)
+
+
 def known_license(language: str, value: str) -> str | None:
     """LIV's own license templates in Portuguese, or None.
 
@@ -1192,4 +1202,80 @@ _PT_BR: dict[str, str] = {
     'Image (not loaded)': 'Imagem (não carregada)',
     'Footnotes': 'Notas de rodapé',
     '<p class="meta">This Markdown work is too large to show with formatting here, so it reads as plain text, whole, in parts. The verified download is the exact file.</p>': '<p class="meta">Esta obra em Markdown é grande demais para mostrar com formatação aqui, então ela lê em texto puro, inteira, em partes. O download verificado é o arquivo exato.</p>',
+    # Your own collections in the window; a search with no
+    # matches leads somewhere instead of ending
+    '<h1>Edit your collection</h1>': '<h1>Editar sua coleção</h1>',
+    '<h1>Create your collection</h1>': '<h1>Criar sua coleção</h1>',
+    'Edit your collection': 'Editar sua coleção',
+    'Create your collection': 'Criar sua coleção',
+    'Create your own collection': 'Criar uma coleção sua',
+    'create your own collection': 'crie uma coleção sua',
+    '<h2>Your collections</h2>': '<h2>Suas coleções</h2>',
+    'Cancel': 'Cancelar',
+    'Collection name': 'Nome da coleção',
+    'Description (optional)': 'Descrição (opcional)',
+    'Works in this collection': 'Obras nesta coleção',
+    'Create the collection': 'Criar a coleção',
+    'Save as a new version': 'Salvar como nova versão',
+    'Edit this collection': 'Editar esta coleção',
+    'Back to the collection': 'Voltar para a coleção',
+    'New collection with this work': 'Nova coleção com esta obra',
+    'Add to this collection': 'Adicionar a esta coleção',
+    'Take it out': 'Tirar dela',
+    'this work is in it': 'esta obra está nela',
+    'this work is not in it': 'esta obra não está nela',
+    'not kept here yet': 'ainda não guardada aqui',
+    'yours': 'sua',
+    'you follow it': 'você segue',
+    'starter, kept by LIV': 'inicial, mantida pelo LIV',
+    'Stop following': 'Parar de seguir',
+    'Follow and keep this collection': 'Seguir e guardar esta coleção',
+    'Search inside the books kept here': 'Buscar dentro dos livros guardados aqui',
+    '<p class="meta">A collection is signed with this shelf\'s key. With the network off it stays only here; if you connect, shelves that sync with you may copy it, name and list included — so name it like something you would hand to another reader. Saving an edit signs a new version; older versions stay as history, and a signed list that already travelled cannot be called back, which is why there is no delete button.</p>': '<p class="meta">Uma coleção é assinada com a chave desta prateleira. Com a rede desligada, ela fica só aqui; se você conectar, prateleiras que sincronizarem com você podem copiar ela, nome e lista incluídos — então dê um nome como algo que você entregaria a outro leitor. Salvar uma edição assina uma nova versão; as versões antigas ficam no histórico, e uma lista assinada que já viajou não pode ser chamada de volta, e é por isso que não há botão de excluir.</p>',
+    "You follow this collection. When this shelf syncs, it brings and keeps the current version's works, and a followed work cannot be removed here by accident. Following is only on this shelf — never published — and it switches no network on by itself. Stopping deletes nothing already kept.": 'Você segue esta coleção. Quando esta prateleira sincronizar, ela traz e guarda as obras da versão atual, e uma obra seguida não pode ser removida aqui por acidente. Seguir é só nesta prateleira — nunca é publicado — e não liga rede nenhuma sozinho. Parar de seguir não apaga nada já guardado.',
+    "Following keeps this list's works here: when this shelf syncs, it brings and keeps the current version's works, updates included, and a followed work cannot be removed here by accident while you follow it. It is only on this shelf, downloads nothing by itself, and switches no network on — with the network off, it simply waits. Space limits and a blocked curator still win.": 'Seguir guarda as obras desta lista aqui: quando esta prateleira sincronizar, ela traz e guarda as obras da versão atual, atualizações incluídas, e uma obra seguida não pode ser removida aqui por acidente enquanto você seguir a coleção. É só nesta prateleira, não baixa nada sozinho e não liga rede nenhuma — com a rede desligada, simplesmente espera. Limites de espaço e um curador bloqueado continuam vencendo.',
+    '<p>That commitment is a collection you follow here. To remove this work, first stop following that collection in <a href="/collections">Collections</a> — stopping deletes nothing by itself.</p>': '<p>Esse compromisso é uma coleção que você segue aqui. Para remover esta obra, primeiro pare de seguir essa coleção em <a href="/collections">Coleções</a> — parar de seguir não apaga nada sozinho.</p>',
+    "this shelf's signing key was revoked or replaced, so nothing new can be signed with it — nothing was changed": 'a chave de assinatura desta prateleira foi revogada ou substituída, então nada novo pode ser assinado com ela — nada foi mudado',
+    'give the collection a name — nothing was signed': 'dê um nome à coleção — nada foi assinado',
+    'that name is longer than {0} characters; shorten it — nothing was signed': 'esse nome tem mais de {0} caracteres; encurte ele — nada foi assinado',
+    'that is the name of the starter collection LIV itself keeps, so a collection of your own needs another name — nothing was signed': 'esse é o nome da coleção inicial que o próprio LIV mantém, então uma coleção sua precisa de outro nome — nada foi assinado',
+    'that description is longer than {0} characters; shorten it — nothing was signed': 'essa descrição tem mais de {0} caracteres; encurte ela — nada foi assinado',
+    'this form carries at most {0} works at a time; the rest can join one at a time from their own pages — nothing was signed': 'este formulário leva no máximo {0} obras por vez; o resto pode entrar uma a uma, pelas páginas delas — nada foi assinado',
+    'one of those works is not on this shelf, so it cannot enter the collection from here — nothing was signed. Open the form again and pick from the works it lists': 'uma dessas obras não está nesta prateleira, então ela não pode entrar na coleção por aqui — nada foi assinado. Abra o formulário de novo e escolha entre as obras que ele lista',
+    'this collection was signed by someone else, so only they can change it. You can follow it, or create a collection of your own — nothing was changed': 'esta coleção foi assinada por outra pessoa, então só ela pode mudar a lista. Você pode seguir a coleção, ou criar uma sua — nada foi mudado',
+    'this is the starter collection LIV itself keeps up to date, so it is not edited here — the next stocking would undo the change. Create a collection of your own instead; nothing was changed': 'esta é a coleção inicial que o próprio LIV mantém atualizada, então ela não é editada aqui — o próximo abastecimento desfaria a mudança. Crie uma coleção sua; nada foi mudado',
+    'This is the starter collection LIV itself keeps up to date, so it is not edited here. A list of your own is yours to change:': 'Esta é a coleção inicial que o próprio LIV mantém atualizada, então ela não é editada aqui. Uma lista sua é sua para mudar:',
+    'this collection is forked: two signed versions claim to be the newest, so no edit can land on top of it. Create a new collection instead — nothing was changed': 'esta coleção está bifurcada: duas versões assinadas dizem ser a mais nova, então nenhuma edição pode entrar por cima dela. Crie uma coleção nova — nada foi mudado',
+    'that is an older version of the collection. Edit the current version instead, so nothing newer is quietly undone — nothing was changed': 'essa é uma versão antiga da coleção. Edite a versão atual, para nada mais novo ser desfeito em silêncio — nada foi mudado',
+    'unknown collection action': 'ação de coleção desconhecida',
+    'this collection is yours, so there is nothing to follow — edit it instead. Nothing was changed': 'esta coleção é sua, então não há o que seguir — edite ela. Nada foi mudado',
+    'this collection is forked: two signed versions claim to be the newest, so following it would keep nothing until its curator resolves it — nothing was changed': 'esta coleção está bifurcada: duas versões assinadas dizem ser a mais nova, então seguir ela não guardaria nada até o curador resolver — nada foi mudado',
+    'that is an older version of the collection. Follow the current version instead — nothing was changed': 'essa é uma versão antiga da coleção. Siga a versão atual — nada foi mudado',
+    'Following is not offered while the list is forked: it would keep nothing until its curator resolves it.': 'Seguir não é oferecido enquanto a lista está bifurcada: não guardaria nada até o curador resolver.',
+    '<p class="meta">You have no collection of your own yet. A collection is your signed list of works — favorites, a course, a town\'s banned books.</p>': '<p class="meta">Você ainda não tem uma coleção sua. Uma coleção é a sua lista assinada de obras — favoritos, um curso, os livros proibidos de uma cidade.</p>',
+    "<p>This collection is empty for now. Works can join from the edit page or from each work's own page.</p>": '<p>Esta coleção está vazia por enquanto. As obras podem entrar pela página de edição ou pela página de cada obra.</p>',
+    '<p>This collection is empty for now.</p>': '<p>Esta coleção está vazia por enquanto.</p>',
+    "<p>No books are kept on this shelf yet. You can create the collection empty now and add works later, from each work's own page.</p>": '<p>Nenhum livro está guardado nesta prateleira ainda. Você pode criar a coleção vazia agora e adicionar obras depois, pela página de cada obra.</p>',
+    "<p>No books are kept on this shelf yet, and this collection lists none. Works can join later, from each work's own page.</p>": '<p>Nenhum livro está guardado nesta prateleira ainda, e esta coleção não lista nenhum. As obras podem entrar depois, pela página de cada obra.</p>',
+    '<p>No collections on this shelf yet. Create one of your own above, or bring works here first — see <a href="/help">help</a> for the ways works get here.</p>': '<p>Ainda não há coleções nesta prateleira. Crie uma sua aqui em cima, ou traga obras para cá primeiro — veja a <a href="/help">ajuda</a> para os jeitos de as obras chegarem aqui.</p>',
+    'This collection lists {0} works — too many to tick and untick on one page, so this form changes only the name and the description and keeps every listed work exactly. Works join or leave one at a time from their own pages.': 'Esta coleção lista {0} obras — obras demais para marcar e desmarcar numa página só, então este formulário muda só o nome e a descrição e guarda cada obra listada exatamente. As obras entram ou saem uma a uma, pelas páginas delas.',
+    'This collection is yours. Editing signs a new version — emptying it included — and older versions stay as history. There is no delete: a signed list that already travelled to another shelf cannot be called back.': 'Esta coleção é sua. Editar assina uma nova versão — esvaziar ela incluído — e as versões antigas ficam no histórico. Não há excluir: uma lista assinada que já viajou para outra prateleira não pode ser chamada de volta.',
+    'Showing the first {0} of your {1} collections, by name.': 'Mostrando as primeiras {0} das suas {1} coleções, por nome.',
+    '{0} more [[0:work|works]] kept here [[0:does|do]] not fit on this page; every work already in the collection is shown, and the rest can join one at a time from their own pages.': 'Mais {0} [[0:obra guardada|obras guardadas]] aqui não [[0:cabe|cabem]] nesta página; cada obra que já está na coleção aparece, e o resto pode entrar uma a uma, pelas páginas delas.',
+    'Tick what belongs in the list. An empty collection is fine too — works can join later, from their own pages.': 'Marque o que pertence à lista. Uma coleção vazia também serve — as obras podem entrar depois, pelas páginas delas.',
+    'that collection is not on this shelf — nothing was changed': 'essa coleção não está nesta prateleira — nada foi mudado',
+    'the collection could not be saved on this computer — the disk may be full or not writable. Free some space and try again': 'a coleção não pôde ser salva neste computador — o disco pode estar cheio ou sem permissão de escrita. Libere espaço e tente de novo',
+    'That phrase may be inside a book you already keep here — the catalog search above only reads titles, authors, and tags.': 'Essa frase pode estar dentro de um livro que você já guarda aqui — a busca de catálogo aqui em cima só lê títulos, autores e etiquetas.',
+    'Those words may be inside a book you already keep here — the catalog search above only reads titles, authors, and tags.': 'Essas palavras podem estar dentro de um livro que você já guarda aqui — a busca de catálogo aqui em cima só lê títulos, autores e etiquetas.',
+    'The filters above narrow the catalog only, so they do not travel into the books.': 'Os filtros aqui em cima estreitam só o catálogo, então eles não vão para dentro dos livros.',
+    'This shelf keeps no books yet. The starter works already come with LIV — nothing is downloaded — and anything you removed stays removed.': 'Esta prateleira ainda não guarda nenhum livro. As obras iniciais já vêm com o LIV — nada é baixado — e o que você removeu continua removido.',
+    "Your collection was signed with this shelf's key and is here. With the network off it stays only on this shelf.": 'Sua coleção foi assinada com a chave desta prateleira e está aqui. Com a rede desligada, ela fica só nesta prateleira.',
+    'Saved as the newest signed version. Older versions stay in the history below.': 'Salva como a versão assinada mais nova. As versões antigas ficam no histórico aqui embaixo.',
+    'You follow this collection now. Nothing was downloaded and no network was switched on; the next syncs bring and keep its works.': 'Agora você segue esta coleção. Nada foi baixado e rede nenhuma foi ligada; as próximas sincronizações trazem e guardam as obras dela.',
+    'You no longer follow this collection. Nothing already kept was deleted.': 'Você não segue mais esta coleção. Nada já guardado foi apagado.',
+    'Added to your collection, as its newest signed version.': 'Adicionada à sua coleção, como a versão assinada mais nova dela.',
+    'Taken out of your collection, as its newest signed version. The book itself stays on your shelf.': 'Tirada da sua coleção, como a versão assinada mais nova dela. O livro em si continua na sua prateleira.',
+    'this shelf refused the collection (blocked curator key, or the fields failed validation)': 'esta prateleira recusou a coleção (chave de curador bloqueada, ou os campos não passaram na validação) — nada foi assinado',
+    'this shelf refused the update (blocked curator key, or the fields failed validation)': 'esta prateleira recusou a atualização (chave de curador bloqueada, ou os campos não passaram na validação) — nada foi mudado',
+    'too many pledges (cap 1000)': 'esta prateleira já segue coleções demais (limite de 1.000); pare de seguir uma primeiro — nada foi mudado',
 }

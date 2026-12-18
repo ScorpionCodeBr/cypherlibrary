@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 42 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 37,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 43 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 38,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -362,6 +362,18 @@
       "edition": "Original Portuguese text, the 1884 B. L. Garnier, Livreiro-Editor edition (Rio de Janeiro), the year of the original publication and in the author's lifetime, period spelling -- the title page spells 'Historias sem Data', shelved here under today's 'Histórias sem Data'; the printed errata is kept as issued and the errors it lists were not corrected here, nor the transcription slips (one story is 'SACHRISTAO' in the body and 'SACRISTAO' in the index), and the source copy's {n} page markers stay in the text (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #33056",
       "file": "books/historias-sem-data.epub",
       "read": "read/historias-sem-data.html"
+    },
+    {
+      "title": "O Mandarim",
+      "author": "Eça de Queirós",
+      "year": 1880,
+      "language": "pt",
+      "format": "epub",
+      "size": 142837,
+      "sha256": "3262e7b16c0e7c08e971b6532be35851a7196067f64fb3ad9f508bdead318735",
+      "edition": "Original Portuguese text, the 1880 Livraria Internacional de Ernesto Chardron edition (Porto e Braga), in the author's lifetime -- the novella ran as a serial in July 1880 and came out enlarged in book form the same year; period spelling ('Theodoro', 'QUEIROZ' on the title page, 'phantasia'), the printer's colophon kept at the end; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's typographic ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #16384",
+      "file": "books/o-mandarim.epub",
+      "read": "read/o-mandarim.html"
     },
     {
       "title": "Don Quijote de la Mancha",

@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797578620,
+  "published_at": 1797580065,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -393,6 +393,19 @@
       "file": "books/historias-sem-data.epub"
     },
     {
+      "title": "O Mandarim",
+      "author": "Eça de Queirós",
+      "year": 1880,
+      "language": "pt",
+      "format": "epub",
+      "size": 142837,
+      "sha256": "3262e7b16c0e7c08e971b6532be35851a7196067f64fb3ad9f508bdead318735",
+      "edition": "Original Portuguese text, the 1880 Livraria Internacional de Ernesto Chardron edition (Porto e Braga), in the author's lifetime -- the novella ran as a serial in July 1880 and came out enlarged in book form the same year; period spelling ('Theodoro', 'QUEIROZ' on the title page, 'phantasia'), the printer's colophon kept at the end; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's typographic ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #16384",
+      "license": "Public domain: the author died in 1900, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the 1880 Livraria Internacional de Ernesto Chardron edition (Porto e Braga), in the author's lifetime -- the novella ran as a serial in July 1880 and came out enlarged in book form the same year; period spelling ('Theodoro', 'QUEIROZ' on the title page, 'phantasia'), the printer's colophon kept at the end; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's typographic ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #16384. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/o-mandarim.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -550,5 +563,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "55c1edcc6f41cd102f4c5ceb04bc2771a2e096c11100f3abed62324dd66095851862aa9b03cc4b19894e3f629c948e0b49e914944032bad08a779f9657f72904"
+  "signature": "04bbc686e3abf30b4ec0a29a75f0e59084773ce98740f9e5d0e2c9d222f7104e96099ac0dcfffd76f2143fdb2b9d57c3949f2cb1f70fed8f542b99bcb31a410b"
 }

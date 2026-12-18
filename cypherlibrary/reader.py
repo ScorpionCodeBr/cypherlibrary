@@ -61,7 +61,9 @@ import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
-from .catalog import ARTICLE_KINDS, CatalogRecord, Collection
+from .catalog import (ARTICLE_KINDS, MAX_COLLECTION_DESCRIPTION,
+                      MAX_COLLECTION_NAME, CatalogRecord, Collection,
+                      is_valid_collection_id)
 from .channel import (DEFAULT_CHANNEL_URL, ChannelError,
                       check_channel, download_book,
                       new_books)
@@ -122,7 +124,8 @@ from .notes import MAX_NOTE_TEXT
 from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
 from .rendercache import context_digest
-from .starter import (is_bundled_starter_work,
+from .starter import (STARTER_COLLECTION_NAME,
+                       is_bundled_starter_work,
                        restore_starter_work, seed_starter,
                        starter_stocking_needed,
                        starter_work_id_for_title)
@@ -152,6 +155,14 @@ MAX_FORM_BYTES = 8192
 # A signed note is up to MAX_NOTE_TEXT characters; URL-encoding
 # can triple non-ASCII bytes, so its form cap is larger.
 MAX_NOTE_FORM_BYTES = 64 * 1024
+# A collection form: a name, a description, and up to
+# MAX_COLLECTION_CHOICES ticked work IDs (about 75 bytes each
+# URL-encoded). Past that many works the checklist stops being a
+# page a person can use anyway; works beyond it join or leave one
+# at a time from their own work page, and an edit that cannot
+# show the whole list never guesses at the part it cannot show.
+MAX_COLLECTION_CHOICES = 500
+MAX_COLLECTION_FORM_BYTES = 256 * 1024
 # One uploaded book, whole, in memory: generous for a book
 # (the largest starter classic is 16 MiB), bounded so a hostile
 # or accidental giant file cannot pin the reader. Bigger works
@@ -7081,6 +7092,12 @@ class Reader:
         # one-time name: (fields, filename, bytes, kind, expiry).
         self._pending_uploads: dict[str, tuple] = {}
         self._pending_upload_lock = threading.Lock()
+        # Collection forms already signed, by the random name each
+        # form carried: a double click (or a resent form) lands on
+        # the collection it already made instead of signing a
+        # second series or a content-free new version. In memory
+        # only and bounded, like the stocking steps.
+        self._collection_submissions: dict[str, str] = {}
         # The automatic network connection: constructed (reading
         # the persisted choice) but never started here — starting
         # is make_reader_server's job, and only when the reader
@@ -10940,11 +10957,57 @@ class Reader:
                     + "\">" + self._t("Next page") + "</a>")
             pager = ("<p class=\"meta\">" + " · ".join(links)
                      + "</p>")
+        # Zero in the catalog is never a dead end. Words (above
+        # all a quoted phrase) may live inside a book already
+        # held here, where the catalog search never looks, so the
+        # same query is offered one click away inside the held
+        # books; a shelf holding nothing yet is offered the
+        # starter works that ship with LIV instead of being sent
+        # to the network first. Nothing is searched or stocked
+        # until the reader clicks: the full-text scan can take
+        # seconds, and stocking signs with this shelf's key.
+        next_steps = ""
+        if total == 0:
+            held_any = any(self.node.has_work(work_id)
+                           for work_id in self.node.manifests)
+            if held_any and _tokens(query):
+                quoted = any(mark in query
+                             for mark in ('"', "“", "”", "«", "»"))
+                next_steps = (
+                    "<p><strong>" + self._t(
+                        "That phrase may be inside a book you "
+                        "already keep here — the catalog search "
+                        "above only reads titles, authors, and "
+                        "tags." if quoted else
+                        "Those words may be inside a book you "
+                        "already keep here — the catalog search "
+                        "above only reads titles, authors, and "
+                        "tags.") + "</strong></p>"
+                    + '<p><a class="work-action" href="/search?'
+                    + _esc(urlencode({"q": query, "full": "1"}))
+                    + '">' + self._t(
+                        "Search inside the books kept here")
+                    + "</a></p>"
+                    + ('<p class="meta">' + self._t(
+                        "The filters above narrow the catalog "
+                        "only, so they do not travel into the "
+                        "books.") + "</p>"
+                       if filters is not None and filters.active
+                       else ""))
+            elif not held_any:
+                next_steps = (
+                    "<p><strong>" + self._t(
+                        "This shelf keeps no books yet. The "
+                        "starter works already come with LIV — "
+                        "nothing is downloaded — and anything "
+                        "you removed stays removed.")
+                    + "</strong></p>" + self._starter_form())
         body = (
             self._t("<h1>Search</h1>")
             + _search_form(query, filters=filters,
                            language=self.lang)
             + f"<p class=\"meta\">{header}</p>"
+            + next_steps
             + ("".join(_record_line(self.node, r, self.lang,
                              available_on_network=self.network.running)
                        for r in results)
@@ -11414,6 +11477,7 @@ class Reader:
             # the person's own and is not deleted here.
             parts.append(self._t("<h2>Your reading</h2>")
                          + self._progress_form(work_id))
+        parts.append(self._work_collections_html(work_id))
         parts.append(self._notes_html(work_id, note_error, note_values))
         # The editions page the same way, in the order the capped
         # listing always showed; a malformed ``editions_page`` is
@@ -11641,6 +11705,12 @@ class Reader:
                 "removed while that commitment is active. The "
                 "protection exists so a book this shelf promised "
                 "to keep never goes away by accident.</p>"))
+            parts.append(self._t(
+                "<p>That commitment is a collection you follow "
+                "here. To remove this work, first stop following "
+                "that collection in "
+                "<a href=\"/collections\">Collections</a> — "
+                "stopping deletes nothing by itself.</p>"))
         else:
             if article:
                 parts.append(self._t(
@@ -13126,6 +13196,628 @@ class Reader:
             return None
         return extract_pdf_image(data, index)
 
+    # -- your own collections, in the window ---------------------
+    #
+    # The signed, versioned collections the CLI already had,
+    # brought to the person who never opens a terminal: create a
+    # list from the works kept here, edit it (each save signs the
+    # next version of the same series; the old ones stay as
+    # history), add or remove one work from its own page, and
+    # follow someone else's list for real. Following is the
+    # node's preservation pledge, not a new local flag: the next
+    # syncs bring and keep the listed works, current version
+    # tracked by series and curator key, and a followed work
+    # cannot be removed by accident while the follow stands.
+    # The pinning policy's collection filter is deliberately not
+    # used here -- it narrows a shelf to the lists it names, so
+    # "follow" through it would quietly stop keeping everything
+    # else. There is no delete: a signed list may already have
+    # travelled, and pretending otherwise would be a lie; editing
+    # (emptying included) signs the newest version instead.
+    #
+    # One list is protected: the starter collection ships under
+    # this shelf's own key, and the starter button maintains it by
+    # name -- renaming it here would make that button refuse, and
+    # editing its works would be silently reverted by the next
+    # stocking. So the window says the program keeps that one and
+    # offers a collection of your own instead; the same name is
+    # refused for a new collection, for the same reason.
+
+    def _collection_state(self, collection_id: str,
+                          collection: Collection):
+        """(state, current item or None) for one held collection:
+        ``legacy`` (unversioned), ``current``, ``old``, or
+        ``forked`` -- the same answer the collection page shows,
+        asked once so forms never offer what the page refuses."""
+        if not collection.series:
+            return "legacy", (collection_id, collection)
+        history = self.node.collection_history_items(
+            collection.curator, collection.series)
+        leaders = [item for item in history
+                   if item[1].version == history[-1][1].version]
+        if len(leaders) != 1:
+            return "forked", None
+        current = leaders[0]
+        return ("current" if current[0] == collection_id else "old",
+                current)
+
+    def _is_starter_collection(self, collection: Collection) -> bool:
+        return (self._is_own_key(collection.curator)
+                and collection.name == STARTER_COLLECTION_NAME)
+
+    def _own_current_collections(self) -> list:
+        own = self._own_curator_key()
+        if not own:
+            return []
+        return sorted(
+            self.node.current_collection_items_for_curator(own),
+            key=lambda item: item[1].name.lower())
+
+    def _editable_collections(self) -> list:
+        return [(cid, c) for cid, c in self._own_current_collections()
+                if not self._is_starter_collection(c)]
+
+    def _active_pledge_targets(self) -> set:
+        now = int(time.time())
+        return {p.target for p in self.node.pledges.values()
+                if p.is_active(now)}
+
+    def _collection_follow_targets(self, collection_id: str,
+                                   collection: Collection) -> tuple:
+        """The pledge targets that mean following this list: its
+        follow ID (the series, current version tracked) and this
+        exact version, which a terminal pledge may have named."""
+        targets = [collection_id]
+        if collection.follow_id:
+            targets.insert(0, collection.follow_id)
+        return tuple(targets)
+
+    def _collection_refusal(self, error: ValueError) -> ValueError:
+        """A backend refusal in words a person can act on."""
+        text = str(error)
+        if "refusing to sign" in text:
+            return ValueError(self._t(
+                "this shelf's signing key was revoked or replaced, "
+                "so nothing new can be signed with it — nothing "
+                "was changed"))
+        return ValueError(self._friendly(error))
+
+    def _checked_collection_fields(self, fields: dict,
+                                   work_ids: list,
+                                   already_listed: tuple = ()):
+        """Name, description, and works a form may sign, or a
+        friendly refusal. A work must be one this shelf knows (a
+        catalog record or a copy), or one the signed list already
+        named -- an edit never has to drop a work just because
+        its record has not reached this shelf, and a made-up ID
+        never enters a signed list from this window."""
+        name = " ".join(str(fields.get("name", "")).split())
+        if not name:
+            raise ValueError(self._t(
+                "give the collection a name — nothing was signed"))
+        if len(name) > MAX_COLLECTION_NAME:
+            raise ValueError(self._tf(
+                "that name is longer than {0} characters; shorten "
+                "it — nothing was signed",
+                self._num(MAX_COLLECTION_NAME)))
+        if name == STARTER_COLLECTION_NAME:
+            raise ValueError(self._t(
+                "that is the name of the starter collection LIV "
+                "itself keeps, so a collection of your own needs "
+                "another name — nothing was signed"))
+        description = str(fields.get("description", "")) \
+            .replace("\r\n", "\n").replace("\r", "\n").strip()
+        if len(description) > MAX_COLLECTION_DESCRIPTION:
+            raise ValueError(self._tf(
+                "that description is longer than {0} characters; "
+                "shorten it — nothing was signed",
+                self._num(MAX_COLLECTION_DESCRIPTION)))
+        chosen = list(dict.fromkeys(work_ids))
+        if len(chosen) > MAX_COLLECTION_CHOICES:
+            raise ValueError(self._tf(
+                "this form carries at most {0} works at a time; "
+                "the rest can join one at a time from their own "
+                "pages — nothing was signed",
+                self._num(MAX_COLLECTION_CHOICES)))
+        for work_id in chosen:
+            if not is_valid_work_id(work_id) or not (
+                    work_id in already_listed
+                    or self.node.records_for(work_id)
+                    or work_id in self.node.manifests):
+                raise ValueError(self._t(
+                    "one of those works is not on this shelf, so "
+                    "it cannot enter the collection from here — "
+                    "nothing was signed. Open the form again and "
+                    "pick from the works it lists"))
+        return name, description, chosen
+
+    def _remember_collection_submission(self, fields: dict,
+                                        collection_id: str) -> None:
+        submission = str(fields.get("submission_id", ""))
+        if is_hex(submission, 32):
+            while len(self._collection_submissions) >= 64:
+                self._collection_submissions.pop(
+                    next(iter(self._collection_submissions)))
+            self._collection_submissions[submission] = collection_id
+
+    def _collection_submission_done(self, fields: dict) -> str:
+        submission = str(fields.get("submission_id", ""))
+        done = (self._collection_submissions.get(submission, "")
+                if is_hex(submission, 32) else "")
+        return done if done in self.node.collections else ""
+
+    def create_collection(self, fields: dict, work_ids: list) -> str:
+        """Sign version 1 of a collection of your own. An empty
+        collection is allowed on purpose: name the list now, add
+        works from their pages later."""
+        with self._add_lock:
+            done = self._collection_submission_done(fields)
+            if done:
+                return done
+            name, description, chosen = \
+                self._checked_collection_fields(fields, work_ids)
+            try:
+                collection = self.node.publish_collection(
+                    self._curator_identity(), name, chosen,
+                    description=description)
+            except ValueError as error:
+                raise self._collection_refusal(error) from error
+            self._remember_collection_submission(
+                fields, collection.collection_id)
+        self.network.note_local_change()
+        return collection.collection_id
+
+    def _editable_collection(self, collection_id: str):
+        """The collection an edit may sign over, or a refusal a
+        person can act on (someone else's list, the starter list,
+        an old version, a fork)."""
+        collection = self.node.collections.get(collection_id)
+        if collection is None:
+            raise KeyError(collection_id)
+        if not self._is_own_key(collection.curator):
+            raise ValueError(self._t(
+                "this collection was signed by someone else, so "
+                "only they can change it. You can follow it, or "
+                "create a collection of your own — nothing was "
+                "changed"))
+        if self._is_starter_collection(collection):
+            raise ValueError(self._t(
+                "this is the starter collection LIV itself keeps "
+                "up to date, so it is not edited here — the next "
+                "stocking would undo the change. Create a "
+                "collection of your own instead; nothing was "
+                "changed"))
+        state, _current = self._collection_state(
+            collection_id, collection)
+        if state == "forked":
+            raise ValueError(self._t(
+                "this collection is forked: two signed versions "
+                "claim to be the newest, so no edit can land on "
+                "top of it. Create a new collection instead — "
+                "nothing was changed"))
+        if state == "old":
+            raise ValueError(self._t(
+                "that is an older version of the collection. "
+                "Edit the current version instead, so nothing "
+                "newer is quietly undone — nothing was changed"))
+        return collection
+
+    def edit_collection(self, collection_id: str, fields: dict,
+                        work_ids: list,
+                        works_unchanged: bool = False) -> str:
+        """Sign the next version of your own collection. Works
+        kept keep the order they had; works newly ticked join at
+        the end, in the order the form showed them."""
+        with self._add_lock:
+            done = self._collection_submission_done(fields)
+            if done:
+                return done
+            base = self._editable_collection(collection_id)
+            if works_unchanged:
+                # The list was too large to show whole, so the
+                # form carried no checklist at all: name and
+                # description may change, the works are exactly
+                # the signed ones, never a guessed part of them.
+                name, description, _chosen = \
+                    self._checked_collection_fields(fields, [])
+                works = list(base.work_ids)
+            else:
+                name, description, chosen = \
+                    self._checked_collection_fields(
+                        fields, work_ids,
+                        already_listed=tuple(base.work_ids))
+                works = ([w for w in base.work_ids if w in chosen]
+                         + [w for w in chosen
+                            if w not in base.work_ids])
+            if (name == base.name
+                    and description == base.description
+                    and works == list(base.work_ids)):
+                # Saving what is already signed signs no
+                # content-free new version.
+                self._remember_collection_submission(
+                    fields, collection_id)
+                return collection_id
+            try:
+                updated = self.node.update_collection(
+                    self._curator_identity(), collection_id,
+                    work_ids=works, name=name,
+                    description=description)
+            except ValueError as error:
+                raise self._collection_refusal(error) from error
+            self._remember_collection_submission(
+                fields, updated.collection_id)
+        self.network.note_local_change()
+        return updated.collection_id
+
+    def change_work_collection(self, work_id: str,
+                               collection_id: str,
+                               action: str) -> str:
+        """Add one work to your collection, or take it out, from
+        the work's own page. Already so is already so: no new
+        version is signed for a change that changes nothing."""
+        if action not in ("add", "remove"):
+            raise ValueError(self._t("unknown collection action"))
+        if not (self.node.records_for(work_id)
+                or work_id in self.node.manifests):
+            raise KeyError(work_id)
+        with self._add_lock:
+            base = self._editable_collection(collection_id)
+            listed = work_id in base.work_ids
+            if listed == (action == "add"):
+                return collection_id
+            try:
+                updated = self.node.update_collection(
+                    self._curator_identity(), collection_id,
+                    add=[work_id] if action == "add" else None,
+                    remove=[work_id] if action == "remove" else None)
+            except ValueError as error:
+                raise self._collection_refusal(error) from error
+        self.network.note_local_change()
+        return updated.collection_id
+
+    def follow_collection(self, collection_id: str,
+                          action: str) -> None:
+        """Follow someone else's collection for real, or stop.
+
+        Following is this shelf's preservation pledge on the
+        list's follow ID: local and unsigned, it binds the next
+        syncs to bring and keep the current version's works and
+        refuses removing them by accident. It downloads nothing
+        by itself and switches no network on. Stopping deletes
+        nothing already kept."""
+        collection = self.node.collections.get(collection_id)
+        if collection is None:
+            raise KeyError(collection_id)
+        targets = self._collection_follow_targets(
+            collection_id, collection)
+        if action == "unfollow":
+            for target in targets:
+                self.node.remove_pledge(target)
+            return
+        if action != "follow":
+            raise ValueError(self._t("unknown collection action"))
+        if self._is_own_key(collection.curator):
+            raise ValueError(self._t(
+                "this collection is yours, so there is nothing "
+                "to follow — edit it instead. Nothing was "
+                "changed"))
+        state, _current = self._collection_state(
+            collection_id, collection)
+        if state == "forked":
+            raise ValueError(self._t(
+                "this collection is forked: two signed versions "
+                "claim to be the newest, so following it would "
+                "keep nothing until its curator resolves it — "
+                "nothing was changed"))
+        if state == "old":
+            raise ValueError(self._t(
+                "that is an older version of the collection. "
+                "Follow the current version instead — nothing "
+                "was changed"))
+        try:
+            self.node.pledge_collection(targets[0])
+        except ValueError as error:
+            raise self._collection_refusal(error) from error
+
+    def _collection_candidates(self, selected: list) -> list:
+        """Works a collection form may tick: everything kept
+        here, plus anything already selected (a listed work this
+        shelf does not hold, or does not even know yet, stays
+        tickable instead of being dropped by an edit)."""
+        work_ids = [work_id for work_id in self.node.manifests
+                    if self.node.has_work(work_id)]
+        work_ids += [w for w in selected if w not in work_ids]
+        records = {}
+        for work_id in work_ids:
+            found = self.node.records_for(work_id)
+            if found:
+                records[work_id] = found[0]
+
+        def order(work_id):
+            record = records.get(work_id)
+            return (0, record.title.lower(), work_id) if record \
+                else (1, "", work_id)
+
+        return [(work_id, records.get(work_id),
+                 self.node.has_work(work_id))
+                for work_id in sorted(work_ids, key=order)]
+
+    def collection_form_page(self, collection_id: str = "",
+                             error: str = "",
+                             values: dict | None = None) -> bytes | None:
+        """Create a collection of your own, or edit one.
+
+        A refused save hands back everything typed and ticked.
+        The checklist always carries every work already listed
+        (a list too large to show whole gets no checklist at
+        all, never a part of one); works kept here past the cap
+        join one at a time from their own pages, and the page
+        says so."""
+        base = None
+        if collection_id:
+            base = self.node.collections.get(collection_id)
+            if base is None:
+                return None
+            try:
+                self._editable_collection(collection_id)
+            except ValueError as refusal:
+                body = (
+                    f"<h1>{_esc(base.name)}</h1>"
+                    + f"<p><strong>{_esc(str(refusal))}</strong></p>"
+                    + f'<p><a href="/collection/'
+                      f'{quote(collection_id)}">'
+                    + self._t("Back to the collection") + "</a> · "
+                    + '<a href="/collections/new">'
+                    + self._t("Create your own collection")
+                    + "</a></p>")
+                return self._render(base.name, body)
+        values = values or {}
+        name = values.get("name", base.name if base else "")
+        description = values.get(
+            "description", base.description if base else "")
+        selected = list(values.get(
+            "work_ids", list(base.work_ids) if base else []))
+        candidates = self._collection_candidates(selected)
+        too_large = len(selected) > MAX_COLLECTION_CHOICES
+        shown, truncated = [], 0
+        if not too_large:
+            picked = [item for item in candidates
+                      if item[0] in selected]
+            rest = [item for item in candidates
+                    if item[0] not in selected]
+            shown = picked + rest[:MAX_COLLECTION_CHOICES
+                                  - len(picked)]
+            truncated = len(candidates) - len(shown)
+            shown.sort(key=lambda item: (
+                0, item[1].title.lower(), item[0]) if item[1]
+                else (1, "", item[0]))
+        parts = [self._t("<h1>Edit your collection</h1>" if base
+                         else "<h1>Create your collection</h1>")]
+        parts.append(self._t(
+            "<p class=\"meta\">A collection is signed with this "
+            "shelf's key. With the network off it stays only here; "
+            "if you connect, shelves that sync with you may copy "
+            "it, name and list included — so name it like "
+            "something you would hand to another reader. Saving "
+            "an edit signs a new version; older versions stay as "
+            "history, and a signed list that already travelled "
+            "cannot be called back, which is why there is no "
+            "delete button.</p>"))
+        if error:
+            parts.append("<p><strong>" + self._t("That did not work:")
+                         + " " + _esc(error) + "</strong></p>")
+        action = (f"/collections/edit/{quote(collection_id)}"
+                  if base else "/collections/new")
+        parts.append(
+            f'<form action="{action}" method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="submission_id" '
+            f'value="{secrets.token_hex(16)}">'
+            "<p><label>" + self._t("Collection name")
+            + f'<br><input type="text" name="name" size="48" '
+              f'maxlength="{MAX_COLLECTION_NAME}" required '
+              f'value="{_esc(name)}"></label></p>'
+            "<p><label>" + self._t("Description (optional)")
+            + f'<br><textarea name="description" rows="4" '
+              f'cols="48" maxlength="'
+              f'{MAX_COLLECTION_DESCRIPTION}">'
+            + _esc(description) + "</textarea></label></p>")
+        if too_large:
+            parts.append(
+                '<input type="hidden" name="works_unchanged" '
+                'value="1"><p>'
+                + self._tf(
+                    "This collection lists {0} works — too many "
+                    "to tick and untick on one page, so this form "
+                    "changes only the name and the description "
+                    "and keeps every listed work exactly. Works "
+                    "join or leave one at a time from their own "
+                    "pages.", self._num(len(selected)))
+                + "</p>")
+        elif not shown:
+            parts.append(self._t(
+                "<p>No books are kept on this shelf yet. You can "
+                "create the collection empty now and add works "
+                "later, from each work's own page.</p>"
+                if not base else
+                "<p>No books are kept on this shelf yet, and "
+                "this collection lists none. Works can join "
+                "later, from each work's own page.</p>"))
+        else:
+            boxes = []
+            for work_id, record, held in shown:
+                if record is not None:
+                    label = _esc(record.title)
+                    if record.author:
+                        label += " — " + _esc(record.author)
+                else:
+                    label = f"<code>{_esc(work_id)}</code>"
+                if not held:
+                    label += (' <span class="meta">('
+                              + self._t("not kept here yet")
+                              + ")</span>")
+                boxes.append(
+                    "<p><label>"
+                    f'<input type="checkbox" name="work" '
+                    f'value="{_esc(work_id)}"'
+                    + (" checked" if work_id in selected else "")
+                    + f"> {label}</label></p>")
+            parts.append(
+                "<fieldset><legend>"
+                + self._t("Works in this collection")
+                + "</legend>"
+                + '<p class="meta">' + self._t(
+                    "Tick what belongs in the list. An empty "
+                    "collection is fine too — works can join "
+                    "later, from their own pages.") + "</p>"
+                + "".join(boxes) + "</fieldset>")
+            if truncated:
+                parts.append(
+                    '<p class="meta">' + self._tf(
+                        "{0} more [[0:work|works]] kept here "
+                        "[[0:does|do]] not fit on this page; every work already "
+                        "in the collection is shown, and the rest "
+                        "can join one at a time from their own "
+                        "pages.", self._num(truncated)) + "</p>")
+        parts.append(
+            '<p><button class="primary" type="submit">'
+            + self._t("Save as a new version" if base
+                      else "Create the collection")
+            + "</button></p></form>"
+            + '<p><a href="'
+            + (f"/collection/{quote(collection_id)}" if base
+               else "/collections") + '">'
+            + self._t("Cancel") + "</a></p>")
+        return self._render(
+            self._t("Edit your collection" if base
+                    else "Create your collection"),
+            "".join(parts))
+
+    def _collection_actions_html(self, collection_id: str,
+                                 collection: Collection) -> str:
+        """What a person can do with this list: edit their own,
+        follow someone else's for real, or hear plainly why
+        neither is offered (the starter list, a fork, an old
+        version)."""
+        state, _current = self._collection_state(
+            collection_id, collection)
+        if self._is_starter_collection(collection):
+            return (
+                '<p class="meta">' + self._t(
+                    "This is the starter collection LIV itself "
+                    "keeps up to date, so it is not edited here. "
+                    "A list of your own is yours to change:")
+                + ' <a href="/collections/new">'
+                + self._t("create your own collection")
+                + "</a>.</p>")
+        if self._is_own_key(collection.curator):
+            if state in ("current", "legacy"):
+                return (
+                    '<p><a class="work-action" '
+                    f'href="/collections/edit/'
+                    f'{quote(collection_id)}">'
+                    + self._t("Edit this collection")
+                    + "</a></p>"
+                    + '<p class="meta">' + self._t(
+                        "This collection is yours. Editing signs "
+                        "a new version — emptying it included — "
+                        "and older versions stay as history. "
+                        "There is no delete: a signed list that "
+                        "already travelled to another shelf "
+                        "cannot be called back.") + "</p>")
+            return ""
+        if state == "forked":
+            return ('<p class="meta">' + self._t(
+                "Following is not offered while the list is "
+                "forked: it would keep nothing until its curator "
+                "resolves it.") + "</p>")
+        if state == "old":
+            return ""
+        targets = self._collection_follow_targets(
+            collection_id, collection)
+        following = bool(set(targets)
+                         & self._active_pledge_targets())
+        if following:
+            words = self._t(
+                "You follow this collection. When this shelf "
+                "syncs, it brings and keeps the current version's "
+                "works, and a followed work cannot be removed "
+                "here by accident. Following is only on this "
+                "shelf — never published — and it switches no "
+                "network on by itself. Stopping deletes nothing "
+                "already kept.")
+            label, action = self._t("Stop following"), "unfollow"
+        else:
+            words = self._t(
+                "Following keeps this list's works here: when "
+                "this shelf syncs, it brings and keeps the "
+                "current version's works, updates included, and "
+                "a followed work cannot be removed here by "
+                "accident while you follow it. It is only on "
+                "this shelf, downloads nothing by itself, and "
+                "switches no network on — with the network off, "
+                "it simply waits. Space limits and a blocked "
+                "curator still win.")
+            label = self._t("Follow and keep this collection")
+            action = "follow"
+        return (
+            f'<p class="meta">{words}</p>'
+            f'<form action="/collections/follow/'
+            f'{quote(collection_id)}" method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="action" value="{action}">'
+            f'<button type="submit">{label}</button></form>')
+
+    def _work_collections_html(self, work_id: str) -> str:
+        """Your collections on a work's page: in or out, one
+        button each, plus a new list starting with this work."""
+        parts = [self._t("<h2>Your collections</h2>")]
+        editable = self._editable_collections()
+        for cid, collection in editable[:MAX_RESULTS]:
+            listed = work_id in collection.work_ids
+            parts.append(
+                '<div class="work">'
+                f'<a href="/collection/{quote(cid)}">'
+                f"{_esc(collection.name)}</a> "
+                '<span class="meta">'
+                + self._t("this work is in it" if listed
+                          else "this work is not in it")
+                + "</span> "
+                f'<form action="/collections/work/'
+                f'{quote(work_id)}" method="post" '
+                'style="display:inline">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                f'<input type="hidden" name="collection" '
+                f'value="{_esc(cid)}">'
+                '<input type="hidden" name="action" value="'
+                + ("remove" if listed else "add") + '">'
+                '<button type="submit">'
+                + self._t("Take it out" if listed
+                          else "Add to this collection")
+                + "</button></form></div>")
+        if len(editable) > MAX_RESULTS:
+            parts.append(
+                '<p class="meta">' + self._tf(
+                    "Showing the first {0} of your {1} "
+                    "collections, by name.",
+                    self._num(MAX_RESULTS),
+                    self._num(len(editable))) + "</p>")
+        if not editable:
+            parts.append(self._t(
+                "<p class=\"meta\">You have no collection of "
+                "your own yet. A collection is your signed list "
+                "of works — favorites, a course, a town's "
+                "banned books.</p>"))
+        parts.append(
+            '<p><a class="work-action" href="/collections/new?'
+            + _esc(urlencode({"work": work_id})) + '">'
+            + self._t("New collection with this work")
+            + "</a></p>")
+        return "".join(parts)
+
     def collections_page(self, page: int = 1,
                          error: str = "") -> bytes:
         if error:
@@ -13174,10 +13866,27 @@ class Reader:
                     "" + self._t("Next page") + "</a>")
             pager = ("<p class=\"meta\">" + " · ".join(links)
                      + "</p>")
+        own_key = self._own_curator_key()
+        followed = self._active_pledge_targets()
+
+        def badge(cid, c):
+            if own_key and c.curator == own_key:
+                return (' <span class="badge">'
+                        + self._t("starter, kept by LIV"
+                                  if c.name
+                                  == STARTER_COLLECTION_NAME
+                                  else "yours") + "</span>")
+            if set(self._collection_follow_targets(cid, c)) \
+                    & followed:
+                return (' <span class="badge">'
+                        + self._t("you follow it") + "</span>")
+            return ""
+
         items += "".join(
             "<div class=\"work\">"
             f"<a href=\"/collection/{quote(cid)}\">{_esc(c.name)}</a>"
-            f" <span class=\"meta\">"
+            + badge(cid, c)
+            + f" <span class=\"meta\">"
             + self._tf("{0} [[0:work|works]]", self._num(len(c.work_ids)))
             + (self._tf(", version {0}", c.version)
                if c.series else "")
@@ -13237,18 +13946,35 @@ class Reader:
         return self._render(self._t("Collections"),
                      self._t("<h1>Collections</h1><p class=\"meta\">Signed reading lists. "
                      "Following one is your choice; none is canonical.</p>")
-                     + (items or self._t("<p>No collections on this shelf yet. Collections arrive "
-                     "with the works — see <a href=\"/help\">help</a> for "
-                     "the ways works get here.</p>")))
+                     + '<p><a class="work-action" '
+                       'href="/collections/new">'
+                     + self._t("Create your own collection")
+                     + "</a></p>"
+                     + (items or self._t(
+                         "<p>No collections on this shelf yet. "
+                         "Create one of your own above, or bring "
+                         "works here first — see "
+                         "<a href=\"/help\">help</a> for the ways "
+                         "works get here.</p>")))
 
     def collection_page(self, collection_id: str, page: int = 1,
-                        error: str = "") -> bytes | None:
+                        error: str = "", notice: str = "",
+                        action_error: str = "") -> bytes | None:
         collection: Collection | None = self.node.collections.get(collection_id)
         if collection is None:
             return None
         parts = [f"<h1>{_esc(collection.name)}</h1>"]
+        if notice:
+            parts.append(
+                f"<p><strong>{_esc(self._t(notice))}</strong></p>")
+        if action_error:
+            parts.append(
+                "<p><strong>" + self._t("That did not work:")
+                + " " + _esc(action_error) + "</strong></p>")
         if collection.description:
-            parts.append(f"<p>{_esc(collection.description)}</p>")
+            parts.append(
+                "<p>" + _esc(collection.description)
+                .replace("\n", "<br>") + "</p>")
         version = (
             self._tf(" · version {0}", collection.version)
             if collection.series
@@ -13303,6 +14029,8 @@ class Reader:
                     f"<p class=\"meta\">{label}: {links}. "
                     f"{self._t('Series:')} "
                     f"<code>{_esc(collection.series)}</code></p>")
+        parts.append(self._collection_actions_html(
+            collection_id, collection))
         if error:
             parts.append(
                 "<p>" + self._tf(
@@ -13350,6 +14078,14 @@ class Reader:
                     "" + self._t("Next page") + "</a>")
             pager = ("<p class=\"meta\">" + " · ".join(links)
                      + "</p>")
+        if not collection.work_ids:
+            parts.append(self._t(
+                "<p>This collection is empty for now. Works can "
+                "join from the edit page or from each work's own "
+                "page.</p>"
+                if self._is_own_key(collection.curator)
+                and not self._is_starter_collection(collection)
+                else "<p>This collection is empty for now.</p>"))
         for work_id in work_ids:
             records = self.node.records_for(work_id)
             if records:
@@ -14406,6 +15142,174 @@ def make_reader_server(
                            status=303,
                            extra={"Location": target})
                 return
+            if path.startswith("/collections/"):
+                # Signing or following a collection changes what
+                # this shelf publishes or keeps, so every one of
+                # these forms carries the same per-process token
+                # as add/write, under a body cap sized for a whole
+                # checklist and a field cap just past it.
+                try:
+                    length = int(
+                        self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_COLLECTION_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                try:
+                    raw = parse_qs(
+                        self.rfile.read(length).decode(
+                            "utf-8", "replace"),
+                        keep_blank_values=True,
+                        max_num_fields=MAX_COLLECTION_CHOICES + 16)
+                except ValueError:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                fields = {key: values[0]
+                          for key, values in raw.items()}
+                if not _token_matches(
+                        fields.get("token", ""), reader.form_token):
+                    self._forbidden()
+                    return
+                action_path = path.removeprefix("/collections/")
+                if action_path == "new" or action_path.startswith(
+                        "edit/"):
+                    collection_id = (
+                        action_path.removeprefix("edit/")
+                        if action_path.startswith("edit/") else "")
+                    if collection_id and not (
+                            is_valid_collection_id(collection_id)
+                            and collection_id
+                            in reader.node.collections):
+                        self._html(None)
+                        return
+                    chosen = raw.get("work", [])
+                    try:
+                        if collection_id:
+                            saved = reader.edit_collection(
+                                collection_id, fields, chosen,
+                                works_unchanged=fields.get(
+                                    "works_unchanged") == "1")
+                            flag = "saved=1"
+                        else:
+                            saved = reader.create_collection(
+                                fields, chosen)
+                            flag = "created=1"
+                    except ValueError as error:
+                        # Everything typed and ticked comes back,
+                        # so fixing one thing never means starting
+                        # the list over. A list too large to show
+                        # keeps its signed works, not the empty
+                        # checklist the form never carried.
+                        values = {
+                            "name": fields.get("name", ""),
+                            "description": fields.get(
+                                "description", ""),
+                            "work_ids": (
+                                list(reader.node.collections[
+                                    collection_id].work_ids)
+                                if collection_id and fields.get(
+                                    "works_unchanged") == "1"
+                                else chosen),
+                        }
+                        self._html(reader.collection_form_page(
+                            collection_id, error=str(error),
+                            values=values), status=400)
+                        return
+                    except OSError:
+                        self._html(reader.collection_form_page(
+                            collection_id,
+                            error=reader._t(
+                                "the collection could not be saved "
+                                "on this computer — the disk may be "
+                                "full or not writable. Free some "
+                                "space and try again"),
+                            values={
+                                "name": fields.get("name", ""),
+                                "description": fields.get(
+                                    "description", ""),
+                                "work_ids": chosen}), status=500)
+                        return
+                    self._send(b"", "text/plain; charset=utf-8",
+                               status=303,
+                               extra={"Location":
+                                      f"/collection/{quote(saved)}"
+                                      f"?{flag}"})
+                    return
+                if action_path.startswith("follow/"):
+                    collection_id = action_path.removeprefix(
+                        "follow/")
+                    if not (is_valid_collection_id(collection_id)
+                            and collection_id
+                            in reader.node.collections):
+                        self._html(None)
+                        return
+                    try:
+                        reader.follow_collection(
+                            collection_id, fields.get("action", ""))
+                    except ValueError as error:
+                        self._html(reader.collection_page(
+                            collection_id,
+                            action_error=str(error)), status=400)
+                        return
+                    flag = ("following=1"
+                            if fields.get("action") == "follow"
+                            else "unfollowed=1")
+                    self._send(b"", "text/plain; charset=utf-8",
+                               status=303,
+                               extra={"Location":
+                                      f"/collection/"
+                                      f"{quote(collection_id)}"
+                                      f"?{flag}"})
+                    return
+                if action_path.startswith("work/"):
+                    work_id = action_path.removeprefix("work/")
+                    if not is_valid_work_id(work_id) or not (
+                            reader.node.records_for(work_id)
+                            or work_id in reader.node.manifests):
+                        self._html(None)
+                        return
+                    collection_id = fields.get("collection", "")
+                    if not is_valid_collection_id(collection_id):
+                        self._html(reader.work_page(
+                            work_id,
+                            network_error=reader._t(
+                                "that collection is not on this "
+                                "shelf — nothing was changed")),
+                            status=400)
+                        return
+                    try:
+                        reader.change_work_collection(
+                            work_id, collection_id,
+                            fields.get("action", ""))
+                    except KeyError:
+                        self._html(reader.work_page(
+                            work_id,
+                            network_error=reader._t(
+                                "that collection is not on this "
+                                "shelf — nothing was changed")),
+                            status=400)
+                        return
+                    except ValueError as error:
+                        self._html(reader.work_page(
+                            work_id, network_error=str(error)),
+                            status=400)
+                        return
+                    flag = ("collected=1"
+                            if fields.get("action") == "add"
+                            else "uncollected=1")
+                    self._send(b"", "text/plain; charset=utf-8",
+                               status=303,
+                               extra={"Location":
+                                      f"/work/{quote(work_id)}"
+                                      f"?{flag}"})
+                    return
+                self._html(None)
+                return
             if path.startswith("/follow/"):
                 # Following changes local reader state, so it
                 # carries the same per-process form token.
@@ -14860,6 +15764,25 @@ def make_reader_server(
                         error=str(error)))
                 else:
                     self._html(reader.collections_page(page))
+            elif path == "/collections/new":
+                # A work named by its own page starts ticked, but
+                # only one this shelf knows: an invented ID in
+                # the address pre-selects nothing.
+                work_id = parse_qs(parsed.query).get(
+                    "work", [""])[0]
+                values = None
+                if is_valid_work_id(work_id) and (
+                        reader.node.records_for(work_id)
+                        or work_id in reader.node.manifests):
+                    values = {"work_ids": [work_id]}
+                self._html(reader.collection_form_page(
+                    values=values))
+            elif path.startswith("/collections/edit/"):
+                collection_id = path.removeprefix(
+                    "/collections/edit/")
+                self._html(reader.collection_form_page(collection_id)
+                           if is_valid_collection_id(collection_id)
+                           else None)
             elif path.startswith("/work/"):
                 work_id = path.removeprefix("/work/")
                 if not is_valid_work_id(work_id):
@@ -14915,7 +15838,14 @@ def make_reader_server(
                         "Your note was signed with this shelf's "
                         "curator key and is ready to replicate to "
                         "other shelves."
-                        if params.get("noted") == ["1"] else "")
+                        if params.get("noted") == ["1"] else
+                        "Added to your collection, as its newest "
+                        "signed version."
+                        if params.get("collected") == ["1"] else
+                        "Taken out of your collection, as its "
+                        "newest signed version. The book itself "
+                        "stays on your shelf."
+                        if params.get("uncollected") == ["1"] else "")
                     self._html(reader.work_page(
                         work_id, page, error=error,
                         editions_page=editions_page,
@@ -15016,14 +15946,31 @@ def make_reader_server(
                     })
             elif path.startswith("/collection/"):
                 collection_id = path.removeprefix("/collection/")
+                params = parse_qs(parsed.query)
+                notice = (
+                    "Your collection was signed with this shelf's "
+                    "key and is here. With the network off it "
+                    "stays only on this shelf."
+                    if params.get("created") == ["1"] else
+                    "Saved as the newest signed version. Older "
+                    "versions stay in the history below."
+                    if params.get("saved") == ["1"] else
+                    "You follow this collection now. Nothing was "
+                    "downloaded and no network was switched on; "
+                    "the next syncs bring and keep its works."
+                    if params.get("following") == ["1"] else
+                    "You no longer follow this collection. "
+                    "Nothing already kept was deleted."
+                    if params.get("unfollowed") == ["1"] else "")
                 try:
-                    page = _page_from_params(parse_qs(parsed.query), language=reader.lang)
+                    page = _page_from_params(params, language=reader.lang)
                 except ValueError as error:
                     self._html(reader.collection_page(
-                        collection_id, error=str(error)))
+                        collection_id, error=str(error),
+                        notice=notice))
                 else:
                     self._html(reader.collection_page(
-                        collection_id, page))
+                        collection_id, page, notice=notice))
             elif path.startswith("/curator/"):
                 curator = path.removeprefix("/curator/")
                 if not is_hex(curator, 64):

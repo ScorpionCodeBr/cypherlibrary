@@ -230,10 +230,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 29 Portuguese-language
+The starter shelf carries real books: 30 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), readable offline with no network. The curated list is
-37 classics / 42 works; *Os Sertões* (16 MB scan) and the
+38 classics / 43 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -248,6 +248,27 @@ confirmation and only if its bytes match the signed hash. No
 account, no central server; with the opt-in network on, the
 catalog is also checked once per sync round. See
 `docs/CLASSICS.md` and `docs/COLLECTION_CHANNEL.md`.
+
+**Your own collections live in the window.** **Collections → Create
+your own collection** signs a list of yours with this shelf's key —
+name, optional description, the works kept here ticked from a list,
+empty allowed — and every work's page adds it to or takes it out of
+your lists. Editing signs the next version of the same signed
+series the terminal always had; older versions stay as history, and
+there is no delete button, because a signed list that already
+travelled to another shelf cannot be called back (emptying it signs
+the newest version). The starter collection is kept up to date by
+LIV itself and is not edited there. **Following** someone else's
+collection is real: it is this shelf's local preservation pledge on
+the list, so the next syncs bring and keep the current version's
+works, updates included, and a followed work cannot be removed by
+accident — while downloading nothing by itself and switching no
+network on. A catalog search that finds nothing leads on instead of
+ending: the same words, a quoted phrase above all, are offered
+inside the books already kept here, and a shelf keeping no books yet
+is offered the starter works that ship with LIV. The Portuguese tag
+on screen is the tag you can search: `clássico` and `domínio público`
+find what `classic` and `public-domain` signed.
 
 ## The honest limit
 
