@@ -19,14 +19,37 @@
   // Um título entra no índice se diz alguma coisa: fora o bloco
   // "Fonte e direitos", sem repetir o título do livro nem o nome do
   // autor da folha de rosto, sem linhas de pontos nem a licença.
-  function vale(texto, livro, autor, anterior) {
+  // Título igual ao anterior só é repetição da folha de rosto
+  // quando está perto dele. Medido nas páginas reais: as
+  // repetições de frontispício (A Capital Federal) têm no
+  // máximo 831 caracteres de texto entre os títulos; capítulos
+  // legítimos com o mesmo número (o segundo III de Fradique
+  // Mendes, os IV de O Primo Basílio, o 1889 de Memorial de
+  // Aires) têm mais de 20 mil. Abaixo do limiar, deduplica;
+  // acima, são capítulos de verdade e os dois entram.
+  var PERTO = 2000;
+
+  function vale(texto, livro, autor, anterior, entre) {
     if (!texto || texto.length > 160) return false;
     if (/^[.\s·—–-]+$/.test(texto)) return false;
     var d = dobrar(texto);
     if (!d || d === "por" || d === "by") return false;
     if (d.indexOf("project gutenberg") !== -1) return false;
-    if (d === livro || d === autor || d === anterior) return false;
+    if (d === livro || d === autor) return false;
+    if (d === anterior && !(entre >= PERTO)) return false;
     return true;
+  }
+
+  // Quantos caracteres de texto há entre dois títulos, no DOM.
+  // Se não der para medir, devolve 0: o comportamento antigo
+  // (deduplicar) vale, nunca um índice quebrado.
+  function textoEntre(a, b) {
+    try {
+      var r = document.createRange();
+      r.setStartAfter(a);
+      r.setEndBefore(b);
+      return r.toString().replace(/\s+/g, " ").trim().length;
+    } catch (e) { return 0; }
   }
 
   // ---- Continuar de onde você parou ------------------------------
@@ -293,13 +316,17 @@
       ? autorP.textContent.split("·")[0] : "");
     var entradas = [];
     var anterior = "";
+    var anteriorEl = null;
     var titulos = wrap.querySelectorAll("h2, h3, h4");
     for (var i = 0; i < titulos.length; i++) {
       var h = titulos[i];
       if (h.closest && h.closest("details.fonte")) continue;
       var texto = limpar(h.textContent);
-      if (!vale(texto, livro, autor, anterior)) continue;
+      var entre = (anteriorEl && dobrar(texto) === anterior)
+        ? textoEntre(anteriorEl, h) : 0;
+      if (!vale(texto, livro, autor, anterior, entre)) continue;
       anterior = dobrar(texto);
+      anteriorEl = h;
       if (!h.id) h.id = "liv-cap-" + (entradas.length + 1);
       entradas.push({ id: h.id, texto: texto, el: h,
                       nivel: parseInt(h.tagName.slice(1), 10) });
@@ -344,7 +371,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { limpar: limpar, dobrar: dobrar, vale: vale,
+    module.exports = { limpar: limpar, dobrar: dobrar, vale: vale, PERTO: PERTO,
       chaveLivro: chaveLivro, progressoValido: progressoValido,
       textoParada: textoParada, destino: destino,
       capituloAtual: capituloAtual };
