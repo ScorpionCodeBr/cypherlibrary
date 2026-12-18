@@ -399,7 +399,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.25.0</strong> — vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.26.0</strong> — vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público; cada atualização sobe o número da
   versão, para você saber se o seu arquivo é o mais recente.
@@ -426,9 +426,33 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.25.0.exe" download>Baixar o LIV para Windows · 20,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.26.0.exe" download>Baixar o LIV para Windows · 20,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 11,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, o lugar no livro nunca se perde em silêncio:
+  <p>Nesta versão, você busca dentro do livro que está lendo: a
+  página de leitura traz uma caixa só para este livro, e toda
+  ocorrência aparece numa lista, uma página de cada vez, com o
+  capítulo e as palavras dela — cada uma um link que pousa nela. O
+  nome de um personagem não acaba mais nas primeiras cem marcas.
+  Com aspas, é a frase exata; palavras soltas mostram os lugares
+  onde elas se encontram, pintam as palavras e não o vão entre
+  elas, e os números batem de tela em tela. Importar ficou honesto:
+  poucos bytes danificados não quebram mais os acentos de um livro
+  inteiro, formato que o LIV guarda mas não lê se explica com a
+  saída, texto sem palavra nenhuma é recusado, e enviar o mesmo
+  arquivo de novo diz que o título e a licença digitados desta vez
+  não foram aplicados. O consentimento fica antes do botão, cada
+  livro é um título de seção para quem navega por teclado ou leitor
+  de tela, e um formulário recusado se anuncia. Arquivo hostil
+  dentro dos limites declarados não trava mais o programa em tempo
+  quadrático — medido, corrigido e provado com as mesmas respostas.
+  Nenhum livro novo nesta versão: continuam 46 clássicos, 51
+  arquivos, 38 obras em português no programa, 42 obras iniciais.
+  Limites ditos em voz alta: a busca em todos os livros ainda demora
+  sem sinal de vida; a ortografia antiga das edições (theoria,
+  pharmacia) ainda é barreira; restaurar ainda é pelo terminal; e
+  ainda não existe uma rede viva de voluntários — a rede é opcional
+  e vem desligada. Na versão anterior, o lugar no livro deixou de
+  se perder em silêncio:
   mudar só a nota do marcador mantém o capítulo exato, e o
   formulário diz antes do clique o que solta esse capítulo. Num
   livro em partes, salvar da página de leitura guarda a parte onde
@@ -663,11 +687,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   mesmo"</strong>. Não prometemos que o aviso vá sumir — ele tende
   a diminuir conforme mais pessoas instalam, mas isso é decisão do
   Windows, não nossa. Para quem quiser conferir antes de executar,
-  a impressão digital (SHA-256) do instalador 0.25.0 é
-  <code>0dfa60425fd000639498cf438c80b918a014203ae0131503b0adbb7e8ecb10b5</code>:
+  a impressão digital (SHA-256) do instalador 0.26.0 é
+  <code>bafb255c5b5740bbdb6b5606216d26bb97e30558ba7548c93d4c2c7bde697cd8</code>:
   se o arquivo baixado tiver essa impressão, é exatamente o arquivo
   publicado aqui. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.25.0-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.26.0-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -683,11 +707,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>0dfa60425fd000639498cf438c80b918a014203ae0131503b0adbb7e8ecb10b5</code>;
+  <code>bafb255c5b5740bbdb6b5606216d26bb97e30558ba7548c93d4c2c7bde697cd8</code>;
   pacote compactado
-  <code>ea819a50669369114b8bd4a5e98e5c5ccc789adf49732da5862d3eca6255a6b5</code>;
+  <code>46f68bd843fe0c611160b30a155ff08df4ff82e1a79fa76edb81447753fb77bd</code>;
   arquivo único
-  <code>c62b2f0c5b7515753f3c9fa7993f3a4c863ca71b9e659f501efa2e82f09ae251</code>.</p>
+  <code>ca27177cdf79b3ca172d4f4fb7e05a63139ffa62f54f4229cd8f8ab261525b68</code>.</p>
 </section>
 
 <section id="guardar">

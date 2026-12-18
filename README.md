@@ -573,6 +573,37 @@ is no list of recently opened books, no living volunteer network
 -- the network is opt-in and off by default -- and the author's
 Windows 11 retest is the final proof of the installer.
 
+You can search inside the book you are reading, and every
+occurrence is reachable. The reading page carries a box for this
+book only, listing occurrences a page at a time with their chapter
+and their words, each a plain link landing on it -- a character's
+name no longer ends at the first hundred marks. Quoted words are
+the exact phrase; loose words list the places they meet, paint the
+words rather than the stretch between them, and state the exact
+phrase's own count, so the numbers agree from screen to screen.
+Importing is honest: a few invalid bytes no longer demote a whole
+UTF-8 book to mojibake (only the damaged places are marked, and
+the reading says how many), formats LIV keeps but does not read
+explain themselves with the way out instead of a false missing
+page, plain text with no words is refused, and sending the same
+bytes again says out loud that the title, kind, and license typed
+this time were not applied. Consent stands before the button it
+belongs to, every book card carries its title as a heading with
+its actions named, and a refused form announces itself and takes
+the focus. Hostile bytes inside the declared caps no longer cost
+quadratic time: unclosed SVG style comments, unclosed PDF
+ToUnicode sections, and a maximum-length catalog title that is one
+long word are each read in one pass, proved against the old
+pattern as oracle -- same answers, only the cost changes. No new
+book this release: still 46 classics, 51 files, 38 Portuguese
+EPUBs inside the program, starter 42. Honest limits: there is no
+element cap per EPUB chapter yet, the full-text search over the
+whole shelf is still slow without a sign of life, old spelling
+(theoria, pharmacia) is still a barrier, restoring is still a
+terminal step, there is no living volunteer network -- the
+network is opt-in and off by default -- and the author's Windows
+11 retest is the final proof of the installer.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,

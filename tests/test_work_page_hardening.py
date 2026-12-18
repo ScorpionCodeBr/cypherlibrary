@@ -47,7 +47,8 @@ def test_work_page_caps_editions_with_honest_count():
     page = Reader(node).work_page(WID).decode()
     assert f"Showing 1–{MAX_RESULTS} of {total} other" \
         " editions (page 1 of 2)." in page
-    assert page.count("Edition ") == MAX_RESULTS
+    # One heading per card (the title also names the card action).
+    assert page.count('class="work-title">') == MAX_RESULTS
 
 
 def test_work_page_under_cap_shows_everything_without_note():
@@ -76,4 +77,4 @@ def test_edition_count_dedupes_by_work():
             edition_of=WID)
     page = Reader(node).work_page(WID).decode()
     assert "Showing" not in page
-    assert page.count("Same Edition") == 1
+    assert page.count(">Same Edition</a>") == 1

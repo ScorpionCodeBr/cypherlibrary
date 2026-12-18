@@ -4997,6 +4997,42 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.26.0 (2026-12-18): search inside the book being
+  read, and every occurrence is reachable. The reading page
+  carries a box for this book only, listing occurrences a page at
+  a time with chapter and words, each a plain link landing on it
+  past the old hundred-mark ceiling; the highlight is a window of
+  a hundred around the occurrence asked for, quoted is the exact
+  phrase, loose words list the places they meet, paint the words
+  rather than the stretch between them, and state the exact
+  phrase's own count, bounds that bite declared, the manual
+  taught. Honest import: a few invalid bytes no longer demote a
+  whole UTF-8 book to legacy mojibake (only the damaged places
+  marked and counted; real Windows-1252/UTF-16 still reads),
+  kept-but-unread formats explain themselves with the way out
+  instead of a false 404, wordless plain text refused at every
+  door, and a duplicate says the typed title, kind, and license
+  were not applied. Consent before the button in the document, a
+  heading per book card at the level true where the list stands
+  with every repeated action named, a refused form as role=alert
+  taking the focus in plain HTML, the stocking count keeping the
+  focus on reload without a pretend live region. Response speed
+  measured and three quadratic hostile costs inside the caps
+  fixed in one pass each (SVG CSS comments, PDF ToUnicode
+  sections and array rows, catalog apostrophe words), the old
+  pattern kept in tests as oracle, plus a bounded memo for EPUB
+  emphasis cleaning. No new book: 46 classics, 51 files, 47
+  cards, 38 Portuguese EPUBs inside the program, starter 42,
+  catalog untouched; a public-domain candidate stayed staged
+  because its secondary contributors were not dated name by name
+  and transcription typos show in its opening. Declared limits:
+  no element cap per EPUB chapter, whole-shelf full-text search
+  still slow without a sign of life, old spelling still a
+  barrier, the inverted chapter outline still its own front,
+  restoring still terminal-only, no living volunteer network
+  (opt-in, off by default), and the author's Windows 11 retest is
+  the installer's final proof.
+
 - [x] Release 0.25.0 (2026-12-18): the place in the book is never
   lost in silence, a broken PDF or DOCX is never signed, and the
   manual can be consulted. Editing only a bookmark note keeps the

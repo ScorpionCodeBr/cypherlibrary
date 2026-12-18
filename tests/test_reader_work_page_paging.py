@@ -71,7 +71,11 @@ def _authors(section_html):
 
 
 def _edition_titles(section_html):
-    return re.findall(r"Edition (\d{4})", section_html)
+    # One heading per card: the title also stands in the card
+    # action's accessible name, so count headings, not spellings.
+    return re.findall(
+        r'class="work-title"><a [^>]*>Edition (\d{4})</a>',
+        section_html)
 
 
 def test_records_first_page_links_to_second_and_states_range():

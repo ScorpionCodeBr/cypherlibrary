@@ -904,7 +904,17 @@ segment, and a hit carries a snippet taken from the passage itself
 location when known. In the reader, "read in the part with this
 passage" lands on that passage: every passage in the part is marked
 with a plain anchor (no script), counted honestly, with links to
-each and to the other parts that carry passages.
+each and to the other parts that carry passages. The reading page
+also searches this book only: every occurrence is listed a page
+at a time with its chapter and its words, each a plain link
+landing on it, so no occurrence is stranded past a highlight
+ceiling -- the highlight itself is a window of a hundred marks
+around the occurrence asked for. Quoted words are the exact
+phrase; loose words list the places they meet, mark the words
+rather than the stretch between them, and state the exact
+phrase's own count beside their own, and any bound that bites is
+declared on the page. Old spelling is not folded yet: a modern
+spelling does not find the edition's theoria or pharmacia.
 Catalog-only works are never fetched to search them, a work whose
 bytes do not parse as their claimed format (or fail verification) is
 skipped and counted, and snippets are single printable lines. The

@@ -598,6 +598,38 @@ ainda não existe rede viva de voluntários — a rede é opcional e
 vem desligada — e o reteste do autor no Windows 11 é a prova final
 do instalador.
 
+Você pode buscar dentro do livro que está lendo, e toda
+ocorrência é alcançável. A página de leitura traz uma caixa só para
+este livro, listando as ocorrências uma página de cada vez, com o
+capítulo e as palavras de cada uma, cada uma um link simples que
+pousa nela — o nome de um personagem não acaba mais nas primeiras
+cem marcas. Com aspas, é a frase exata; palavras soltas listam os
+lugares onde elas se encontram, pintam as palavras e não o vão
+entre elas, e dizem a contagem própria da frase exata, para os
+números baterem de tela em tela. Importar é honesto: poucos bytes
+inválidos não rebaixam mais um livro UTF-8 inteiro a caracteres
+quebrados (só os lugares danificados são marcados, e a leitura diz
+quantos), formatos que o LIV guarda mas não lê se explicam com a
+saída em vez de uma página falsamente ausente, texto simples sem
+palavra nenhuma é recusado, e enviar os mesmos bytes de novo diz em
+voz alta que o título, o tipo e a licença digitados desta vez não
+foram aplicados. O consentimento fica antes do botão a que ele
+pertence, cada cartão de livro traz o título como título de seção
+com as ações nomeadas, e um formulário recusado se anuncia e recebe
+o foco. Bytes hostis dentro dos tetos declarados não custam mais
+tempo quadrático: comentários de estilo SVG sem fechamento, seções
+ToUnicode de PDF sem fechamento e um título de catálogo no tamanho
+máximo que é uma palavra só são lidos numa passagem, provados
+contra o padrão antigo como oráculo — mesmas respostas, só o custo
+muda. Nenhum livro novo nesta versão: continuam 46 clássicos, 51
+arquivos, 38 EPUBs em português dentro do programa, 42 obras
+iniciais. Limites honestos: ainda não há teto de elementos por
+capítulo de EPUB, a busca no texto inteiro da prateleira ainda é
+lenta sem sinal de vida, a ortografia antiga (theoria, pharmacia)
+ainda é barreira, restaurar ainda é um passo de terminal, ainda não
+existe rede viva de voluntários — a rede é opcional e vem desligada
+— e o reteste do autor no Windows 11 é a prova final do instalador.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar
