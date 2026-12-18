@@ -695,7 +695,10 @@ says plainly which is which.
   reader into a signpost to an external address, a scheme, or a
   file outside the reading order),
   extracted words and image alt text are escaped like catalog
-  metadata, chapter/byte/text caps bound decompression, spine and
+  metadata, chapter/byte/text/element-count caps bound
+  decompression and the showing's work (a chapter past 20,000
+  markup elements, or a book past 60,000 in all, is skipped
+  with a note naming the cap and the verified download), spine and
   image hrefs may not escape the archive or point outside it, and
   entity declarations refuse that chapter while the rest of the
   book reads. Table cells get no extra power: their words are

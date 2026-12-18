@@ -50,12 +50,14 @@ download remains the way to get the real file for a full reader app.
 The file is untrusted input, so extraction is bounded at every step:
 member-count, per-chapter and total decompressed-byte caps (read
 streaming, never trusting the archive's own size claims), chapter,
-extracted-text, and element-nesting-depth caps, spine hrefs that
+extracted-text, element-count, and element-nesting-depth caps,
+spine hrefs that
 may not escape the archive or point outside it, and DTD entity
 declarations refused per chapter (a plain ``<!DOCTYPE html>``,
 which legitimate chapters carry, is stripped; an internal subset
 is not). One bad chapter — oversized, unparseable, escaping,
-missing, nested past the depth cap — is skipped with a note and
+missing, nested past the depth cap, carrying more markup
+elements than are read here — is skipped with a note and
 the rest of the book still reads; only a file that is not an
 EPUB at all, or has no reading order, fails outright. Chapters that
 are HTML rather than well-formed XHTML fall back to a text-only
@@ -145,6 +147,34 @@ MAX_FIGURE_DEPTH = 8
 # recursive walk, in both the XHTML and the HTML-fallback
 # paths.
 MAX_ELEMENT_DEPTH = 128
+# How many markup elements one chapter, and one whole book, may
+# carry before the chapter is skipped with a note, like an
+# oversized one. Byte caps alone do not bound this work: a
+# chapter at the two-megabyte byte cap holds some 260,000
+# minimal paragraphs (more empty ones), every element is asked
+# the stated-property questions the showing needs, and measured
+# on 2026-12-18 that chapter had not finished extracting in
+# ninety seconds on a loaded machine (20,000 plain paragraphs
+# alone took 37.6 seconds there; the HTML fallback is slower
+# per paragraph still). The caps are sized from real books,
+# measured the same day over every EPUB this project bundles or
+# shelves (1,660 chapter files): the median chapter carries
+# about a hundred elements, the largest real chapter 1,564,
+# and the largest whole real book 18,330 in all -- so one
+# chapter here may carry more elements than that entire book
+# (a single-file edition of it reads whole), and one book more
+# than three such books. A verse-dense book packaged past these
+# caps is refused by chapter with a note naming the cap, never
+# cut in silence, and the verified download stays the way to
+# read it in a local reader app. Elements counted in a refused
+# chapter still spend the book budget: the budget bounds the
+# work a hostile book can buy, so chapter after hostile chapter
+# cannot each collect a fresh allowance. What the caps do not
+# promise is speed at the cap: a book just inside them is still
+# slow to extract on a loaded machine -- bounded and stated,
+# not fast.
+MAX_ELEMENTS_PER_CHAPTER = 20_000
+MAX_ELEMENTS_PER_BOOK = 60_000
 # Stylesheets are read only to recover stated text alignment and
 # raised/lowered position (see _parse_css_rules): bounded in
 # count, per-sheet and total bytes, and rules kept, like every
@@ -323,6 +353,37 @@ class _ChapterTooDeep(Exception):
     Raised by the depth checks (and only there) and turned
     into a skipped chapter with a note by
     ``_chapter_from_bytes``; never escapes this module."""
+
+
+class _ChapterTooManyElements(Exception):
+    """One chapter carries more markup elements than are read
+    here: past ``MAX_ELEMENTS_PER_CHAPTER``, or past what is
+    left of ``MAX_ELEMENTS_PER_BOOK`` when ``book`` is true.
+    ``counted`` is the elements examined before the refusal,
+    which still spend the book budget. Turned into a skipped
+    chapter with a note by ``_chapter_from_bytes`` (and into
+    no words by the search walk); never escapes this module."""
+
+    def __init__(self, book: bool, counted: int) -> None:
+        super().__init__(book, counted)
+        self.book = book
+        self.counted = counted
+
+
+def _element_limit(book_remaining: int) -> tuple[int, bool]:
+    """The elements one chapter may still carry, and whether
+    the book budget is the binding cap."""
+    if book_remaining < MAX_ELEMENTS_PER_CHAPTER:
+        return max(book_remaining, 0), True
+    return MAX_ELEMENTS_PER_CHAPTER, False
+
+
+def _book_elements_note() -> str:
+    return ("chapter skipped: this book has already used the "
+            f"{MAX_ELEMENTS_PER_BOOK} markup elements read here "
+            "in all, so this chapter and the rest are not read "
+            "here — download the verified copy to read the full "
+            "book in a local reader app")
 
 
 @dataclass
@@ -35243,8 +35304,16 @@ class _TextHTMLParser(HTMLParser):
     sloppy-HTML chapter shows its diagrams too — and the drawing's
     words never leak into the paragraphs."""
 
-    def __init__(self, stylesheet_loader=None) -> None:
+    def __init__(self, stylesheet_loader=None,
+                 book_remaining: int = MAX_ELEMENTS_PER_BOOK) -> None:
         super().__init__(convert_charrefs=True)
+        # The element budget this chapter may spend (see
+        # MAX_ELEMENTS_PER_CHAPTER), counted per start tag,
+        # void and self-closing ones included, so the refusal
+        # lands while parsing instead of after the walk.
+        self._element_limit, self._book_binding = _element_limit(
+            book_remaining)
+        self.element_count = 0
         # Loads a linked stylesheet's text from inside the archive
         # (or None); rules accumulate as link/style elements are
         # met — in practice the head, before any block — so a
@@ -35396,7 +35465,13 @@ class _TextHTMLParser(HTMLParser):
         paragraph), so those do not count as nesting deeper,
         mirroring the visibility stack in ``handle_starttag``;
         everything else nests as written, hidden and skipped
-        subtrees included — they are walked too."""
+        subtrees included — they are walked too. The same tag
+        is counted against the element budget first, hidden
+        and void ones included for the same reason."""
+        self.element_count += 1
+        if self.element_count > self._element_limit:
+            raise _ChapterTooManyElements(
+                self._book_binding, self.element_count)
         implied = {"li": {"li", "p"}, "p": {"p"},
                    "dt": {"dt", "dd", "p"}, "dd": {"dt", "dd", "p"},
                    "td": {"td", "th", "p"}, "th": {"td", "th", "p"},
@@ -41554,18 +41629,62 @@ def _xml_stylesheet_rules(root, stylesheet_loader) -> list:
     return rules
 
 
-def _exceeds_element_depth(root: ElementTree.Element) -> bool:
-    """True when ``root``'s tree nests past MAX_ELEMENT_DEPTH.
-    Iterative, with an explicit stack: the check itself must
-    survive the hostile depth it exists to refuse, and it
-    runs before every recursive walk of the chapter."""
+def _count_elements(root: ElementTree.Element,
+                    book_remaining: int) -> int:
+    """``root``'s element count, refusing the chapter past
+    MAX_ELEMENT_DEPTH or past the element budget (the chapter
+    cap, or what is left of the book's). Iterative, with an
+    explicit stack: the check itself must survive the hostile
+    depth it exists to refuse, and it runs before every
+    recursive walk of the chapter, so a refused chapter costs
+    the XML parse and this count, never the showing."""
+    limit, book = _element_limit(book_remaining)
+    count = 0
     stack = [(root, 1)]
     while stack:
         element, depth = stack.pop()
         if depth > MAX_ELEMENT_DEPTH:
-            return True
+            raise _ChapterTooDeep
+        count += 1
+        if count > limit:
+            raise _ChapterTooManyElements(book, count)
         stack.extend((child, depth + 1) for child in element)
-    return False
+    return count
+
+
+def _count_html_elements(text: str, book_remaining: int) -> int:
+    """Start tags in a sloppy-HTML chapter, refusing it past
+    the element budget before the reading walk, as the XHTML
+    count does: the fallback walk asks every element the same
+    stated-property questions, so meeting the cap mid-walk
+    would first pay for a whole chapter at the cap (measured
+    2026-12-18: 48 seconds to refuse 260,000 minimal
+    paragraphs on a loaded machine). The same tokenizer the
+    walk uses counts, so comments and script or style content
+    mint no elements here that the walk would not meet, and
+    void and self-closing tags count as they do there."""
+    limit, book = _element_limit(book_remaining)
+
+    class _Counter(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=False)
+            self.count = 0
+
+        def _tag(self) -> None:
+            self.count += 1
+            if self.count > limit:
+                raise _ChapterTooManyElements(book, self.count)
+
+        def handle_starttag(self, tag, attrs) -> None:
+            self._tag()
+
+        def handle_startendtag(self, tag, attrs) -> None:
+            self._tag()
+
+    counter = _Counter()
+    counter.feed(text)
+    counter.close()
+    return counter.count
 
 
 def _settled_anchor_targets(anchors: _AnchorTargets,
@@ -41585,40 +41704,58 @@ def _settled_anchor_targets(anchors: _AnchorTargets,
 
 
 def _chapter_from_bytes(data: bytes, fallback_title: str,
-                        stylesheet_loader=None) -> EpubChapter:
-    """One chapter, or a skipped chapter with a note. Depth
-    is the hostile case: the named cap refuses a chapter
-    nested past it, and any RecursionError that still
-    escapes a recursive walk (a caller already deep in its
-    own stack, a parser recursing on extreme nesting) is
-    the same bad chapter, never an exception reaching the
-    reader or full-text search."""
+                        stylesheet_loader=None,
+                        book_remaining: int = MAX_ELEMENTS_PER_BOOK):
+    """``(chapter, elements spent, book budget spent)``: one
+    chapter, or a skipped chapter with a note. Depth and
+    element count are the hostile cases: the named caps refuse
+    a chapter nested or crowded past them, and any
+    RecursionError that still escapes a recursive walk (a
+    caller already deep in its own stack, a parser recursing
+    on extreme nesting) is the same bad chapter, never an
+    exception reaching the reader or full-text search."""
     try:
-        return _chapter_from_bytes_inner(
-            data, fallback_title, stylesheet_loader)
+        chapter, spent = _chapter_from_bytes_inner(
+            data, fallback_title, stylesheet_loader, book_remaining)
+        return chapter, spent, False
+    except _ChapterTooManyElements as refused:
+        if refused.book:
+            return (EpubChapter(title=fallback_title,
+                                note=_book_elements_note()),
+                    refused.counted, True)
+        return (EpubChapter(
+            title=fallback_title,
+            note="chapter skipped: it carries more than "
+                 f"{MAX_ELEMENTS_PER_CHAPTER} markup elements, "
+                 "which is not read here — download the verified "
+                 "copy to read it in a local reader app"),
+            refused.counted, False)
     except (_ChapterTooDeep, RecursionError):
-        return EpubChapter(
+        return (EpubChapter(
             title=fallback_title,
             note="chapter skipped: its markup nests more than "
                  f"{MAX_ELEMENT_DEPTH} elements deep, which "
                  "is not read here",
-        )
+        ), 0, False)
 
 
 def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
-                              stylesheet_loader=None) -> EpubChapter:
+                              stylesheet_loader=None,
+                              book_remaining: int = MAX_ELEMENTS_PER_BOOK):
     prepared = _prepare_xml(data)
     if prepared is None:
-        return EpubChapter(
+        return (EpubChapter(
             title=fallback_title,
             note="chapter skipped: it declares XML entities, which are "
                  "not parsed here",
-        )
+        ), 0)
     try:
         root = ElementTree.fromstring(prepared)
     except ElementTree.ParseError:
-        parser = _TextHTMLParser(stylesheet_loader)
-        parser.feed(data.decode("utf-8", errors="replace"))
+        text = data.decode("utf-8", errors="replace")
+        _count_html_elements(text, book_remaining)
+        parser = _TextHTMLParser(stylesheet_loader, book_remaining)
+        parser.feed(text)
         parser.close()
         title = _clean_text(parser.title)[:MAX_CHAPTER_TITLE]
         flow, title_heading = _drop_title_heading(
@@ -41628,7 +41765,7 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
         _settle_overscroll_behavior(blocks)
         _settle_scroll_margin(blocks)
         _settle_scroll_padding(blocks)
-        return EpubChapter(
+        return (EpubChapter(
             title=title or fallback_title,
             paragraphs=[b for b in blocks if isinstance(b, str)],
             images=_block_images(blocks),
@@ -41636,9 +41773,8 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
             anchor_targets=_settled_anchor_targets(
                 parser.anchors, parser.blocks, title),
             title_heading=title_heading,
-        )
-    if _exceeds_element_depth(root):
-        raise _ChapterTooDeep
+        ), parser.element_count)
+    elements = _count_elements(root, book_remaining)
     rules = _xml_stylesheet_rules(root, stylesheet_loader)
     title = ""
     for element in root.iter():
@@ -41666,14 +41802,14 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
     _settle_overscroll_behavior(blocks)
     _settle_scroll_margin(blocks)
     _settle_scroll_padding(blocks)
-    return EpubChapter(
+    return (EpubChapter(
         title=title or fallback_title,
         paragraphs=[b for b in blocks if isinstance(b, str)],
         images=_block_images(blocks),
         blocks=blocks,
         anchor_targets=_settled_anchor_targets(
             anchors, gathered, title),
-        title_heading=title_heading)
+        title_heading=title_heading), elements)
 
 
 def extract_epub_text(data: bytes) -> EpubText:
@@ -41706,6 +41842,7 @@ def _extract_epub_text(data: bytes) -> EpubText:
     result = EpubText()
     total_bytes = 0
     total_chars = 0
+    total_elements = 0
     with archive:
         names = archive.namelist()
         if len(names) > MAX_ZIP_MEMBERS:
@@ -41791,6 +41928,15 @@ def _extract_epub_text(data: bytes) -> EpubText:
             if total_bytes > MAX_TOTAL_CHAPTER_BYTES:
                 result.truncated = True
                 break
+            if total_elements >= MAX_ELEMENTS_PER_BOOK:
+                # The work budget is spent: say so on the chapter
+                # it stops at instead of reading (and parsing)
+                # the rest to refuse each one in turn.
+                result.chapters.append(EpubChapter(
+                    title=fallback, note=_book_elements_note()))
+                chapter_paths.append(resolved)
+                result.truncated = True
+                break
             raw = _read_chapter(archive, resolved)
             if raw is None:
                 result.chapters.append(EpubChapter(
@@ -41841,8 +41987,12 @@ def _extract_epub_text(data: bytes) -> EpubText:
                 stylesheet_cache[target] = text
                 return text
 
-            chapter = _chapter_from_bytes(raw, fallback,
-                                          load_stylesheet)
+            chapter, spent, book_spent = _chapter_from_bytes(
+                raw, fallback, load_stylesheet,
+                MAX_ELEMENTS_PER_BOOK - total_elements)
+            total_elements += spent
+            if book_spent:
+                result.truncated = True
             # The text cap cuts the flow, not just the paragraph
             # list: no text beyond the cap stays, and an image
             # placed after the first text that does not fit goes
@@ -42300,7 +42450,8 @@ def extract_epub_image(
 # on the first search: measured on the 19 bundled classics,
 # ~68 seconds of CPU before "capitu" could answer. The walk below
 # recovers the same words under the same hostile-input bounds (member,
-# chapter, decompressed-byte, text, and nesting-depth caps; spine
+# chapter, decompressed-byte, text, element-count, and
+# nesting-depth caps; spine
 # hrefs confined to the archive; entity declarations refused per
 # chapter; script/style/head/nav/noscript/template never contribute
 # words; a bad chapter is skipped and the rest still searches), and
@@ -42413,8 +42564,12 @@ class _WordsHTMLParser(HTMLParser):
     XML walk, tracked on an explicit stack so hostile nesting is
     bounded by the same depth cap."""
 
-    def __init__(self) -> None:
+    def __init__(self,
+                 book_remaining: int = MAX_ELEMENTS_PER_BOOK) -> None:
         super().__init__(convert_charrefs=True)
+        self._element_limit, self._book_binding = _element_limit(
+            book_remaining)
+        self.element_count = 0
         self.parts: list[str] = []
         self.segments: list[tuple[str, str]] = []
         self._segment_title = ""
@@ -42428,7 +42583,14 @@ class _WordsHTMLParser(HTMLParser):
     def _muted(self) -> bool:
         return any(muted for _, muted in self._stack)
 
+    def _count_tag(self) -> None:
+        self.element_count += 1
+        if self.element_count > self._element_limit:
+            raise _ChapterTooManyElements(
+                self._book_binding, self.element_count)
+
     def handle_starttag(self, tag, attrs) -> None:
+        self._count_tag()
         tag = tag.lower()
         if len(self._stack) >= MAX_ELEMENT_DEPTH:
             self.too_deep = True
@@ -42459,6 +42621,7 @@ class _WordsHTMLParser(HTMLParser):
         self._stack.append((tag, bool(hidden)))
 
     def handle_startendtag(self, tag, attrs) -> None:
+        self._count_tag()
         if tag.lower() in ("br", "hr"):
             self.parts.append(" ")
 
@@ -42497,12 +42660,16 @@ class _WordsHTMLParser(HTMLParser):
         return self.segments
 
 
-def _chapter_words(data: bytes, fallback_title: str):
+def _chapter_words(data: bytes, fallback_title: str,
+                   book_remaining: int = MAX_ELEMENTS_PER_BOOK):
     """``[(heading, words), ...]`` for one chapter -- a segment per
     heading the chapter states, so a passage is labelled with the
     chapter it stands in, not the spine file's first heading -- or
-    None when the chapter is refused (entities, nesting past the
-    cap), the same chapters the reading showing skips. Words before
+    None when the chapter is refused (entities, nesting or
+    element count past the caps), the same chapters the reading
+    showing skips. A refusal past the element caps raises
+    ``_ChapterTooManyElements`` instead, so the caller can spend
+    the counted elements against the book budget. Words before
     any heading (or in a chapter stating none) carry the head title,
     or the fallback when the book states not even that."""
     prepared = _prepare_xml(data)
@@ -42511,15 +42678,20 @@ def _chapter_words(data: bytes, fallback_title: str):
     try:
         root = ElementTree.fromstring(prepared)
     except ElementTree.ParseError:
-        parser = _WordsHTMLParser()
-        parser.feed(data.decode("utf-8", errors="replace"))
+        text = data.decode("utf-8", errors="replace")
+        _count_html_elements(text, book_remaining)
+        parser = _WordsHTMLParser(book_remaining)
+        parser.feed(text)
         parser.close()
         if parser.too_deep:
             return None
         unnamed = parser._head_title[:MAX_CHAPTER_TITLE] or fallback_title
-        return [(title or unnamed, words)
-                for title, words in parser.word_segments()]
-    if _exceeds_element_depth(root):
+        return ([(title or unnamed, words)
+                 for title, words in parser.word_segments()],
+                parser.element_count)
+    try:
+        elements = _count_elements(root, book_remaining)
+    except _ChapterTooDeep:
         return None
     head_title = ""
     for element in root.iter():
@@ -42527,8 +42699,8 @@ def _chapter_words(data: bytes, fallback_title: str):
             head_title = _clean_text(_inline_text(element))
             break
     unnamed = head_title[:MAX_CHAPTER_TITLE] or fallback_title
-    return [(title or unnamed, words)
-            for title, words in _words_from_xml(root)]
+    return ([(title or unnamed, words)
+             for title, words in _words_from_xml(root)], elements)
 
 def extract_epub_words(data: bytes) -> list[tuple[str, str]]:
     """``(heading, words)`` segments per readable chapter, for search.
@@ -42555,6 +42727,7 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
     chapters = 0
     total_bytes = 0
     total_chars = 0
+    total_elements = 0
     with archive:
         names = archive.namelist()
         if len(names) > MAX_ZIP_MEMBERS:
@@ -42604,16 +42777,27 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
                 continue
             if total_bytes > MAX_TOTAL_CHAPTER_BYTES:
                 break
+            if total_elements >= MAX_ELEMENTS_PER_BOOK:
+                break
             raw = _read_chapter(archive, resolved)
             if raw is None:
                 continue
             total_bytes += len(raw)
             try:
-                chapter = _chapter_words(raw, f"Chapter {index + 1}")
+                found = _chapter_words(
+                    raw, f"Chapter {index + 1}",
+                    MAX_ELEMENTS_PER_BOOK - total_elements)
+            except _ChapterTooManyElements as refused:
+                total_elements += refused.counted
+                if refused.book:
+                    break
+                continue
             except RecursionError:
                 continue
-            if chapter is None:
+            if found is None:
                 continue
+            chapter, spent = found
+            total_elements += spent
             spent = False
             for title, words in chapter:
                 if len(segments) >= MAX_WORD_SEGMENTS:
