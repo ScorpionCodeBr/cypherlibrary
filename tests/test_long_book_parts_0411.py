@@ -18,6 +18,7 @@ unchanged; a part asked for badly clamps instead of erroring.
 
 import io
 import re
+import time
 import zipfile
 
 from cypherlibrary import Identity, Node
@@ -74,9 +75,43 @@ def test_a_bad_part_number_clamps_instead_of_erroring():
     assert "Part 1 of 2" in before
 
 
-def test_search_leads_to_the_part_with_the_passage():
+def search_inside_until_done(reader, query):
+    """The results page, however long the search takes.
+
+    A search inside the books that outlives the grace answers
+    with its state page and finishes in the background, exactly
+    as it should on a slow or busy computer -- so a test that
+    read the first answer as the results passed on an idle
+    machine and failed under load, for no defect at all. This
+    follows the search the way a person does: the state page
+    names where the search stands, and asking there again is
+    what the page's own updating does, until the answer is no
+    longer a state page. The deadline only keeps a search that
+    truly never finishes from hanging the suite; it is not a
+    speed claim, and no assertion below is softened by it."""
+    page = reader.search(query, full_text=True).decode()
+    deadline = time.monotonic() + 300
+    while True:
+        standing = re.search(r"/searching/([A-Za-z0-9_-]+)", page)
+        if standing is None:
+            return page
+        assert time.monotonic() < deadline, \
+            "the search inside the books never finished"
+        time.sleep(0.05)
+        answered = reader.full_text_search_status(standing.group(1))
+        assert answered is not None, \
+            "the state page named a search that is not there"
+        page = answered.decode()
+
+
+def test_search_leads_to_the_part_with_the_passage(monkeypatch):
     reader, record = shelf(long_text().encode())
-    results = reader.search(FINAL, full_text=True).decode()
+    # No grace at all: the slow-search path is taken on purpose,
+    # on every machine, instead of only when the computer happens
+    # to be busy -- and the results still have to be the results.
+    monkeypatch.setattr(reader_module,
+                        "FULL_TEXT_SEARCH_GRACE_SECONDS", 0.0)
+    results = search_inside_until_done(reader, FINAL)
     assert "Read in the part with this passage" in results
     assert f"achar={FINAL}" in results
     opened = reader.read_page(record.work_id, find=FINAL).decode()

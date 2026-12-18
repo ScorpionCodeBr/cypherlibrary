@@ -1015,6 +1015,181 @@ def _spans(pattern, text, limit=None):
     return found
 
 
+_TOKEN_CHAR_RE = re.compile(_TOKEN_CHAR)
+_WHOLE_TOKEN_RE = re.compile(rf"{_TOKEN_CHAR}+")
+
+
+def _literal_spellings(surfaces, budget=MAX_PATTERN_CHARS):
+    """The spellings themselves when their pattern is exactly
+    those literals, else None.
+
+    A pattern with a lookbehind and an alternation gives the
+    regular-expression engine no literal to jump to, so it tries
+    every character of every segment: measured on the bundled
+    shelf, that walk alone was 0.85 seconds of CPU for the anchor
+    word of one three-word search and 0.80 more for the exact
+    phrase, of 1.95 whole -- a warm search for common words cost
+    thirty times a one-word search although the word index had
+    already answered where the words are not. When every spelling
+    is one whole token carrying no mark folding deletes, and the
+    pattern budget keeps them all, the pattern can match nothing
+    but those spellings standing as whole words, and ``str.find``
+    -- a C search for a literal -- finds them in 0.04 seconds.
+    Anything else (deleted marks, a spelling the budget would
+    drop, a spelling that is not one token) keeps the pattern
+    itself, unchanged, so this is the same answer by a cheaper
+    road, never a narrower search. One letter keeps it too: it
+    stands inside half the words of a book, so a literal search
+    stops in Python at every one of them -- measured slower
+    than the pattern for ``a o e`` (4.21 against 3.57 seconds),
+    where two letters already win."""
+    total = 0
+    for surface in surfaces:
+        if len(surface) < 2 or _VANISHING_RUN.search(surface) \
+                or not _WHOLE_TOKEN_RE.fullmatch(surface):
+            return None
+        total += len(re.escape(surface)) + 1
+    if surfaces and total - 1 > budget:
+        return None
+    return tuple(surfaces)
+
+
+def _token_spans(surfaces, text, limit=None,
+                 budget=MAX_PATTERN_CHARS):
+    """Whole-word occurrences of one token's spellings: exactly
+    ``_spans(_token_pattern(...))``, by literal search when the
+    spellings allow it (see _literal_spellings). Whole-word
+    occurrences of token spellings can never overlap -- the
+    character at each edge is no token character, so no second
+    occurrence can start inside the first -- which is what lets
+    each spelling stop at ``limit`` of its own: past that, a
+    spelling's occurrences all stand behind ``limit`` real ones.
+    The order is the pattern's own (earliest, then its longest-
+    first alternation), kept even where overlap cannot happen,
+    so the two roads cannot drift apart quietly."""
+    spellings = _literal_spellings(surfaces, budget)
+    if spellings is None:
+        return _spans(_token_pattern(surfaces, budget), text, limit)
+    found = []
+    for surface in spellings:
+        start = 0
+        kept = 0
+        while limit is None or kept < limit:
+            index = text.find(surface, start)
+            if index < 0:
+                break
+            end = index + len(surface)
+            if (index == 0
+                    or not _TOKEN_CHAR_RE.match(text[index - 1])) \
+                    and (end >= len(text)
+                         or not _TOKEN_CHAR_RE.match(text[end])):
+                found.append((index, -len(surface), surface, end))
+                kept += 1
+            start = index + 1
+    found.sort()
+    spans = []
+    for index, _length, _surface, end in found:
+        if spans and index < spans[-1][1]:
+            continue
+        spans.append((index, end))
+        if limit is not None and len(spans) >= limit:
+            break
+    return spans
+
+
+def _phrase_candidates(pattern, phrase, surfaces, text):
+    """Where a phrase could start, or None to walk the pattern.
+
+    A phrase match begins with its first word, with no token
+    character before it, so when that word's spellings are
+    literals the only places worth asking the pattern about are
+    where one of them stands so -- the pattern still decides
+    every match, gap, marks, boundaries and all, it is only not
+    asked about the other fourteen million characters. What
+    follows the first word is deliberately not pre-judged: the
+    phrase gap may eat characters a whole-word test would refuse.
+    A text dense with the first word (a book that is one repeated
+    sentence) hands back None instead: there the pattern's own
+    C walk is the cheaper truth, and collecting candidates would
+    be the slow road dressed as the fast one."""
+    if pattern is None or not phrase:
+        return None
+    spellings = _literal_spellings(surfaces[phrase[0]])
+    if spellings is None:
+        return None
+    # Real prose stands far under this (the commonest first word
+    # measured, ``de``, starts under one character in a hundred);
+    # a repeated sentence crosses it early, so refusing costs a
+    # small prefix of the text, never the whole collection plus
+    # the pattern walk it was trying to save.
+    room = max(512, len(text) // 64)
+    starts = set()
+    for surface in spellings:
+        start = 0
+        while True:
+            index = text.find(surface, start)
+            if index < 0:
+                break
+            if index == 0 \
+                    or not _TOKEN_CHAR_RE.match(text[index - 1]):
+                starts.add(index)
+                if len(starts) > room:
+                    return None
+            start = index + 1
+    return sorted(starts)
+
+
+def _phrase_spans(pattern, phrase, surfaces, text, limit=None):
+    """Phrase occurrences, non-overlapping, in order: the
+    pattern's own matches, asked only where they can start."""
+    starts = _phrase_candidates(pattern, phrase, surfaces, text)
+    if starts is None:
+        return _spans(pattern, text, limit)
+    spans = []
+    end = 0
+    for index in starts:
+        if index < end:
+            continue
+        match = pattern.match(text, index)
+        if match is None:
+            continue
+        spans.append((match.start(), match.end()))
+        end = match.end()
+        if limit is not None and len(spans) >= limit:
+            break
+    return spans
+
+
+def _phrase_count(pattern, phrase, surfaces, text):
+    """(occurrences, first span or None) for one phrase in one
+    text, counted exactly. The dense text keeps the count in C
+    (``subn``), as it always was; the ordinary book is asked only
+    where the phrase can start, and its occurrences are few
+    enough to hold."""
+    if pattern is None:
+        return 0, None
+    starts = _phrase_candidates(pattern, phrase, surfaces, text)
+    if starts is None:
+        hit = pattern.search(text)
+        if hit is None:
+            return 0, None
+        return pattern.subn("", text)[1], (hit.start(), hit.end())
+    count = 0
+    first = None
+    end = 0
+    for index in starts:
+        if index < end:
+            continue
+        match = pattern.match(text, index)
+        if match is None:
+            continue
+        if first is None:
+            first = (match.start(), match.end())
+        count += 1
+        end = match.end()
+    return count, first
+
+
 def _passages(text, parsed, surfaces, counts, limit):
     """Passage spans in one text, in order, at most ``limit``.
 
@@ -1028,8 +1203,9 @@ def _passages(text, parsed, surfaces, counts, limit):
     if parsed.phrases:
         spans = []
         for phrase in parsed.phrases:
-            spans.extend(_spans(_phrase_pattern(phrase, surfaces),
-                                text, limit + 1))
+            spans.extend(_phrase_spans(
+                _phrase_pattern(phrase, surfaces), phrase,
+                surfaces, text, limit + 1))
         spans.sort()
         kept = []
         for span in spans:
@@ -1040,13 +1216,12 @@ def _passages(text, parsed, surfaces, counts, limit):
                 break
         return kept
     if len(parsed.terms) == 1:
-        return _spans(_token_pattern(surfaces[parsed.terms[0]]),
-                      text, limit)
+        return _token_spans(surfaces[parsed.terms[0]], text, limit)
     anchor = min(parsed.terms, key=lambda t: counts.get(t, 0))
     others = [(term, _token_pattern(surfaces[term]))
               for term in parsed.terms if term != anchor]
-    anchors = _spans(_token_pattern(surfaces[anchor]), text,
-                     MAX_ANCHORS_EXAMINED)
+    anchors = _token_spans(surfaces[anchor], text,
+                           MAX_ANCHORS_EXAMINED)
     # Sixteen common words pasted without quotes used to cost
     # most of a search here alone: every anchor re-ran every
     # other word's pattern over a fresh thousand-character
@@ -1071,14 +1246,30 @@ def _passages(text, parsed, surfaces, counts, limit):
         # spelling no surface list kept. One skeleton folds to one
         # word, so it can answer two terms only if something is
         # already inconsistent; then each word walks alone.
+        # Literal spellings are found by literal search, a word
+        # at a time -- cheaper than one combined pattern walk,
+        # and the same occurrences (see _token_spans; each word
+        # inside its own pattern budget is what literal means).
+        # Marks or a dropped spelling keep the combined walk.
+        # Many words, though, are one combined walk against a
+        # literal search per spelling -- sixteen stopwords carry
+        # some fifty spellings, several one or two letters long,
+        # and measured slower literal than combined (5.95 against
+        # 5.41 seconds of CPU on the bundled shelf). Few words
+        # take the literal road; many keep the one walk.
+        literal = len(others) <= 8 and all(
+            _literal_spellings(surfaces[term]) is not None
+            for term, _pattern in others)
         owner: dict[str, int] = {}
-        consistent = True
+        consistent = not literal
         for number, (term, _pattern) in enumerate(others):
             for surface in surfaces[term]:
                 skeleton = _skeleton(surface)
                 if owner.setdefault(skeleton, number) != number:
                     consistent = False
-        found: list[list] = [[] for _ in others]
+        found: list[list] = [
+            _token_spans(surfaces[term], text) if literal else []
+            for term, _pattern in others]
         combined = _token_pattern(
             {surface for term, _pattern in others
              for surface in surfaces[term]},
@@ -1091,7 +1282,7 @@ def _passages(text, parsed, surfaces, counts, limit):
                     (match.start(), match.end()))
         positions = []
         for number, (term, pattern) in enumerate(others):
-            spans = found[number] if combined is not None \
+            spans = found[number] if literal or combined is not None \
                 else _spans(pattern, text) if pattern else []
             positions.append((
                 pattern, spans, [span[0] for span in spans],
@@ -1103,9 +1294,9 @@ def _passages(text, parsed, surfaces, counts, limit):
         low = max(0, start - PASSAGE_WINDOW_CHARS)
         high = min(len(text), end + PASSAGE_WINDOW_CHARS)
         span = [start, end]
-        for number, (_term, pattern) in enumerate(others):
+        for number, (term, pattern) in enumerate(others):
             if positions is None:
-                near = _spans(pattern, text[low:high]) \
+                near = _token_spans(surfaces[term], text[low:high]) \
                     if pattern else []
                 # The occurrence nearest the anchor, not merely
                 # first.
@@ -1125,8 +1316,6 @@ def _passages(text, parsed, surfaces, counts, limit):
                 return passages
     return passages or anchors[:limit]
 
-
-_TOKEN_CHAR_RE = re.compile(_TOKEN_CHAR)
 
 
 def _nearest_in_window(text, position, low, high, start):
@@ -1224,7 +1413,8 @@ def occurrences_in_text(text: str, query: str, limit: int):
     common_capped = False
     if loose:
         pattern = _phrase_pattern(parsed.terms, surfaces)
-        exact = pattern.subn("", text)[1] if pattern else 0
+        exact = _phrase_count(pattern, parsed.terms, surfaces,
+                              text)[0]
         anchor = min(parsed.terms, key=lambda t: counts.get(t, 0))
         common_capped = counts[anchor] > MAX_ANCHORS_EXAMINED
         if spans and not _meets(text, parsed, surfaces, spans[0]):
@@ -1248,8 +1438,8 @@ def passage_word_spans(text: str, query: str, span) -> list:
     words = []
     for token in parsed.terms:
         words.extend((span[0] + start, span[0] + end)
-                     for start, end in _spans(
-                         _token_pattern(surfaces[token]), piece))
+                     for start, end in _token_spans(
+                         surfaces[token], piece))
     words.sort()
     kept = []
     for word in words:
@@ -1336,16 +1526,17 @@ def match_segments(
             for number, (location, text) in enumerate(segments):
                 if pattern is None:
                     break
-                # Counted in C: a phrase of common words can occur
-                # millions of times inside the budget, and a Python
-                # loop over every occurrence was the whole cost.
-                hit = pattern.search(text)
+                # Exact either way: a text dense with the phrase
+                # is counted in C, an ordinary segment is asked
+                # only where the phrase can start (see
+                # _phrase_count).
+                counted, hit = _phrase_count(pattern, phrase,
+                                             surfaces, text)
                 if hit is None:
                     continue
-                found += pattern.subn("", text)[1]
-                if first is None or (number, hit.start()) < first[:2]:
-                    first = (number, hit.start(), location, text,
-                             hit.end())
+                found += counted
+                if first is None or (number, hit[0]) < first[:2]:
+                    first = (number, hit[0], location, text, hit[1])
             if not found:
                 return None
             occurrences += found
@@ -1366,13 +1557,13 @@ def match_segments(
         exact = 0
         if pattern is not None:
             for number, (location, text) in enumerate(segments):
-                hit = pattern.search(text)
+                counted, hit = _phrase_count(pattern, parsed.terms,
+                                             surfaces, text)
                 if hit is None:
                     continue
-                exact += pattern.subn("", text)[1]
+                exact += counted
                 if first is None:
-                    first = (number, hit.start(), location, text,
-                             hit.end())
+                    first = (number, hit[0], location, text, hit[1])
         if exact:
             occurrences, kind = exact, "exact"
             rank = (0, -exact)
@@ -1452,8 +1643,8 @@ def _snippet(text, start, end, parsed, surfaces) -> str:
     if end - start > MAX_SNIPPET_CHARS:
         words = []
         for token in parsed.tokens:
-            found = _spans(_token_pattern(surfaces[token]),
-                           text[start:end], 1)
+            found = _token_spans(surfaces[token],
+                                 text[start:end], 1)
             if found:
                 words.append((start + found[0][0],
                               start + found[0][1]))
@@ -1515,7 +1706,7 @@ def _meets(text, parsed, surfaces, span) -> bool:
     """Whether every loose word occurs inside ``span`` -- a real
     meeting, not the anchor standing alone."""
     piece = text[span[0]:span[1]]
-    return all(_spans(_token_pattern(surfaces[term]), piece, 1)
+    return all(_token_spans(surfaces[term], piece, 1)
                for term in parsed.terms)
 
 
