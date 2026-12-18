@@ -32,7 +32,9 @@ import zipfile
 from dataclasses import dataclass, field
 from xml.etree import ElementTree
 
-from .catalog import MAX_SHORT_FIELD, MAX_TAG_LENGTH, MAX_TAGS, MAX_TEXT_FIELD
+from .catalog import (
+    MAX_SHORT_FIELD, MAX_TAG_LENGTH, MAX_TAGS, MAX_TEXT_FIELD,
+    MAX_YEAR, MIN_YEAR)
 
 MAX_XML_BYTES = 1024 * 1024  # container.xml and the OPF, each
 MAX_ZIP_MEMBERS = 10_000
@@ -182,6 +184,24 @@ def _state_creators(metadata: ExtractedMetadata,
             "; ".join(creators), MAX_SHORT_FIELD)
 
 
+def placeholder_words(which: str, value: str) -> str:
+    """What the file said and why it states nothing, in one clause.
+
+    The shared half of every honest report: the caller appends the
+    consequence at its own door (entered without an author, the
+    typed title stands, a batch never guesses).  Terminal wording;
+    the reader window says the same thing through its own translated
+    templates.
+    """
+    if which == "title":
+        return (f'the file calls itself "{value}", which is the '
+                "placeholder a program writes when nobody typed a "
+                "title, not a title")
+    return (f'the file named "{value}" as its author, which is the '
+            "placeholder a program writes when nobody typed one, "
+            "not a person")
+
+
 def _finish(metadata: ExtractedMetadata) -> ExtractedMetadata:
     """A placeholder explains a blank; beside a real field it is
     noise no caller should have to re-judge."""
@@ -256,14 +276,35 @@ _ISBN = re.compile(r"^(?:urn:isbn:|isbn[:\s]*)?([0-9][0-9\- ]{8,16}[0-9Xx])$", r
 _DOI = re.compile(r"^(?:doi:|https?://(?:dx\.)?doi\.org/)?(10\.\d{4,9}/\S+)$", re.I)
 
 
+# The era a date states, where a date states it: right after the
+# year, after a full date's month and day ("0044-03-15 a.C."), or
+# after a range's second year ("400-350 BC" is dated by its first
+# year, in its era).  Only there -- an era later in the field
+# belongs to the year it follows, so "2020 reprint of a 44 BC text"
+# stays 2020.  Unequivocal marks only: "a.C." needs its dot, so no
+# ordinary word after a year can flip its sign, and "d.C." / "AD" /
+# "CE" need no reading at all, a positive year already being AD.
+_ERA_BC_TAIL = re.compile(
+    r"^(?:\s*[-–—/]\s*\d{1,4}){0,2}\s*"
+    r"(?:b\.?\s*c\.?(?:\s*e\.?)?|a\.\s*e\.\s*c\.?|a\.\s*c\.?"
+    r"|antes\s+de\s+cristo|before\s+christ)"
+    r"(?![^\W\d_])",
+    re.I)
+
+
 def _parse_year(value: str) -> int | None:
-    match = _YEAR.search(value.strip())
+    text = value.strip()
+    match = _YEAR.search(text)
     if not match:
         return None
     year = int(match.group(1))
+    if year > 0 and _ERA_BC_TAIL.match(text[match.end():]):
+        # "44 a.C." used to be signed as AD 44: the era was dropped,
+        # not read.  An already negative year is never flipped back.
+        year = -year
     # There is no year 0 in the civil calendar; a file dated 0000
     # is a producer's blank, not a publication year.
-    return year if year and -5000 <= year <= 2200 else None
+    return year if year and MIN_YEAR <= year <= MAX_YEAR else None
 
 
 def extract_epub_metadata(data: bytes) -> ExtractedMetadata:
