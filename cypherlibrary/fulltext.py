@@ -49,6 +49,7 @@ books it never read.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter
 import hashlib
 import hmac
@@ -700,6 +701,115 @@ def _scan_tokens(segments, wanted):
     return counts, surfaces
 
 
+# The in-memory word index, one work at a time.
+#
+# The persistent index caches text, not words, so every search --
+# warm or not, found or not -- used to re-split, re-count,
+# re-tokenize, and re-fold the whole shelf: measured on the
+# bundled shelf, _scan_tokens was 95% of a warm search, and an
+# absent word cost what a common one did. This index is that
+# scan's own answer kept for the session: folded token ->
+# (exact whole-word count, the book's own surface spellings),
+# built in the scan's exact order and under its exact surface
+# cap, so a dictionary lookup returns what the scan would have
+# returned, count for count and spelling for spelling. Memory
+# only, never persisted: no index format moves, no file to
+# authenticate or invalidate, and the first search of a session
+# pays the build instead of pretending otherwise.
+#
+# Declared caps, because a vocabulary had none: the largest
+# bundled book holds about 20,000 tokens, so 120,000 is roughly
+# six of it; a work past any cap is simply not indexed and is
+# scanned exactly as before, never indexed in part. The total
+# cap bounds the session's whole word memory the same way.
+MAX_WORD_INDEX_TOKENS_PER_WORK = 120_000
+MAX_WORD_INDEX_SURFACES_PER_WORK = 240_000
+MAX_WORD_INDEX_RAW_WORDS_PER_WORK = 300_000
+MAX_WORD_INDEX_SURFACE_CHARS_PER_WORK = 4_000_000
+MAX_WORD_INDEX_TOKENS_TOTAL = 1_000_000
+
+
+def build_word_index(segments):
+    """``{token: (count, surfaces)}`` for one work's whole
+    segments, or None when a declared cap says this work is not
+    indexed (the caller scans it as before).
+
+    Equivalence with :func:`_scan_tokens` is the whole design.
+    Raw words are counted merged over the work in segment and
+    chunk order, which is the order the scan first meets them
+    (Counter keeps first appearance), so the surface cap keeps
+    the same 256 spellings the scan keeps. Every text token
+    inside a raw word counts once per printing of that word --
+    ``casa-casa`` is two -- folded by the same _fold and
+    _old_spelling. A folded word longer than any query can be
+    (MAX_QUERY_CHARS) is skipped: no parsed query can ask for
+    it, and keeping a megabyte word would be a second copy of
+    a hostile book. What is NOT reproduced here is the scan's
+    one query-dependent shortcut, counting a surface whose
+    folded form equals the token asked even when _old_spelling
+    would move it; :func:`word_index_lookup` refuses those
+    tokens instead, so they take the scan itself."""
+    raw: Counter = Counter()
+    for _location, text in segments:
+        for _offset, chunk in _match_chunks(text):
+            raw.update(chunk.split())
+            if len(raw) > MAX_WORD_INDEX_RAW_WORDS_PER_WORK:
+                return None
+    entries: dict[str, list] = {}
+    surfaces_total = 0
+    surface_chars = 0
+    for word, count in raw.items():
+        for surface in _TEXT_TOKEN.findall(word):
+            folded = _fold(surface)
+            if not folded or len(folded) > MAX_QUERY_CHARS:
+                continue
+            token = _old_spelling(folded)
+            entry = entries.get(token)
+            if entry is None:
+                if len(entries) >= MAX_WORD_INDEX_TOKENS_PER_WORK:
+                    return None
+                entry = entries[token] = [0, {}]
+            entry[0] += count
+            known = entry[1]
+            if surface not in known \
+                    and len(known) < MAX_SURFACES_PER_TOKEN:
+                surfaces_total += 1
+                surface_chars += len(surface)
+                if surfaces_total > MAX_WORD_INDEX_SURFACES_PER_WORK \
+                        or surface_chars \
+                        > MAX_WORD_INDEX_SURFACE_CHARS_PER_WORK:
+                    return None
+                known[surface] = None
+    return {token: (count, tuple(known))
+            for token, (count, known) in entries.items()}
+
+
+def word_index_lookup(index, wanted):
+    """(counts, surfaces) from a word index, exactly as
+    :func:`_scan_tokens` answers, or None when this query must
+    take the scan.
+
+    _old_spelling is not idempotent: a query can normalize to
+    a token that is not its own fixed point (``condemnnados``
+    folds to ``condemnados``, which folds again to
+    ``condenados``), and the scan then also counts surfaces
+    folding to the token itself, which this index files under
+    the further folding. One honest line settles it: a token
+    that is not a fixed point is never answered from memory."""
+    if any(_old_spelling(token) != token for token in wanted):
+        return None
+    counts: Counter = Counter()
+    surfaces: dict[str, set[str]] = {}
+    for token in wanted:
+        entry = index.get(token)
+        if entry is None:
+            surfaces[token] = set()
+        else:
+            counts[token] = entry[0]
+            surfaces[token] = set(entry[1])
+    return counts, surfaces
+
+
 def _alternation(surfaces) -> str:
     # Longest first, so a spelling carrying combining marks wins
     # over the bare one at the same place. Every surface is escaped:
@@ -767,6 +877,42 @@ def _passages(text, parsed, surfaces, counts, limit):
               for term in parsed.terms if term != anchor]
     anchors = _spans(_token_pattern(surfaces[anchor]), text,
                      MAX_ANCHORS_EXAMINED)
+    # Sixteen common words pasted without quotes used to cost
+    # most of a search here alone: every anchor re-ran every
+    # other word's pattern over a fresh thousand-character
+    # slice, thousands of anchors a shelf. When the anchors are
+    # many against the text, each word's positions are found
+    # once and the neighbour is a bisect; when they are few --
+    # one rare anchor in a giant segment -- the slice walk is
+    # already the cheaper truth and stays. Both answer the
+    # same passage, ties included (the earliest of equally
+    # near), which the tests hold against the slice walk itself.
+    positions = None
+    if anchors and len(anchors) * len(others) \
+            * 2 * PASSAGE_WINDOW_CHARS >= 2 * len(text):
+        # One walk for every word, not one walk each: a surface
+        # spelling answers exactly one token (folding decides),
+        # whole-word boundaries mean the combined pattern can
+        # only match the word standing there, and fifteen walks
+        # of every segment was most of the cost left.
+        owner = {surface: number
+                 for number, (term, _pattern) in enumerate(others)
+                 for surface in surfaces[term]}
+        found: list[list] = [[] for _ in others]
+        combined = _token_pattern(owner) if len(owner) == sum(
+            len(surfaces[term]) for term, _pattern in others) \
+            else None
+        if combined is not None:
+            for match in combined.finditer(text):
+                found[owner[match.group()]].append(
+                    (match.start(), match.end()))
+        positions = []
+        for number, (term, pattern) in enumerate(others):
+            spans = found[number] if combined is not None \
+                else _spans(pattern, text) if pattern else []
+            positions.append((
+                pattern, spans, [span[0] for span in spans],
+                max((len(s) for s in surfaces[term]), default=0)))
     passages = []
     for start, end in anchors:
         if passages and start < passages[-1][1]:
@@ -774,19 +920,79 @@ def _passages(text, parsed, surfaces, counts, limit):
         low = max(0, start - PASSAGE_WINDOW_CHARS)
         high = min(len(text), end + PASSAGE_WINDOW_CHARS)
         span = [start, end]
-        for _term, pattern in others:
-            near = _spans(pattern, text[low:high]) if pattern else []
-            if not near:
+        for number, (_term, pattern) in enumerate(others):
+            if positions is None:
+                near = _spans(pattern, text[low:high]) \
+                    if pattern else []
+                # The occurrence nearest the anchor, not merely
+                # first.
+                best = min(((low + s[0], low + s[1]) for s in near),
+                           key=lambda s: abs(s[0] - start),
+                           default=None)
+            else:
+                best = _nearest_in_window(
+                    text, positions[number], low, high, start)
+            if best is None:
                 break
-            # The occurrence nearest the anchor, not merely first.
-            best = min(near, key=lambda s: abs(low + s[0] - start))
-            span[0] = min(span[0], low + best[0])
-            span[1] = max(span[1], low + best[1])
+            span[0] = min(span[0], best[0])
+            span[1] = max(span[1], best[1])
         else:
             passages.append(tuple(span))
             if len(passages) >= limit:
                 return passages
     return passages or anchors[:limit]
+
+
+_TOKEN_CHAR_RE = re.compile(_TOKEN_CHAR)
+
+
+def _nearest_in_window(text, position, low, high, start):
+    """The occurrence nearest ``start`` inside ``text[low:high]``,
+    from positions found once -- the slice walk's own answer.
+
+    A whole-word occurrence inside the window is a whole-word
+    occurrence of the text, except at the two cuts: the slice
+    cannot see the letter before ``low`` or after ``high``, so
+    a spelling standing exactly at a cut answers there even
+    when the text joins it to a longer word. That is what the
+    slice walk has always shown, so it is reproduced, not
+    quietly repaired here -- checked only when no real
+    occurrence is nearer, since a cut is the farthest place a
+    window holds. Ties keep the earliest, as ``min`` did."""
+    pattern, spans, starts, longest = position
+    if pattern is None:
+        return None
+    first = bisect_left(starts, low)
+    around = bisect_left(starts, start)
+    best = None
+    for index in (around - 2, around - 1, around):
+        if first <= index < len(spans) and spans[index][1] <= high:
+            if best is None or abs(spans[index][0] - start) \
+                    < abs(best[0] - start):
+                best = spans[index]
+    # The neighbour on the far side of the anchor may sit past
+    # an occurrence the window cut: starts are sorted and the
+    # spans never overlap, so the two around the anchor are the
+    # only real candidates a nearest can be.
+    if low and (best is None
+                or abs(best[0] - start) >= start - low):
+        cut = pattern.match(text[low:min(high, low + longest + 1)])
+        if cut is not None:
+            best = (low, low + cut.end())
+    if high < len(text) and (best is None or abs(best[0] - start)
+                             > high - longest - start):
+        tail = max(low, high - longest)
+        for cut in pattern.finditer(text[tail:high]):
+            if tail + cut.end() != high:
+                continue
+            if cut.start() == 0 and tail > low and _TOKEN_CHAR_RE.match(
+                    text[tail - 1]):
+                continue  # the slice itself saw that letter
+            found = (tail + cut.start(), high)
+            if best is None or abs(found[0] - start) \
+                    < abs(best[0] - start):
+                best = found
+    return best
 
 
 def find_passages(text: str, query: str, limit: int = 200):
@@ -905,7 +1111,7 @@ def fair_budgets(lengths: list[int], total: int) -> list[int]:
 
 
 def match_segments(
-    segments: list[tuple[str, str]], query: str
+    segments: list[tuple[str, str]], query: str, word_index=None
 ) -> tuple[str, str, int, tuple, str] | None:
     """(snippet, location, occurrences, rank, kind) when the work
     matches, else None. Whole words only, accent-insensitive, old
@@ -928,7 +1134,14 @@ def match_segments(
     parsed = parse_full_text_query(query)
     if not parsed:
         return None
-    counts, surfaces = _scan_tokens(segments, set(parsed.tokens))
+    # A word index answers only for the whole segments it was
+    # built from; the caller never hands one for a work its
+    # budget cut, and a token the index must not answer (see
+    # word_index_lookup) falls back to the scan itself.
+    answered = word_index_lookup(word_index, set(parsed.tokens)) \
+        if word_index is not None else None
+    counts, surfaces = answered if answered is not None \
+        else _scan_tokens(segments, set(parsed.tokens))
     if any(not counts.get(token) for token in parsed.tokens):
         return None
     first = None  # (segment index, start, location, text, end)
