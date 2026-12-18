@@ -1497,4 +1497,11 @@ _PT_BR: dict[str, str] = {
     '<p class="meta">You, on this shelf. That is the pen name on the texts you wrote here — not an account, and not a verified name: the key below is what signs.</p>': '<p class="meta">Você, nesta prateleira. Esse é o nome de pena dos textos que você escreveu aqui — não é uma conta, nem um nome verificado: quem assina é a chave abaixo.</p>',
     '<p class="meta">This shelf\'s own curator key. When you write here under a pen name, this page takes that name.</p>': '<p class="meta">A chave de curador desta prateleira. Quando você escrever aqui com um nome de pena, esta página passa a ter esse nome.</p>',
     'Technical detail — key code': 'Detalhe técnico — código da chave',
+    # The place in the book is never lost in silence (1112-a)
+    'Changing only the bookmark note keeps that exact chapter. If you change the percent or the status, the exact chapter is let go on purpose, and Continue uses the new percent (and the part you are on, when you save from the reading page) instead.': 'Mudar só a nota do marcador mantém esse capítulo exato. Se você mudar a porcentagem ou a situação, o capítulo exato sai de propósito, e o Continuar passa a usar a porcentagem nova (e a parte onde você está, quando você salva da página de leitura).',
+    'Continue from where you stopped: part {0} of {1}': 'Continuar de onde você parou: parte {0} de {1}',
+    'That is the part you were on when you saved; no scroll position is tracked.': 'Essa é a parte onde você estava quando salvou; nenhuma posição de rolagem é acompanhada.',
+    'Continue from where you stopped (approximate): part {0} of {1}': 'Continuar de onde você parou (aproximado): parte {0} de {1}',
+    'No part was saved with this progress, so the part comes from the percent you typed, not a tracked scroll position. Saving your progress from the reading page keeps the exact part.': 'Nenhuma parte foi guardada com esse progresso, então a parte vem da porcentagem que você digitou, não de uma posição de rolagem acompanhada. Salvar o progresso da página de leitura guarda a parte exata.',
+    'You stopped at part {0} of {1}': 'Você parou na parte {0} de {1}',
 }

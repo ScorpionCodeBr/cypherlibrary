@@ -63,7 +63,11 @@ MAX_SCANNED_ENTRIES = 100_000
 MAX_FUTURE_SKEW_SECONDS = 24 * 60 * 60
 FILENAME = "reading.json"
 _FIELDS = frozenset({"work_id", "status", "percent", "note", "updated",
-                     "place", "place_label"})
+                     "place", "place_label", "part", "part_total"})
+# The reading part a long book was saved from, and how many parts
+# that showing had. The total rides along so a showing split
+# differently one day is never trusted as the same numbering.
+MAX_PARTS = 100_000
 # A marked place is an index anchor this reader generated, never
 # free text: it lands in hrefs and ids, so its shape is the check.
 _PLACE = re.compile(r"titulo-[0-9]{1,6}")
@@ -79,6 +83,11 @@ class ReadingEntry:
     updated: int = 0
     place: str = ""
     place_label: str = ""
+    # 0 means no part was ever saved (every entry written before
+    # parts existed, and every save from a record page): the
+    # reader then falls back to the percent, said as approximate.
+    part: int = 0
+    part_total: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -89,6 +98,8 @@ class ReadingEntry:
             "updated": self.updated,
             **({"place": self.place,
                 "place_label": self.place_label} if self.place else {}),
+            **({"part": self.part,
+                "part_total": self.part_total} if self.part else {}),
         }
 
     @classmethod
@@ -127,8 +138,24 @@ class ReadingEntry:
                 or (place and not _PLACE.fullmatch(place)) \
                 or (label and not place) or (place and status != "reading"):
             return None
+        part = data.get("part", 0)
+        part_total = data.get("part_total", 0)
+        if not _sane_part(part, part_total) \
+                or (part and status != "reading"):
+            return None
         return cls(work_id, status, percent, _clean_note(note), updated,
-                   place, _clean_note(label)[:MAX_PLACE_LABEL])
+                   place, _clean_note(label)[:MAX_PLACE_LABEL],
+                   part, part_total)
+
+
+def _sane_part(part: object, part_total: object) -> bool:
+    """Both absent (0, 0), or a real part of a real total."""
+    if not isinstance(part, int) or isinstance(part, bool) \
+            or not isinstance(part_total, int) \
+            or isinstance(part_total, bool):
+        return False
+    return (part == 0 and part_total == 0) or \
+        1 <= part <= part_total <= MAX_PARTS
 
 
 def _clean_note(note: str) -> str:
@@ -211,7 +238,8 @@ class ReadingState:
 
     def set(self, work_id: str, status: str, percent: int,
             note: str = "", place: str = "",
-            place_label: str = "") -> ReadingEntry:
+            place_label: str = "", part: int = 0,
+            part_total: int = 0) -> ReadingEntry:
         """Record progress. Raises ValueError on anything out of bounds.
 
         Status and percent are kept consistent: finishing means 100%,
@@ -237,14 +265,18 @@ class ReadingState:
             status = "reading"
         if place and not _PLACE.fullmatch(place):
             raise ValueError("not an index anchor")
+        if not _sane_part(part, part_total):
+            raise ValueError("not a reading part")
         if status != "reading":
             place = place_label = ""
+            part = part_total = 0
         entry = ReadingEntry(
             work_id=work_id, status=status, percent=percent,
             note=_clean_note(note), updated=int(time.time()),
             place=place,
             place_label=_clean_note(place_label)[:MAX_PLACE_LABEL]
             if place else "",
+            part=part, part_total=part_total,
         )
         previous = self.entries.get(work_id)
         self.entries[work_id] = entry

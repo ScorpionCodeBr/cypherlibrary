@@ -129,7 +129,8 @@ from .network import NetworkError, NetworkService
 from .node import Node
 from .notes import MAX_NOTE_TEXT
 from .peers import literal_ip_for_host
-from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
+from .reading import (MAX_NOTE_LENGTH, MAX_PARTS, STATUSES,
+                      ReadingState)
 from .rendercache import context_digest
 from .starter import (STARTER_COLLECTION_NAME,
                        STARTER_DESCRIPTION,
@@ -7676,7 +7677,8 @@ class Reader:
                      refresh_seconds=refresh_seconds)
 
     def _progress_form(self, work_id: str, return_to: str = "work",
-                       values: dict | None = None) -> str:
+                       values: dict | None = None,
+                       part: int = 0, part_total: int = 0) -> str:
         entry = self.reading.get(work_id)
         saved_status = entry.status if entry else "want"
         saved_percent = entry.percent if entry else 0
@@ -7707,12 +7709,38 @@ class Reader:
             + self._t("Kept only on this machine; never synced.")
             + "</p>"
         )
+        # An exact marked chapter is named here, with what keeps
+        # it and what lets it go, before any click: editing only
+        # the note used to erase it in silence, and Continue came
+        # back a chapter early, labeled approximate, with no
+        # word that anything had been lost.
+        marked = (
+            '<p class="meta">'
+            + self._tf("You stopped at: {0}",
+                       _esc(entry.place_label)) + ". "
+            + self._t(
+                "Changing only the bookmark note keeps that exact "
+                "chapter. If you change the percent or the status, "
+                "the exact chapter is let go on purpose, and "
+                "Continue uses the new percent (and the part you "
+                "are on, when you save from the reading page) "
+                "instead.") + "</p>"
+            if entry is not None and entry.place_label else "")
+        # The part this form stands on, when the book reads in
+        # parts: saving from the reading page keeps that part,
+        # so Continue never sends the reader back to part 1.
+        where = (
+            f'<input type="hidden" name="parte" value="{part}">'
+            f'<input type="hidden" name="partes" '
+            f'value="{part_total}">'
+            if 1 <= part <= part_total and part_total > 1 else "")
         return (
-            current
+            current + marked
             + f"<form action=\"/progress/{quote(work_id)}\" method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" value=\"{self.form_token}\">"
             f"<input type=\"hidden\" name=\"return_to\" value=\"{_esc(return_to)}\">"
-            f"<label>{self._t('Status')} <select name=\"status\">{options}</select></label> "
+            + where
+            + f"<label>{self._t('Status')} <select name=\"status\">{options}</select></label> "
             # Text, not number: a Brazilian types 42,5 or 42%,
             # and a number field would swallow both before the
             # form ever arrived.
@@ -7735,7 +7763,9 @@ class Reader:
 
     def progress_error_page(self, work_id: str, message: str,
                             return_to: str = "work",
-                            values: dict | None = None) -> bytes:
+                            values: dict | None = None,
+                            part: int = 0,
+                            part_total: int = 0) -> bytes:
         """A refused progress save, as a page a person can use.
 
         Never a bare status line: what did not work in plain
@@ -7757,7 +7787,8 @@ class Reader:
             + "<p><strong>" + self._t("That did not work:")
             + "</strong> " + _esc(message) + "</p>"
             + self._progress_form(work_id, return_to=return_to,
-                                  values=values)
+                                  values=values, part=part,
+                                  part_total=part_total)
             + '<p class="meta">' + back
             + f'<a href="/work/{quote(work_id)}">'
             + self._t("About this work") + "</a> · "
@@ -7766,12 +7797,20 @@ class Reader:
         return self._render(title, body)
 
     def save_progress(self, work_id: str, status: str,
-                      percent_text: str | None, note: str):
+                      percent_text: str | None, note: str,
+                      part: int = 0, part_total: int = 0):
         """Save the manual progress form, or refuse in plain words.
 
         A blank percent is not a zero: the form arrives prefilled,
         so an emptied field is a slip, and a slip must never erase
-        where someone stopped. Blank with progress saved is
+        where someone stopped. A save that does not move the
+        position -- the same status and percent, the natural
+        "let me note where I stopped" -- keeps the exact marked
+        chapter and the saved part whole; a real move lets the
+        chapter go (the form says so before the click) and keeps
+        the part the form stood on, or no part at all when the
+        save came from the record, never a stale one. Blank
+        with progress saved is
         refused with the saved percent named (typing 0 still
         starts over, on purpose); blank with nothing to lose is
         the zero it looks like, and finished needs no percent at
@@ -7811,8 +7850,35 @@ class Reader:
                     "that percent does not work: type a number "
                     "from 0 to 100, like 42, 42,5, or 42%. "
                     "Nothing was changed."))
+        if not (1 <= part <= part_total <= MAX_PARTS):
+            part = part_total = 0
+        # The position this save really lands on, normalized the
+        # same way the state keeps it, so "unchanged" is judged
+        # on what would be stored, not on what was typed.
+        landed_status, landed = status, percent
+        if landed_status == "finished":
+            landed = 100
+        elif landed == 100:
+            landed_status = "finished"
+        elif landed > 0 and landed_status == "want":
+            landed_status = "reading"
+        saved = self.reading.get(work_id)
+        place = place_label = ""
+        if saved is not None and saved.status == landed_status \
+                and saved.percent == landed:
+            # The position did not move: the exact chapter and
+            # the saved part stay exactly as they were. A part
+            # never saved before (progress from before parts
+            # existed, or from the record) is filled in from the
+            # reading page the reader is saving from.
+            place, place_label = saved.place, saved.place_label
+            if saved.part:
+                part, part_total = saved.part, saved.part_total
         try:
-            return self.reading.set(work_id, status, percent, note)
+            return self.reading.set(
+                work_id, status, percent, note, place=place,
+                place_label=place_label, part=part,
+                part_total=part_total)
         except ValueError as error:
             raise ValueError(self._t(
                 "your progress could not be saved this time. "
@@ -7853,9 +7919,40 @@ class Reader:
                 + f'<span class="meta">{numbers}</span></nav>')
 
     @staticmethod
+    def _continue_part(parts: list[str], entry) -> tuple | None:
+        """``(part, total, exact)`` for Continue in a book read
+        in parts with no chapter anchor to land on, or None.
+
+        The part saved with the progress wins, while this
+        showing is split into the same number of parts it was
+        saved under -- a different splitting is a different
+        numbering, never trusted as the same place. Without a
+        saved part (progress from before parts existed, or a
+        percent typed on the record), the percent is walked
+        over the parts' real lengths and the result is declared
+        approximate wherever it is shown. The start of the book
+        is never called where someone stopped."""
+        if entry is None or len(parts) <= 1 \
+                or entry.status != "reading":
+            return None
+        if entry.part and entry.part_total == len(parts):
+            return entry.part, len(parts), True
+        if not 0 < entry.percent < 100:
+            return None
+        lengths = [len(piece) for piece in parts]
+        wanted = entry.percent * sum(lengths) / 100
+        walked = 0
+        for number, length in enumerate(lengths, 1):
+            walked += length
+            if wanted < walked:
+                return number, len(parts), False
+        return len(parts), len(parts), False
+
+    @staticmethod
     def _choose_part(parts: list[str], part: int | None,
                      destination: str = "", find: str = "",
-                     plain: bool = False) -> int:
+                     plain: bool = False,
+                     continue_part: int = 0) -> int:
         """The part to open: the one asked for, clamped with
         grace (a part past the end is the last part, never an
         error page); else the part a saved place or a searched
@@ -7866,6 +7963,8 @@ class Reader:
             found = _anchor_parts(parts).get("continuar")
             if found:
                 return found
+            if 1 <= continue_part <= len(parts):
+                return continue_part
         if find:
             found = _part_with_text(parts, find, plain=plain)
             if found:
@@ -7975,12 +8074,13 @@ class Reader:
         return _anchor_parts(
             _split_showing(showing, MAX_READ_CHARS)).get(anchor)
 
-    def _reading_strip(self, entry, target=None, exact=False) -> str:
+    def _reading_strip(self, entry, target=None, exact=False,
+                       part_place=None) -> str:
         """Saved progress at the top of the reading page, where the
         reader lands, instead of only in the form at the bottom of
         a whole book. ``target`` is ``(anchor, heading)`` when the
         book has a heading index and the percent falls inside it:
-        the way back in is labelled approximate, because the percent
+        the way back in is labeled approximate, because the percent
         is the one the reader typed — no script runs here, no scroll
         is tracked, and nothing new is stored."""
         if entry is None:
@@ -8014,6 +8114,33 @@ class Reader:
                         "The percent is the one you typed, not a tracked "
                         "scroll position, so this jumps to the last "
                         "chapter at or before it."))
+        elif part_place is not None:
+            # A book in parts with no chapter to land on: the
+            # saved part by name, or the percent's part said as
+            # the approximation it is.
+            number, total, saved_part = part_place
+            link = (f' <a href="/read/{quote(entry.work_id)}'
+                    '?to=continuar#continuar">')
+            if saved_part:
+                strip += (
+                    link + self._tf(
+                        "Continue from where you stopped: part "
+                        "{0} of {1}", number, total)
+                    + "</a> " + self._t(
+                        "That is the part you were on when you "
+                        "saved; no scroll position is tracked."))
+            else:
+                strip += (
+                    link + self._tf(
+                        "Continue from where you stopped "
+                        "(approximate): part {0} of {1}",
+                        number, total)
+                    + "</a> " + self._t(
+                        "No part was saved with this progress, so "
+                        "the part comes from the percent you "
+                        "typed, not a tracked scroll position. "
+                        "Saving your progress from the reading "
+                        "page keeps the exact part."))
         return strip + "</p>"
 
     def _chapter_mark_form(self, work_id, entries, entry) -> str:
@@ -8181,13 +8308,21 @@ class Reader:
             return (f'<br><a class="work-action" '
                     f'href="/work/{quote(entry.work_id)}">'
                     f"{self._t('See the record')}</a>")
-        if entry.place or 0 < entry.percent < 100:
+        if entry.place or entry.part or 0 < entry.percent < 100:
             return (f'<br><a class="work-action" '
                     f'href="/read/{quote(entry.work_id)}?to=continuar#continuar">'
                     f"{self._t('Continue where you stopped')}</a>")
         return (f'<br><a class="work-action" '
                 f'href="/read/{quote(entry.work_id)}">'
                 f"{self._t('Read here')}</a>")
+
+    def _stopped_part(self, entry) -> str:
+        """The saved part in words, when no chapter names the
+        place: a card or record that knows the part says it."""
+        if entry is None or entry.place_label or not entry.part:
+            return ""
+        return self._tf("You stopped at part {0} of {1}",
+                        entry.part, entry.part_total)
 
     def _resolvable_reading(self, status: str) -> list:
         """One status's entries this shelf can name, newest first:
@@ -8229,7 +8364,9 @@ class Reader:
             + (f'<div class="meta">'
                + self._tf("You stopped at: {0}",
                           _esc(entry.place_label)) + "</div>"
-               if entry.place_label else "")
+               if entry.place_label else
+               f'<div class="meta">{self._stopped_part(entry)}</div>'
+               if self._stopped_part(entry) else "")
             + f"{'<div class=\"meta\">' + _esc(entry.note) + '</div>' if entry.note else ''}"
             + self._continue_action(entry, record)
             + "</div></div>")
@@ -13687,7 +13824,8 @@ class Reader:
             entry = self.reading.get(work_id)
             resuming = (readable and entry is not None
                         and entry.status == "reading"
-                        and (entry.place or 0 < entry.percent < 100))
+                        and (entry.place or entry.part
+                             or 0 < entry.percent < 100))
             if resuming:
                 parts.append(
                     "<p><strong>"
@@ -13698,7 +13836,9 @@ class Reader:
                     + (" · " + self._tf(
                         "You stopped at: {0}",
                         _esc(entry.place_label))
-                       if entry.place_label else "")
+                       if entry.place_label else
+                       " · " + self._stopped_part(entry)
+                       if self._stopped_part(entry) else "")
                     + "</p>"
                     f"<p><a href=\"/read/{quote(work_id)}\">"
                     f"{self._t('Read here, from the start')}</a> · ")
@@ -14500,7 +14640,8 @@ class Reader:
         block here: a book page can be a megabyte already, and its
         notes keep their home on the record."""
         progress = extra + self._progress_form(
-            work_id, return_to="read")
+            work_id, return_to="read", part=chosen,
+            part_total=total)
         article = any(getattr(r, "is_article", False)
                       for r in records)
         if article and total == 1 and size <= SHORT_ARTICLE_BYTES:
@@ -14572,7 +14713,12 @@ class Reader:
                     if anchor == entry.place:
                         target, exact = (anchor, named[anchor]), True
                         break
+            # A part really saved from the reading page beats
+            # the percent's approximate chapter: the chapter at
+            # or before a typed percent can sit parts away from
+            # where the reader actually was.
             if (target is None and entry is not None
+                    and not entry.part
                     and 0 < entry.percent < 100
                     and entries and total > 0):
                 # The last indexed heading at or before the typed
@@ -14590,13 +14736,18 @@ class Reader:
                     rf'(<(?:h[1-6]|p) id="{re.escape(target[0])}")',
                     r'<span id="continuar"></span>\1', epub, count=1)
             parts = _split_showing(epub, MAX_READ_CHARS)
-            chosen = self._choose_part(parts, part, destination)
+            part_place = (None if target is not None
+                          else self._continue_part(parts, entry))
+            chosen = self._choose_part(
+                parts, part, destination,
+                continue_part=part_place[0] if part_place else 0)
             chosen, shown, passage_strip = self._with_passages(
                 parts, chosen, find, work_id,
                 movable=part is None and destination != "continuar")
             anchors = _anchor_parts(parts)
             strip = self._rewrite_anchor_links(
-                self._reading_strip(entry, target, exact),
+                self._reading_strip(entry, target, exact,
+                                    part_place=part_place),
                 work_id, chosen, anchors)
             return self._render(
                 title, header + strip + passage_strip
@@ -14622,12 +14773,16 @@ class Reader:
             # to the part that carries their page.
             parts = _split_showing(self._pdf_body(data, work_id),
                                    MAX_READ_CHARS)
-            chosen = self._choose_part(parts, part, destination)
+            part_place = self._continue_part(parts, entry)
+            chosen = self._choose_part(
+                parts, part, destination,
+                continue_part=part_place[0] if part_place else 0)
             chosen, shown, passage_strip = self._with_passages(
                 parts, chosen, find, work_id,
                 movable=part is None and destination != "continuar")
             return self._render(
-                title, header + self._reading_strip(entry)
+                title, header
+                + self._reading_strip(entry, part_place=part_place)
                 + passage_strip
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
@@ -14657,12 +14812,16 @@ class Reader:
                 image_label=self._t("Image (not loaded)"),
                 notes_label=self._t("Footnotes"))
             parts = _split_showing(showing, MAX_READ_CHARS) or [""]
-            chosen = self._choose_part(parts, part, destination)
+            part_place = self._continue_part(parts, entry)
+            chosen = self._choose_part(
+                parts, part, destination,
+                continue_part=part_place[0] if part_place else 0)
             chosen, shown, passage_strip = self._with_passages(
                 parts, chosen, find, work_id,
                 movable=part is None and destination != "continuar")
             return self._render(
-                title, header + self._reading_strip(entry)
+                title, header
+                + self._reading_strip(entry, part_place=part_place)
                 + passage_strip
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
@@ -14680,14 +14839,16 @@ class Reader:
                 "as plain text, whole, in parts. The verified "
                 "download is the exact file.</p>")
         parts = _split_text(text, MAX_READ_CHARS) or [""]
-        chosen = self._choose_part(parts, part, destination,
-                                   plain=True)
+        part_place = self._continue_part(parts, entry)
+        chosen = self._choose_part(
+            parts, part, destination, plain=True,
+            continue_part=part_place[0] if part_place else 0)
         chosen, shown, passage_strip = self._with_passages(
             parts, chosen, find, work_id, plain=True,
             movable=part is None and destination != "continuar")
         body = (
             header
-            + self._reading_strip(entry)
+            + self._reading_strip(entry, part_place=part_place)
             + oversized
             + passage_strip
             + self._parts_nav(work_id, chosen, len(parts),
@@ -18834,6 +18995,19 @@ def make_reader_server(
             # percent is the blank the reader left -- passed on
             # as blank, never defaulted to the zero that used to
             # erase a saved place without a word.
+            # The part the form stood on, when it stood on one:
+            # two small whole numbers or nothing -- a tampered
+            # hidden field never blocks the save and never
+            # stores a place that does not exist.
+            form_part = form_parts = 0
+            asked_part = fields.get("parte", [""])[0]
+            asked_parts = fields.get("partes", [""])[0]
+            if len(asked_part) <= 6 and len(asked_parts) <= 6 \
+                    and asked_part.isdigit() and asked_parts.isdigit() \
+                    and 1 <= int(asked_part) <= int(asked_parts) \
+                    <= MAX_PARTS:
+                form_part, form_parts = int(asked_part), \
+                    int(asked_parts)
             typed = {
                 "status": fields.get("status", ["reading"])[0],
                 "percent": (fields["percent"][0][:20]
@@ -18845,21 +19019,30 @@ def make_reader_server(
                     work_id, typed["status"],
                     fields["percent"][0] if "percent" in fields
                     else None,
-                    fields.get("note", [""])[0])
+                    fields.get("note", [""])[0],
+                    part=form_part, part_total=form_parts)
             except ValueError as error:
                 self._html(reader.progress_error_page(
                     work_id, str(error), return_to=target,
-                    values=typed), status=400)
+                    values=typed, part=form_part,
+                    part_total=form_parts), status=400)
                 return
             except OSError:
                 self._html(reader.progress_error_page(
                     work_id, reader._t(
                         "your progress could not be saved this "
                         "time. Nothing was changed; try again."),
-                    return_to=target, values=typed), status=500)
+                    return_to=target, values=typed,
+                    part=form_part, part_total=form_parts),
+                    status=500)
                 return
+            # Back to the part the reader saved from, never
+            # dropped at part 1 of a long book for saving.
+            back = f"/{target}/{quote(work_id)}"
+            if target == "read" and form_part:
+                back += f"?parte={form_part}"
             self._send(b"", "text/plain; charset=utf-8", status=303,
-                       extra={"Location": f"/{target}/{quote(work_id)}"})
+                       extra={"Location": back})
 
         def _get(self):
             if not self._host_ok():
