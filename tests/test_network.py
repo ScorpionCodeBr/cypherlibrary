@@ -511,7 +511,8 @@ def test_round_budget_is_spent_once_across_batches(tmp_path):
         f"http://203.0.113.{index}:8788" for index in range(1, 9)]
     budgets_seen = []
 
-    def fake_sync(urls, timeout=None, fetch_accept=None, budgets=None):
+    def fake_sync(urls, timeout=None, fetch_accept=None, budgets=None,
+                  confirmed_non_book_works=()):
         budgets_seen.append(budgets["max_fetch_bytes"])
         return {"peers_failed": 0, "records": 0, "works": 0,
                 "fetched_bytes": budgets["max_fetch_bytes"],

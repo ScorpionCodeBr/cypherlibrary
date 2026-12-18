@@ -38,6 +38,7 @@ import json
 import urllib.request
 from dataclasses import dataclass
 
+from .formatcheck import non_book_kind
 from .identity import Identity, verify_signature
 
 CHANNEL_FORMAT = "cypherlibrary-collection-channel/1"
@@ -155,6 +156,15 @@ def parse_catalog(raw: bytes,
             raise ChannelError(
                 "a catalog row is missing fields; refusing the "
                 "catalog") from error
+        if non_book_kind(book.format):
+            # This catalog promises books, and automatic download
+            # may fetch from it with no click: a row declaring a
+            # program, an archive, or no book format at all refuses
+            # the catalog whole, like any other row that does not
+            # check out.
+            raise ChannelError(
+                "a catalog row is not a known book format; "
+                "refusing the catalog")
         if (not book.title or book.size <= 0
                 or book.size > MAX_BOOK_BYTES
                 or len(book.sha256) != 64

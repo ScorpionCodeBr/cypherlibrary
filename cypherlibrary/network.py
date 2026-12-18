@@ -1392,13 +1392,41 @@ class NetworkService:
         }
 
     def _known_peer_count(self) -> int:
+        """Shelves this shelf knows, the way the person counts them.
+
+        Signed announcements are one shelf each; an address the
+        person typed, a meeting point that is a shelf, or a
+        discovered address is a shelf too, unless an announcement
+        already names that exact address. Counting announcements
+        alone said "0 shelves known" right after a round reached
+        the one manual peer and brought its catalog. A shelf known
+        by two different addresses, neither in its announcement,
+        can still count twice: a typed address carries no key to
+        recognise it by.
+        """
         own = self._identity.public_key_hex \
             if self._identity is not None else None
-        return sum(1 for peer in self.node.known_peers()
-                   if peer.node_key != own)
+        announcements = [peer for peer in self.node.known_peers()
+                         if peer.node_key != own]
+        announced = {address.rstrip("/")
+                     for peer in announcements
+                     for address in peer.addresses}
+        own_urls = {address.rstrip("/")
+                    for address in self._own_url_set()}
+        addresses = (
+            list(self.settings.manual_peers)
+            + [point for point in self.settings.meeting_points
+               if not point.lower().endswith(".json")]
+            + list(self.settings.discovered_peers))
+        extra = {address.rstrip("/") for address in addresses
+                 if address.rstrip("/")
+                 and address.rstrip("/") not in announced
+                 and address.rstrip("/") not in own_urls}
+        return len(announcements) + len(extra)
 
     def _sync_candidates(self, candidates: list[str],
-                         fetch_accept, budgets) -> dict:
+                         fetch_accept, budgets,
+                         confirmed_non_book_works=()) -> dict:
         """Sync in batches under ONE budget for the whole call.
 
         ``budgets`` is spent down in place as batches land, so a
@@ -1425,7 +1453,8 @@ class NetworkService:
             try:
                 report = self.node.sync_from_urls(
                     batch, timeout=15.0,
-                    fetch_accept=fetch_accept, budgets=budgets)
+                    fetch_accept=fetch_accept, budgets=budgets,
+                    confirmed_non_book_works=confirmed_non_book_works)
             except Exception:
                 continue
             totals["peers_reached"] += max(
@@ -1625,14 +1654,20 @@ class NetworkService:
         self._wake_event.set()
 
     # -- on-demand download ---------------------------------------------
-    def fetch_work(self, work_id: str) -> dict:
+    def fetch_work(self, work_id: str,
+                   confirmed_non_book: bool = False) -> dict:
         """Download one catalogued work from whoever serves it.
 
         Verified chunk by chunk by the sync engine; a partial fetch
         stays pending, so asking again resumes with only the missing
         chunks. Raises NetworkError with a plain reason when nobody
-        online is serving it.
+        online is serving it. A work declared in a non-book format
+        fetches only with ``confirmed_non_book`` -- the person's
+        ticked box on the work page; the sync engine refuses its
+        bytes otherwise, so a caller that forgets the question
+        downloads nothing.
         """
+        confirmed = (work_id,) if confirmed_non_book else ()
         if self.node.has_work(work_id):
             return {"works": 0, "already_held": True}
         if not self.settings.enabled or not self.running:
@@ -1678,7 +1713,7 @@ class NetworkService:
             totals = self._sync_candidates(
                 candidates,
                 lambda record: record.work_id == work_id,
-                budgets)
+                budgets, confirmed_non_book_works=confirmed)
             if not self.node.has_work(work_id) \
                     and self.running \
                     and not self._stop_event.is_set():
@@ -1690,7 +1725,8 @@ class NetworkService:
                     extra = self._sync_candidates(
                         fresh[:room],
                         lambda record: record.work_id == work_id,
-                        budgets)
+                        budgets,
+                        confirmed_non_book_works=confirmed)
                     for key, value in extra.items():
                         totals[key] = totals.get(key, 0) + value
             self.settings.downloaded_bytes += totals["fetched_bytes"]

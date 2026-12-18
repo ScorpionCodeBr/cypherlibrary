@@ -100,7 +100,13 @@ will go by VOX: LIV keeps, VOX speaks.
    separate confirmation first (the file and everything typed kept),
    the CLI warns on stderr, and the card and record label the real
    format honestly; downloads of such a file stay a plain `.bin`
-   attachment.
+   attachment. The receiving side asks too: a work declared in a
+   non-book format replicates as catalog only — no automatic sync
+   downloads its bytes, not even for a followed curator, a pinning
+   policy, or a pledge — and downloading it from the network takes
+   the same separate confirmation. The declared format is the
+   cataloguer's claim and may be wrong, so this is a question before
+   fetching, not a security gate; LIV never runs what it downloads.
 2. **Catalogue it.** A signed catalog record describes the work —
    title, author, year, language, edition, ISBN/DOI when present,
    license and rights, provenance, tags. The signature is a local key,
@@ -478,7 +484,7 @@ budgets, unpinning, and backups.
 
 ## Help wanted — this is a message in a bottle
 
-Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.9.0 is published, with the opt-in network described above.
+Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.9.1 is published, with the opt-in network described above.
 The core loop works and is tested — add a work, catalogue it with a
 signed record, replicate it to another node, switch the origin off,
 and the work is still there, hash-verifiable. The first human-use

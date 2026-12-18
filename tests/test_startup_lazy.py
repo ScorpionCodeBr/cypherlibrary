@@ -46,9 +46,12 @@ def test_importing_reader_loads_no_extractors_until_rendering():
 def test_public_api_and_starter_still_resolve():
     out = _run(
         "from cypherlibrary import Node, STARTER_WORKS, extract_epub_text\n"
-        "print(len(STARTER_WORKS))\n"
+        "print(bool(STARTER_WORKS))\n"
         "print(callable(extract_epub_text), Node is not None)\n")
-    assert out.splitlines() == ["23", "True True"]
+    # The exact starter count is pinned in test_starter.py; pinning
+    # it here too made every new classic break a laziness test
+    # (found by the full-suite gate on the 0.8.0 tree: 29 != 23).
+    assert out.splitlines() == ["True", "True True"]
 
 
 def test_version_fast_path_loads_no_command_modules():

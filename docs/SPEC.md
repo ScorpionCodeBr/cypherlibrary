@@ -911,7 +911,15 @@ and the card and record label the real format ("not a known book
 format") while the download stays a plain `.bin` attachment — a
 question before signing, not a security gate, since a determined
 rename of something that is not a program still enters as a
-document; refusals a person meets are pages in their language (a
+document; the receiving side asks the same question — in the sync
+engine a record declaring a non-book format replicates as catalog
+but never drives fetching (followed curator, pinning policy,
+pledge, and operator sync alike) unless that work carries the
+person's explicit confirmation from its work page, it sits under
+its own "other files" group outside the books count, and the signed
+collection channel refuses a non-book row whole; no stated format
+is not judged, and a false declaration is not caught, so this stays
+a question, never a security gate; refusals a person meets are pages in their language (a
 stale form or a foreign host is still a 403, with what happened and
 a way back, built from constants alone; a file over the page limit
 says the limit and what to bring instead, with no terminal on the

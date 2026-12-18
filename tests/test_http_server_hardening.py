@@ -87,7 +87,17 @@ def test_partial_request_loses_its_thread_on_timeout():
         # instead of holding the only slot forever.
         assert sock.recv(4096) == b""
         sock.close()
-        assert raw_request(port).startswith(b"HTTP/1.0 200")
+        # The slot is released as the handler thread unwinds, which
+        # can lag the socket close under load (full-suite gate on
+        # the 0.8.0 tree saw one 503 here); it must free promptly,
+        # not necessarily in the same instant.
+        deadline = time.monotonic() + 5
+        while True:
+            response = raw_request(port)
+            if response.startswith(b"HTTP/1.0 200"):
+                break
+            assert time.monotonic() < deadline, response
+            time.sleep(0.05)
     finally:
         server.shutdown()
         server.server_close()

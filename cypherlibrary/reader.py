@@ -108,6 +108,7 @@ from .formatcheck import (
     NonBookConfirmationNeeded,
     check_claimed_format,
     decode_plain_text,
+    declared_non_book_kind,
     non_book_kind,
 )
 from .fulltext import MAX_TOTAL_TEXT_CHARS, find_passages
@@ -6338,6 +6339,10 @@ def _kind_tabs(node, active: str = "",
             continue
         seen.add(record.work_id)
         kind = getattr(record, "kind", "") or ""
+        if kind == "" and declared_non_book_kind(record.format):
+            # Shown under its own labelled group on the shelf, but
+            # a program is not a book and never swells this count.
+            continue
         if kind in counts:
             counts[kind] += 1
     parts = [f'<nav class="kind-tabs" aria-label="{t("Kind")}">']
@@ -6475,6 +6480,40 @@ def _format_words(language: str, value: str) -> str:
     return display_format(language, code)
 
 
+def _non_book_what(kind: str) -> str:
+    """What a non-book is, in the words both questions use."""
+    return {
+        "program": "This file looks like a program, not a book.",
+        "archive": "This file is an archive (a packed file), "
+                   "not a book.",
+    }.get(kind, "This file is not a known book or document "
+                "format.")
+
+
+def _work_non_book_kind(records) -> str:
+    """The non-book question a catalogued work must answer, or "".
+
+    Judged on the formats its signed records declare -- claims by
+    whoever catalogued it, which may be wrong. A record declaring
+    a known book format settles it as a book (a determined
+    cataloguer can always lie; this ends the accident, it is not
+    a security gate), and no format at all is not judged, so old
+    records keep downloading. Otherwise a declared program,
+    archive, or other file asks first, here and in the sync
+    engine alike.
+    """
+    kind = ""
+    for record in records:
+        declared = (record.format or "").strip().lower().lstrip(".")
+        if not declared:
+            continue
+        found = declared_non_book_kind(declared)
+        if not found:
+            return ""
+        kind = kind or found
+    return kind
+
+
 def _page_from_params(params: dict, name: str = "page",
                       language: str = "pt-BR") -> int:
     """Listing page from the query string, 1-based. Absent
@@ -6554,6 +6593,7 @@ SHELF_GROUPS = (
     ("classics", "Public-domain classics"),
     ("mine", "My shelf"),
     ("network", "Available on the network"),
+    ("files", "Other files (not books)"),
 )
 
 
@@ -6565,6 +6605,10 @@ def _shelf_group(node: Node, record: CatalogRecord) -> str:
     shelf; catalog-only works are what the network can bring.
     Nothing is mixed without a label.
     """
+    if declared_non_book_kind(record.format):
+        # Whatever its tags claim: a declared program sits under
+        # its own label, never among the classics or the books.
+        return "files"
     tags = set(getattr(record, "tags", ()) or ())
     if "classic" in tags and "public-domain" in tags:
         return "classics"
@@ -6607,6 +6651,9 @@ def _record_line(node: Node, record: CatalogRecord,
             "ships with the LIV — the copy here is incomplete"))
     elif available_on_network:
         badges.append(t(
+            "available on the network — not a book; "
+            "downloading asks first"
+            if declared_non_book_kind(record.format) else
             "in the catalog — download tries the sources "
             "online now" if kind else
             "available on the network — download to read"))
@@ -6640,7 +6687,9 @@ def _record_line(node: Node, record: CatalogRecord,
     elif available_on_network:
         action = (f"<a class=\"work-action\" "
                   f"href=\"/work/{quote(record.work_id)}\">"
-                  f"{t('Download')}</a>")
+                  + t("See the record"
+                      if declared_non_book_kind(record.format)
+                      else "Download") + "</a>")
     else:
         action = (f"<a class=\"work-action\" "
                   f"href=\"/work/{quote(record.work_id)}\">"
@@ -7976,6 +8025,10 @@ class Reader:
         if status["running"]:
             syncing = (self._t(" Syncing now…")
                        if status["syncing"] else "")
+            if not status["peers_known"]:
+                syncing += self._t(
+                    " Nobody found yet — expected while the "
+                    "network is starting.")
             # Disconnect right here, not only on the network page:
             # switching off must be one click from where the reader
             # sees the shelf is connected. Same token-guarded form.
@@ -8070,6 +8123,34 @@ class Reader:
             "the LIV through its firewall — allowing it is "
             "what lets other shelves reach yours.</li>"
             "</ul>"))
+        # The rest of the decision, on the page where it is made:
+        # the site catalog checked each round (it used to be
+        # declared only on the channel page), no living network
+        # yet, staying on across opens, and non-books never
+        # downloading by themselves.
+        parts.append(self._t(
+            "<p>With the network on, the signed catalog published with "
+            "the LIV site is also checked once per sync round, so your "
+            "IP address also reaches the site's host each round. New "
+            "books found there are only listed on the channel page; "
+            "downloading one stays your click, unless you switched on "
+            "automatic download there.</p>"))
+        parts.append(self._t(
+            "<p><strong>There is no living network of volunteers "
+            "yet.</strong> The software knows how to find other "
+            "shelves, but few people may be running one, so you may "
+            "find nobody at first. That is expected while the network "
+            "is starting, not a sign that something broke — you may be "
+            "one of the first shelves. Inviting someone, or adding a "
+            "shelf address by hand below, is how it starts.</p>"))
+        parts.append(self._t(
+            "<p>Once you switch it on, it stays on the next times you "
+            "open the LIV, until you switch it off here. And one thing "
+            "never downloads by itself: a file declared in a format "
+            "that is not a known book format — a program, say. Its "
+            "catalog record may arrive, but its bytes only come after "
+            "you confirm on its page, even if it comes from a curator "
+            "you follow.</p>"))
         if status["running"]:
             parts.append(
                 "<p><strong>"
@@ -8089,6 +8170,13 @@ class Reader:
                 + (self._t(" Syncing now…")
                    if status["syncing"] else "")
                 + "</p>")
+            if not status["peers_known"]:
+                parts.append(self._t(
+                    "<p><strong>Nobody found yet.</strong> That is expected "
+                    "while there is no living network of volunteers: this shelf "
+                    "is on and looking, and it will keep looking each round. "
+                    "Invite someone or add a shelf address by hand below to "
+                    "meet a first shelf.</p>"))
             addresses = status["addresses"]
             shown = []
             if addresses.get("public"):
@@ -8825,12 +8913,7 @@ class Reader:
             tail = filename.rsplit(".", 1)[1].lower()
             if tail.isalnum() and len(tail) <= 10:
                 suffix = tail
-        what = {
-            "program": "This file looks like a program, not a book.",
-            "archive": "This file is an archive (a packed file), "
-                       "not a book.",
-        }.get(kind, "This file is not a known book or document "
-                    "format.")
+        what = _non_book_what(kind)
         shown_name = "".join(
             char for char in filename[:200]
             if char.isprintable()) or self._t("the file you picked")
@@ -10763,14 +10846,53 @@ class Reader:
                 "the shelves serving it; every chunk is checked "
                 "against its fingerprint, and an interrupted "
                 "download resumes where it stopped.</p>"))
-            parts.append(
-                f"<form action=\"/network/fetch/{quote(work_id)}\" "
-                "method=\"post\">"
-                f"<input type=\"hidden\" name=\"token\" "
-                f"value=\"{self.form_token}\">"
-                "<button type=\"submit\">"
-                + self._t("Download from the network and read")
-                + "</button></form>")
+            non_book = _work_non_book_kind(records)
+            if non_book:
+                # The person receiving a program from a stranger
+                # gets the same separate question the importer
+                # got -- ticked box, not the button alone -- and
+                # never "download and read" for a file LIV cannot
+                # open. The sync engine refuses the bytes without
+                # this confirmation, so the box is the gate, not
+                # decoration.
+                parts.append(
+                    "<p><strong>"
+                    + self._t(_non_book_what(non_book))
+                    + "</strong> "
+                    + self._t(
+                        "Whoever catalogued it declared that format, and a "
+                        "declaration can be wrong — so this is a question before "
+                        "downloading, not a guarantee about what the file really "
+                        "is. LIV cannot open it here and never runs it; downloading "
+                        "brings a plain .bin attachment, never a file that opens by "
+                        "itself. It also never arrives by itself: no automatic sync "
+                        "downloads a declared non-book, not even from a curator you "
+                        "follow. Download it only if you know what it is and want "
+                        "it anyway.")
+                    + "</p>")
+                parts.append(
+                    f"<form action=\"/network/fetch/{quote(work_id)}\" "
+                    "method=\"post\">"
+                    f"<input type=\"hidden\" name=\"token\" "
+                    f"value=\"{self.form_token}\">"
+                    "<p><label><input type=\"checkbox\" "
+                    "name=\"confirm_non_book\" value=\"1\" required> "
+                    + self._t(
+                        "I know this is not a known book format and I want to "
+                        "download it from the network anyway")
+                    + "</label></p>"
+                    "<p><button type=\"submit\">"
+                    + self._t("Download this file anyway")
+                    + "</button></p></form>")
+            else:
+                parts.append(
+                    f"<form action=\"/network/fetch/{quote(work_id)}\" "
+                    "method=\"post\">"
+                    f"<input type=\"hidden\" name=\"token\" "
+                    f"value=\"{self.form_token}\">"
+                    "<button type=\"submit\">"
+                    + self._t("Download from the network and read")
+                    + "</button></form>")
         else:
             parts.append(self._t(
                 "<p><span class=\"badge\">catalog only</span> This "
@@ -13472,8 +13594,21 @@ def make_reader_server(
                     if not is_valid_work_id(work_id):
                         self._html(None)
                         return
+                    non_book = _work_non_book_kind(
+                        reader.node.records_for(work_id))
+                    if non_book and fields.get(
+                            "confirm_non_book") != "1":
+                        self._html(reader.work_page(
+                            work_id,
+                            network_error=(
+                                "tick the box if you really want "
+                                "to download this file — nothing "
+                                "was downloaded")), status=400)
+                        return
                     try:
-                        reader.network.fetch_work(work_id)
+                        reader.network.fetch_work(
+                            work_id,
+                            confirmed_non_book=bool(non_book))
                     except (NetworkError, ValueError) as error:
                         self._html(reader.work_page(
                             work_id,
@@ -14346,9 +14481,16 @@ def make_reader_server(
                         "hash, signed into the catalog, and ready "
                         "for other shelves to replicate."
                         if params.get("published") == ["1"] else
-                        "Downloaded from the network and verified "
-                        "against its fingerprint. It is on your "
-                        "shelf now and reads offline."
+                        ("Downloaded from the network and verified "
+                         "against its fingerprint. It is on your "
+                         "shelf now; LIV never runs it, and "
+                         "downloading it here brings a plain .bin "
+                         "attachment."
+                         if _work_non_book_kind(
+                             reader.node.records_for(work_id)) else
+                         "Downloaded from the network and verified "
+                         "against its fingerprint. It is on your "
+                         "shelf now and reads offline.")
                         if params.get("fetched") == ["1"] else
                         "Your note was signed with this shelf's "
                         "curator key and is ready to replicate to "

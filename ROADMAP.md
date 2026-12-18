@@ -4997,6 +4997,21 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.9.1 (2026-12-18): the non-book question now also
+  guards the receiving side. A work declared in a non-book format
+  replicates as catalog only: no automatic sync downloads its
+  bytes, not even for a followed curator, a pinning policy, or a
+  pledge, and downloading it from the network takes the same
+  separate confirmation the importer saw. The network screen now
+  says out loud that each sync round also checks the signed site
+  catalog and that no live volunteer network exists yet, and the
+  shelf counter counts the shelves a person can see, manual peers
+  included. Honest limits: the declared format is the cataloguer's
+  claim and may be wrong, so this is a question before fetching,
+  not a security gate, and LIV never runs what it downloads; no
+  live volunteer network exists, the network is opt-in and off by
+  default; the installer is unsigned, and the author's Windows 11
+  retest is the final proof of the installer.
 - [x] Release 0.9.0 (2026-12-18): a file that is not a book
   never enters in silence, and Helena joins the shelf. A known
   book or document format still enters with no extra friction,

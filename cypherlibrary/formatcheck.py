@@ -137,6 +137,23 @@ def non_book_kind(claimed: str, data: bytes = b"") -> str:
     return "other"
 
 
+def declared_non_book_kind(claimed: str) -> str:
+    """The non-book judgement for a format a catalog record states.
+
+    The receiving side has no bytes yet -- that is the point of
+    asking before downloading -- so this judges the declared
+    format alone, which whoever catalogued the work wrote and
+    which may be wrong. A question before fetching, never a
+    security gate: a program catalogued as ``epub`` is not caught
+    here, and LIV never runs what it downloads either way. No
+    stated format at all is not judged: old records carry none,
+    and refusing every one of them would strand real books for a
+    blank field.
+    """
+    claim = (claimed or "").strip().lower().lstrip(".")
+    return non_book_kind(claim) if claim else ""
+
+
 class NonBookConfirmationNeeded(ValueError):
     """A file that may enter, but never in silence.
 

@@ -46,6 +46,7 @@ from .catalog import (
     record_for_work,
     title_author_key,
 )
+from .formatcheck import declared_non_book_kind
 from .fulltext import (
     MAX_TOTAL_TEXT_CHARS,
     MAX_WORK_BYTES,
@@ -3040,7 +3041,9 @@ class Node:
         ``pledged_at`` kept). While active, the pledge overrides
         the pinning policy and an earlier ``unpin`` on sync, and
         ``unpin`` refuses its works; it does not override the
-        blocklist, key revocation, or the disk budget. This fetches
+        blocklist, key revocation, the disk budget, or the non-book
+        question: a work declared in a non-book format stays catalog
+        only until the person confirms it on its work page. This fetches
         nothing by itself: the next sync does the keeping.
         """
         when = int(time.time()) if now is None else now
@@ -4446,7 +4449,8 @@ class Node:
                 source_labels=None, claimed_holders=None,
                 served_holders=None, key_statements=(),
                 chunk_availability=None, notes=(),
-                fetch_accept=None, budgets=None) -> dict:
+                fetch_accept=None, budgets=None,
+                confirmed_non_book_works=()) -> dict:
         """Shared ingest path for in-process and HTTP sync.
 
         ``chunk_source`` is one callable ``(chunk_id) -> bytes | None``
@@ -4481,12 +4485,22 @@ class Node:
         ``max_items_per_curator``, ``max_fetch_bytes``); the
         automatic sync runs tighter budgets than an operator's
         explicit round.
+
+        A record whose declared format is not a known book format
+        (a program, an archive, another file) replicates as
+        catalog but never drives fetching -- not for a followed
+        curator, a pinning policy, or a pledge -- unless its work
+        is in ``confirmed_non_book_works``, which only a person's
+        explicit confirmation on that work puts there. The format
+        is the cataloguer's claim, so this is a question asked
+        before bytes arrive, not a security gate.
         """
         # Works removed before this round are the standing state
         # (an explicit download may still ask for one); a work
         # removed *during* the round must win over a wanted list
         # computed before the click.
         declined_before = set(self.declined)
+        confirmed_non_book = set(confirmed_non_book_works or ())
 
         def removed_mid_round(work_id, pledged):
             return (work_id in self.declined
@@ -4650,6 +4664,16 @@ class Node:
                 continue
             if self.add_record(record, save=False, _preverified=True):
                 report["records"] += 1
+            if declared_non_book_kind(record.format) \
+                    and record.work_id not in confirmed_non_book:
+                # Catalog yes, bytes no: whoever imported a
+                # program confirmed it onto their own shelf, and
+                # that confirmation cannot travel. This shelf
+                # asks its own person first (see the work page),
+                # so no automatic round -- followed curator,
+                # policy, pledge, or an operator sync -- brings
+                # a declared non-book in silence.
+                continue
             if record.work_id in pledged_works or (
                 fetch_accept(record) if fetch_accept is not None
                 else self._accepts(
@@ -5001,7 +5025,7 @@ class Node:
         return report
 
     def sync_from(self, other: "Node", fetch_accept=None,
-                  budgets=None) -> dict:
+                  budgets=None, confirmed_non_book_works=()) -> dict:
         """Pull catalog, collections, and pinned works from a peer node,
         and learn the peer announcements it knows (discovery gossip:
         each shelf you sync with can introduce you to others, and every
@@ -5009,10 +5033,12 @@ class Node:
         peer cannot complete stay pending; a later sync from any peer
         fetches only their missing chunks."""
         return self.sync_from_many(
-            [other], fetch_accept=fetch_accept, budgets=budgets)
+            [other], fetch_accept=fetch_accept, budgets=budgets,
+            confirmed_non_book_works=confirmed_non_book_works)
 
     def sync_from_many(self, others: list["Node"],
-                       fetch_accept=None, budgets=None) -> dict:
+                       fetch_accept=None, budgets=None,
+                       confirmed_non_book_works=()) -> dict:
         """Pull from several peers in one round, fetching each chunk
         from whichever peer has it. No single peer needs the whole
         work, and a peer withholding or corrupting a chunk is routed
@@ -5052,6 +5078,7 @@ class Node:
             ],
             notes=notes,
             fetch_accept=fetch_accept, budgets=budgets,
+            confirmed_non_book_works=confirmed_non_book_works,
         )
         announcements = [
             announcement
@@ -5322,6 +5349,7 @@ class Node:
         tls_ca: str | Path | None = None,
         source_label: str | None = None,
         fetch_accept=None, budgets=None,
+        confirmed_non_book_works=(),
     ) -> dict:
         """Pull from one peer node over HTTP, verifying everything.
         Raises if the peer's catalog cannot be fetched at all; works
@@ -5336,7 +5364,8 @@ class Node:
         return self.sync_from_urls(
             [base_url], timeout=timeout, proxy=proxy, tls_ca=tls_ca,
             source_labels=[source_label] if source_label else None,
-            fetch_accept=fetch_accept, budgets=budgets)
+            fetch_accept=fetch_accept, budgets=budgets,
+            confirmed_non_book_works=confirmed_non_book_works)
 
     def sync_from_urls(
         self, base_urls: list[str], timeout: float = 10.0,
@@ -5344,6 +5373,7 @@ class Node:
         tls_ca: str | Path | None = None,
         source_labels: list[str] | None = None,
         fetch_accept=None, budgets=None,
+        confirmed_non_book_works=(),
     ) -> dict:
         """Pull from several peers over HTTP in one round, fetching
         each chunk from whichever peer has it.
@@ -5542,6 +5572,7 @@ class Node:
             ],
             notes=notes,
             fetch_accept=fetch_accept, budgets=budgets,
+            confirmed_non_book_works=confirmed_non_book_works,
         )
         report["peers_failed"] = peers_failed
         # Discovery gossip, best-effort: an older peer without /peers,

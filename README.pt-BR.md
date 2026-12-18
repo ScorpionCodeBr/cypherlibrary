@@ -102,7 +102,14 @@ pegam, e este foi feito para passar fácil de pessoa para pessoa — que
    confirmação separada antes (o arquivo e tudo o que você digitou
    ficam guardados), a linha de comando avisa, e o cartão e a ficha
    rotulam o formato de verdade; o download de um arquivo assim
-   continua um anexo `.bin` simples.
+   continua um anexo `.bin` simples. Quem recebe também é
+   perguntado: uma obra declarada num formato que não é de livro
+   replica só como catálogo — nenhuma sincronização automática baixa
+   os arquivos dela, nem por curador seguido, política de guardar ou
+   compromisso — e baixar da rede pede a mesma confirmação separada.
+   O formato declarado é a afirmação de quem catalogou e pode estar
+   errado, então isto é uma pergunta antes de baixar, não uma trava
+   de segurança; o LIV nunca executa o que baixa.
 2. **Catalogue.** Um registro assinado descreve a obra — título, autor,
    ano, idioma, edição, ISBN/DOI quando houver, licença e direitos,
    proveniência, etiquetas. A assinatura é uma chave local, não uma
@@ -469,7 +476,7 @@ Não é uma revisão independente; essa ainda está por vir.
 ## Ajuda bem-vinda — isto é uma mensagem numa garrafa
 
 Estado honesto, dezembro de 2026: o **escopo de software da v1.0 da
-LIV está fechado** e a versão 0.9.0 está publicada, com a rede
+LIV está fechado** e a versão 0.9.1 está publicada, com a rede
 opt-in descrita acima. O ciclo central funciona e é testado —
 adicionar uma obra, catalogá-la com registro assinado, replicá-la para
 outro nó, desligar a origem, e a obra continua lá, verificável por

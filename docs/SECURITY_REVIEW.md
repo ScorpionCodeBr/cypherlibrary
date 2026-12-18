@@ -53,6 +53,14 @@ Module inventory, so a new module cannot silently fall outside
 this package: `__init__.py`, `__main__.py`, `_ed25519.py`,
 `backup.py`, `bulk.py`, `bundle.py`, `catalog.py`, `ccitt.py`,
 `classics.py`, `cli.py`, `commons.py`, `debpackage.py`, `display.py`, `doctor.py`,
+`drafts.py` (unpublished writing drafts: personal and local
+only like reading progress -- never signed, catalogued, synced,
+bundled, gossiped, or searched; travels only in the owner's own
+local backup; loading treats the file as hostile input --
+bounded read, symlinks refused unfollowed, only the form's own
+fields kept and capped, a damaged file opens Write empty with a
+warning; saving is an exclusively created 0600 temporary file
+renamed over `drafts.json`, with memory rolled back on failure),
 `drill.py`,
 `epub_text.py`,
 `fetchlist.py`, `formatcheck.py` (the shared door gate: a file
