@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797591575,
+  "published_at": 1797594760,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -484,6 +484,19 @@
       "file": "books/inocencia.epub"
     },
     {
+      "title": "Cantos",
+      "author": "Antônio Gonçalves Dias",
+      "year": 1860,
+      "language": "pt",
+      "format": "epub",
+      "size": 600437,
+      "sha256": "76d884cae9fffc1b3a0f5f939132ce41781c83ee7903ba254a3caadc396ca7fe",
+      "edition": "Original Portuguese text, the third edition, Leipzig, 1860 ('TERCEIRA EDICÇÃO.' on the title page), in the author's lifetime, dedicated to Dr. G. S. de Capanema; the card's 1860 is this edition's year, the only year the copy proves for it -- not a first edition and not the first gathering: it gathers Primeiros (prologue Rio, July 1846), Segundos, Novos and Ultimos Cantos (footnote [4]: printed in 1851), the gathering's 'Sirva de Prologo' is dated Dresden, 30 March 1857, so the gathering predates 1860, and the copy does not give the first gathering's year, not invented here; period spelling ('seo', 'meo', 'Deos', 'céo', 'Y-Juca-Pyrama', 'exilio' unaccented, 'sabiá' accented), with Herculano's 1847 article and the poet's own notes; the source transcription declares, in its NOTAS DE TRANSCRIÇÃO kept at the close, evident errors corrected and spelling, punctuation and hyphenization made consistent where a predominant preference was found -- untouched orthography is not claimed; the foreign epigraphs are the edition's, the marked translations the poet's; repeated headings stay repeated as printed ('PRIMEIROS CANTOS.', 'POESIAS AMERICANAS.', 'POESIAS DIVERSAS.' and 'HYMNOS.' twice each; 'TABYRA.', 'AOS PERNAMBUCANOS.' and 'TABYRA. (POESIA AMERICANA.)' where the index lists two), an untitled 'IV. ——' stays untitled, and the Ultimos dedication to A. T. de Carvalho Leal has no heading, so a generated index may miss it; the scanned real 1860 title page as cover and the portrait it announces; no printed FIM, and none invented; completeness by printed index, printed pagination (vii-xx and 3-422 in order, only blank leaves 114, 168 and 270 missing) and the close (last poem, notes, four paired footnotes, Leipzig colophon), not page by page against a facsimile; slips may exist ('nossas ores' in the dedication, likely truncated 'flores'), kept exactly; a verse per line, the stanzas separated, in program and site page, whose only cleanup is declared there; source eBook #74854",
+      "license": "Public domain, piece by piece: the author died in 1864, Alexandre Herculano, whose 1847 article the edition carries, in 1877, and Carlos Guido, quoted in part in the poet's own 'Retractação' note, in 1918, so life-plus-70-years terms have expired; the epigraphs and the citations in the notes were all printed in this 1860 edition, their identifiable authors dead in the nineteenth century (the latest identified, Zorrilla, in 1893) -- residual honesty declared: two or three abbreviated epigraph attributions were not identified name by name, short quotations printed in 1860 by then adult, published authors, no modern apparatus; the portrait engraving is anonymous on the face of the copy (only the poet's facsimile signature), published in 1860, so under article 43 of Brazilian Law 9.610/1998 its term ended in 1931. The source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the third edition, Leipzig, 1860 ('TERCEIRA EDICÇÃO.' on the title page), in the author's lifetime, dedicated to Dr. G. S. de Capanema; the card's 1860 is this edition's year, the only year the copy proves for it -- not a first edition and not the first gathering: it gathers Primeiros (prologue Rio, July 1846), Segundos, Novos and Ultimos Cantos (footnote [4]: printed in 1851), the gathering's 'Sirva de Prologo' is dated Dresden, 30 March 1857, so the gathering predates 1860, and the copy does not give the first gathering's year, not invented here; period spelling ('seo', 'meo', 'Deos', 'céo', 'Y-Juca-Pyrama', 'exilio' unaccented, 'sabiá' accented), with Herculano's 1847 article and the poet's own notes; the source transcription declares, in its NOTAS DE TRANSCRIÇÃO kept at the close, evident errors corrected and spelling, punctuation and hyphenization made consistent where a predominant preference was found -- untouched orthography is not claimed; the foreign epigraphs are the edition's, the marked translations the poet's; repeated headings stay repeated as printed ('PRIMEIROS CANTOS.', 'POESIAS AMERICANAS.', 'POESIAS DIVERSAS.' and 'HYMNOS.' twice each; 'TABYRA.', 'AOS PERNAMBUCANOS.' and 'TABYRA. (POESIA AMERICANA.)' where the index lists two), an untitled 'IV. ——' stays untitled, and the Ultimos dedication to A. T. de Carvalho Leal has no heading, so a generated index may miss it; the scanned real 1860 title page as cover and the portrait it announces; no printed FIM, and none invented; completeness by printed index, printed pagination (vii-xx and 3-422 in order, only blank leaves 114, 168 and 270 missing) and the close (last poem, notes, four paired footnotes, Leipzig colophon), not page by page against a facsimile; slips may exist ('nossas ores' in the dedication, likely truncated 'flores'), kept exactly; a verse per line, the stanzas separated, in program and site page, whose only cleanup is declared there; source eBook #74854. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/cantos.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -641,5 +654,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "c713ed37d9258bd17a5e755434fde3716495b3b0fdb951589db57a9717cb91b3eea604cd3951c607b7b7f7464d977a97ba00e552d0563fa1f9854e070e90070e"
+  "signature": "a0a439c09b450f9099d5f6a9fcb0146646f7139636b9fe7e0a4620ed7cb8857653311f207ab0cb31d95421296b8c0830c87a55d333eabf1830a67f0ce6c03000"
 }
