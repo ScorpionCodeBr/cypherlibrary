@@ -59,7 +59,10 @@ def test_fold_matches_the_naive_filter_across_scripts():
 
 
 def naive_search(records, query, limit=50, filters=None):
-    """The pre-fix algorithm, as the differential oracle."""
+    """Word-by-word word-start matching, as the differential oracle
+    for the padded joined fields. (The records below carry no LIV
+    own-tag codes, whose whole-word-only rule has its own tests in
+    test_word_start_search.py.)"""
     query_tokens = search_module._tokens(query)
     if not query_tokens and not (filters and filters.active):
         return []
@@ -68,7 +71,7 @@ def naive_search(records, query, limit=50, filters=None):
         if filters is not None and not filters.matches(rec):
             continue
         if not query_tokens:
-            scored.append((0, rec.title.lower(), rec))
+            scored.append((0, 0, rec.title.lower(), rec))
             continue
         fields = [
             (5, search_module._tokens(rec.title)),
@@ -80,18 +83,25 @@ def naive_search(records, query, limit=50, filters=None):
                 rec.doi, str(rec.year or "")]))),
         ]
         score = 0
+        whole = 0
         for token in query_tokens:
             best = 0
+            exact = False
             for weight, words in fields:
-                if any(token in word for word in words):
+                if token in words:
+                    best = max(best, weight)
+                    exact = True
+                elif len(token) > 1 and any(
+                        word.startswith(token) for word in words):
                     best = max(best, weight)
             if best == 0:
                 break
             score += best
+            whole += exact
         else:
-            scored.append((score, rec.title.lower(), rec))
-    scored.sort(key=lambda item: (-item[0], item[1]))
-    return [rec for _, _, rec in scored[:limit]]
+            scored.append((score, whole, rec.title.lower(), rec))
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    return [rec for _, _, _, rec in scored[:limit]]
 
 
 def test_search_matches_the_naive_scan():
@@ -112,7 +122,8 @@ def test_search_matches_the_naive_scan():
     ]
     queries = ["machado", "acao", "biblioteca", "joao pereira",
                "pt pdf", "1899", "97885", "inexistente",
-               "machado acao", "biblio", ""]
+               "machado acao", "biblio", "ado", "ioteca", "a",
+               "mach", ""]
     filter_sets = [None, SearchFilters(languages=("pt",)),
                    SearchFilters(tags=("ACAO",)),
                    SearchFilters(author="joao"),

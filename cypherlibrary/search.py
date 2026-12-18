@@ -100,22 +100,49 @@ def _tokens(text: str) -> list[str]:
 
 class _RecordParts(NamedTuple):
     """One record prepared for searching: each weighted field as its
-    distinct folded words joined by spaces, and the folded tag set.
-    A query token contains
-    no space, so ``token in joined`` is true exactly when the token
-    appears inside one of the field's words — the same match the
-    word-by-word scan made, answered by one substring search."""
+    distinct folded words joined by spaces and padded with a space
+    at both ends, LIV's own tag codes (exact matches only, see
+    :func:`_build_parts`), and the folded tag set. A query token
+    contains no space, so ``" " + token in joined`` is true exactly
+    when the token begins one of the field's words, and
+    ``" " + token + " "`` when it is one of them whole — word-start
+    matching answered by one C substring search per field, never a
+    scan inside words. Matching inside words is what made searching
+    the starter shelf for "Eça" return every work on it: folded
+    ``eca`` sits inside ``colecao``, the displayed starter tag, and
+    ``arte`` inside the signed ``starter-commons`` code."""
 
     fields: tuple[tuple[int, str], ...]
     folded_tags: frozenset[str]
     chars: int
+    tag_codes: str = ""
 
 
 def _joined(words: list[str]) -> str:
     # Distinct words only: a repeated word cannot change whether a
     # token matches, and a hostile record repeating one word
     # thousands of times must not make every search scan them all.
-    return " ".join(dict.fromkeys(words))
+    # The padding spaces are the word boundaries _match_kind looks
+    # for, so the first and last words need no special case.
+    distinct = dict.fromkeys(words)
+    return " " + " ".join(distinct) + " " if distinct else ""
+
+
+def _match_kind(token: str, text: str) -> int:
+    """0 for no match, 1 when ``token`` begins a word of the padded
+    ``text``, 2 when it is a whole word there.
+
+    A one-character token matches only a whole word: "a" and "o"
+    are real title words ("A Capital Federal", "O Cortiço") and a
+    lone initial is a real author word, but as a prefix one letter
+    begins a word in nearly every record, which returned the whole
+    shelf with nothing said. Two characters already narrow, so
+    prefixes start there ("do" still finds Dom Casmurro)."""
+    if f" {token} " in text:
+        return 2
+    if len(token) > 1 and f" {token}" in text:
+        return 1
+    return 0
 
 
 def _fold_tag(tag: str) -> str:
@@ -138,23 +165,40 @@ def _tag_words(tag: str) -> tuple[str, ...]:
 
 
 def _build_parts(record: CatalogRecord) -> _RecordParts:
+    # A curator's own tag is searched as written, prefixes included,
+    # and so are the Portuguese words the reader shows for LIV's own
+    # tags. The signed code behind those words (``starter-commons``,
+    # ``public-domain``) is vocabulary nobody sees on the shelf, so
+    # it answers only its whole words: "commons" and "domain" still
+    # find what they name, but "com" no longer returns every starter
+    # work as a prefix of a hidden code, and "star" finds nothing
+    # the reader did not show. The tag *filter* keeps both forms
+    # whole, as before.
+    visible_tags: list[str] = []
+    code_tags: list[str] = []
+    for tag in record.tags:
+        shown = own_tag_display(tag)
+        if shown:
+            visible_tags.extend(_tokens(shown))
+            code_tags.extend(_tokens(tag))
+        else:
+            visible_tags.extend(_tokens(tag))
     fields = (
         (5, _joined(_tokens(record.title))),
         (3, _joined(_tokens(record.author))),
-        (2, _joined([t for tag in record.tags
-                     for words in _tag_words(tag)
-                     for t in _tokens(words)])),
+        (2, _joined(visible_tags)),
         (1, _joined(_tokens(" ".join([
             record.language, record.format, record.edition,
             record.isbn, record.doi, str(record.year or ""),
         ])))),
     )
+    tag_codes = _joined(code_tags)
     folded_tags = frozenset(
         _fold_tag(words) for tag in record.tags
         for words in _tag_words(tag))
-    chars = (sum(len(text) for _, text in fields)
+    chars = (sum(len(text) for _, text in fields) + len(tag_codes)
              + sum(len(tag) for tag in folded_tags))
-    return _RecordParts(fields, folded_tags, chars)
+    return _RecordParts(fields, folded_tags, chars, tag_codes)
 
 
 # Prepared records, keyed by the exact field values they were built
@@ -360,11 +404,12 @@ class SearchFilters:
             if not self._folded_tags & _record_parts(record).folded_tags:
                 return False
         if self.author:
-            # fields[1] is the author field's joined distinct words;
-            # a token has no space, so substring search over the
-            # joined text matches inside a word exactly as before.
+            # fields[1] is the author field's padded distinct words;
+            # the filter matches word starts exactly as free text
+            # does, so author "ado" no longer finds Machado from
+            # inside his name and "mach" still does.
             author_text = _record_parts(record).fields[1][1]
-            if not all(token in author_text
+            if not all(_match_kind(token, author_text)
                        for token in self._author_tokens):
                 return False
         if self.year_from is not None or self.year_to is not None:
@@ -403,22 +448,30 @@ def search_records(
 
     Title matches weigh most, then author, then tags, then the rest of
     the metadata (language, format, edition, ISBN, DOI, year). A token
-    matches a field if it appears inside one of the field's words.
-    With no query tokens, active filters browse their slice in title
-    order; with neither, the result is empty rather than the whole
-    catalog.
+    matches a field when it begins one of the field's words — "mach"
+    finds Machado, "eca" finds only Eça and never ``colecao`` — and
+    a one-character token only when it is a whole word. Field weight
+    ranks first; among records of equal weight, the one matching
+    more tokens as whole words comes before a prefix-only match
+    ("dom" puts Dom Casmurro ahead of every ``domínio público``
+    tag on weight alone, and an exact title word ahead of a longer
+    title word it merely begins). There is no stemming and no typo
+    correction, and the middle of an ISBN no longer matches: its
+    start, or the whole number, does. With no query tokens, active
+    filters browse their slice in title order; with neither, the
+    result is empty rather than the whole catalog.
     """
     if limit <= 0:
         return []
     query_tokens = _tokens(query)
     if not query_tokens and not (filters and filters.active):
         return []
-    scored: list[tuple[int, str, CatalogRecord]] = []
+    scored: list[tuple[int, int, str, CatalogRecord]] = []
     for record in records:
         if filters is not None and not filters.matches(record):
             continue
         if not query_tokens:
-            scored.append((0, record.title.lower(), record))
+            scored.append((0, 0, record.title.lower(), record))
             continue
         # Prepared once per distinct record content and cached
         # (bounded, see _record_parts): re-folding and
@@ -428,17 +481,27 @@ def search_records(
         # searches.
         parts = _record_parts(record)
         score = 0
+        whole = 0
         matched_all = True
         for token in query_tokens:
             best = 0
+            exact = False
             for weight, text in parts.fields:
-                if weight > best and token in text:
-                    best = weight
+                kind = _match_kind(token, text)
+                if kind:
+                    best = max(best, weight)
+                    exact = exact or kind == 2
+            if parts.tag_codes and f" {token} " in parts.tag_codes:
+                # A hidden own-tag code, whole word only, at tag
+                # weight (see _build_parts).
+                best = max(best, 2)
+                exact = True
             if best == 0:
                 matched_all = False
                 break
             score += best
+            whole += exact
         if matched_all:
-            scored.append((score, record.title.lower(), record))
-    scored.sort(key=lambda item: (-item[0], item[1]))
-    return [record for _, _, record in scored[:limit]]
+            scored.append((score, whole, record.title.lower(), record))
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    return [record for _, _, _, record in scored[:limit]]

@@ -853,7 +853,19 @@ that really has nothing.
 
 Search runs locally over the node's replicated catalog. Query tokens
 must all match; title matches weigh most, then author, then tags, then
-other metadata. Matching is case- and accent-insensitive. There is no
+other metadata. Matching is case- and accent-insensitive and by word
+start, never inside a word: "mach" finds Machado and "eca" finds only
+Eça, where matching inside words once returned the whole starter
+shelf for "Eça" because folded `eca` sits inside `colecao`. A
+one-character token matches only a whole word ("A Capital Federal",
+a lone initial), the signed codes behind LIV's own displayed tags
+(`starter-commons`) answer only their whole words so a hidden code's
+prefix cannot flood a search, a curator's own tags keep their
+prefixes, and among records of equal field weight a whole-word match
+ranks before a prefix-only one. The author filter matches word starts
+the same way. There is no stemming and no typo correction, and the
+middle of an ISBN does not match — its start, or the whole number,
+does. There is no
 search server, so there is no one who can remove a work from
 everyone's results — and, honestly, you only find what your node has
 seen. Full-text search inside held works is the first slice of the
