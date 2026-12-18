@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797587067,
+  "published_at": 1797588272,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -458,6 +458,19 @@
       "file": "books/a-correspondencia-de-fradique-mendes.epub"
     },
     {
+      "title": "A Queda dum Anjo",
+      "author": "Camilo Castelo Branco",
+      "year": 1866,
+      "language": "pt",
+      "format": "epub",
+      "size": 212396,
+      "sha256": "8686ba92a1dc56311818c65fc8e8db8b12029a0e35a4b842469f281c1a21b453",
+      "edition": "Original Portuguese text, the 1866 Livraria de Campos Junior (Lisboa) edition, in the author's lifetime -- only what the title page says is claimed here (no first-edition claim); period spelling ('A QUEDA D'UM ANJO' and 'Camillo Castello Branco' on the title page, 'heroe', 'pae', 'egreja', 'hontem'); the dedication to Antonio Rodrigues Sampaio and notes [1]-[21] are the work's own -- no translator, no preface or notes by anyone else; no page markers in the copy, completeness checked by the printed index (dedication, chapters I-XXXVI with their subtitles and Conclusão, matching exactly), the FIM and the paired notes, not by pagination; the source copy is an old plain-text transcription and keeps its marks in the exact bytes (asterisks around the chapter subtitles, 'v. ex.^a' superscripts, '[~q]' abbreviations in note [6]) -- the site page removes only the subtitle asterisks, joins each subtitle to its numeral as the printed index does, and renders the caret superscripts as superscripts, declared there, without rewriting a word; the notes carry no anchors, so they are not clickable; transcription slips may exist and were not audited page by page against the printed edition; no interior illustrations, only the source-generated cover, not a period cover, source eBook #17927",
+      "license": "Public domain: the author died in 1890, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the 1866 Livraria de Campos Junior (Lisboa) edition, in the author's lifetime -- only what the title page says is claimed here (no first-edition claim); period spelling ('A QUEDA D'UM ANJO' and 'Camillo Castello Branco' on the title page, 'heroe', 'pae', 'egreja', 'hontem'); the dedication to Antonio Rodrigues Sampaio and notes [1]-[21] are the work's own -- no translator, no preface or notes by anyone else; no page markers in the copy, completeness checked by the printed index (dedication, chapters I-XXXVI with their subtitles and Conclusão, matching exactly), the FIM and the paired notes, not by pagination; the source copy is an old plain-text transcription and keeps its marks in the exact bytes (asterisks around the chapter subtitles, 'v. ex.^a' superscripts, '[~q]' abbreviations in note [6]) -- the site page removes only the subtitle asterisks, joins each subtitle to its numeral as the printed index does, and renders the caret superscripts as superscripts, declared there, without rewriting a word; the notes carry no anchors, so they are not clickable; transcription slips may exist and were not audited page by page against the printed edition; no interior illustrations, only the source-generated cover, not a period cover, source eBook #17927. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/a-queda-dum-anjo.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -615,5 +628,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "6bb396b351a819a650585cb6001ad0594424831078c0e102b26240268f5f96d2ce325bb6322ac6cc2c0ebcf829032ce7bb8de381224d78e8fb80c32405efc50c"
+  "signature": "17c9ec42ae68392ff43eebfb20a94ad71468dea7cf32abf4d1e0524a7754a3e1029c059f45d83a5a6543dd437575d58f4ccfcaff91890b3f7abe2dde458ba00f"
 }

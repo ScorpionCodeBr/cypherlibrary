@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 47 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 42,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 48 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 43,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -422,6 +422,18 @@
       "edition": "Original Portuguese text, the 1900 Livraria Chardron (Lello & Irmão, Porto) edition, semi-posthumous -- the author died in 1900 and did not publish the book in his lifetime, and only what the title page says is claimed here (no first-edition or author-revision claim); period spelling ('A CORRESPONDENCIA DE FRADIQUE MENDES (MEMORIAS E NOTAS)' and 'Queiroz' on the title page, 'Paschoa', 'hontem'), the Brazil property notice and the publisher's catalogue kept as printed; the edition repeats the number III in the Memorias (I, II, III, III, IV, V, VI, VII, the two III distinct) and it is kept exactly, never renumbered; the letters' '(Trad.)' marks are the work's own fiction, as its note [2] says, and the three final notes are the narrator's -- no translator, no preface or notes by anyone else, modern or not; no printed index and no 'FIM' in the copy, completeness checked by its marked pages ([2]-[244], only the 'AS CARTAS' divider missing) and the letter list, one declared slip ('joujarre', once, letter VII) kept; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, and the title page's ornament did not come as an image in the copy, only an empty marker (no interior illustrations, only the source-generated cover, not a period cover), source eBook #27637",
       "file": "books/a-correspondencia-de-fradique-mendes.epub",
       "read": "read/a-correspondencia-de-fradique-mendes.html"
+    },
+    {
+      "title": "A Queda dum Anjo",
+      "author": "Camilo Castelo Branco",
+      "year": 1866,
+      "language": "pt",
+      "format": "epub",
+      "size": 212396,
+      "sha256": "8686ba92a1dc56311818c65fc8e8db8b12029a0e35a4b842469f281c1a21b453",
+      "edition": "Original Portuguese text, the 1866 Livraria de Campos Junior (Lisboa) edition, in the author's lifetime -- only what the title page says is claimed here (no first-edition claim); period spelling ('A QUEDA D'UM ANJO' and 'Camillo Castello Branco' on the title page, 'heroe', 'pae', 'egreja', 'hontem'); the dedication to Antonio Rodrigues Sampaio and notes [1]-[21] are the work's own -- no translator, no preface or notes by anyone else; no page markers in the copy, completeness checked by the printed index (dedication, chapters I-XXXVI with their subtitles and Conclusão, matching exactly), the FIM and the paired notes, not by pagination; the source copy is an old plain-text transcription and keeps its marks in the exact bytes (asterisks around the chapter subtitles, 'v. ex.^a' superscripts, '[~q]' abbreviations in note [6]) -- the site page removes only the subtitle asterisks, joins each subtitle to its numeral as the printed index does, and renders the caret superscripts as superscripts, declared there, without rewriting a word; the notes carry no anchors, so they are not clickable; transcription slips may exist and were not audited page by page against the printed edition; no interior illustrations, only the source-generated cover, not a period cover, source eBook #17927",
+      "file": "books/a-queda-dum-anjo.epub",
+      "read": "read/a-queda-dum-anjo.html"
     },
     {
       "title": "Don Quijote de la Mancha",
