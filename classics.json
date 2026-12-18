@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 55 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 50,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 56 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 51,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -518,6 +518,18 @@
       "edition": "Original Portuguese text, the Porto edition of 1886 proved on its own title page ('OS SONETOS COMPLETOS / DE / Anthero de Quental / publicados por / J. P. Oliveira Martins', Porto, 1886), in the poet's lifetime; the title page states no edition number, so 1886 is this edition's year, not a first edition and none claimed from outside the copy; poetry, not a novel -- Oliveira Martins' signed preface, five longer opening poems (Os Captivos, Os Vencidos, Entre Sombras, Hymno da Manhã, A Fada Negra), then the sonnets in five dated series, 1860-1862 to 1880-1884, closing with 'Na mão de Deus' and the printed first-line index, 109 entries, each matched to the body; 'completos' is the 1886 title's own word, not a claim that sonnets written after this edition are here; other hands: that preface (Oliveira Martins, died 1894), two ancient epigraphs -- the Latin 'Dixit insipiens in corde suo: non est Deus' and 'Morrer é ser iniciado', credited in the copy only to the Greek Anthology, no translator named -- and dedications that are names only; the preface quotes the poet's own verses and one unnamed friend's short question; declared limit: that enumeration is by directed sweeps (guillemets, epigraphs, dedications, likely author names) plus sampling, not a line-by-line reading; period spelling as transcribed ('céo', 'lucta', 'philosophia'), no cleanup claimed, and transcription slips observed and kept exactly -- the last sonnet closes 'Dorme na não de Deus' for 'mão', and the printed index differs from the body here and there ('Ardentes filhas do prazer' against 'Ausentes', 'para dar nasceste' against 'dor'); plain-text marks kept in the exact bytes ('C.^a', 'Ex.^{ma}', '[pag. 121]' in the index); no illustrations and no modern editorial apparatus; only the source-generated cover, not a period cover; completeness by title page, dated series, closing sonnet and printed index matched entry by entry, not page by page against a facsimile; source eBook #20142",
       "file": "books/os-sonetos-completos.epub",
       "read": "read/os-sonetos-completos.html"
+    },
+    {
+      "title": "Uma Família Inglesa",
+      "author": "Júlio Dinis",
+      "year": 1875,
+      "language": "pt",
+      "format": "epub",
+      "size": 421388,
+      "sha256": "ad809ea02aaf903effd26e665da927328168c326af68c2aa461b4e0e8e53408d",
+      "edition": "Original Portuguese text, the third edition, Porto, 1875, proved on its own title page ('UMA FAMILIA INGLEZA / SCENAS DA VIDA DO PORTO / POR / JULIO DINIZ / Terceira Edição'), four years after the author's death, so not a printing he revised and never a first-edition claim; the card's title uses today's spelling, the copy's own is INGLEZA; no preface, introduction, illustrator or modern editorial apparatus -- the title page goes straight to chapter I, and the only note is the author's own ('[1] Paul Feval.'); the English songs and the Breton legend quoted inside the novel appear in the author's own Portuguese versions, their named authors long in the public domain (Mackay died 1889, Morris 1864, Féval 1887), no music or score in the copy, and a few short unattributed fragments of the period remain unattributed; declared limit: that enumeration is by verse blocks, quotation marks and likely names, not a line-by-line reading, and three fragments have no identified author -- period inference, not name-by-name dating; period spelling as transcribed, no cleanup claimed, transcription slips observed and kept exactly; the body numbers 'Revista da noite' VI a second time where the printed index says VII, kept as found and never renumbered; only the source-generated cover, not a period cover; completeness by title page, the 39 titled chapters against the printed index and the printed ending, not page by page against a facsimile; source eBook #16443",
+      "file": "books/uma-familia-inglesa.epub",
+      "read": "read/uma-familia-inglesa.html"
     },
     {
       "title": "Don Quijote de la Mancha",
