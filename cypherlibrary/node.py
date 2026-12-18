@@ -50,11 +50,13 @@ from .formatcheck import declared_non_book_kind
 from .fulltext import (
     MAX_TOTAL_TEXT_CHARS,
     MAX_WORK_BYTES,
+    MAX_WORD_INDEX_TOKENS_TOTAL,
     MAX_WORKS_SCANNED,
     READABLE_FORMATS,
     FullTextHit,
     FullTextIndex,
     FullTextReport,
+    build_word_index,
     extract_segments_report,
     fair_budgets,
     match_segments,
@@ -1454,6 +1456,14 @@ class Node:
         # never synced or bundled (see fulltext.py). Loaded with the
         # node and pruned to held works at the end of _load.
         self.fulltext_index = FullTextIndex(self.path)
+        # Word indexes for this session only, (work_id, format)
+        # -> fulltext.build_word_index's answer or None for a
+        # work a declared cap refuses: derived from verified
+        # segments, never persisted, dropped with the work or
+        # its damage, so no search is answered from words a
+        # book no longer held here once had.
+        self._word_indexes: dict = {}
+        self._word_index_lock = threading.Lock()
         # Rendered reading showings: derived, local, authenticated,
         # never synced or bundled (see rendercache.py). Loaded with
         # the node and pruned to held works at the end of _load, so a
@@ -4127,7 +4137,72 @@ class Node:
         return search_records(list(self.records.values()), query,
                               limit=limit, filters=filters)
 
-    def search_full_text(self, query: str, limit: int = 50) -> FullTextReport:
+    def _held_readable(self):
+        """Held works a full-text search may read, in title order:
+        (lowered title, work_id, manifest, record, format)."""
+        held = []
+        by_work = self.records_by_work()
+        for work_id, manifest in self.manifests.items():
+            records = by_work.get(work_id, [])
+            fmt = next((f for f in READABLE_FORMATS
+                        if any(r.format == f for r in records)), "")
+            if records and fmt and self.has_work(work_id):
+                held.append((records[0].title.lower(), work_id, manifest,
+                             records[0], fmt))
+        held.sort()
+        return held
+
+    def full_text_unprepared(self) -> tuple[int, int]:
+        """(works, bytes) a full-text search would still have to
+        read the slow way -- no word index in this session, or a
+        cap refused one, so the work is extracted, indexed, or
+        scanned when asked. Cheap on purpose (no bytes read), so
+        a page can decide before searching whether this search
+        is the slow first one that owes the reader a sign of
+        life, and never delay a warm search to find out."""
+        with self._word_index_lock:
+            ready = {key for key, index in self._word_indexes.items()
+                     if index is not None}
+        pending = [entry for entry in
+                   self._held_readable()[:MAX_WORKS_SCANNED]
+                   if (entry[1], entry[4]) not in ready
+                   and entry[2].size <= MAX_WORK_BYTES]
+        return len(pending), sum(entry[2].size for entry in pending)
+
+    def _word_index_for(self, work_id, fmt, segments):
+        """This session's word index for one verified work, built
+        lazily, or None to scan it as before.
+
+        Only a work the persistent text index holds is indexed --
+        a giant past its caps stays out of both -- and a work a
+        word cap refuses, or one arriving after the session's
+        total token cap, is remembered as refused, so no search
+        pays a build it then throws away. Built outside the lock
+        and rechecked inside it: two searches at once may build
+        the same book twice in the worst case, never corrupt it."""
+        key = (work_id, fmt)
+        with self._word_index_lock:
+            if key in self._word_indexes:
+                return self._word_indexes[key]
+            total = sum(len(index) for index
+                        in self._word_indexes.values() if index)
+        if self.fulltext_index.get_report(work_id, fmt) is None:
+            return None
+        built = None if total >= MAX_WORD_INDEX_TOKENS_TOTAL \
+            else build_word_index(segments)
+        with self._word_index_lock:
+            if key in self._word_indexes:
+                return self._word_indexes[key]
+            total = sum(len(index) for index
+                        in self._word_indexes.values() if index)
+            if built is not None and total + len(built) \
+                    > MAX_WORD_INDEX_TOKENS_TOTAL:
+                built = None
+            self._word_indexes[key] = built
+            return built
+
+    def search_full_text(self, query: str, limit: int = 50,
+                         progress=None) -> FullTextReport:
         """Search inside held TXT/MD/EPUB/PDF works (never catalog-only
         ones — nothing is fetched to search). Bounded scan; extracted
         segments are cached in the local full-text index, but the held
@@ -4143,20 +4218,32 @@ class Node:
         named partial, and works past the count cap are named
         unsearched. The bounds themselves are unchanged -- same
         total characters, same work count, same per-work bytes --
-        only who they blind has changed: nobody, silently."""
+        only who they blind has changed: nobody, silently.
+
+        A work searched whole is answered from this session's
+        in-memory word index when one may be kept (see
+        fulltext.build_word_index: the scan's own counts and
+        spellings, kept), so a warm search is a dictionary
+        lookup instead of re-folding the shelf. The held bytes
+        are still re-verified first, every time; a work the
+        budget cuts, a token the index must not answer, and a
+        work past a declared cap all take the scan itself,
+        unchanged. ``progress(phase, done, total, current)``,
+        when given, is called before each work of each phase --
+        ``"reading"`` (verify and extract) and ``"searching"``
+        (index and match) -- and once at each phase's end, with
+        real counts and the work's own title, never a percent:
+        the slow first search can show it is working."""
         report = FullTextReport()
-        held = []
-        by_work = self.records_by_work()
-        for work_id, manifest in self.manifests.items():
-            records = by_work.get(work_id, [])
-            fmt = next((f for f in READABLE_FORMATS
-                        if any(r.format == f for r in records)), "")
-            if records and fmt and self.has_work(work_id):
-                held.append((records[0].title.lower(), work_id, manifest,
-                             records[0], fmt))
-        held.sort()
-        self.fulltext_index.retain(
-            {wid for wid in self.manifests if self.has_work(wid)})
+        held = self._held_readable()
+        still_held = {wid for wid in self.manifests
+                      if self.has_work(wid)}
+        self.fulltext_index.retain(still_held)
+        with self._word_index_lock:
+            self._word_indexes = {
+                key: index for key, index
+                in self._word_indexes.items()
+                if key[0] in still_held}
         report.unsearched = [record for _t, _w, _m, record, _f
                              in held[MAX_WORKS_SCANNED:]]
         held = held[:MAX_WORKS_SCANNED]
@@ -4168,6 +4255,11 @@ class Node:
                 data = self.get_work(work_id)  # verifies every hash
             except (IntegrityError, KeyError):
                 self.fulltext_index.discard(work_id)
+                with self._word_index_lock:
+                    self._word_indexes = {
+                        key: index for key, index
+                        in self._word_indexes.items()
+                        if key[0] != work_id}
                 return None
             found = self.fulltext_index.get_report(work_id, fmt)
             if found is None:
@@ -4186,7 +4278,10 @@ class Node:
         measured = []  # (work_id, record, fmt, segments or None,
         #                 length, in_part)
         kept_chars = 0
-        for _, work_id, manifest, record, fmt in held:
+        for done, (_, work_id, manifest, record, fmt) \
+                in enumerate(held):
+            if progress is not None:
+                progress("reading", done, len(held), record.title)
             if manifest.size > MAX_WORK_BYTES:
                 report.skipped += 1
                 continue
@@ -4202,10 +4297,16 @@ class Node:
                 kept_chars += length
             measured.append((work_id, record, fmt, segments, length,
                              in_part))
+        if progress is not None:
+            progress("reading", len(held), len(held), "")
         budgets = fair_budgets([entry[4] for entry in measured],
                                MAX_TOTAL_TEXT_CHARS)
-        for (work_id, record, fmt, segments, length,
-             in_part), budget in zip(measured, budgets):
+        for done, ((work_id, record, fmt, segments, length,
+                    in_part), budget) \
+                in enumerate(zip(measured, budgets)):
+            if progress is not None:
+                progress("searching", done, len(measured),
+                         record.title)
             report.scanned += 1
             if budget < length:
                 report.partial.append(record)
@@ -4218,13 +4319,22 @@ class Node:
                 if found is None:
                     continue  # verified a moment ago; never invent
                 segments = found[0]
+            # The word index holds the whole book's counts, so a
+            # work this search's budget cuts never answers from
+            # it: the cut text takes the scan, and its count stays
+            # a count of what was searched.
+            word_index = self._word_index_for(work_id, fmt, segments) \
+                if budget >= length else None
             segments, _cut = truncate_segments(segments, budget)
-            matched = match_segments(segments, query)
+            matched = match_segments(segments, query,
+                                     word_index=word_index)
             if matched:
                 snippet, location, occurrences, rank, kind = matched
                 report.hits.append(FullTextHit(
                     record=record, snippet=snippet, location=location,
                     occurrences=occurrences, rank=rank, kind=kind))
+        if progress is not None:
+            progress("searching", len(measured), len(measured), "")
         report.truncated = bool(report.partial or report.unsearched
                                 or report.in_part)
         # Adjacency first (see fulltext.match_segments): the book
