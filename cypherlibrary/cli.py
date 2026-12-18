@@ -1151,9 +1151,14 @@ def main(argv: list[str] | None = None) -> int:
         "aside; restore never merges or overwrites). Every file is "
         "verified against the archive manifest; chunk bytes that do "
         "not verify move to a named quarantine/ folder instead of "
-        "condemning the whole shelf, then doctor audits the result; "
-        "exit code 1 when the archive is refused or the audit "
-        "finds problems",
+        "condemning the whole shelf, then doctor audits the result. "
+        "A copy cut short (no central directory) is salvaged from "
+        "the local entries still present, under the same hash "
+        "checks, or refused in plain Portuguese naming what is "
+        "missing. The summary is Portuguese first; exit code 0 "
+        "when the shelf came back whole, 3 when it came back "
+        "incomplete with the damage named, 1 when nothing was "
+        "restored",
     )
     restore.add_argument("file", help="backup archive to restore")
 
@@ -2395,20 +2400,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             report = restore_backup(Path(args.file), data_dir)
         except BackupError as error:
-            print(f"Refused restore: {error}", file=sys.stderr)
+            print(f"Restauração recusada: {error}", file=sys.stderr)
             return 1
-        print(f"Restored {report.files} file(s), "
-              f"{report.total_bytes} bytes, into {data_dir} "
-              f"(backup made {_date_of(report.created_at)}).")
-        if report.includes_keys:
-            print("Key files were restored with owner-only "
-                  "permissions; this shelf signs as the same "
-                  "pseudonym as the backed-up one.")
-        else:
-            print("No key files were in this backup: the restored "
-                  "shelf holds the works and catalog, and signs "
-                  "as a new pseudonym unless you restore the "
-                  "keys separately.")
         # The manifest proves the archive is internally
         # consistent, not that the shelf inside it is healthy —
         # that is doctor's question, asked now while the operator
@@ -2421,46 +2414,130 @@ def main(argv: list[str] | None = None) -> int:
                 if args.max_storage_mb is not None else None
             ),
         )
-        print(format_report(audit))
-        if audit.problems:
-            print("The restored files stay as they are — they are "
-                  "what the backup held. Fix the problems above "
-                  "(usually: sync the damaged works from a peer) "
-                  "before relying on this shelf.",
-                  file=sys.stderr)
-        # The final word in Portuguese, for the person who ran
-        # these commands from the window's page: what came back,
-        # what stayed out, and why — never only an English audit.
-        if report.quarantined_total or report.damaged_works_total:
+        incomplete = bool(report.quarantined_total
+                          or report.damaged_works_total
+                          or report.lost_state_files
+                          or audit.problems)
+        # Portuguese first, for the person who ran these commands
+        # from the window's page (hidden clients 2026-12-18: she
+        # used to read a whole English audit first — "this copy is
+        # lost", "sync from a peer", a network that does not exist
+        # — and only then learn that 46 of 47 works were back).
+        # The real way onward is here; the English technical
+        # detail follows, without doctor's peer suggestions.
+        if report.salvaged:
+            print("A cópia estava cortada: o fim do arquivo não "
+                  "estava lá, como acontece numa cópia interrompida "
+                  "para um disco externo. O LIV leu a parte que "
+                  "sobrou e conferiu cada arquivo por hash, "
+                  "exatamente como numa cópia inteira — o que "
+                  "voltou está provado, e o arquivo cortado não foi "
+                  "tocado.")
+        if report.quarantined_total or report.damaged_works_total \
+                or report.lost_state_files:
             print(f"Restauração concluída, com o dano nomeado: "
                   f"{report.works_whole} de {report.works_total} "
-                  f"obra(s) voltaram inteiras; o catálogo, os "
-                  f"rascunhos e o progresso que conferiram também "
-                  f"voltaram.")
+                  f"obra(s) voltaram inteiras, na pasta {data_dir}; "
+                  f"o catálogo que conferiu também voltou, então a "
+                  f"prateleira sabe o nome de cada livro, inclusive "
+                  f"dos que não voltaram inteiros.")
             for work in report.damaged_works:
                 print(f"  - {_printable(work.title or work.work_id)}: "
-                      f"{work.corrupt_chunks} bloco(s) não "
-                      f"conferiram, {work.missing_chunks} faltando, "
-                      f"de {work.total_chunks} — esta obra não "
-                      f"voltou inteira")
+                      f"{work.corrupt_chunks + work.missing_chunks} "
+                      f"de {work.total_chunks} bloco(s) não voltaram "
+                      f"provados — esta obra não voltou inteira")
             if report.damaged_works_total > len(report.damaged_works):
                 print(f"  ... e mais "
                       f"{report.damaged_works_total - len(report.damaged_works)}"
                       f" obra(s) danificada(s)")
+            if report.lost_state_files:
+                names = {
+                    "curator.key": "a sua chave (curator.key)",
+                    "node.key": "a chave da prateleira (node.key)",
+                    "drafts.json": "os rascunhos (drafts.json)",
+                    "reading.json": "o progresso de leitura "
+                                    "(reading.json)",
+                    "notes.json": "as notas (notes.json)",
+                }
+                print("Não voltaram, porque faltavam na parte que "
+                      "sobrou ou não conferiram: "
+                      + "; ".join(names.get(name, name)
+                                  for name in report.lost_state_files)
+                      + ". Nada sem conferência entra na prateleira.")
             if report.quarantined_total:
                 print(f"{report.quarantined_total} bloco(s) que não "
-                      f"conferiram estão na pasta quarantine, dentro "
-                      f"da prateleira restaurada, com um bilhete "
+                      f"voltaram provados estão nomeados na pasta quarantine, "
+                      f"dentro de {data_dir}, com um bilhete "
                       f"(README.txt) dizendo o motivo de cada um: "
                       f"nenhum entrou como livro íntegro e nenhum "
-                      f"foi apagado. Para recuperar uma obra, "
-                      f"adicione o arquivo dela de novo ou restaure "
-                      f"outra cópia.")
+                      f"foi apagado.")
+            print("O que fazer com cada obra que não voltou: se ela "
+                  "veio com o próprio LIV, traga ela de volta pela "
+                  "ficha dela no LIV; se é um arquivo seu e você "
+                  "ainda tem ele, adicione ele de novo; ou restaure "
+                  "outra cópia, se você tiver. Esse é o caminho "
+                  "real hoje — não existe uma rede viva de "
+                  "voluntários de onde sincronizar, e esta resposta "
+                  "não vai mandar você para uma.")
+        elif audit.problems:
+            print(f"Restauração concluída: cada arquivo da cópia "
+                  f"conferiu e {report.works_whole} de "
+                  f"{report.works_total} obra(s) estão inteiras, mas "
+                  f"a auditoria da prateleira achou "
+                  f"{len(audit.problems)} problema(s) no que a cópia "
+                  f"carregava. Os arquivos ficam como estão — são o "
+                  f"que a cópia tinha. O detalhe técnico vem abaixo.")
         else:
             print(f"Restauração concluída: {report.works_whole} de "
                   f"{report.works_total} obra(s) inteiras, nada em "
-                  f"quarentena.")
-        return audit.exit_code
+                  f"quarentena, na pasta {data_dir}.")
+        if report.includes_keys:
+            print("A sua chave voltou junto, guardada só para você: "
+                  "esta prateleira assina como a mesma pessoa de "
+                  "antes.")
+        else:
+            print("Nenhuma chave voltou nesta cópia: a prateleira "
+                  "tem os livros e o catálogo, e assina como uma "
+                  "pessoa nova, a menos que você restaure a chave "
+                  "de outro lugar.")
+        if incomplete:
+            print("Código de saída 3: a prateleira voltou, mas "
+                  "incompleta — nem fracasso total, nem sucesso "
+                  "total. (0 é inteira; 1 é recusa, nada "
+                  "restaurado.)")
+        print()
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
+        print(f"Restored {report.files} file(s), "
+              f"{report.total_bytes} bytes, into {data_dir} "
+              f"(backup made {_date_of(report.created_at)}"
+              + (", salvaged from a copy with no readable central "
+                 "directory" if report.salvaged else "") + ").")
+        if not audit.findings:
+            print("OK: no problems or warnings. Every held work "
+                  "assembles and verifies, and the catalog "
+                  "signatures check out.")
+        else:
+            # Messages only, bounded: doctor's suggestions still
+            # say "sync from a peer", and no living volunteer
+            # network exists to send anyone to. The Portuguese
+            # summary above carries the real way onward.
+            for finding in audit.findings[:20]:
+                label = "PROBLEM" if finding.severity == "problem" \
+                    else "warning"
+                print(f"{label} [{finding.check}] {finding.message}")
+            if len(audit.findings) > 20:
+                print(f"... and {len(audit.findings) - 20} more "
+                      f"finding(s)")
+            print(f"Result: {len(audit.problems)} problem(s), "
+                  f"{len(audit.warnings)} warning(s). The restored "
+                  f"files stay as they are — they are what the "
+                  f"backup held.")
+        # 3, not 1: a shelf that came back incomplete is not a
+        # refusal, and a script (or a person reading PowerShell)
+        # must be able to tell "46 of 47, named" from "nothing
+        # was restored" and from "whole".
+        return 3 if incomplete else 0
     def _budget(value, default):
         # Flag absent: the node's own default. -1: no limit.
         if value is None:
