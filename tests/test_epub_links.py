@@ -192,7 +192,7 @@ def test_reader_renders_contents_anchors_and_only_internal_links():
                            license="Public domain")
     page = Reader(node).read_page(record.work_id).decode()
     # Contents list and chapter anchors, titles escaped.
-    assert "<h2>Contents</h2>" in page
+    assert '<h2 class="reading-contents">Contents</h2>' in page
     assert '<a href="#chapter-0">Um &lt;script&gt;</a>' in page
     assert '<a href="#chapter-1">Dois</a>' in page
     assert '<h2 id="chapter-0">' in page

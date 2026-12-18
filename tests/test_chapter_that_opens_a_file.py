@@ -126,7 +126,7 @@ def test_one_chapter_per_file_gets_a_real_index_printed_once():
     page = reader.read_page(record.work_id).decode()
     assert index_labels(page) == [
         "A Chegada", "A estação", "A Casa", "A Partida"]
-    assert "<h2>Contents</h2>" not in page
+    assert '<h2 class="reading-contents">Contents</h2>' not in page
     for position, title in enumerate(
             ("A Chegada", "A Casa", "A Partida")):
         # Above its chapter once, as the title it already was:

@@ -457,12 +457,71 @@ def _part_with_text(parts: list[str], query: str,
 # is this reader's own markup over escaped book words, so a passage
 # found in the plain text can be marked by inserting <mark> around
 # the text runs it covers -- never inside a tag, never unescaping
-# anything, no script, the CSP untouched. The book index and the
-# source-rights fold are chrome, not the book: a chapter title in a
-# collapsed index must not be the "passage" a reader lands on.
-_CHROME_FOLD = re.compile(
-    r'<details class="(?:book-index|source-rights)">.*?</details>',
+# anything, no script, the CSP untouched. LIV's own words are
+# chrome, not the book, and none of them is searchable or
+# counted: the folded index, the source-rights fold, the "how this reading
+# was made" note (hidden clients measured "cópia verificada"
+# occurring once in a novel that never wrote it, and half of
+# the "leitura" count coming from the note, beside a promise
+# that only the book was searched), the meta paragraphs a
+# showing carries (a skipped chapter or page, the cut note, a
+# PDF page's links, a scanned PDF's note -- a book block never
+# renders as ``p.meta``), the contents list LIV builds when
+# there is no folded index, a PDF's generated page headings,
+# the footnotes heading over a Markdown work's own notes, and
+# the notice standing in for a file that did not open. What the
+# edition printed stays book text, its own index included:
+# every pattern here matches markup only this reader generates
+# (book words are escaped, and a book heading or paragraph
+# never carries these classes or the ``page-`` anchor), never a
+# word a book might contain. A showing kept in the render cache
+# carries the same markup, so it is corrected here too, except
+# a contents list rendered before it was classed.
+_CHROME_FOLD_OPEN = re.compile(
+    r'<details class="(?:book-index|source-rights|reading-note)">')
+_DETAILS_TAG = re.compile(r"</?details\b[^>]*>")
+_CHROME_BLOCK = re.compile(
+    r'<p class="meta">.*?</p>'
+    r'|<h2 class="reading-contents">.*?</h2>'
+    r'|<ol class="reading-contents"(?:\s[^>]*)?>.*?</ol>'
+    r'|<h2 id="page-[0-9]+">.*?</h2>'
+    r'|<section class="md-footnotes"><hr><h2>[^<]*</h2>'
+    r'|<div class="reading-chrome">.*?</div>',
     re.DOTALL)
+
+
+def _chrome_spans(markup: str) -> list[tuple[int, int]]:
+    """Where LIV's own words stand in one showing, merged and in
+    order. A chrome fold is walked to its own close, so a
+    collapsible section the edition printed inside the source's
+    license cannot end the exclusion early and hand the rest of
+    the license back to the search. Each block pattern closes at
+    the first close of its own kind, which is how this reader
+    writes them: a meta paragraph holds links at most, and the
+    contents list is flat."""
+    spans = []
+    cursor = 0
+    while (opened := _CHROME_FOLD_OPEN.search(markup, cursor)):
+        depth = 0
+        end = len(markup)
+        for tag in _DETAILS_TAG.finditer(markup, opened.start()):
+            depth += -1 if tag.group().startswith("</") else 1
+            if depth == 0:
+                end = tag.end()
+                break
+        spans.append((opened.start(), end))
+        cursor = end
+    spans.extend((m.start(), m.end())
+                 for m in _CHROME_BLOCK.finditer(markup))
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
 _ENTITY = re.compile(r"&(?:#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
 MAX_HIGHLIGHTED_PASSAGES = 100
 # The occurrence list reaches the whole book, a page at a time;
@@ -497,7 +556,20 @@ def _plain_with_map(markup: str):
     run without an entity does. An entity is its own chunk, so a
     passage covering "&amp;" marks the whole entity and a search
     for "amp" finds no word that is not there."""
-    chrome = [(m.start(), m.end()) for m in _CHROME_FOLD.finditer(markup)]
+    chrome = _chrome_spans(markup)
+    chrome_at = 0
+
+    def in_chrome(place: int) -> bool:
+        # Runs arrive in order, so one pointer answers every
+        # run: a PDF of thousands of pages carries a generated
+        # heading and a links note per page, and asking every
+        # span about every run would be the search's real cost.
+        nonlocal chrome_at
+        while (chrome_at < len(chrome)
+               and chrome[chrome_at][1] <= place):
+            chrome_at += 1
+        return (chrome_at < len(chrome)
+                and chrome[chrome_at][0] <= place)
     plain: list[str] = []
     chunks: list[tuple[int, int, int, int, bool]] = []
     size = 0
@@ -518,7 +590,7 @@ def _plain_with_map(markup: str):
     for tag in _TAG_MARKUP.finditer(markup):
         run = (position, tag.start())
         position = tag.end()
-        if any(start <= run[0] < end for start, end in chrome):
+        if in_chrome(run[0]):
             space()
             continue
         cursor = run[0]
@@ -530,8 +602,7 @@ def _plain_with_map(markup: str):
             cursor = entity.end()
         add(markup[cursor:run[1]], cursor, run[1], True)
         space()
-    if position < len(markup) and not any(
-            start <= position < end for start, end in chrome):
+    if position < len(markup) and not in_chrome(position):
         add(html.unescape(markup[position:]), position, len(markup),
             "&" not in markup[position:])
     return "".join(plain), chunks
@@ -7831,6 +7902,24 @@ class Reader:
                  " elementos de profundidade, o que não é lido aqui"),
                 ("chapter skipped: unreadable or larger than ",
                  "capítulo pulado: ilegível ou maior que "),
+                ("chapter skipped: it carries more than ",
+                 "capítulo pulado: ele carrega mais de "),
+                (" markup elements, which is not read here — "
+                 "download the verified copy to read it in a "
+                 "local reader app",
+                 " elementos de marcação, o que não é lido aqui "
+                 "— baixe a cópia verificada para ler ele num "
+                 "aplicativo leitor local"),
+                ("chapter skipped: this book has already used the ",
+                 "capítulo pulado: este livro já usou os "),
+                (" markup elements read here in all, so this "
+                 "chapter and the rest are not read here — "
+                 "download the verified copy to read the full "
+                 "book in a local reader app",
+                 " elementos de marcação lidos aqui no total, "
+                 "então este capítulo e o resto não são lidos "
+                 "aqui — baixe a cópia verificada para ler o "
+                 "livro completo num aplicativo leitor local"),
                 (" bytes", " bytes"),
                 ("part of this page could not be read: ",
                  "parte desta página não pôde ser lida: "),
@@ -8345,18 +8434,24 @@ class Reader:
                 return found
         return 1
 
-    def _book_search_form(self, work_id: str) -> str:
+    def _book_search_form(self, work_id: str,
+                          find: str = "") -> str:
         """Search inside the book being read, where the reader
         already is: one plain GET form, no script, this book
         only -- never a rescan of the whole shelf to find a
-        sentence in the volume open on the screen. The query is
-        searched for, never reflected back into the box."""
+        sentence in the volume open on the screen. The box
+        remembers what was searched, so correcting a word is an
+        edit and not a retyping (hidden clients): the query
+        comes back escaped like any other words on the page,
+        inside the labelled field a keyboard and a screen reader
+        already meet, and the result strip names it too."""
         return (
             f'<form class="book-search" '
             f'action="/read/{quote(work_id)}" method="get">'
             f"<label>{self._t('Search in this book')} "
             '<input type="text" name="achar" maxlength="500" '
-            'placeholder="'
+            + (f'value="{_esc(find)}" ' if find else "")
+            + 'placeholder="'
             + self._t("a word, or “an exact phrase” in quotes")
             + '"></label>'
             '<input type="hidden" name="lista" value="1"> '
@@ -8385,8 +8480,10 @@ class Reader:
         book's parts are scanned, inside the search's character
         budget; a bound that bites is declared, never silent.
         No script: fragments do the landing, as #continuar did.
-        The query is searched for and carried in links, never
-        reflected into the page."""
+        The query is searched for, carried in links, and named
+        in the strip, escaped -- a count or a zero that does not
+        say what it counted is a page a person returning to the
+        tab cannot read."""
         if not find:
             return chosen, (_esc(parts[chosen - 1]) if plain
                             else parts[chosen - 1]), ""
@@ -8436,14 +8533,18 @@ class Reader:
                 "This book is longer than one search examines, so "
                 "this covers only its first part.")
         if not found:
-            note = self._t(
-                "Those words never appear close together in this "
-                "book." if loose else
-                "That does not appear in this book's own text.")
+            note = self._tf(
+                "The words of “{0}” never appear close together "
+                "in this book." if loose else
+                "“{0}” does not appear in this book's own text.",
+                _esc(find.strip() or find))
             note += " " + self._t(
-                "Old editions may spell it differently — theoria, "
-                "pharmacia, bella — and one different letter is "
-                "another word. Accents and capitals never matter.")
+                "Accents, capitals, and old spelling do not "
+                "matter — teoria finds theoria, janela finds "
+                "janella — and the passage shows the edition's "
+                "own words. Some old forms still slip through "
+                "(throno, jornaes, machina), so try the "
+                "edition's spelling if a word should be here.")
             return chosen, (_esc(parts[chosen - 1]) if plain
                             else parts[chosen - 1]), \
                 f'<p class="reading-strip">{note}{notes}</p>'
@@ -8567,13 +8668,16 @@ class Reader:
                       "words")
             + '</summary><p class="meta">'
             + self._t(
-                "Only this book was searched. The folded index "
-                "and the source's license are left out; an index "
-                "printed in the edition itself is book text and "
-                "can appear.")
+                "Only this book was searched. LIV's own notes, "
+                "the folded index, and the source's license are "
+                "left out; an index printed in the edition "
+                "itself is book text and can appear.")
             + f'</p>{paging}<ol start="{low + 1}">{items}</ol>'
             + f"{paging}</details>")
-        strip = (f'<p class="reading-strip">{counted} {here}'
+        searched = self._tf("You searched for “{0}”.",
+                            _esc(find.strip() or find))
+        strip = (f'<p class="reading-strip">{searched} {counted} '
+                 f"{here}"
                  f"{elsewhere}{notes}</p>" + listing)
         return chosen, shown, strip
 
@@ -10539,10 +10643,16 @@ class Reader:
                     "quotes, only the exact phrase is listed; "
                     "without quotes, the places where all the "
                     "words appear close together, with the exact "
-                    "phrase's own count beside them. Accents and "
-                    "capitals never matter, but old editions may "
-                    "spell a word differently — theoria, "
-                    "pharmacia, bella.</p>")
+                    "phrase's own count beside them. Accents, "
+                    "capitals, and old spelling do not matter — "
+                    "teoria finds theoria, farmácia finds "
+                    "pharmacia, janela finds janella — inside "
+                    "quotes too, where the words must still stand "
+                    "side by side in order; the passage always "
+                    "shows the edition's own words. Some old forms "
+                    "still slip through (throno, jornaes, "
+                    "machina), so try the edition's spelling if a "
+                    "word should be there.</p>")
                 + self._t(
                     "<p>When you reach the last part, the book "
                     "says so: <em>You have reached the end</em>, "
@@ -14179,10 +14289,13 @@ class Reader:
                     parts.append("<p>" + self._t(
                         "This search only reads the works kept "
                         "here, whole word by whole word — a book "
-                        "this shelf does not keep cannot answer, "
-                        "and one different letter is a different "
-                        "word. Check the spelling, or try fewer "
-                        "words.") + "</p>")
+                        "this shelf does not keep cannot answer. "
+                        "Accents, capitals, and old spelling do "
+                        "not matter — teoria finds theoria, janela "
+                        "finds janella — but some old forms still "
+                        "slip through (throno, jornaes, machina). "
+                        "Check for a typo, or try fewer words.")
+                        + "</p>")
                     unquoted = " ".join(
                         query.translate(
                             {ord(mark): " "
@@ -15600,8 +15713,8 @@ class Reader:
         previous/next navigation: the cap bounds a page, never the
         book. ``part`` clamps with grace; without it, a saved place
         (``destination``) or a searched passage (``find``, searched
-        for and never reflected) opens the part that carries it. A
-        book that fits one page renders exactly as it always did.
+        for and echoed back escaped) opens the part that carries
+        it. A book that fits one page renders exactly as it always did.
         The kept showing is the whole book, split here, so progress,
         the chapter index, and the book's own links keep their
         anchors and simply lead to the right part."""
@@ -15642,7 +15755,7 @@ class Reader:
             f"<p class=\"meta\"><a href=\"/work/{quote(work_id)}\">{self._t('About this work')}</a> · "
             f"<a href=\"/download/{quote(work_id)}\">{self._t('Download verified copy')}</a></p>"
 
-            + self._book_search_form(work_id)
+            + self._book_search_form(work_id, find)
         )
         def footer(chosen, total, extra="", end=""):
             return self._reading_footer(
@@ -16561,14 +16674,14 @@ class Reader:
             # of the page, exactly as at the add door: the person
             # hears what happened and what to do, in their words.
             return (
-                "<p>" + self._t(
+                '<div class="reading-chrome"><p>' + self._t(
                     "This work is catalogued as an EPUB, but its "
                     "bytes could not be opened as one here — the "
                     "file may be broken or incomplete, or not an "
                     "EPUB at all. Nothing on this shelf was "
                     "changed. Download the verified copy to try "
                     "a local reader app, or bring another copy "
-                    "of the same work.") + "</p>"), [], 0
+                    "of the same work.") + "</p></div>"), [], 0
         # The heading a file opens with became that file's title
         # and left the flow, so a chapter an auto-splitter cut a
         # file at was in neither the reading nor the index --
@@ -16668,7 +16781,9 @@ class Reader:
                 for position, chapter in enumerate(book.chapters)
             )
             parts.append(
-                f"<h2>{self._t('Contents')}</h2><ol>{items}</ol>")
+                f'<h2 class="reading-contents">'
+                f"{self._t('Contents')}</h2>"
+                f'<ol class="reading-contents">{items}</ol>')
         state = {"budget": MAX_SHOWING_CHARS,
                  "truncated": book.truncated, "cut": False,
                  "heading_ids": heading_ids,
@@ -16781,22 +16896,22 @@ class Reader:
             # As with EPUB above: no English operator detail on
             # the page, only what happened and what to do.
             return (
-                "<p>" + self._t(
+                '<div class="reading-chrome"><p>' + self._t(
                     "This work is catalogued as a PDF, but its "
                     "bytes could not be opened as one here — the "
                     "file may be broken or incomplete, or not a "
                     "PDF at all. Nothing on this shelf was "
                     "changed. Download the verified copy to try "
                     "a local reader app, or bring another copy "
-                    "of the same work.") + "</p>")
+                    "of the same work.") + "</p></div>")
         if not book.has_text and not book.images and not book.outline \
                 and not any(page.links for page in book.pages):
-            return self._t(
+            return ('<div class="reading-chrome">' + self._t(
                 "<p>No text or page images could be extracted "
                 "from this PDF here — its pages may be scanned in "
                 "an image codec, or use fonts, this reader cannot "
                 "decode. Download the verified copy to open it in "
-                "a local reader app.</p>")
+                "a local reader app.</p>") + "</div>")
         if book.has_text:
             intro = self._t(
                 "Read here as plain text extracted from the PDF: "
@@ -16840,7 +16955,10 @@ class Reader:
                 f"{_esc(entry.title)}</a></li>"
                 for entry in book.outline
             )
-            parts.append(f"<h2>{self._t('Contents')}</h2><ol>{items}</ol>")
+            parts.append(
+                f'<h2 class="reading-contents">'
+                f"{self._t('Contents')}</h2>"
+                f'<ol class="reading-contents">{items}</ol>')
         budget = MAX_SHOWING_CHARS
         shown_truncated = book.truncated
         for page in book.pages:
