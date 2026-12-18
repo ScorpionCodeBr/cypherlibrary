@@ -124,7 +124,7 @@ def test_volume_titles_match_and_publish_every_tome():
     assert [item["work_id"]
             for item in report["skipped_editions"]] == \
         [duplicate.work_id]
-    assert "1 of 27" in report["description"]
+    assert f"1 of {len(CLASSICS)}" in report["description"]
     collection = node.current_collections()[0]
     assert len(collection.work_ids) == 5
 

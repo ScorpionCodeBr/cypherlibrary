@@ -209,10 +209,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 20 Portuguese-language
+The starter shelf carries real books: 21 Portuguese-language
 public-domain EPUB classics are bundled inside the software
-(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia), readable offline with no network. The curated list is
-28 classics / 33 works; *Os Sertões* (16 MB scan) and the
+(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida), readable offline with no network. The curated list is
+29 classics / 34 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -470,7 +470,7 @@ budgets, unpinning, and backups.
 
 ## Help wanted — this is a message in a bottle
 
-Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.4.14 is published, with the opt-in network described above.
+Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.4.15 is published, with the opt-in network described above.
 The core loop works and is tested — add a work, catalogue it with a
 signed record, replicate it to another node, switch the origin off,
 and the work is still there, hash-verifiable. The first human-use

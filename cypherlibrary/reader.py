@@ -6495,6 +6495,15 @@ def _record_line(node: Node, record: CatalogRecord,
         action = (f"<a class=\"work-action\" "
                   f"href=\"/work/{quote(record.work_id)}\">"
                   f"{t('See the record')}</a>")
+    # Twin editions must not look identical in a list: the newer
+    # one says so, and the superseded one says a newer exists
+    # (likes and comments stay on the edition they were left on).
+    edition_badge = ""
+    if getattr(record, "edition_of", ""):
+        edition_badge = t("newer edition")
+    elif any(getattr(other, "edition_of", "") == record.work_id
+             for other in node.editions_of(record.work_id)):
+        edition_badge = t("there is a newer edition")
     counters = ""
     if kind in KIND_SINGULAR:
         likes = len(node.likers_for(record.work_id))
@@ -6524,7 +6533,9 @@ def _record_line(node: Node, record: CatalogRecord,
            f"{_esc(translate(language, KIND_SINGULAR[kind]))}</span> "
            if kind in KIND_SINGULAR else "")
         + f"<span class=\"badge\">{_esc(badges[0])}</span>"
-        f"<div class=\"meta\">{t('catalogued by ')}"
+        + (f" <span class=\"badge\">{_esc(edition_badge)}</span>"
+           if edition_badge else "")
+        + f"<div class=\"meta\">{t('catalogued by ')}"
         f"<a href=\"/curator/{quote(record.curator)}\">{_esc(record.curator_pseudonym)}</a>"
         "</div>"
         f"{action}</div></div>"
@@ -9329,7 +9340,7 @@ class Reader:
             and r.work_id not in self.node.declined))
         if sort == "relevance":
             catalog.sort(key=lambda r: (
-                -self.node.article_relevance(r),
+                -self.node.article_relevance(r), -r.created_at,
                 _fold_for_find(r.title)))
         elif sort == "recent":
             catalog.sort(key=lambda r: (
@@ -9473,14 +9484,18 @@ class Reader:
                         ("relevance", "Most relevant"),
                         ("recent", "Most recent")))
                 + "</p>"
-                + self._t(
+                + (self._t(
                     "<p class=\"meta\">Relevance counts likes "
                     "and comments this shelf has seen, with "
-                    "curators you follow weighing more. There is "
-                    "no global ranking: keys are free to mint, so "
-                    "counts can be inflated elsewhere — this "
-                    "order is your shelf's view, not a "
-                    "verdict.</p>")) if kind else "")
+                    "curators you follow weighing more, older "
+                    "pieces fading with time; pieces with no "
+                    "likes or comments yet simply come newest "
+                    "first. There is no global ranking: keys "
+                    "are free to mint, so counts can be inflated "
+                    "elsewhere — this order is your shelf's "
+                    "view, not a verdict.</p>")
+                 if sort == "relevance" else ""))
+                if kind else "")
             + (self._t(
                 "<p class=\"meta\">Articles travel like books: "
                 "the catalog record spreads by gossip so everyone "
@@ -10126,6 +10141,19 @@ class Reader:
             '<button type="submit">'
             + self._t(label) + "</button></form>")
 
+    def remove_work(self, work_id: str) -> dict:
+        """Remove from the shelf, trash first.
+
+        A held copy is stashed verified in the local trash before
+        anything is pruned, so "bring it back" returns the text
+        itself -- above all for an article written here, whose
+        only copy may be this one. If the trash copy cannot be
+        written the OSError propagates and nothing is removed.
+        The terminal ``unpin`` keeps its old meaning (prune and
+        free the space); this is the app's reversible removal."""
+        self.node.stash_in_trash(work_id)
+        return self.node.unpin(work_id)
+
     def restore_work(self, work_id: str) -> bool:
         """Undo a removal. A bundled starter classic returns at
         once from the bytes that ship with the software, under
@@ -10133,6 +10161,9 @@ class Reader:
         again -- this fetches nothing, and its bytes return only
         from a source online or the file again. Returns whether
         the bytes are back now."""
+        if self.node.restore_from_trash(work_id):
+            self.network.note_local_change()
+            return True
         if restore_starter_work(self.node, work_id):
             self.network.note_local_change()
             return True
@@ -10178,8 +10209,9 @@ class Reader:
         else:
             if article:
                 parts.append(self._t(
-                    "<p>Removing deletes <strong>the copy kept on "
-                    "this computer</strong> and takes the article "
+                    "<p>Removing moves <strong>the copy kept on "
+                    "this computer</strong> to this shelf's local "
+                    "trash and takes the article "
                     "off your shelf listings.</p>" if held else
                     "<p>This article is only in the catalog here "
                     "— there is no copy on this computer. "
@@ -10192,12 +10224,15 @@ class Reader:
                     "nobody else's shelf is touched, and your "
                     "reading progress is kept. You can bring it "
                     "back any time from Books and articles you "
-                    "removed; its copy returns from a source "
-                    "online, or the file again.</p>"))
+                    "removed, with its text: the trash copy is "
+                    "on this computer only, never shared, and "
+                    "the space is only freed if you delete it "
+                    "for good there.</p>"))
             else:
                 parts.append(self._t(
-                    "<p>Removing deletes <strong>the copy kept on "
-                    "this computer</strong> and takes the book off "
+                    "<p>Removing moves <strong>the copy kept on "
+                    "this computer</strong> to this shelf's local "
+                    "trash and takes the book off "
                     "your shelf listings.</p>") if held else self._t(
                     "<p>This book is only in the catalog here — "
                     "there is no copy on this computer. Removing "
@@ -10211,8 +10246,10 @@ class Reader:
                     "You can bring it back any time from Books and "
                     "articles you removed. A classic that ships "
                     "with the LIV "
-                    "returns at once; any other book needs a source "
-                    "online, or the file again.</p>"))
+                    "returns at once, and a copy that was here "
+                    "returns from the local trash, which is "
+                    "never shared; the space is only freed if "
+                    "you delete it for good there.</p>"))
             parts.append(
                 f'<form action="/remove/{quote(work_id)}" '
                 'method="post">'
@@ -10250,9 +10287,10 @@ class Reader:
                 "off your shelf, and they do not come back on "
                 "their own — each one only returns if you ask. A "
                 "classic that ships with the LIV returns at once; "
-                "any other book or article is allowed again and "
-                "its copy returns from a source online, or the "
-                "file again.</p>"))
+                "a copy that was here waits in the local trash "
+                "and returns with its text; anything else is "
+                "allowed again and needs a source online, or "
+                "the file again.</p>"))
             rows = []
             for work_id in removed:
                 records = self.node.records_for(work_id)
@@ -10271,6 +10309,18 @@ class Reader:
                     + (f'<div class="work-author">{_esc(author)}'
                        "</div>" if author else "")
                     + self._restore_form(work_id)
+                    + (self._t(
+                        "<p class=\"meta\">Its copy waits in the "
+                        "local trash on this computer, so bringing "
+                        "it back returns the text itself.</p>")
+                       + f'<form action="/trash-delete/'
+                       f'{quote(work_id)}" method="post">'
+                       f'<input type="hidden" name="token" '
+                       f'value="{self.form_token}">'
+                       '<button type="submit">'
+                       + self._t("Delete the trash copy for good")
+                       + "</button></form>"
+                       if self.node.in_trash(work_id) else "")
                     + "</div></div>")
         parts.append('<p><a href="/shelf">'
                      + self._t("Back to your shelf") + "</a></p>")
@@ -12487,7 +12537,8 @@ def make_reader_server(
                            extra={"Location":
                                   f"/work/{quote(work_id)}?{flag}"})
                 return
-            if path.startswith(("/remove/", "/restore/")):
+            if path.startswith(("/remove/", "/restore/",
+                                    "/trash-delete/")):
                 # Removing a book (or bringing it back) changes
                 # this shelf, so it carries the same per-process
                 # form token as add/write: another website can
@@ -12495,8 +12546,10 @@ def make_reader_server(
                 # token off our pages, so it cannot empty
                 # someone else's shelf.
                 removing = path.startswith("/remove/")
+                discarding = path.startswith("/trash-delete/")
                 work_id = path.removeprefix(
-                    "/remove/" if removing else "/restore/")
+                    "/remove/" if removing else
+                    "/trash-delete/" if discarding else "/restore/")
                 if not is_valid_work_id(work_id) or (
                     not reader.node.records_for(work_id)
                     and work_id not in reader.node.manifests
@@ -12533,14 +12586,17 @@ def make_reader_server(
                                    status=400)
                         return
                     try:
-                        reader.node.unpin(work_id)
-                    except ValueError as error:
+                        reader.remove_work(work_id)
+                    except (ValueError, OSError) as error:
                         self._html(reader.remove_page(
                             work_id,
                             error=reader._friendly(error)),
                             status=400)
                         return
                     reader.network.note_local_change()
+                    target = "/removed"
+                elif discarding:
+                    reader.node.discard_trash(work_id)
                     target = "/removed"
                 else:
                     try:

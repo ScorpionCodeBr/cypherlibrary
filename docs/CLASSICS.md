@@ -2,11 +2,12 @@
 
 The starter shelf is a real library shelf, not a demo: the
 Portuguese-language public-domain classics are **bundled inside
-the software** (20 EPUB works, about 5.1 MB of books), so a fresh
+the software** (21 EPUB works, about 5.4 MB of books), so a fresh
 install reads Machado de Assis, José de Alencar, Eça de Queirós,
-Lima Barreto, Coelho Neto, Aluísio Azevedo and Raul Pompeia offline, with no
-network and no terminal. The full curated list is 28 classics /
-33 works (`cypherlibrary/classics.py`, `classics-fetch-list.json`,
+Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia and
+Júlia Lopes de Almeida offline, with no network and no terminal.
+The full curated list is 29 classics / 34 works
+(`cypherlibrary/classics.py`, `classics-fetch-list.json`,
 site `classics.json`); the 16 MB scan of *Os Sertões* and the
 non-Portuguese classics are not bundled for size and arrive
 through the site or the collection channel

@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 33 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 28,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 34 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 29,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -254,6 +254,18 @@
       "edition": "Original Portuguese text, definitive second edition (1905), original spelling ('O Atheneu (chronica de saudades)' on its title page; no translator and no modern editorial apparatus), source eBook #68541",
       "file": "books/o-ateneu.epub",
       "read": "read/o-ateneu.html"
+    },
+    {
+      "title": "A Falência",
+      "author": "Júlia Lopes de Almeida",
+      "year": 1901,
+      "language": "pt",
+      "format": "epub",
+      "size": 266917,
+      "sha256": "8a63e91cb2f39c0030c466b1ebe51902794686ff78777693282a215f13a1bd6a",
+      "edition": "Original Portuguese text, second edition (1901, the year of first publication), original spelling ('A Fallencia' on its title page; no translator and no modern editorial apparatus), source eBook #69229",
+      "file": "books/a-falencia.epub",
+      "read": "read/a-falencia.html"
     },
     {
       "title": "Don Quijote de la Mancha",

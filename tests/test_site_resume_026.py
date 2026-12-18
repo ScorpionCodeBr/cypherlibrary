@@ -182,19 +182,19 @@ def test_counters_are_real_and_explained():
     dados = json.loads((SITE / "classics.json").read_text(
         encoding="utf-8"))
     cards = _cards()
-    # 28 classics, 33 files (five tomes + two volumes), 29 cards.
-    assert dados["classics"] == 28
-    assert len(dados["works"]) == 33
-    assert len(list((SITE / "books").iterdir())) == 33
-    assert len(cards) == 29
+    # 29 classics, 34 files (five tomes + two volumes), 30 cards.
+    assert dados["classics"] == 29
+    assert len(dados["works"]) == 34
+    assert len(list((SITE / "books").iterdir())) == 34
+    assert len(cards) == 30
     assert sum(1 for c in cards if "Guarani" in c["title"]) == 2
     miseraveis = [c for c in cards if c["title"] == "Les Misérables"]
     assert len(miseraveis) == 1
     assert HTML.count('href="read/les-miserables-tome-') == 5
     assert HTML.count('href="books/les-miserables-tome-') == 5
-    for frase in ("<strong>28 clássicos</strong>",
-                  "<strong>33 arquivos</strong>",
-                  "<strong>29 cartões</strong>",
+    for frase in ("<strong>29 clássicos</strong>",
+                  "<strong>34 arquivos</strong>",
+                  "<strong>30 cartões</strong>",
                   "cinco\n  tomos", "dois volumes",
                   "um cartão por volume"):
         assert frase in HTML, frase

@@ -265,6 +265,7 @@ def record_for_work(
     format: str = "",
     edition_of: str = "",
     kind: str = "",
+    created_at: int = 0,
 ) -> CatalogRecord:
     """Build and sign a catalog record from a work's manifest."""
     record = CatalogRecord(
@@ -285,6 +286,7 @@ def record_for_work(
         chunk_count=manifest.chunk_count,
         edition_of=edition_of,
         kind=kind,
+        created_at=created_at,
     )
     return record.sign_with(identity)
 

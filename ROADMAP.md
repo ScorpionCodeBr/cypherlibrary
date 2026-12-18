@@ -4997,6 +4997,29 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.4.15 (2026-12-17): removal keeps the only copy,
+  and A Falência joins the shelf. Hidden clients reproduced a
+  high flaw: removing your own article pruned its only copy while
+  the screen promised a way back, and bringing it back returned
+  catalog only. App removal now stashes the hash-verified copy in
+  a local trash (never synced, served or searched) before pruning;
+  restore returns the text itself, trash bytes are believed only
+  when they hash to the work ID, and deleting the trash copy for
+  good is the explicit act that frees the space. The terminal
+  unpin keeps its old meaning. Articles written in quick
+  succession no longer tie inside one second (monotonic per signing
+  key), relevance ties come newest first and its explanation says
+  what it counts, and twin editions are labelled in lists. Under
+  the standing public-domain rule, Júlia Lopes de Almeida's
+  A Falência (1901; the author died in 1934, public domain in
+  Brazil since 2005) entered in the second edition of 1901,
+  original spelling, no translator or modern apparatus, 266,917
+  bytes pinned by sha256: 29 classics / 34 works, 21 Portuguese
+  EPUB works in the software, re-signed catalog. Honest limits:
+  the trash is local, so it does not survive losing the computer;
+  no live volunteer network exists, the network is opt-in and off
+  by default; the author's Windows 11 retest is the final proof of
+  the installer.
 - [x] Release 0.4.14 (2026-12-17): O Ateneu joins the shelf.
   Under the standing public-domain rule, one verified work
   entered: Raul Pompeia's O Ateneu (1888; the author died in

@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797560242,
+  "published_at": 1797561314,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -276,6 +276,19 @@
       "file": "books/o-ateneu.epub"
     },
     {
+      "title": "A Falência",
+      "author": "Júlia Lopes de Almeida",
+      "year": 1901,
+      "language": "pt",
+      "format": "epub",
+      "size": 266917,
+      "sha256": "8a63e91cb2f39c0030c466b1ebe51902794686ff78777693282a215f13a1bd6a",
+      "edition": "Original Portuguese text, second edition (1901, the year of first publication), original spelling ('A Fallencia' on its title page; no translator and no modern editorial apparatus), source eBook #69229",
+      "license": "Public domain: the author died in 1934, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, second edition (1901, the year of first publication), original spelling ('A Fallencia' on its title page; no translator and no modern editorial apparatus), source eBook #69229. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/a-falencia.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -433,5 +446,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "a61a116fbfc8d9cf7ad3064fb8e41e5d25e97611a50958bf42cea44b4d791da2b34afba072cca3f3385acdb775a625091fb8499279c654d709a30913bdfc490e"
+  "signature": "b56829f99cc7bfe7d4b086207edf1feeb73df8f02334f46dc924328e6fdc7a4f252268e24f1478f894607e2d5a5226bb0ea6979dcd2c2950e192819239f46a02"
 }

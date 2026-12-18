@@ -1323,6 +1323,10 @@ class Node:
         # Works the operator explicitly unpinned: sync must not
         # quietly re-pin them next round. ``allow_work`` lifts this.
         self.declined: set[str] = LockedSet(lock=state)
+        # Local trash for in-memory shelves; a shelf with a path
+        # keeps trashed bytes under trash/ instead (see
+        # stash_in_trash). Never synced, served or bundled.
+        self._trash_memory: dict[str, bytes] = {}
         self.peers: dict[str, PeerAnnouncement] = LockedDict(lock=state)
         # Signed curator key statements learned so far, by curator
         # key: at most one per key, the one supersedes() kept.
@@ -2175,6 +2179,17 @@ class Node:
         """
         self._refuse_dead_key(identity, "records")
         manifest, chunks = split_work(data, chunk_size=chunk_size)
+        if metadata.get("kind") and not metadata.get("created_at"):
+            # Monotonic per signing key for articles: created_at
+            # has one-second grain, so pieces written in quick
+            # succession tied and "most recent" fell back to the
+            # alphabet. Same precedent as like/unlike ordering.
+            previous = [r.created_at for r in self.records.values()
+                        if r.curator == identity.public_key_hex
+                        and getattr(r, "kind", "")]
+            if previous:
+                metadata = dict(metadata, created_at=max(
+                    int(time.time()), max(previous) + 1))
         record = record_for_work(manifest, identity, title=title, **metadata)
         if not record.validate():
             # Refuse before touching the shelf: a record other
@@ -3066,6 +3081,80 @@ class Node:
             "chunks_removed": before - len(self.chunks),
             "bytes_freed": freed,
         }
+
+    # -- local trash -----------------------------------------------------
+    def _trash_file(self, work_id: str):
+        return (self.path / "trash" / f"{work_id}.bin"
+                if self.path and is_valid_work_id(work_id) else None)
+
+    def stash_in_trash(self, work_id: str) -> bool:
+        """Keep a verified local copy before a reader removal.
+
+        Removal in the app promises a way back; for a work whose
+        only known copy is this one (an article written here,
+        above all) pruning the bytes made that promise false --
+        bringing it back returned catalog only and the text was
+        gone. The trash is local only: never synced, served,
+        bundled or searched. Returns False when no verified copy
+        is held. Raises OSError when the copy cannot be written,
+        so the caller can refuse the removal instead of losing
+        the work."""
+        if not self.has_work(work_id):
+            return False
+        data = self.get_work(work_id)  # hash-verified assembly
+        target = self._trash_file(work_id)
+        if target is None:
+            self._trash_memory[work_id] = data
+            return True
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(".tmp")
+        temporary.write_bytes(data)
+        os.replace(temporary, target)
+        return True
+
+    def in_trash(self, work_id: str) -> bool:
+        target = self._trash_file(work_id)
+        return (target.is_file() if target is not None
+                else work_id in self._trash_memory)
+
+    def restore_from_trash(self, work_id: str) -> bool:
+        """Pin trashed bytes back under the record already here.
+
+        Bytes are believed only when they hash to the work ID
+        itself, so a planted or damaged trash file restores
+        nothing."""
+        if not self.records_for(work_id):
+            return False
+        target = self._trash_file(work_id)
+        if target is not None:
+            if not target.is_file():
+                return False
+            data = target.read_bytes()
+        else:
+            data = self._trash_memory.get(work_id)
+            if data is None:
+                return False
+        manifest, chunks = split_work(data)
+        if manifest.work_id != work_id:
+            return False
+        self.pending.pop(work_id, None)
+        self.declined.discard(work_id)
+        self.manifests[work_id] = manifest
+        self.chunks.update(chunks)
+        self.pinned.add(work_id)
+        self._save()
+        self.discard_trash(work_id)
+        return True
+
+    def discard_trash(self, work_id: str) -> bool:
+        """Delete the trashed copy for good (the explicit act)."""
+        target = self._trash_file(work_id)
+        if target is not None:
+            if target.is_file():
+                target.unlink()
+                return True
+            return False
+        return self._trash_memory.pop(work_id, None) is not None
 
     def allow_work(self, work_id: str) -> bool:
         """Lift an earlier ``unpin``: the next sync may pin the work
