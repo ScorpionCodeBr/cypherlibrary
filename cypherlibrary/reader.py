@@ -8225,6 +8225,15 @@ class Reader:
         # previously switched it on. Off means zero network.
         self.network = network if network is not None else \
             NetworkService(node, data_dir=self.data_dir)
+        # A safety copy previewed in the window and waiting for its
+        # explicit confirmation (restorewindow.py): at most one,
+        # verified and opened beside the shelf, applied by nobody
+        # until the confirm form says so. The gate lets ordinary
+        # requests run together and the folder swap run alone.
+        from .restorewindow import ShelfGate
+        self._shelf_gate = ShelfGate()
+        self._pending_restore = None
+        self._restore_lock = threading.Lock()
 
     @property
     def lang(self) -> str:
@@ -11994,8 +12003,11 @@ class Reader:
         keep. The archive itself is never this GET: it takes the
         form token on a POST, so a link, a prefetcher, or another
         site can never pull a file that carries the private key.
-        Restoring stays a terminal step in this version, said here
-        plainly rather than dressed up as a button."""
+        Restoring lives here too (restorewindow.py): pick the
+        file, see the verified shelf inside, confirm explicitly,
+        and the copy becomes this shelf with the current one kept
+        aside whole. The terminal commands stay further down for
+        a copy past the window's declared cap."""
         body = (
             self._t("<h1>Safety copy</h1>")
             + self._t(
@@ -12027,6 +12039,7 @@ class Reader:
                 "<p>There is nothing on this shelf yet, so there "
                 "is no safety copy to make. Add a book or write "
                 "something first; the button appears here.</p>")
+            body += self._restore_section()
             return self._render(self._t("Safety copy"), body)
         # One name, made now and carried through the page: the
         # hidden field, the file that arrives, and the restore
@@ -12070,24 +12083,27 @@ class Reader:
             + self._t(
                 '<p><button class="primary" type="submit">'
                 "Download the safety copy</button></p></form>")
-            + self._t("<h2>Coming back from a safety copy</h2>")
+            + self._restore_section()
+            + self._t("<h2>Restoring by terminal, if you prefer</h2>")
             + self._t(
-                "<p>Honest limit: this version of LIV does not "
-                "restore from the window yet. Restoring is still a "
-                "terminal step, and it never overwrites or merges "
-                "into an existing shelf — it writes only into a new, "
-                "empty folder, checking every file against its hash "
-                "first, so the old shelf is never touched. The "
-                "installed Windows app does not let you choose the "
-                "folder either: it always opens its own "
-                "(<code>%LOCALAPPDATA%\\CypherLibrary</code>, unless "
-                "<code>CYPHERLIBRARY_DATA</code> says otherwise), so "
-                "a restored shelf is opened by naming its folder in "
-                "the second command below, not by double-clicking the "
-                "app. Put the downloaded file in a folder of its own, "
-                "open a terminal in that folder, and run these two "
-                "commands exactly as they stand — the first restores "
-                "into a new folder called "
+                "<p>The terminal path still exists, for a copy "
+                "past the window's cap or a shelf folder whose "
+                "parent cannot be written. It never overwrites or "
+                "merges into an existing shelf — it writes only "
+                "into a new, empty folder, checking every file "
+                "against its hash first, so the old shelf is never "
+                "touched. The installed Windows app does not let "
+                "you choose the folder, though: it always opens "
+                "its own (<code>%LOCALAPPDATA%\\CypherLibrary"
+                "</code>, unless <code>CYPHERLIBRARY_DATA</code> "
+                "says otherwise), so a shelf restored this way is "
+                "opened by naming its folder in the second command "
+                "below, not by double-clicking the app — that is "
+                "what restoring in the window above avoids. Put the "
+                "downloaded file in a folder of its own, open a "
+                "terminal in that folder, and run these two "
+                "commands exactly as they stand — the first "
+                "restores into a new folder called "
                 "<code>restored-shelf</code>, the second opens that "
                 "restored shelf in your browser:</p>")
             + "<p><code>cypherlibrary --data restored-shelf "
@@ -12110,10 +12126,7 @@ class Reader:
                 "so the first opening of a book after restoring may "
                 "take a while again while its reading is prepared; "
                 "the book itself is whole, and later openings are "
-                "quick.</p><p>Until restoring reaches the window, the "
-                "file is still worth keeping: it is the whole shelf, "
-                "checked, and anyone helping you can bring it back "
-                "with the two commands above.</p>")
+                "quick.</p>")
             + self._t(
                 "<p><strong>On Windows, with the installed app, "
                 "there is no <code>cypherlibrary</code> command</strong> "
@@ -12339,6 +12352,249 @@ class Reader:
             folder.cleanup()
             raise
         return folder, Path(folder.name) / filename, filename, report
+
+    def _restore_section(self) -> str:
+        """Coming back from a copy, in this window.
+
+        Shown on an empty shelf too -- a new computer with nothing
+        on the shelf yet is the very case a safety copy exists for,
+        and it used to be the page with no way back at all.
+        """
+        from .restorewindow import MAX_WINDOW_RESTORE_BYTES
+        return (
+            self._t("<h2>Coming back from a safety copy</h2>")
+            + self._t(
+                "<p>Pick a safety copy file and LIV checks it whole "
+                "first — every file against its hash, the shelf "
+                "inside really opened — and shows you what is in it "
+                "before anything is applied. Previewing changes "
+                "nothing. Only if you confirm does the copy become "
+                "this shelf, in this same folder, so the icon opens "
+                "the restored shelf; the shelf that is here now is "
+                "kept aside whole, in a folder the next page names, "
+                "until you delete it yourself. Nothing is merged, "
+                "nothing is overwritten, and the network stays "
+                "off: a copy carries no network settings.</p>")
+            + "<p>" + self._tf(
+                "The window restores a copy of up to {0}, and needs "
+                "room for it again on this disk while it is checked. "
+                "A larger copy still restores by the terminal, "
+                "with the restore command. Only restore a copy "
+                "that is "
+                "yours or that you trust: the checks prove the file "
+                "is consistent and the shelf opens, not whose shelf "
+                "it was, and a copy made here carries a private "
+                "key.",
+                display_size(self.lang, MAX_WINDOW_RESTORE_BYTES))
+            + "</p>"
+            + '<form action="/backup/restore" method="post" '
+              'enctype="multipart/form-data">'
+              f'<input type="hidden" name="token" '
+              f'value="{self.form_token}">'
+            + self._t(
+                '<p><label>Safety copy file (.zip)<br>'
+                '<input type="file" name="copy" '
+                'accept=".zip,application/zip" required>'
+                '</label></p>'
+                '<p><button class="primary" type="submit">'
+                "Check this copy and show me what is inside"
+                "</button></p></form>"))
+
+    def restore_preview_page(self, pending,
+                             error: str = "") -> bytes:
+        """What the verified copy really holds; nothing applied."""
+        report = pending.report
+        body = self._t("<h1>What is in this copy</h1>")
+        if error:
+            body += (f'<p role="alert"><strong>{_esc(error)}'
+                     "</strong></p>")
+        when = (self._date(report.created_at)
+                if report.created_at else self._t("no date stated"))
+        body += "<p>" + self._tf(
+            "You picked {0}. The copy says it was made on {1}. LIV "
+            "checked every file against its hash and opened the "
+            "shelf inside; these are that shelf's real counts, not "
+            "the file's say-so. Nothing has been applied yet — your "
+            "shelf is exactly as it was.",
+            f"<code>{_esc(pending.archive_name)}</code>",
+            _esc(when)) + "</p><ul>"
+        body += "<li>" + self._tf(
+            "{0} [[0:work|works]] whole, of {1} in the copy; {2} "
+            "[[2:work|works]] in the catalog altogether",
+            self._num(report.works_whole),
+            self._num(report.works_total),
+            self._num(pending.catalog_works)) + "</li>"
+        body += "<li>" + self._tf(
+            "{0} [[0:collection|collections]], {1} "
+            "[[1:draft|drafts]], {2} [[2:saved reading "
+            "place|saved reading places]]",
+            self._num(pending.collections), self._num(pending.drafts),
+            self._num(pending.saved_places)) + "</li>"
+        body += "<li>" + self._tf(
+            "{0} [[0:file|files]], {1} in all",
+            self._num(report.files),
+            display_size(self.lang, report.total_bytes)) + "</li>"
+        body += "<li>" + self._t(
+            "Your identity comes with it: the private key that "
+            "signs what you publish is in this copy, so the "
+            "restored shelf is you again."
+            if pending.has_curator_key else
+            "No private key is in this copy: the restored shelf "
+            "holds the books, but it starts as a new pseudonym and "
+            "cannot sign as the old shelf.") + "</li></ul>"
+        if report.salvaged:
+            body += self._t(
+                "<p><strong>This copy was cut short or its tail was "
+                "damaged.</strong> What is shown above is what could "
+                "be proved from the part that is present, each file "
+                "checked exactly as in a whole copy; the rest is "
+                "not in the file, and nothing was guessed.</p>")
+        if report.lost_state_files:
+            body += "<p>" + self._tf(
+                "These parts of the shelf were missing or did not "
+                "check out, so they do not come back: {0}.",
+                _esc(", ".join(report.lost_state_files))) + "</p>"
+        if report.damaged_works_total:
+            body += ("<p><strong>" + self._tf(
+                "{0} [[0:work|works]] in this copy "
+                "[[0:is|are]] damaged or incomplete:",
+                self._num(report.damaged_works_total))
+                + "</strong></p><ul>")
+            for work in report.damaged_works:
+                body += (
+                    f"<li><strong>{_esc(work.title or work.work_id)}"
+                    "</strong> — " + self._tf(
+                        "{0} [[0:damaged block|damaged blocks]], {1} "
+                        "missing, of {2}",
+                        work.corrupt_chunks, work.missing_chunks,
+                        work.total_chunks) + "</li>")
+            body += "</ul>" + self._t(
+                "<p>Blocks that did not check out never enter as a "
+                "whole book; the ones that could be read stay in a "
+                "named <code>quarantine</code> folder inside the "
+                "restored shelf, with a note saying why.</p>")
+        body += self._t(
+            "<p>What a copy never carries: the network settings "
+            "(the restored shelf starts with the network off, and "
+            "restoring dials nobody), the derived caches (a book's "
+            "first opening may take a while again), and the local "
+            "trash. If the network is on here now, confirming "
+            "turns it off first and waits for any round in flight "
+            "to finish.</p>")
+        body += "<p><strong>" + self._tf(
+            "If you confirm, this copy becomes the shelf in {0} — "
+            "the one the icon opens. The shelf that is there now "
+            "is kept aside whole beside it, under a dated name "
+            "the next page shows you; nothing is deleted, and "
+            "restoring the wrong copy can be undone by hand or by "
+            "restoring another copy.",
+            f"<code>{_esc(str(self.node.path))}</code>") \
+            + "</strong></p>"
+        body += (
+            '<form action="/backup/restore/confirm" method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="pending" '
+            f'value="{pending.name}">'
+            + self._t(
+                '<p><label><input type="checkbox" name="confirm" '
+                'value="1" required> Yes — make this copy my shelf, '
+                "keeping the current one aside</label></p>"
+                '<p><button class="primary" type="submit">'
+                "Restore this copy now</button></p></form>")
+            + '<form action="/backup/restore/cancel" method="post">'
+              f'<input type="hidden" name="token" '
+              f'value="{self.form_token}">'
+              f'<input type="hidden" name="pending" '
+              f'value="{pending.name}">'
+            + self._t(
+                '<p><button type="submit">Not now — throw the '
+                "checked copy away and change nothing</button>"
+                "</p></form>"))
+        return self._render(self._t("Safety copy"), body)
+
+    def restore_done_page(self, pending, aside) -> bytes:
+        """The restored shelf, already open in this window."""
+        report = pending.report
+        body = self._t("<h1>Your shelf is back</h1>")
+        body += "<p>" + self._tf(
+            "The copy is now the shelf in {0}, open in this window "
+            "already — no restart, and the icon opens this same "
+            "shelf from now on. {1} [[1:work|works]] "
+            "[[1:is|are]] whole here. The network is off; turn it "
+            "on again yourself if you want it.",
+            f"<code>{_esc(str(self.node.path))}</code>",
+            self._num(report.works_whole)) + "</p>"
+        if aside is not None:
+            body += "<p>" + self._tf(
+                "The shelf that was here before was kept whole, "
+                "untouched, in {0}. LIV never deletes it: keep it "
+                "until you are sure, then delete that folder "
+                "yourself if you want the room back.",
+                f"<code>{_esc(str(aside))}</code>") + "</p>"
+        if report.damaged_works_total:
+            body += "<p>" + self._tf(
+                "{0} [[0:work|works]] came back damaged or "
+                "incomplete, named on the page before this one; "
+                "everything that checked out is whole, and nothing "
+                "unverified entered as a book.",
+                self._num(report.damaged_works_total)) + "</p>"
+        body += self._t(
+            '<p><a href="/shelf">Go to your shelf</a></p>')
+        return self._render(self._t("Safety copy"), body)
+
+    def _background_work_running(self) -> bool:
+        """A stocking or a search inside the books, mid-flight.
+
+        Those threads write or read the node outside any request,
+        so the folder swap waits for a quiet moment instead of
+        renaming a shelf under them."""
+        with self._stocking_lock:
+            if any(job["result"] is None
+                   for job in self._stocking_jobs.values()):
+                return True
+        with self._full_text_lock:
+            return any(not job["event"].is_set()
+                       for job in self._full_text_jobs.values())
+
+    def apply_pending_restore(self, pending):
+        """Swap the verified shelf in and reopen everything here.
+
+        Runs under the gate's exclusive side (the handler's job):
+        the network is turned off and waited out, the folders swap
+        with the current shelf kept aside, and node, progress,
+        drafts, display, identity, and network service are all
+        rebuilt from the restored folder -- so this window, and
+        the icon after it, open the restored shelf. A restored
+        shelf that will not open in place swaps back before the
+        failure is reported, with the old objects still standing.
+        """
+        from .restorewindow import swap_back, swap_in_restored
+        shelf = self.node.path
+        self.network.quiesce()
+        aside = swap_in_restored(pending, shelf)
+        try:
+            node = Node(self.node.name, path=shelf)
+            reading = ReadingState(shelf)
+            drafts = DraftState(shelf)
+            display = DisplaySettings(shelf)
+        except Exception:
+            swap_back(pending, shelf, aside)
+            raise
+        self.node = node
+        self.reading = reading
+        self.drafts = drafts
+        self.display = display
+        self._identity = None
+        # No network.json rides a copy, so this reads the restored
+        # shelf's own (absent) choice: off, and nothing started.
+        self.network = NetworkService(node, data_dir=self.data_dir)
+        self._stocking_steps.clear()
+        self._stocking_jobs.clear()
+        self._full_text_jobs.clear()
+        self._pending_uploads.clear()
+        self._collection_submissions.clear()
+        return aside
 
     def add_page(self, error: str = "",
                  values: dict | None = None,
@@ -20602,10 +20858,21 @@ def make_reader_server(
             self._send_stocking(reader.run_stocking(action))
 
         def do_POST(self):
-            self.run_guarded(self._post, self._send_500)
+            # Ordinary requests together, the restore's folder
+            # swap alone (restorewindow.ShelfGate): a page saving
+            # the old node mid-rename could write old state into
+            # the restored shelf, so the one confirmation waits
+            # for the requests inside and holds new ones briefly.
+            if urlparse(self.path).path == "/backup/restore/confirm":
+                with reader._shelf_gate.exclusive():
+                    self.run_guarded(self._post, self._send_500)
+            else:
+                with reader._shelf_gate.shared():
+                    self.run_guarded(self._post, self._send_500)
 
         def do_GET(self):
-            self.run_guarded(self._get, self._send_500)
+            with reader._shelf_gate.shared():
+                self.run_guarded(self._get, self._send_500)
 
         def _method_not_allowed(self):
             self.run_guarded(self._refuse_method, self._send_500)
@@ -20706,6 +20973,156 @@ def make_reader_server(
                     })
                 finally:
                     folder.cleanup()
+                return
+            if path in ("/backup/restore",
+                        "/backup/restore/confirm",
+                        "/backup/restore/cancel"):
+                # Restoring replaces the shelf, so every step takes
+                # the form token, the preview applies nothing, and
+                # only the separate confirmation -- ticked box,
+                # one-time name, exclusive gate (see do_POST) --
+                # swaps a folder. Another website can post at
+                # 127.0.0.1 but cannot read the token, and the
+                # token is checked before one uploaded byte lands.
+                from .backup import BackupError
+                from .restorewindow import (
+                    MAX_WINDOW_RESTORE_BYTES, PENDING_RESTORE_SECONDS,
+                    RestoreTokenError, RestoreUploadError,
+                    discard_pending, prepare_restore,
+                    stream_restore_archive)
+                if reader.node.path is None:
+                    self._html(reader.backup_page())
+                    return
+                try:
+                    length = int(
+                        self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if path == "/backup/restore":
+                    if length < 0 or length > (
+                            MAX_WINDOW_RESTORE_BYTES + 1024 * 1024):
+                        self._html(reader.backup_page(error=reader._tf(
+                            "That copy is larger than the window "
+                            "restores (over {0}), so nothing was "
+                            "checked or changed. The terminal "
+                            "restore command restores a copy of "
+                            "any size.",
+                            display_size(
+                                reader.lang,
+                                MAX_WINDOW_RESTORE_BYTES))),
+                            status=413)
+                        return
+                    shelf = reader.node.path
+                    archive = shelf.parent / (
+                        f".{shelf.name}.liv-restore-upload-"
+                        f"{secrets.token_hex(6)}.zip")
+                    try:
+                        archive_name = stream_restore_archive(
+                            self.rfile, length,
+                            self.headers.get("Content-Type", ""),
+                            archive,
+                            lambda given: _token_matches(
+                                given, reader.form_token))
+                    except RestoreTokenError:
+                        self._forbidden()
+                        return
+                    except (RestoreUploadError, OSError) as error:
+                        self._html(reader.backup_page(error=reader._t(
+                            "The copy was not checked, and nothing "
+                            "on your shelf was changed.") +
+                            f" ({error})"), status=400)
+                        return
+                    try:
+                        with reader._restore_lock:
+                            discard_pending(reader._pending_restore)
+                            reader._pending_restore = None
+                            pending = prepare_restore(
+                                archive, shelf, archive_name)
+                            reader._pending_restore = pending
+                    except (BackupError, OSError) as error:
+                        self._html(reader.backup_page(error=reader._t(
+                            "That file was refused, and nothing on "
+                            "your shelf was changed. A safety copy "
+                            "is the .zip this page downloads; a "
+                            "damaged, cut-without-its-catalog, or "
+                            "hostile file never gets in.") +
+                            f" ({error})"), status=400)
+                        return
+                    finally:
+                        try:
+                            archive.unlink()
+                        except OSError:
+                            pass
+                    self._html(reader.restore_preview_page(pending))
+                    return
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode(
+                        "utf-8"), "text/plain; charset=utf-8",
+                        status=413)
+                    return
+                fields = parse_qs(
+                    self.rfile.read(length).decode("utf-8", "replace"))
+                if not _token_matches(fields.get("token", [""])[0],
+                                      reader.form_token):
+                    self._forbidden()
+                    return
+                with reader._restore_lock:
+                    pending = reader._pending_restore
+                    if pending is not None and (
+                            time.monotonic() - pending.created
+                            > PENDING_RESTORE_SECONDS):
+                        discard_pending(pending)
+                        reader._pending_restore = pending = None
+                    if pending is None or not _token_matches(
+                            fields.get("pending", [""])[0],
+                            pending.name):
+                        self._html(reader.backup_page(error=reader._t(
+                            "That checked copy no longer counts — it "
+                            "expired, was already used, or the page "
+                            "is old — so nothing was changed. Pick "
+                            "the file again and LIV checks it anew.")),
+                            status=400)
+                        return
+                    if path == "/backup/restore/cancel":
+                        discard_pending(pending)
+                        reader._pending_restore = None
+                        self._html(reader.backup_page(error=reader._t(
+                            "The checked copy was thrown away and "
+                            "nothing was changed. Your shelf is "
+                            "exactly as it was.")))
+                        return
+                    if fields.get("confirm", [""])[0] != "1":
+                        self._html(reader.restore_preview_page(
+                            pending, error=reader._t(
+                                "Nothing was restored: the box that "
+                                "says this copy becomes your shelf "
+                                "was not ticked.")), status=400)
+                        return
+                    if reader._background_work_running():
+                        self._html(reader.restore_preview_page(
+                            pending, error=reader._t(
+                                "LIV is still stocking books or "
+                                "searching inside them, so the shelf "
+                                "was not swapped under that work. "
+                                "Wait for it to finish and confirm "
+                                "again; the checked copy is still "
+                                "here.")), status=409)
+                        return
+                    try:
+                        aside = reader.apply_pending_restore(pending)
+                    except Exception as error:
+                        self._html(reader.restore_preview_page(
+                            pending, error=reader._t(
+                                "The restore did not go through, and "
+                                "your shelf was put back as it was. "
+                                "The disk may be full, or a folder "
+                                "could not be renamed — close other "
+                                "programs using the shelf folder and "
+                                "try again.") + f" ({error})"),
+                            status=400)
+                        return
+                    reader._pending_restore = None
+                self._html(reader.restore_done_page(pending, aside))
                 return
             if path == "/add":
                 # Adding a book changes the shelf, so it carries the

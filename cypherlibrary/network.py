@@ -1179,6 +1179,28 @@ class NetworkService:
         with self._lifecycle_lock:
             self._stop()
 
+    def quiesce(self) -> None:
+        """Off, and really finished: for swapping the shelf folder.
+
+        ``shutdown`` stops serving and asks the loop to stop, but a
+        sync round or a fetch already running keeps writing the
+        node until it ends. A window restore renames the whole
+        shelf folder, so it first turns the network off (the choice
+        is not kept: a restored shelf starts with the network off,
+        and the kept-aside shelf should not claim otherwise) and
+        then waits out whatever round was in flight, on the same
+        lock every round and fetch already serializes on.
+        """
+        with self._lifecycle_lock:
+            self.settings.enabled = False
+            self._stop()
+            try:
+                save_settings(self.data_dir, self.settings)
+            except Exception:
+                pass  # off in fact; a failed save never blocks it
+        with self._sync_lock:
+            pass
+
     # -- port mapping --------------------------------------------------
     def _try_port_mapping(self, generation: int | None = None) -> None:
         if self.actual_port is None:
