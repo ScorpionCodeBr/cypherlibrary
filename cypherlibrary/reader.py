@@ -14867,9 +14867,12 @@ class Reader:
                     target = (anchor, named[anchor])
             if target is not None:
                 # The Continue-reading card lands here without the
-                # home page ever opening the book.
+                # home page ever opening the book. An ordinary
+                # chapter's anchor is the empty span before its
+                # printed title, not the heading itself; leaving
+                # the span out sent Continue back to the top.
                 epub = re.sub(
-                    rf'(<(?:h[1-6]|p) id="{re.escape(target[0])}")',
+                    rf'(<(?:h[1-6]|p|span) id="{re.escape(target[0])}")',
                     r'<span id="continuar"></span>\1', epub, count=1)
             parts = _split_showing(epub, MAX_READ_CHARS)
             part_place = (None if target is not None
