@@ -878,6 +878,12 @@ max-height:60vh;overflow:auto}
 .book-index li.lvl-4{padding-left:2.4rem}
 .book-index a{text-decoration:none}
 .book-index a:hover{text-decoration:underline}
+.mark-here{margin:.15rem 0 1.1rem}
+.mark-here button{background:transparent;color:var(--muted);
+border:1px solid var(--rule);padding:.2rem .85rem;font-size:.88rem}
+.mark-here button:hover{color:var(--link)}
+p.mark-here{color:var(--muted);font-size:.92rem;
+border-left:3px solid var(--gold);padding-left:.7rem}
 .reading-strip{background:var(--wash);border:1px solid var(--rule);
 border-left:3px solid var(--gold);border-radius:.9rem;
 padding:.75rem 1rem;margin:1rem 0}
@@ -992,7 +998,7 @@ hyphenate-limit-chars:auto!important;
 hyphenate-limit-lines:no-limit!important;
 hyphenate-limit-zone:0!important}
 header,footer,nav,.skip,form{display:none!important}
-.comments,.like-row,.reading-progress{display:none!important}
+.comments,.like-row,.reading-progress,.mark-here{display:none!important}
 article,.work{border:none!important;box-shadow:none!important;
 padding:0!important}
 a{text-decoration:none}
@@ -6200,6 +6206,44 @@ def _label_declaration(label: str) -> tuple[str, int] | None:
     return _DECLARATION_KINDS[match.group(1)], number
 
 
+_KINDS_ASKED = ("capitulo|cap|chapter|parte|part|livro|book|tomo|"
+                "canto|secao|section|volume|vol")
+
+
+def _asked_declaration(text: str) -> tuple[str, int] | None:
+    """A division as a person asks for it in the chapter form,
+    which is looser than a heading may be: ``capítulo 55``,
+    ``cap. 55``, ``capítulo nº 55``, ``o capítulo LV``,
+    ``ir ao capítulo 55``, ``55º capítulo``, ``capitulo55``.
+    Only the asking is loosened, never the indexing -- a heading
+    still has to state its division plainly to earn an entry --
+    and anything past one division and its numeral (a title, a
+    sentence) is no declaration here either, so it still
+    searches by words. The caller refuses a signed numeral
+    before trusting this: folding erases the sign."""
+    folded = _fold_heading(text)
+    folded = re.sub(
+        r"^(?:ir|va|vai) (?:ao|a|para o|para a|para|pro|pra) ",
+        "", folded)
+    folded = re.sub(r"^(?:o|a|the) ", "", folded)
+    folded = re.sub(rf"^({_KINDS_ASKED})([0-9])", r"\1 \2", folded)
+    folded = re.sub(
+        rf"^({_KINDS_ASKED}) (?:numero|number|num|n o|no|n) ",
+        r"\1 ", folded)
+    turned = re.fullmatch(
+        rf"([0-9]{{1,4}}[oa]?|[ivxlcdm]{{1,15}}) ({_KINDS_ASKED})",
+        folded)
+    if turned is not None:
+        folded = f"{turned.group(2)} {turned.group(1)}"
+    match = _DECLARATION.fullmatch(folded)
+    if match is None:
+        return None
+    number = _numeral_value(match.group(2))
+    if number is None:
+        return None
+    return _DECLARATION_KINDS[match.group(1)], number
+
+
 def _one_edit_apart(word: str, other: str) -> bool:
     """Whether two words differ by at most one letter, added,
     dropped, or changed -- an old edition's spelling of the
@@ -8174,7 +8218,78 @@ class Reader:
                 "The percent is worked out from the book itself; "
                 "Continue reading then opens right at this chapter. "
                 "Kept only on this machine.")
+            + " " + self._t(
+                "In the text itself, “Mark here” under a chapter "
+                "saves that chapter, with nothing to pick.")
             + "</p></details>")
+
+    def _with_mark_here(self, shown: str, work_id: str, entries,
+                        entry) -> str:
+        """One small "Mark here" under each indexed chapter of
+        the part being read, so the place is saved where the
+        person is instead of on an expedition to the top or the
+        end of a whole book and a list of every chapter.
+
+        Put on the page as it is assembled, never into the kept
+        showing: the form carries this window's token, the
+        saved place changes under the same book, and the cached
+        rendering (and its renderer stamp) stays the book alone.
+        The control is the existing chapter form's own route
+        with the one anchor already chosen -- the server still
+        recomputes the percent from the verified book, the note
+        is kept, and nothing leaves this machine -- so there is
+        no second way to save a place and no scroll is tracked.
+        It stands after the heading element, never inside it, so
+        anchors, the index, and the heading levels are exactly
+        what the book made them; a chapter whose anchor is the
+        empty span before a printed title carries it under that
+        title. The chapter already marked says so instead of
+        offering the button again, which is also the answer a
+        person lands on right after marking: the route returns
+        to the marked chapter. A native button, named for its
+        chapter, so the keyboard and a screen reader meet the
+        same control the eye does; printing leaves it out."""
+        if not entries:
+            return shown
+        named = _chapter_display_labels(entries, self.lang)
+        marked = entry.place if entry else ""
+
+        def control(match):
+            anchor = match.group(2) or match.group(3)
+            if anchor not in named:
+                return match.group(0)
+            if anchor == marked:
+                return (match.group(0) + '<p class="mark-here">'
+                        + self._t(
+                            "You stopped here — your bookmark is "
+                            "saved at this chapter, only on this "
+                            "machine.")
+                        + "</p>")
+            return (
+                match.group(0)
+                + f'<form class="mark-here" '
+                  f'action="/progress/{quote(work_id)}" '
+                  'method="post">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                f'<input type="hidden" name="chapter" '
+                f'value="{anchor}">'
+                '<button type="submit" aria-label="'
+                + self._tf("Mark here: save your place at {0}",
+                           _esc(named[anchor]))
+                + f'">{self._t("Mark here")}</button></form>')
+
+        # A numeral and the title right under it are one chapter
+        # opening (``LV`` / ``Olhos de ressaca``), so the control
+        # stands under both, never between them -- unless that
+        # next heading is an indexed place of its own, which
+        # keeps its own.
+        return re.sub(
+            r'<(h[1-6]|p) id="(titulo-[0-9]+)"[^>]*>.*?</\1>'
+            r'(?:<h[1-6](?![^>]* id="titulo-)[^>]*>.*?</h[1-6]>)?'
+            r'|<span id="(titulo-[0-9]+)"></span>'
+            r'(?:<h[1-6][^>]*>.*?</h[1-6]>)?',
+            control, shown, flags=re.DOTALL)
 
     def mark_chapter(self, work_id: str, anchor: str):
         """Save an indexed chapter as the reader's place.
@@ -8230,7 +8345,7 @@ class Reader:
         showing, entries, _total = self._epub_body(data, work_id)
         asked = " ".join((query or "").split())[:80]
         folded = _fold_heading(asked)
-        declared = _chapter_declaration(asked)
+        declared = _asked_declaration(asked)
         bare = (_numeral_value(folded)
                 if re.fullmatch(r"[0-9]{1,4}[oa]?|[ivxlcdm]{1,15}",
                                 folded) else None)
@@ -8244,11 +8359,32 @@ class Reader:
             r"tomo|canto|se[çc][aã]o|section|volume|vol\.?)?\s*"
             r"[-+\u2212]\s*(?:[0-9]{1,4}[oaºª]?|[ivxlcdm]{1,15})",
             asked, re.IGNORECASE)
-        if signed:
+        if signed or (declared is not None
+                      and re.search(r"[-+\u2212]", asked)):
+            # The looser asking (``capítulo nº -1``) must not
+            # smuggle the sign past the guard above.
             matches = []
         elif declared is not None:
+            kind, number = declared
+            # An edition that sets its chapters as a bare numeral
+            # (``LV — ...``) stated no kind, but a person asking
+            # for ``capítulo 55`` plainly means that chapter --
+            # the bare number already landed there, so the words
+            # must not do worse. A chapter the edition did name
+            # wins over a bare numeral of the same number, and
+            # every other kind still means only itself, so
+            # ``parte 12`` never becomes a chapter.
+            kinds = ("chapter", "") if kind == "chapter" else (kind,)
             matches = [entry for entry in entries
-                       if _label_declaration(entry[1]) == declared]
+                       if (stated := _label_declaration(entry[1]))
+                       and stated[0] in kinds
+                       and stated[1] == number]
+            if kind == "chapter":
+                named_kind = [
+                    entry for entry in matches
+                    if (_label_declaration(entry[1])
+                        or ("", None))[0] == "chapter"]
+                matches = named_kind or matches
         elif bare is not None:
             matches = [entry for entry in entries
                        if (_label_declaration(entry[1])
@@ -14755,8 +14891,10 @@ class Reader:
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
                 + f"<article{lang}>"
-                + self._rewrite_anchor_links(
-                    shown, work_id, chosen, anchors)
+                + self._with_mark_here(
+                    self._rewrite_anchor_links(
+                        shown, work_id, chosen, anchors),
+                    work_id, entries, entry)
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
                 # Marking the place where the reading actually

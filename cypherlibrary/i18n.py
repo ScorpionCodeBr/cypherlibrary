@@ -1504,4 +1504,9 @@ _PT_BR: dict[str, str] = {
     'Continue from where you stopped (approximate): part {0} of {1}': 'Continuar de onde você parou (aproximado): parte {0} de {1}',
     'No part was saved with this progress, so the part comes from the percent you typed, not a tracked scroll position. Saving your progress from the reading page keeps the exact part.': 'Nenhuma parte foi guardada com esse progresso, então a parte vem da porcentagem que você digitou, não de uma posição de rolagem acompanhada. Salvar o progresso da página de leitura guarda a parte exata.',
     'You stopped at part {0} of {1}': 'Você parou na parte {0} de {1}',
+    # mark-here-1112-b: the bookmark in the chapter being read
+    'Mark here': 'Marcar aqui',
+    'Mark here: save your place at {0}': 'Marcar aqui: salvar o seu lugar em {0}',
+    'You stopped here — your bookmark is saved at this chapter, only on this machine.': 'Você parou aqui — o seu marcador está salvo neste capítulo, só nesta máquina.',
+    'In the text itself, “Mark here” under a chapter saves that chapter, with nothing to pick.': 'No texto em si, “Marcar aqui”, embaixo de um capítulo, salva aquele capítulo, sem você precisar escolher nada.',
 }
