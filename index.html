@@ -171,12 +171,12 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   ela mais real.</p>
 </section>
 
-<section id="classicos" data-classics="40" data-works="45">
+<section id="classicos" data-classics="41" data-works="46">
   <h2>A prateleira de clássicos</h2>
-  <p>A coleção inicial curada reúne <strong>40 clássicos</strong>,
+  <p>A coleção inicial curada reúne <strong>41 clássicos</strong>,
   todos em domínio público. Como <em>Les Misérables</em> vem em cinco
-  tomos e <em>O Guarani</em> em dois volumes, são <strong>45 arquivos</strong>
-  ao todo — e <strong>41 cartões</strong> na prateleira abaixo, porque
+  tomos e <em>O Guarani</em> em dois volumes, são <strong>46 arquivos</strong>
+  ao todo — e <strong>42 cartões</strong> na prateleira abaixo, porque
   <em>O Guarani</em> ocupa um cartão por volume e <em>Les Misérables</em>
   um só, com os cinco tomos dentro dele. Em todos eles, cada autor
   morreu há mais de setenta anos, e cada cópia-fonte
@@ -190,16 +190,17 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
       <input id="busca-classicos" type="search" placeholder="Título ou autor, também em português — ex.: Cortiço, Guerra e Paz" autocomplete="off">
     </label>
     <div class="shelf-chips" role="group" aria-label="Filtrar por idioma">
-      <button type="button" class="chip ativa" data-filtro="todos" aria-pressed="true">Todos · 41</button>
-      <button type="button" class="chip" data-filtro="portugues" aria-pressed="false">Português · 33</button>
+      <button type="button" class="chip ativa" data-filtro="todos" aria-pressed="true">Todos · 42</button>
+      <button type="button" class="chip" data-filtro="portugues" aria-pressed="false">Português · 34</button>
       <button type="button" class="chip" data-filtro="ingles" aria-pressed="false">Inglês · 6</button>
       <button type="button" class="chip" data-filtro="espanhol" aria-pressed="false">Espanhol · 1</button>
       <button type="button" class="chip" data-filtro="frances" aria-pressed="false">Francês · 1</button>
     </div>
-    <p class="shelf-count" id="contagem-classicos" aria-live="polite">Mostrando 41 de 41 livros, em ordem alfabética.</p>
+    <p class="shelf-count" id="contagem-classicos" aria-live="polite">Mostrando 42 de 42 livros, em ordem alfabética.</p>
     <p class="shelf-empty" id="vazio-classicos" hidden>Nenhum livro bate com essa busca. <button type="button" id="limpar-busca">Limpar a busca</button></p>
   </div>
   <div class="shelf" id="prateleira-classicos">
+    <article class="book" data-idioma="portugues"><h3><a href="read/a-brasileira-de-prazins.html">A Brasileira de Prazins</a></h3><p>Camilo Castelo Branco</p><p class="meta">1882 · português · EPUB · edição Lélo sem ano no rosto, ortografia antiga</p><p class="dls"><a class="dl" href="read/a-brasileira-de-prazins.html">Ler</a><a class="dl" href="books/a-brasileira-de-prazins.epub" download>Baixar · 431 KB</a></p></article>
     <article class="book" data-idioma="portugues"><h3><a href="read/a-capital-federal.html">A Capital Federal</a></h3><p>Coelho Neto</p><p class="meta">1893 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-capital-federal.html">Ler</a><a class="dl" href="books/a-capital-federal.epub" download>Baixar · 257 KB</a></p></article>
     <article class="book" data-idioma="portugues"><h3><a href="read/a-cidade-e-as-serras.html">A Cidade e as Serras</a></h3><p>Eça de Queirós</p><p class="meta">1901 · português · EPUB</p><p class="dls"><a class="dl" href="read/a-cidade-e-as-serras.html">Ler</a><a class="dl" href="books/a-cidade-e-as-serras.epub" download>Baixar · 285 KB</a></p></article>
     <article class="book" data-idioma="portugues"><h3><a href="read/a-escrava-isaura.html">A Escrava Isaura</a></h3><p>Bernardo Guimarães</p><p class="meta">1875 · português · EPUB · primeira edição de 1875, ortografia da época (transcrição com correções declaradas)</p><p class="dls"><a class="dl" href="read/a-escrava-isaura.html">Ler</a><a class="dl" href="books/a-escrava-isaura.epub" download>Baixar · 280 KB</a></p></article>
@@ -272,7 +273,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   origem do catálogo, não que o livro é bom; o hash prova os bytes
   exatos.</p>
   <p class="note">Os clássicos em português da prateleira abaixo já vêm
-  <strong>dentro do programa instalado</strong> (32 obras em EPUB, para
+  <strong>dentro do programa instalado</strong> (33 obras em EPUB, para
   ler offline). <em>Os Sertões</em> (PDF de 16 MB) e os clássicos em
   outras línguas ficam neste site e chegam pelo canal acima.</p>
 </section>
@@ -388,51 +389,45 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.15.0</strong> — vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.16.0</strong> — vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público; cada atualização sobe o número da
   versão, para você saber se o seu arquivo é o mais recente.
-  Nesta versão, uma biblioteca chega numa passagem só:
-  adicionar vários arquivos de uma vez aceita até 50 EPUB, PDF,
-  TXT ou MD sob uma declaração de direitos que você digita e marca
-  para o lote inteiro, e depois relata arquivo a arquivo o que foi
-  adicionado, o que já estava aqui e o que foi recusado e por quê —
-  título que o arquivo não declara nunca é chutado, e nenhum outro
-  formato entra de carona. Uma coleção sua que bifurca, editada num
-  segundo computador, não é mais um beco sem saída: cada versão
-  oferece continuar a partir dela como coleção nova assinada, sem
-  apagar nada e sem forjar vencedora, e quem seguia a lista antiga
-  vê o seguimento pausado e pode parar. Nome de coleção duplicado
-  pergunta antes, e um duplo clique na página da obra é sucesso,
-  não um erro depois do sucesso. Limites ditos em voz alta: um lote
-  cabe nos 128 MiB da página, ainda não há escolha de pasta nem
-  tela de prévia, nem arquivo local para uma coleção errada. Nas
-  versões anteriores, escrever ganhou rede de proteção (rascunhos
-  vários e nomeados, pré-visualização que também guarda, sem
-  salvamento automático porque a página não roda script), quem só
-  escreve não é prateleira vazia, as coleções viraram suas de
-  verdade e a busca deixou de terminar em beco. E a prateleira ganha <em>Prosas Bárbaras</em>
-  (1903), de Eça de Queirós: os folhetins de juventude na
-  Gazeta de Portugal e textos afins — Notas Marginais,
-  Macbeth, O Senhor Diabo, Memórias de uma Forca, A Morte de
-  Jesus — reunidos depois da morte dele, com a longa
-  introdução biográfica de Jayme Batalha Reis. Aqui na
-  edição de 1903 da Livraria Chardron, ortografia da época,
-  com as ressalvas ditas na página do livro: a cópia-fonte
-  corrigiu os problemas da errata impressa e de pontuação e
-  ortografia, o frontispício não veio como imagem, e A Morte
-  de Jesus ficou incompleta, como os editores avisam. Sem
-  ilustrações internas nesta cópia, em domínio público,
-  dentro do programa instalado para ler offline, neste site
-  e no catálogo assinado de livros novos — agora são 40
-  clássicos, 45 arquivos, 32 obras em português no
-  programa. O
+  Nesta versão, a aba velha não come mais o seu trabalho: se um
+  rascunho mudou depois que você abriu ele, o LIV guarda as duas
+  versões e deixa você escolher. O texto extragrande e a fonte sem
+  serifa agora chegam ao livro de verdade — e a amostra mostra o
+  livro, não uma promessa. E o lote aprendeu de quem são os arquivos:
+  um autor e um ano para todos, sem nunca substituir o que um EPUB ou
+  PDF declara; se a pasta passar de 50, os seus campos continuam lá.
+  Limites ditos em voz alta: sem salvamento automático, porque a
+  página não roda script; um registro assinado sem autor não se edita
+  no lugar; e uma prateleira grande ainda não tem paginação. Nas
+  versões anteriores, uma biblioteca chegava numa passagem só (até 50
+  arquivos sob uma declaração de direitos, com relatório arquivo a
+  arquivo), uma coleção bifurcada ganhava uma saída, escrever ganhou
+  rede de proteção, quem só escreve não é prateleira vazia, as
+  coleções viraram suas de verdade e a busca deixou de terminar em beco. E a prateleira ganha <em>A Brasileira de Prazins</em>
+  (1882), de Camilo Castelo Branco: o último grande romance
+  dele — Marta de Prazins enlouquece de amor por José Dias e
+  passa décadas à espera do amado morto, entre a Maria da
+  Fonte, padres, fidalgos e o Minho inteiro, com a introdução,
+  as notas e o P.S. do próprio autor. Aqui na edição da
+  Livraria Lélo, Colecção Lusitânia, ortografia antiga, com a
+  ressalva dita na página do livro: a edição não traz ano na
+  página de rosto, e o ano que a cópia-fonte cataloga não é
+  confirmado pelo rosto — dizemos só o que o rosto diz. Sem
+  prefácio nem notas de terceiros, sem ilustrações internas
+  nesta cópia, em domínio público, dentro do programa
+  instalado para ler offline, neste site e no catálogo assinado
+  de livros novos — agora são 41 clássicos, 46 arquivos, 33
+  obras em português no programa. O
   limite honesto continua: ainda não existe uma rede viva de
   voluntários, e a rede é opcional e vem desligada. Quem já tem o
   LIV pode receber o livro pelo botão de verificar livros novos, só
   com a sua confirmação e só se os bytes baterem com o hash
   assinado.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.15.0.exe" download>Baixar o LIV para Windows · 18 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.16.0.exe" download>Baixar o LIV para Windows · 18,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único (para quem já tem Python)</a></p>
   <p><strong>No Windows é um instalador, passo a passo:</strong>
   baixe, dê clique duplo no arquivo e siga o assistente em português
@@ -464,11 +459,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   mesmo"</strong>. Não prometemos que o aviso vá sumir — ele tende
   a diminuir conforme mais pessoas instalam, mas isso é decisão do
   Windows, não nossa. Para quem quiser conferir antes de executar,
-  a impressão digital (SHA-256) do instalador 0.15.0 é
-  <code>702e72e2d166ece5f8d1a1a496288b9f21a469fe13d92de55dafab018e33ecd0</code>:
+  a impressão digital (SHA-256) do instalador 0.16.0 é
+  <code>bb0b2b08039cff4bb0a6d7c140ecd589ee7bb06314ed81f38801098cea833341</code>:
   se o arquivo baixado tiver essa impressão, é exatamente o arquivo
   publicado aqui. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.15.0-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.16.0-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -484,11 +479,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>702e72e2d166ece5f8d1a1a496288b9f21a469fe13d92de55dafab018e33ecd0</code>;
+  <code>bb0b2b08039cff4bb0a6d7c140ecd589ee7bb06314ed81f38801098cea833341</code>;
   pacote compactado
-  <code>d219f71721477e89d5b4362669fe3141ee1be833953ae202d97a49f98553bafb</code>;
+  <code>3675c2518961c8fdbf26fa8d318ea50d76df12c59b98b6177fab8c0523dd46c9</code>;
   arquivo único
-  <code>95fd74d7f481108ded8048df88994b1d0aec0dcfc845077fd8489c1a07d59266</code>.</p>
+  <code>c1c02bdfd514cfd915e77ff5429382f75cb93aeb1a110dbe43d38e155cdf68e9</code>.</p>
 </section>
 
 <section id="guardar">

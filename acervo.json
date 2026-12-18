@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797583159,
+  "published_at": 1797585027,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -432,6 +432,19 @@
       "file": "books/prosas-barbaras.epub"
     },
     {
+      "title": "A Brasileira de Prazins",
+      "author": "Camilo Castelo Branco",
+      "year": 1882,
+      "language": "pt",
+      "format": "epub",
+      "size": 430515,
+      "sha256": "6f21d5dba2067ffea8e80cb97a46c36e1842b78ed94afe5e88ac66c99ca80a9e",
+      "edition": "Original Portuguese text, the Livraria Lelo, Limitada (Porto) edition, Coleccao Lusitania, undated on its title page -- 'edicao conforme a 1.a, revista pelo Auctor'; the source catalogues it as 1890, a year the title page does not confirm, so only what the title page says is claimed here; old spelling ('A Brazileira', 'Camillo Castello Branco', 'scenas do Minho'), the printed index kept, and the introduction, the footnotes and the P.S. are the author's own (dated S. Miguel de Seide, December 1882); no preface or notes by anyone else, modern or not, nothing corrected here (no translator, no interior illustrations, only the bound cover and the title page), source eBook #68905",
+      "license": "Public domain: the author died in 1890, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the Livraria Lelo, Limitada (Porto) edition, Coleccao Lusitania, undated on its title page -- 'edicao conforme a 1.a, revista pelo Auctor'; the source catalogues it as 1890, a year the title page does not confirm, so only what the title page says is claimed here; old spelling ('A Brazileira', 'Camillo Castello Branco', 'scenas do Minho'), the printed index kept, and the introduction, the footnotes and the P.S. are the author's own (dated S. Miguel de Seide, December 1882); no preface or notes by anyone else, modern or not, nothing corrected here (no translator, no interior illustrations, only the bound cover and the title page), source eBook #68905. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/a-brasileira-de-prazins.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -589,5 +602,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "8304ff042aa76b1b306dd97416a2e6b9f5f2c3283f29dafe67ffc88eb724b5069a757c65d667c6e74f5389cb8be5006f36628749a839cc518149c5bfb8cbef04"
+  "signature": "175c18d05f0f3c4749aae23a3eb3bbde46e4182d95b3f08e9d51e5c5b39e112f23436e3df98332976f27422e92ad7615179dbb7ddd4f5a709dcf93c8147dd009"
 }
