@@ -158,13 +158,16 @@ def test_reading_page_lands_on_the_highlighted_passage():
     assert '<mark class="trecho" id="trecho-1">ressaca</mark>' in page
     assert '<mark class="trecho" id="trecho-2">ressaca</mark>' in page
     assert "2 passages from your search highlighted" in page
-    assert '<a href="#trecho-2">2</a>' in page
+    # No blind numbers any more: the occurrence list names each
+    # passage by its place and its words (test_search_in_this_book).
+    assert '<a href="#trecho-2">2</a>' not in page
+    assert "trecho=2" in page and "2 occurrences in this book." in page
     assert "<script" not in page
     # A word this reading does not carry is said so, not dropped
     # silently at the top of the book.
     missing = Reader(node).read_page(record.work_id,
                                      find="inexistente").decode()
-    assert "could not highlight the passage" in missing
+    assert "does not appear in this book's own text" in missing
 
 
 def test_highlight_cap_counts_honestly():
@@ -187,7 +190,9 @@ def test_passages_across_parts_lead_to_each_other():
     assert "parte=2" in page and "#trecho-1" in page
     last = Reader(node).read_page(record.work_id, part=2,
                                   find="ressaca").decode()
-    assert '<mark class="trecho" id="trecho-1">ressaca</mark> no fim' \
+    # Numbers are the book's, not the part's: this is the second
+    # ressaca of the book, and the list calls it 2 as well.
+    assert '<mark class="trecho" id="trecho-2">ressaca</mark> no fim' \
         in last
 
 
