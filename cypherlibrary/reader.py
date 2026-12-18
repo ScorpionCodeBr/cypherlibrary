@@ -6904,11 +6904,20 @@ class Reader:
         return _page(title, body, self.display.body_class(),
                      self.lang, refresh_url=refresh_url)
 
-    def _progress_form(self, work_id: str, return_to: str = "work") -> str:
+    def _progress_form(self, work_id: str, return_to: str = "work",
+                       values: dict | None = None) -> str:
         entry = self.reading.get(work_id)
-        status = entry.status if entry else "want"
-        percent = entry.percent if entry else 0
-        note = entry.note if entry else ""
+        saved_status = entry.status if entry else "want"
+        saved_percent = entry.percent if entry else 0
+        saved_note = entry.note if entry else ""
+        # A refused save hands back what was typed, so fixing one
+        # field never means retyping the bookmark from memory;
+        # the line above the form still states what is saved.
+        values = values or {}
+        status = (values.get("status") if values.get("status")
+                  in STATUSES else saved_status)
+        percent = values.get("percent", saved_percent)
+        note = values.get("note", saved_note)
         options = "".join(
             f"<option value=\"{s}\"{' selected' if s == status else ''}>"
             f"{self._t(_STATUS_LABELS[s])}</option>"
@@ -6917,8 +6926,9 @@ class Reader:
         current = (
             "<p class=\"meta\">"
             + self._tf("Your progress: {0}, {1}%",
-                       self._t(_STATUS_LABELS[status]), percent)
-            + f"{' — ' + _esc(note) if note else ''}. "
+                       self._t(_STATUS_LABELS[saved_status]),
+                       saved_percent)
+            + f"{' — ' + _esc(saved_note) if saved_note else ''}. "
             + self._t("Kept only on this machine; never synced.")
             + "</p>"
             if entry else
@@ -6933,13 +6943,91 @@ class Reader:
             f"<input type=\"hidden\" name=\"return_to\" value=\"{_esc(return_to)}\">"
             f"<label>{self._t('Status')} <select name=\"status\">{options}</select></label> "
             f"<label>{self._t('Percent')} <input type=\"number\" name=\"percent\" min=\"0\" "
-            f"max=\"100\" value=\"{percent}\"></label> "
+            f"max=\"100\" value=\"{_esc(str(percent))}\"></label> "
             f"<label>{self._t('Bookmark')} <input type=\"text\" name=\"note\" "
             f"maxlength=\"{MAX_NOTE_LENGTH}\" value=\"{_esc(note)}\" "
             f"placeholder=\"{self._t('chapter 12, page 340…')}\"></label> "
             f"<button type=\"submit\">{self._t('Save progress')}"
             "</button></form>"
         )
+
+    def progress_error_page(self, work_id: str, message: str,
+                            return_to: str = "work",
+                            values: dict | None = None) -> bytes:
+        """A refused progress save, as a page a person can use.
+
+        Never a bare status line: what did not work in plain
+        words, the form again with what was typed still in it,
+        and the way back to the book, its record, and the shelf.
+        The saved progress was not touched, and the form's own
+        line says what it still is."""
+        records = self.node.records_for(work_id)
+        title = records[0].title if records else self._t("Your reading")
+        # A catalog-only work has progress too, but no book to go
+        # back to yet -- never a link into a not-found page.
+        readable = (self.node.has_work(work_id) and any(
+            r.format in _READABLE_FORMATS for r in records))
+        back = (f'<a href="/read/{quote(work_id)}">'
+                + self._t("Back to the book") + "</a> · "
+                if readable else "")
+        body = (
+            f"<h1>{_esc(title)}</h1>"
+            + "<p><strong>" + self._t("That did not work:")
+            + "</strong> " + _esc(message) + "</p>"
+            + self._progress_form(work_id, return_to=return_to,
+                                  values=values)
+            + '<p class="meta">' + back
+            + f'<a href="/work/{quote(work_id)}">'
+            + self._t("About this work") + "</a> · "
+            + '<a href="/shelf">' + self._t("Back to your shelf")
+            + "</a></p>")
+        return self._render(title, body)
+
+    def save_progress(self, work_id: str, status: str,
+                      percent_text: str | None, note: str):
+        """Save the manual progress form, or refuse in plain words.
+
+        A blank percent is not a zero: the form arrives prefilled,
+        so an emptied field is a slip, and a slip must never erase
+        where someone stopped. Blank with progress saved is
+        refused with the saved percent named (typing 0 still
+        starts over, on purpose); blank with nothing to lose is
+        the zero it looks like, and finished needs no percent at
+        all. Anything else out of bounds is refused the same way,
+        for the error page to show -- never a bare status line."""
+        if status not in STATUSES:
+            raise ValueError(self._t(
+                "that status does not work: choose want to read, "
+                "reading, or finished. Nothing was changed."))
+        text = (percent_text or "").strip()
+        if not text:
+            saved = self.reading.get(work_id)
+            if status == "finished":
+                percent = 100
+            elif saved is not None and saved.percent > 0:
+                raise ValueError(self._tf(
+                    "the percent was left blank, so nothing was "
+                    "changed: your saved progress is still {0}%. "
+                    "Type a percent from 0 to 100 — 0 if you "
+                    "really want to start over — or mark the book "
+                    "finished.", saved.percent))
+            else:
+                percent = 0
+        else:
+            try:
+                percent = int(text) if len(text) <= 10 else -1
+            except ValueError:
+                percent = -1
+            if not 0 <= percent <= 100:
+                raise ValueError(self._t(
+                    "that percent does not work: type a whole "
+                    "number from 0 to 100. Nothing was changed."))
+        try:
+            return self.reading.set(work_id, status, percent, note)
+        except ValueError as error:
+            raise ValueError(self._t(
+                "your progress could not be saved this time. "
+                "Nothing was changed; try again.")) from error
 
     def _parts_nav(self, work_id: str, part: int, total: int,
                    opening: bool = False) -> str:
@@ -7297,9 +7385,132 @@ class Reader:
                 f'href="/read/{quote(entry.work_id)}">'
                 f"{self._t('Read here')}</a>")
 
+    def _resolvable_reading(self, status: str) -> list:
+        """One status's entries this shelf can name, newest first:
+        removed works and entries with no catalog record here are
+        skipped before any slicing, so they never eat a slot or
+        inflate a denominator."""
+        resolvable = []
+        for entry in self.reading.by_status(status):
+            if entry.work_id in self.node.declined:
+                continue
+            records = self.node.records_for(entry.work_id)
+            if records:
+                resolvable.append((entry, records[0]))
+        return resolvable
+
+    def _reading_card(self, entry, record) -> str:
+        """One work on a reading shelf: the same card whatever the
+        status, the badge saying where the reader left it -- a
+        percent only while it is being read, never a hollow
+        "0% read" on a book not started yet."""
+        initials = "".join(
+            word[0].upper() for word in record.title.split()[:2]
+            if word and word[0].isalnum()) or "L"
+        cover_class = sum(entry.work_id.encode()) % 4
+        badge = (self._tf('{0}% read', entry.percent)
+                 if entry.status == "reading"
+                 else self._t(_STATUS_LABELS[entry.status]))
+        return (
+            "<div class=\"work work-card\">"
+            f"<div class=\"cover cover-{cover_class}\" "
+            f"aria-hidden=\"true\">{_esc(initials)}</div>"
+            "<div class=\"work-body\">"
+            f"<div class=\"work-title\">"
+            f"<a href=\"/work/{quote(entry.work_id)}\">"
+            f"{_esc(record.title)}</a></div>"
+            f"<div class=\"work-author\">"
+            f"{_esc(record.author or self._t('unknown author'))}</div>"
+            f"<span class=\"badge\">{badge}</span>"
+            + (f'<div class="meta">'
+               + self._tf("You stopped at: {0}",
+                          _esc(entry.place_label)) + "</div>"
+               if entry.place_label else "")
+            + f"{'<div class=\"meta\">' + _esc(entry.note) + '</div>' if entry.note else ''}"
+            + self._continue_action(entry, record)
+            + "</div></div>")
+
+    @staticmethod
+    def _shelf_href(params: dict) -> str:
+        """A shelf address carrying the listings' pages in one
+        fixed order, so paging one shelf never resets another."""
+        order = ("page", "reading_page", "want_page",
+                 "finished_page")
+        query = "&amp;".join(f"{name}={params[name]}"
+                              for name in order if name in params)
+        return f"/shelf?{query}" if query else "/shelf"
+
+    def _status_shelf(self, status: str, page: int = 1,
+                      error: str = "",
+                      carry: dict | None = None) -> tuple[str, int]:
+        """The "Want to read" / "Finished" shelf and its clamped
+        page. Marking a book must never make it vanish: the
+        status the reader picked is a shelf they can see, paged
+        like "Continue reading", most recently marked first,
+        with the same honest denominator and the same malformed-
+        page report inside the section only."""
+        heading, anchor, param, template = {
+            "want": (
+                "Want to read", "want-to-read", "want_page",
+                "Showing {0}–{1} of {2} works you want to read "
+                "that are in this shelf's catalog, most recently "
+                "marked first (page {3} of {4}); entries with no "
+                "catalog record here are skipped."),
+            "finished": (
+                "Finished", "finished", "finished_page",
+                "Showing {0}–{1} of {2} finished works that are "
+                "in this shelf's catalog, most recently finished "
+                "first (page {3} of {4}); entries with no catalog "
+                "record here are skipped."),
+        }[status]
+        title = f'<h2 id="{anchor}">{self._t(heading)}</h2>'
+        carry = {name: value for name, value in (carry or {}).items()
+                 if value > 1}
+        if error:
+            return (
+                title + "<p>"
+                + self._tf(
+                    "That page number does not work: {0}. "
+                    "Nothing was listed here; ", _esc(error))
+                + f'<a href="{self._shelf_href(carry)}#{anchor}">'
+                + self._t("go to the first page of this section")
+                + "</a>.</p>"), 1
+        resolvable = self._resolvable_reading(status)
+        if not resolvable:
+            return "", 1
+        last_page = max(1, -(-len(resolvable) // MAX_RESULTS))
+        page = min(max(page, 1), last_page)
+        start = (page - 1) * MAX_RESULTS
+        shown = resolvable[start:start + MAX_RESULTS]
+        note = ""
+        pager = ""
+        if last_page > 1:
+            note = (
+                "<p class=\"meta\">"
+                + self._tf(template, self._num(start + 1),
+                           self._num(start + len(shown)),
+                           self._num(len(resolvable)),
+                           page, last_page)
+                + "</p>")
+            links = []
+            for target, label in ((page - 1, "Previous page"),
+                                  (page + 1, "Next page")):
+                if not 1 <= target <= last_page:
+                    continue
+                href = (self._shelf_href({**carry, param: target})
+                        + f"#{anchor}")
+                links.append(f'<a href="{href}">{self._t(label)}</a>')
+            pager = ("<p class=\"meta\">" + " · ".join(links)
+                     + "</p>")
+        return (title + note
+                + "".join(self._reading_card(entry, record)
+                          for entry, record in shown)
+                + pager), page
+
     def _continue_reading(
             self, reading_page: int = 1, catalog_page: int = 1,
-            error: str = "") -> tuple[str, int]:
+            error: str = "", limit: int = 0,
+            carry: dict | None = None) -> tuple[str, int]:
         """The "Continue reading" section and its clamped page.
 
         Entries whose work has no record on this shelf are
@@ -7333,45 +7544,35 @@ class Reader:
                 + f"<a href=\"{href}\">"
                 + self._t("go to the first page of Continue reading")
                 + "</a>.</p>"), 1
-        resolvable = []
-        for entry in self.reading.by_status("reading"):
-            if entry.work_id in self.node.declined:
-                continue
-            records = self.node.records_for(entry.work_id)
-            if records:
-                resolvable.append((entry, records[0]))
+        resolvable = self._resolvable_reading("reading")
         if not resolvable:
             return "", 1
+        if limit:
+            # The opening screen: the books actually in hand,
+            # most recent first, never a hundred cards pushing
+            # the showcase off the screen -- and the way to the
+            # whole shelf stated when there are more.
+            shown = resolvable[:limit]
+            note = ""
+            if len(resolvable) > limit:
+                note = (
+                    "<p class=\"meta\">"
+                    + self._tf(
+                        "The {0} most recent of {1} works you are "
+                        "reading. ", self._num(len(shown)),
+                        self._num(len(resolvable)))
+                    + '<a href="/shelf">'
+                    + self._t("See them all on your shelf")
+                    + "</a>.</p>")
+            return (f"<h2>{self._t('Continue reading')}</h2>" + note
+                    + "".join(self._reading_card(entry, record)
+                              for entry, record in shown)), 1
         last_page = max(1, -(-len(resolvable) // MAX_RESULTS))
         reading_page = min(max(reading_page, 1), last_page)
         start = (reading_page - 1) * MAX_RESULTS
         shown = resolvable[start:start + MAX_RESULTS]
-        parts = []
-        for entry, record in shown:
-            initials = "".join(
-                word[0].upper() for word in record.title.split()[:2]
-                if word and word[0].isalnum()) or "L"
-            cover_class = sum(entry.work_id.encode()) % 4
-            parts.append(
-                "<div class=\"work work-card\">"
-                f"<div class=\"cover cover-{cover_class}\" "
-                f"aria-hidden=\"true\">{_esc(initials)}</div>"
-                "<div class=\"work-body\">"
-                f"<div class=\"work-title\">"
-                f"<a href=\"/work/{quote(entry.work_id)}\">"
-                f"{_esc(record.title)}</a></div>"
-                f"<div class=\"work-author\">"
-                f"{_esc(record.author or self._t('unknown author'))}</div>"
-                f"<span class=\"badge\">"
-                f"{self._tf('{0}% read', entry.percent)}</span>"
-                + (f'<div class="meta">'
-                   + self._tf("You stopped at: {0}",
-                              _esc(entry.place_label)) + "</div>"
-                   if entry.place_label else "")
-                + f"{'<div class=\"meta\">' + _esc(entry.note) + '</div>' if entry.note else ''}"
-                + self._continue_action(entry, record)
-                + "</div></div>"
-            )
+        parts = [self._reading_card(entry, record)
+                 for entry, record in shown]
         note = ""
         pager = ""
         if last_page > 1:
@@ -7393,10 +7594,12 @@ class Reader:
                     (reading_page + 1, "Next page")):
                 if not 1 <= target <= last_page:
                     continue
-                href = f"/shelf?reading_page={target}"
+                params = {name: value for name, value
+                          in (carry or {}).items() if value > 1}
                 if catalog_page > 1:
-                    href = (f"/shelf?page={catalog_page}"
-                            f"&amp;reading_page={target}")
+                    params["page"] = catalog_page
+                params["reading_page"] = target
+                href = self._shelf_href(params)
                 links.append(f"<a href=\"{href}\">{self._t(label)}</a>")
             pager = ("<p class=\"meta\">" + " · ".join(links)
                      + "</p>")
@@ -8299,7 +8502,9 @@ class Reader:
             + field("year", self._t("Year"), size=8, kind="number",
                     extra=' min="0" max="2100"')
             + field("language", self._t("Language (pt, en, es, fr…)"), size=12)
-            + field("license", self._t("License / rights"))
+            + field("license", self._t(
+                "License / rights (required — your signed claim)"),
+                extra=" required")
             + field("tags", self._t("Tags, comma-separated"))
             + self._t("<p><button type=\"submit\">Add to my shelf"
                       "</button></p></form>")
@@ -8427,7 +8632,9 @@ class Reader:
             author = author or found.author
             year = year if year is not None else found.year
             language = language or found.language
-            license_text = license_text or found.rights
+            # Never the license: rights a file states about
+            # itself are not the reader's declaration, and the
+            # record is signed with the reader's key.
             tags = tags or found.tags
         if not title:
             raise ValueError(self._t(
@@ -8438,6 +8645,18 @@ class Reader:
             if self.node.has_work(work_id) \
                     and self.node.records_for(work_id):
                 return work_id, True
+            if not license_text:
+                # The page says the license is the reader's signed
+                # claim that the work is in the public domain; a
+                # blank field used to sign that claim with no
+                # declaration at all. An exact duplicate above
+                # signs nothing new, so it needs none.
+                raise ValueError(self._t(
+                    "state the license / rights before this book "
+                    "is signed onto your shelf — for example, that "
+                    "it is in the public domain and why. The "
+                    "license you type is your signed claim, so it "
+                    "cannot be left blank; nothing was added."))
             try:
                 record = self.node.add_work(
                     data, self._curator_identity(), title=title,
@@ -9426,6 +9645,11 @@ class Reader:
             + self._network_strip()
             + (self._first_run_guide()
                if not self.node.manifests else "")
+            # A book in hand beats the showcase: opening the LIV
+            # mid-novel lands one click from the saved chapter,
+            # not on a hunt through the shelf. Nothing in
+            # progress, nothing shown.
+            + self._continue_reading(limit=5)[0]
             + self._showcase_html()
             + _search_form(language=self.display.language)
             + _kind_tabs(self.node, "", self.display.language)
@@ -9643,7 +9867,10 @@ class Reader:
              starter_notice: bool = False,
              starter_skipped_removed: int = 0,
              starter_error: str = "",
-             kind: str = "", sort: str = "") -> bytes:
+             kind: str = "", sort: str = "",
+             want_page: int = 1, want_error: str = "",
+             finished_page: int = 1,
+             finished_error: str = "") -> bytes:
         if kind not in KIND_TABS:
             kind = ""
         # Article tabs highlight by relevance by default (likes
@@ -9703,7 +9930,23 @@ class Reader:
         # no reading paging in play the catalog hrefs are exactly
         # what they always were.
         continue_reading, reading_page = self._continue_reading(
-            reading_page, catalog_page=page, error=reading_error)
+            reading_page, catalog_page=page, error=reading_error,
+            carry={"want_page": want_page,
+                   "finished_page": finished_page})
+        # The other two statuses are shelves too, not a mark that
+        # makes a book vanish: want-to-read beside what is in
+        # hand, finished after the catalog, where a long reading
+        # life never pushes the books off the screen. A page
+        # carried before its section clamps it lands on the same
+        # last page either way.
+        want_shelf, want_page = self._status_shelf(
+            "want", want_page, want_error,
+            carry={"page": page, "reading_page": reading_page,
+                   "finished_page": finished_page})
+        finished_shelf, finished_page = self._status_shelf(
+            "finished", finished_page, finished_error,
+            carry={"page": page, "reading_page": reading_page,
+                   "want_page": want_page})
         # The order is stated where it is seen, and only as it
         # really is: books sit in their labelled groups,
         # alphabetical by author then title inside each -- never
@@ -9753,6 +9996,10 @@ class Reader:
                 + "</p>")
             suffix = (f"&amp;reading_page={reading_page}"
                       if reading_page > 1 else "")
+            suffix += (f"&amp;want_page={want_page}"
+                       if want_page > 1 else "")
+            suffix += (f"&amp;finished_page={finished_page}"
+                       if finished_page > 1 else "")
             if kind:
                 suffix += f"&amp;kind={kind}"
             # Paging keeps the order it is paging: dropping it
@@ -9808,6 +10055,7 @@ class Reader:
                 + " " + _esc(starter_error) + "</p>")
                if starter_error else "")
             + continue_reading
+            + want_shelf
             + _kind_tabs(self.node, kind, self.display.language)
             + f"<h2>{_esc(_kind_label(kind, self.display.language))}</h2>"
             + (("<p class=\"sort-links\">"
@@ -9859,6 +10107,7 @@ class Reader:
                    "the catalog bring them.</p>")
                    if kind else self._first_run_guide()))
             + pager
+            + finished_shelf
             + self._removed_link()
         )
         return self._render(self._t("LIV — Library"), body)
@@ -10897,7 +11146,13 @@ class Reader:
                     shown, work_id, chosen, anchors)
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
-                + footer)
+                # Marking the place where the reading actually
+                # stops -- at the end -- not only back at the top
+                # of a whole book. The same form, the same
+                # server-side percent; no script either way.
+                + self._t("<h2>Your reading</h2>")
+                + self._chapter_mark_form(work_id, entries, entry)
+                + self._progress_form(work_id, return_to="read"))
         if any(r.format == "pdf" for r in records):
             # A PDF already reads page by page inside the showing;
             # a long one now also splits into reading parts at its
@@ -13364,31 +13619,60 @@ def make_reader_server(
                 self._send(b"", "text/plain; charset=utf-8", status=303,
                            extra={"Location": "/display"})
                 return
+            target = ("read" if fields.get("return_to", [""])[0]
+                      == "read" else "work")
             if fields.get("chapter", [""])[0]:
                 try:
                     reader.mark_chapter(
                         work_id, fields["chapter"][0][:32])
                 except ValueError:
-                    self._send(reader._t("invalid progress").encode(
-                        "utf-8"), "text/plain; charset=utf-8", status=400)
+                    self._html(reader.progress_error_page(
+                        work_id, reader._t(
+                            "that chapter is not in this book's "
+                            "index here, so nothing was changed. "
+                            "Open the book and pick a chapter from "
+                            "its own list."),
+                        return_to="read"), status=400)
+                    return
+                except OSError:
+                    self._html(reader.progress_error_page(
+                        work_id, reader._t(
+                            "your progress could not be saved this "
+                            "time. Nothing was changed; try again."),
+                        return_to="read"), status=500)
                     return
                 self._send(b"", "text/plain; charset=utf-8", status=303,
                            extra={"Location":
                                   f"/read/{quote(work_id)}?to=continuar#continuar"})
                 return
+            # parse_qs drops an emptied field, so an absent
+            # percent is the blank the reader left -- passed on
+            # as blank, never defaulted to the zero that used to
+            # erase a saved place without a word.
+            typed = {
+                "status": fields.get("status", ["reading"])[0],
+                "percent": (fields["percent"][0][:20]
+                            if "percent" in fields else ""),
+                "note": fields.get("note", [""])[0][:MAX_NOTE_LENGTH],
+            }
             try:
-                percent = int(fields.get("percent", ["0"])[0])
-                reader.reading.set(
-                    work_id,
-                    fields.get("status", ["reading"])[0],
-                    percent,
-                    fields.get("note", [""])[0],
-                )
-            except ValueError:
-                self._send(reader._t("invalid progress").encode("utf-8"), "text/plain; charset=utf-8",
-                           status=400)
+                reader.save_progress(
+                    work_id, typed["status"],
+                    fields["percent"][0] if "percent" in fields
+                    else None,
+                    fields.get("note", [""])[0])
+            except ValueError as error:
+                self._html(reader.progress_error_page(
+                    work_id, str(error), return_to=target,
+                    values=typed), status=400)
                 return
-            target = "read" if fields.get("return_to", [""])[0] == "read" else "work"
+            except OSError:
+                self._html(reader.progress_error_page(
+                    work_id, reader._t(
+                        "your progress could not be saved this "
+                        "time. Nothing was changed; try again."),
+                    return_to=target, values=typed), status=500)
+                return
             self._send(b"", "text/plain; charset=utf-8", status=303,
                        extra={"Location": f"/{target}/{quote(work_id)}"})
 
@@ -13407,28 +13691,40 @@ def make_reader_server(
                 except ValueError as error:
                     self._html(reader.home(error=str(error)))
                 else:
-                    try:
-                        reading_page = _page_from_params(
-                            params, "reading_page", reader.lang)
-                    except ValueError as error:
-                        self._html(reader.home(
-                            page, reading_error=str(error)))
-                    else:
-                        self._html(reader.home(
-                            page, reading_page=reading_page,
-                            starter_notice=params.get(
-                                "starter", [""])[0] == "1",
-                            starter_skipped_removed=(
-                                int(params.get(
-                                    "kept-removed", ["0"])[0])
-                                if params.get(
-                                    "kept-removed", ["0"])[0]
-                                .isdigit()
-                                and len(params.get(
-                                    "kept-removed", ["0"])[0]) <= 6
-                                else 0),
-                            kind=params.get("kind", [""])[0],
-                            sort=params.get("sort", [""])[0]))
+                    # Each reading shelf pages on its own
+                    # parameter; a malformed one is reported in
+                    # its section only, the rest of the shelf
+                    # asked for correctly still lists.
+                    pages, errors = {}, {}
+                    for name in ("reading_page", "want_page",
+                                 "finished_page"):
+                        try:
+                            pages[name] = _page_from_params(
+                                params, name, reader.lang)
+                        except ValueError as error:
+                            pages[name] = 1
+                            errors[name] = str(error)
+                    self._html(reader.home(
+                        page, reading_page=pages["reading_page"],
+                        reading_error=errors.get("reading_page", ""),
+                        want_page=pages["want_page"],
+                        want_error=errors.get("want_page", ""),
+                        finished_page=pages["finished_page"],
+                        finished_error=errors.get(
+                            "finished_page", ""),
+                        starter_notice=params.get(
+                            "starter", [""])[0] == "1",
+                        starter_skipped_removed=(
+                            int(params.get(
+                                "kept-removed", ["0"])[0])
+                            if params.get(
+                                "kept-removed", ["0"])[0]
+                            .isdigit()
+                            and len(params.get(
+                                "kept-removed", ["0"])[0]) <= 6
+                            else 0),
+                        kind=params.get("kind", [""])[0],
+                        sort=params.get("sort", [""])[0]))
             elif path == "/favicon.svg":
                 self._send(_FAVICON_SVG, "image/svg+xml")
             elif path == "/search":

@@ -42,7 +42,8 @@ CONTROLS = bytes([1, 2, 3, 4, 5, 6, 7, 14, 15, 16]) * 50
 LEGACY_WORDS = ("Capítulo um.\nO coração da mãe não esquece a "
                 "“lição” — nunca.\n")
 CP1252 = LEGACY_WORDS.encode("cp1252")
-TYPED = {"title": "Título Digitado", "author": "Alguém"}
+TYPED = {"title": "Título Digitado", "author": "Alguém",
+         "license": "Public domain"}
 
 
 def _zip_bytes():

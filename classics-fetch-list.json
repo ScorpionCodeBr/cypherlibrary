@@ -434,6 +434,24 @@
       "size": 79506
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/67594/pg67594.epub",
+      "title": "A Intrusa",
+      "author": "Júlia Lopes de Almeida",
+      "year": 1908,
+      "language": "pt",
+      "edition": "Original Portuguese text, 1908 edition (Livraria Francisco Alves, in the author's lifetime; first a newspaper serial in the Jornal do Commercio, Rio de Janeiro, 1905, as the edition's own note says), original spelling (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1908 title page), source eBook #67594",
+      "license": "Public domain: the author died in 1934, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #67594 (catalog page https://www.gutenberg.org/ebooks/67594); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "4a3e72e6e89a9c6bf13155dc75822e557fda11d59303c74f0c99b55de974aaea",
+      "size": 323037
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

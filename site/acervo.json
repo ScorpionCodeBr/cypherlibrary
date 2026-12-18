@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797565428,
+  "published_at": 1797567052,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -315,6 +315,19 @@
       "file": "books/era-uma-vez.epub"
     },
     {
+      "title": "A Intrusa",
+      "author": "Júlia Lopes de Almeida",
+      "year": 1908,
+      "language": "pt",
+      "format": "epub",
+      "size": 323037,
+      "sha256": "4a3e72e6e89a9c6bf13155dc75822e557fda11d59303c74f0c99b55de974aaea",
+      "edition": "Original Portuguese text, 1908 edition (Livraria Francisco Alves, in the author's lifetime; first a newspaper serial in the Jornal do Commercio, Rio de Janeiro, 1905, as the edition's own note says), original spelling (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1908 title page), source eBook #67594",
+      "license": "Public domain: the author died in 1934, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, 1908 edition (Livraria Francisco Alves, in the author's lifetime; first a newspaper serial in the Jornal do Commercio, Rio de Janeiro, 1905, as the edition's own note says), original spelling (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1908 title page), source eBook #67594. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/a-intrusa.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -472,5 +485,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "ac1a79b4a521389babe126f9acbdfe7d8853dcdd743ab4515ebac2c1998703f7dad62406a356fe86d1349d1b1ab815ae26b9f1fe90f7bb2174db33ce44d79e01"
+  "signature": "2cfe13f28f59e7e258a792cd02b13529732b678fb15b952efa0446ba5b726ee8d529a348953e4d32d303c27a332e7dc985f85ec5be1ad889b139e4849307d30b"
 }

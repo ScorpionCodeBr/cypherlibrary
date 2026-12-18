@@ -247,6 +247,15 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "original spelling.",
     ),
     _entry(
+        "A Intrusa", "Júlia Lopes de Almeida", 1934, 1908, "pt",
+        "Argemiro, a widower who swore never to marry again, "
+        "hires the governess Alice to run his house and raise "
+        "his children — and the whole house receives her as an "
+        "intruder. First a newspaper serial in 1905, shelved "
+        "here in the 1908 book edition with its original "
+        "spelling.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -519,6 +528,19 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "interior illustrations, only the unsigned 1917 "
         "cover), source eBook #69239",
         _source_license(1934), 69239, "5284d2c831a2c1411fe4411d5184d6be24e88550ff44e95bfb4eeb8d116f9ece", 79506),
+    _epub_source(
+        "A Intrusa", "A Intrusa",
+        "Júlia Lopes de Almeida",
+        1908, "pt",
+        "Original Portuguese text, 1908 edition (Livraria "
+        "Francisco Alves, in the author's lifetime; first a "
+        "newspaper serial in the Jornal do Commercio, Rio de "
+        "Janeiro, 1905, as the edition's own note says), "
+        "original spelling (no translator and no modern "
+        "editorial apparatus; the copy carries no interior "
+        "illustrations, only the typographic 1908 title page), "
+        "source eBook #67594",
+        _source_license(1934), 67594, "4a3e72e6e89a9c6bf13155dc75822e557fda11d59303c74f0c99b55de974aaea", 323037),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

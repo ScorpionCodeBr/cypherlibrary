@@ -142,7 +142,8 @@ def test_upload_epub_prefills_metadata_from_the_file(shelf):
     token, _ = token_from(base)
     data = make_epub()
     status, headers, _ = post_add(
-        base, {"token": token}, "dom.epub", data)
+        base, {"token": token, "license": "Public domain"},
+        "dom.epub", data)
     assert status == 303
     record = node.records_for(work_id_for(data))[0]
     assert record.title == "Dom Casmurro"
@@ -153,7 +154,8 @@ def test_upload_epub_prefills_metadata_from_the_file(shelf):
 def test_duplicate_upload_says_already_on_the_shelf(shelf):
     node, base = shelf
     token, _ = token_from(base)
-    fields = {"token": token, "title": "Livro Enviado"}
+    fields = {"token": token, "title": "Livro Enviado",
+              "license": "Public domain"}
     assert post_add(base, fields, "livro.txt", TEXT)[0] == 303
     status, headers, _ = post_add(base, fields, "outro-nome.txt", TEXT)
     assert status == 303
@@ -176,7 +178,8 @@ def test_hostile_filename_never_becomes_a_path(shelf, tmp_path):
     node, base = shelf
     token, _ = token_from(base)
     status, _, _ = post_add(
-        base, {"token": token, "title": "Traversal"},
+        base, {"token": token, "title": "Traversal",
+               "license": "Public domain"},
         "../../evil.txt", TEXT)
     assert status == 303
     assert node.has_work(work_id_for(TEXT))

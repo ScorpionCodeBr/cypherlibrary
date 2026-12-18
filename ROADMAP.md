@@ -4997,6 +4997,29 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.7.0 (2026-12-18): reading gets real shelves,
+  and A Intrusa joins the shelf. A book marked "want to read"
+  sits on a visible Quero ler shelf, finished books have their
+  own, the opening page shows what you are reading one click
+  from the chapter where you stopped, marking where you stopped
+  is also at the end of the book, a blank percentage never
+  erases saved progress, progress errors are plain Portuguese
+  pages with navigation (no raw 400), and importing a book now
+  requires your own signed license declaration — a file's claim
+  about itself is not the signer's declaration. Under the
+  standing public-domain rule, the shelf gains *A Intrusa*
+  (1908) by Júlia Lopes de Almeida (died 1934, public domain in
+  Brazil since 2005), the 1908 book edition of the 1905
+  newspaper serial, original spelling, 323,037 bytes pinned by
+  sha256, no interior illustrations in the source copy — the
+  only image is the typographic 1908 title page (anonymous
+  ornament at most, term expired at the end of 1978; absence of
+  identification found, not proof one was never named) — 32
+  classics, 37 works, 24 Portuguese EPUBs bundled, re-signed
+  catalog. Honest limits: the CLI add still accepts a blank
+  license (operator surface); no live volunteer network exists,
+  the network is opt-in and off by default; the author's
+  Windows 11 retest is the final proof of the installer.
 - [x] Release 0.6.0 (2026-12-18): searching inside the books
   takes you to the real passage, and Era uma vez... joins the
   shelf. Whole-word matching, accent-insensitive, no stemming
