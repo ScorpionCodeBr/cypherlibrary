@@ -212,13 +212,17 @@ class ClaimedFormatError(ValueError):
     with no document after it -- from another kind of file under
     a changed name, because the useful next step differs: another
     copy of the same work, not the same bytes under a real name.
+    ``blank`` tells plain text with no words in it -- spaces and
+    line breaks only -- from binary under a text name, for the
+    same reason: the way back is the file that has the words.
     """
 
     def __init__(self, claim: str, message: str,
-                 broken: bool = False):
+                 broken: bool = False, blank: bool = False):
         super().__init__(message)
         self.claim = claim
         self.broken = broken
+        self.blank = blank
 
 
 # Signatures of common binary files a person might pick by mistake
@@ -319,29 +323,97 @@ def plain_text_problem(data: bytes) -> str:
     return ""
 
 
-def decode_plain_text(data: bytes) -> str:
-    """A TXT/MD work's words, in the encoding it was really saved in.
+def _mostly_utf8(text: str, unreadable: int) -> bool:
+    """Whether a damaged decoding kept most of its accents whole.
 
-    A byte-order mark is believed first, then UTF-8; text that is
-    not UTF-8 is a legacy single-byte file and reads as
-    Windows-1252, which is what the Windows editors that saved
-    those Portuguese texts meant (smart quotes and the euro sign
-    included; the handful of undefined bytes become replacement
-    characters). Bytes that are not text at all — a binary some
-    shelf signed before this gate existed, or one a peer claims is
-    TXT — keep the old UTF-8-with-replacements showing rather than
-    being dressed up as legacy prose.
+    ``text`` is the UTF-8 decoding with replacements. A UTF-8 book
+    with a damaged passage keeps nearly every accent, so its whole
+    non-ASCII characters outweigh the replacement characters by
+    far. A legacy single-byte text is the mirror image: an accent
+    byte is followed by a letter or another accent, almost never
+    by a continuation byte, so nearly every accent in it lands as
+    a replacement. The majority separates the two without a
+    language guess, and the count runs in C (an ASCII re-encode),
+    so weighing a big damaged book costs a pass over it, not a
+    scan character by character in Python. Honest edge: a UTF-8
+    text whose damage outweighs its accents (one accented word, a
+    ruined passage) still reads as legacy, and a legacy text built
+    from accent pairs that happen to spell legal UTF-8 would read
+    as UTF-8 -- no count can tell those from what they mimic.
+    """
+    whole = len(text) - len(text.encode("ascii", "ignore")) - unreadable
+    return whole > unreadable
+
+
+def decode_plain_text_report(data: bytes) -> tuple[str, int]:
+    """A TXT/MD work's words, and how many places would not read.
+
+    A byte-order mark is believed first, then UTF-8. Text that is
+    not whole UTF-8 is weighed, never simply demoted: a few invalid
+    bytes in a UTF-8 book used to re-read the whole book as legacy
+    single-byte, turning every accent in it into mojibake in
+    silence, so when most accents survived whole the book
+    stays UTF-8 and only the damaged places become replacement
+    characters, counted here so the reading can say so. The rest
+    is a legacy single-byte file and reads as Windows-1252, which
+    is what the Windows editors that saved those Portuguese texts
+    meant (smart quotes and the euro sign included; the handful of
+    undefined bytes become replacement characters). Bytes that are
+    not text at all -- a binary some shelf signed before this gate
+    existed, or one a peer claims is TXT -- keep the old
+    UTF-8-with-replacements showing rather than being dressed up
+    as legacy prose. The count is the replacement characters a
+    damaged decoding shows; a whole text counts zero even when its
+    author typed that character on purpose.
     """
     encoding = _bom_encoding(data)
     if encoding:
-        return data.decode(encoding, errors="replace")
+        try:
+            return data.decode(encoding), 0
+        except (UnicodeDecodeError, ValueError):
+            text = data.decode(encoding, errors="replace")
+            return text, text.count("\ufffd")
     try:
-        return data.decode("utf-8")
+        return data.decode("utf-8"), 0
     except UnicodeDecodeError:
         pass
-    if plain_text_problem(data):
-        return data.decode("utf-8", errors="replace")
-    return data.decode("cp1252", errors="replace")
+    text = data.decode("utf-8", errors="replace")
+    unreadable = text.count("\ufffd")
+    if plain_text_problem(data) or _mostly_utf8(text, unreadable):
+        return text, unreadable
+    return data.decode("cp1252", errors="replace"), 0
+
+
+def decode_plain_text(data: bytes) -> str:
+    """A TXT/MD work's words, in the encoding it was really saved in.
+
+    :func:`decode_plain_text_report` without the damage count, for
+    the callers that only need the words (search, the record page).
+    """
+    return decode_plain_text_report(data)[0]
+
+
+def plain_text_is_blank(data: bytes) -> bool:
+    """Whether plain text carries no words at all.
+
+    Spaces, tabs, and line breaks only -- the empty export, the
+    file saved before the words went in. Such a text used to be
+    signed as a book and read as an empty page. Any visible ASCII
+    settles it in C, so a big book is never decoded at the door to
+    prove it has words; only text with none (a Cyrillic book, a
+    BOM-marked file, unicode spaces) is decoded and asked for one
+    non-space character. A control character is not a space, so a
+    text of stray controls is the binary gate's case, not this
+    one; ask :func:`plain_text_problem` first.
+    """
+    if _bom_encoding(data) in ("utf-16", "utf-32"):
+        return not re.search(r"\S", decode_plain_text(data))
+    data = data.strip()
+    if not data:
+        return True
+    if re.search(rb"[!-~]", data):
+        return False
+    return not re.search(r"\S", decode_plain_text(data))
 
 
 def pdf_problem(data: bytes) -> str:
@@ -509,6 +581,13 @@ def check_claimed_format(
             return None
     if claim in ("txt", "md"):
         problem = plain_text_problem(data)
+        if not problem and plain_text_is_blank(data):
+            raise ClaimedFormatError(
+                claim,
+                f"the file is named .{claim}, but it carries no "
+                "words -- only spaces and line breaks; nothing "
+                "was added. Bring the copy that has the text in "
+                "it", blank=True)
         if problem:
             raise ClaimedFormatError(
                 claim,

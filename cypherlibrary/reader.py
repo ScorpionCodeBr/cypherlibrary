@@ -122,6 +122,7 @@ from .formatcheck import (
     NonBookConfirmationNeeded,
     check_claimed_format,
     decode_plain_text,
+    decode_plain_text_report,
     declared_non_book_kind,
     non_book_kind,
 )
@@ -10830,6 +10831,12 @@ class Reader:
                 "of file with its name changed. Check that it opens "
                 "where you got it, and bring another copy, or add "
                 "it under its real name instead")
+        if error.blank:
+            return self._tf(
+                "that file is named {0}, but it carries no words "
+                "— only spaces and line breaks, so nothing was "
+                "added. Bring the copy that has the text in it",
+                "." + error.claim)
         return self._tf(
             "that file is named {0}, but inside it is not plain "
             "text — it looks like another kind of file with its "
@@ -11108,7 +11115,10 @@ class Reader:
                 row["status"] = "already"
                 row["work_id"] = work_id
                 row["title"] = self.node.records_for(work_id)[0].title
-                row["reason"] = self._t("already on this shelf")
+                row["reason"] = self._t(
+                    "already on this shelf — the title, kind, "
+                    "and license of this batch were NOT applied "
+                    "to it; its signed record stays as it was")
                 continue
             try:
                 found = check_claimed_format(suffix, data)
@@ -11227,7 +11237,10 @@ class Reader:
                 continue
             row["work_id"] = added_id
             row["status"] = "already" if already else "added"
-            row["reason"] = (self._t("already on this shelf")
+            row["reason"] = (self._t(
+                    "already on this shelf — the title, kind, "
+                    "and license of this batch were NOT applied "
+                    "to it; its signed record stays as it was")
                              if already else source)
         return report
 
@@ -14177,16 +14190,12 @@ class Reader:
                     "against the work ID before they are handed "
                     "over.</p>"))
             parts.append(non_book_notice)
-            if not readable and any(
-                    r.format in ("docx", "odt", "doc")
-                    for r in records):
-                parts.append(self._t(
-                    "<p><strong>Kept, but it does not open here "
-                    "inside yet.</strong> LIV does not read Word "
-                    "or ODT documents in place. Download the "
-                    "verified copy to open it in your word "
-                    "processor, or export it as PDF or EPUB and "
-                    "add that copy to read it here.</p>"))
+            if not readable and not non_book:
+                # Kept is not readable, and the page says which,
+                # with the way out: HTML, MOBI, and RTF used to
+                # land here with no "Read here" and no word why,
+                # while a DOCX explained itself.
+                parts.append(self._does_not_open_here(records))
         elif records and is_bundled_starter_work(work_id):
             # A book that ships with the software: the exact bytes
             # are already on this computer, so placing it is one
@@ -14988,6 +14997,75 @@ class Reader:
                 + self._notes_html(work_id, return_to="read",
                                    return_part=chosen))
 
+    def _does_not_open_here(self, records) -> str:
+        """Why a kept work has no reading here, and the way out.
+
+        One wording for the record page and the reading address,
+        by the format the signed records declare -- a claim, which
+        is why no sentence promises what the bytes really are.
+        The download of anything LIV does not read arrives as a
+        plain ``.bin`` attachment, so the path out says that too:
+        renaming the ending is the step nobody guesses. ``""``
+        when no record declares a known book format (a non-book
+        already carries its own notice; a blank format claims
+        nothing to explain).
+        """
+        formats = {(r.format or "").strip().lower().lstrip(".")
+                   for r in records}
+        if formats & {"docx", "odt", "doc"}:
+            return self._t(
+                "<p><strong>Kept, but it does not open here "
+                "inside yet.</strong> LIV does not read Word "
+                "or ODT documents in place. Download the "
+                "verified copy to open it in your word "
+                "processor, or export it as PDF or EPUB and "
+                "add that copy to read it here.</p>")
+        if formats & {"html", "htm"}:
+            return self._t(
+                "<p><strong>Kept, but it does not open here "
+                "inside yet.</strong> LIV does not read HTML "
+                "pages in place, and nothing in a saved page — "
+                "scripts and links included — ever runs here. "
+                "The verified download arrives as a plain .bin "
+                "file, so nothing opens by itself; to open it "
+                "outside, change the ending to .html and open "
+                "it in your browser, only if you trust where it "
+                "came from. To read it here, save the book as "
+                "EPUB, PDF, or plain text and add that copy.</p>")
+        if formats & {"mobi", "azw", "azw3"}:
+            return self._t(
+                "<p><strong>Kept, but it does not open here "
+                "inside yet.</strong> LIV does not read MOBI or "
+                "AZW e-books in place — the format of a dedicated "
+                "e-reader. The verified download arrives as a "
+                "plain .bin file, so nothing opens by itself; to "
+                "use it outside, change the ending back to .mobi "
+                "(or .azw3) for your e-reader. To read it here, "
+                "convert the book to EPUB and add that copy.</p>")
+        if "rtf" in formats:
+            return self._t(
+                "<p><strong>Kept, but it does not open here "
+                "inside yet.</strong> LIV does not read RTF "
+                "documents in place. The verified download "
+                "arrives as a plain .bin file, so nothing opens "
+                "by itself; to open it outside, change the "
+                "ending to .rtf for your word processor. To read "
+                "it here, export it as PDF, EPUB, or plain text "
+                "and add that copy.</p>")
+        known = sorted(formats & {"fb2", "djvu", "cbz", "cbr",
+                                   "chm", "tex"})
+        if known:
+            return self._tf(
+                "<p><strong>Kept, but it does not open here "
+                "inside yet.</strong> LIV does not read {0} in "
+                "place. The verified download arrives as a plain "
+                ".bin file, so nothing opens by itself; to use it "
+                "outside, change the ending back to .{1}. To read "
+                "it here, convert the book to EPUB or PDF and add "
+                "that copy.</p>",
+                _esc(known[0].upper()), _esc(known[0]))
+        return ""
+
     def read_page(self, work_id: str, part: int | None = None,
                   destination: str = "", find: str = "") -> bytes | None:
         """TXT in place as plain text, MD rendered through the closed
@@ -15010,7 +15088,30 @@ class Reader:
         anchors and simply lead to the right part."""
         records = self.node.records_for(work_id)
         if not any(r.format in _READABLE_FORMATS for r in records):
-            return None
+            # Held here and simply not readable here is not "not
+            # on this shelf": a MOBI followed to its reading
+            # address used to meet that false 404. Only a work
+            # this shelf does not hold (or cannot verify) is None.
+            if not records or not self.node.has_work(work_id):
+                return None
+            notice = self._does_not_open_here(records) or self._t(
+                "<p><strong>Kept, but it does not open here "
+                "inside.</strong> LIV cannot read this file in "
+                "place and never runs it; the verified download "
+                "arrives as a plain .bin file, so nothing opens "
+                "by itself.</p>")
+            return self._render(
+                records[0].title,
+                f"<h1{_lang_attr(records)}>"
+                f"{_esc(records[0].title)}</h1>"
+                + self._t(
+                    "<p>This work is on this shelf, kept whole — "
+                    "only reading it here inside is missing.</p>")
+                + notice
+                + f"<p><a href=\"/work/{quote(work_id)}\">"
+                + self._t("About this work") + "</a> · "
+                + f"<a href=\"/download/{quote(work_id)}\">"
+                + self._t("Download verified copy") + "</a></p>")
         try:
             data = self.node.get_work(work_id)
         except (KeyError, IntegrityError):
@@ -15124,7 +15225,17 @@ class Reader:
         # or BOM-marked UTF-16 text reads as its words, not as
         # replacement characters. Text keeps no kept showing, so
         # no cache holds the old decoding either.
-        text = decode_plain_text(data)
+        text, unreadable = decode_plain_text_report(data)
+        # A damaged passage is named, never silently spread: the
+        # accents that survived read correctly, and the places
+        # that did not show as the replacement character.
+        damage = (("<p class=\"meta\">" + self._tf(
+            "This file has {0} [[0:place|places]] that could not "
+            "be read, shown as � where they fall. The rest of the "
+            "text reads as it was saved; the verified download "
+            "is the exact file, damage included.",
+            self._num(unreadable)) + "</p>")
+            if unreadable else "")
         if any(r.format == "md" for r in records) \
                 and len(text) <= MAX_MARKDOWN_CHARS:
             # Markdown reads as the article it is -- headings,
@@ -15148,7 +15259,7 @@ class Reader:
                 parts, chosen, find, work_id,
                 movable=part is None and destination != "continuar")
             return self._render(
-                title, header
+                title, header + damage
                 + self._reading_strip(entry, part_place=part_place)
                 + passage_strip
                 + self._parts_nav(work_id, chosen, len(parts),
@@ -15175,7 +15286,7 @@ class Reader:
             parts, chosen, find, work_id, plain=True,
             movable=part is None and destination != "continuar")
         body = (
-            header
+            header + damage
             + self._reading_strip(entry, part_place=part_place)
             + oversized
             + passage_strip
@@ -19677,7 +19788,14 @@ def make_reader_server(
                         "ready for other shelves to replicate."
                         if params.get("added") == ["1"] else
                         "That exact file is already on your shelf — "
-                        "same content, same work, nothing duplicated."
+                        "same content, same work, nothing duplicated. "
+                        "Nothing you typed this time was applied: the "
+                        "title, kind, and license below stay exactly "
+                        "as they were signed before, even if you typed "
+                        "different ones now. A signed record is not "
+                        "edited by sending the same file again, so "
+                        "check the record below before trusting it "
+                        "as corrected."
                         if params.get("already") == ["1"] else
                         "Published on your shelf. Your text is now "
                         "a work like any book: stored by its content "
