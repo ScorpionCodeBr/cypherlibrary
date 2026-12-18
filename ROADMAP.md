@@ -4997,6 +4997,28 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.6.0 (2026-12-18): searching inside the books
+  takes you to the real passage, and Era uma vez... joins the
+  shelf. Whole-word matching, accent-insensitive, no stemming
+  (Capitú no longer matches CAPÍTULO), exact phrases in quotes,
+  the passage marked on the page with a hit counter and
+  navigation, no JavaScript, and a fair scan budget so one giant
+  book cannot blind the search of the rest — partial and
+  unsearched works are named, never hidden. Under the standing
+  public-domain rule, the shelf gains its first Portuguese
+  children's book, *Era uma vez...* (1917) by Júlia Lopes de
+  Almeida (died 1934, public domain in Brazil since 2005;
+  epigraph verses by Filinto de Almeida, died 1945), 1917
+  edition, original spelling, 79,506 bytes pinned by sha256, no
+  interior illustrations in the source copy — only the unsigned
+  1917 cover inside the EPUB (anonymous work, term expired at
+  the end of 1987; no source consulted names the cover artist,
+  which is an absence found, not proof one was never named) —
+  31 classics, 36 works, 23 Portuguese EPUBs bundled, re-signed
+  catalog. Honest limits: no stemming or fuzzy search; no live
+  volunteer network exists, the network is opt-in and off by
+  default; the author's Windows 11 retest is the final proof of
+  the installer.
 - [x] Release 0.5.0 (2026-12-17): writing keeps a local draft,
   and Amor de Perdição joins the shelf. An explicit draft stays
   only on this machine (never published, signed or synced; no

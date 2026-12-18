@@ -8,7 +8,6 @@ full-text search, because the budget was only checked between
 works and every word was folded one by one.
 """
 
-import re
 import time
 
 from cypherlibrary import Identity, Node
@@ -17,28 +16,29 @@ from cypherlibrary.fulltext import (
     match_segments,
     truncate_segments,
 )
-from cypherlibrary.search import _fold, _tokens
-
-_WORD = re.compile(r"\S+")
-
+from cypherlibrary.search import _tokens
 
 def naive_match(segments, query):
-    """The pre-fix algorithm, as the differential reference."""
-    query_tokens = _tokens(query)[:16]
+    """Whole words, counted the slow obvious way, as the
+    differential reference. The pre-0.5.1 matcher matched word
+    fragments ("Capitú" found CAPITULO in every book); the fast
+    matcher must now agree with whole-word counting, and in this
+    fixture every query's words meet in the first segment that
+    holds them all, which is the segment shown."""
+    from collections import Counter
+    query_tokens = set(_tokens(query)[:16])
     if not query_tokens:
         return None
-    found, occurrences, first = set(), 0, None
-    for location, text in segments:
-        for word in _WORD.finditer(text):
-            matched = [t for t in query_tokens if t in _fold(word.group())]
-            if matched:
-                occurrences += 1
-                found.update(matched)
-                if first is None:
-                    first = (location, text, word.start(), word.end())
-    if len(found) < len(set(query_tokens)) or first is None:
+    total = Counter()
+    location = None
+    for where, text in segments:
+        words = Counter(_tokens(text))
+        total.update(words)
+        if location is None and query_tokens <= set(words):
+            location = where
+    if any(not total[token] for token in query_tokens):
         return None
-    return first[0], occurrences
+    return location, sum(total[token] for token in query_tokens)
 
 
 def test_match_agrees_with_naive_scan():
@@ -63,13 +63,17 @@ def test_match_agrees_with_naive_scan():
 
 
 def test_match_across_chunk_boundaries_and_huge_word():
-    # A match just past a chunk boundary, and one inside a single
+    # A match just past a chunk boundary, and one after a single
     # word longer than a chunk: neither may be split or missed.
-    text = "a " * 600_000 + "biblioteca " + "b" * 1_500_000 + "farol"
+    # A word buried inside that giant word is not a word of the
+    # book, and whole-word matching must not invent it.
+    text = "a " * 600_000 + "biblioteca " + "b" * 1_500_000 + " farol"
     result = match_segments([("", text)], "biblioteca farol")
     assert result is not None
     assert result[2] == 2
     assert "biblioteca" in result[0]
+    assert match_segments([("", "b" * 1_500_000 + "farol")],
+                          "farol") is None
 
 
 def test_repeated_small_words_match_fast():

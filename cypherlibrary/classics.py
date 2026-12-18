@@ -238,6 +238,15 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "edition of 1862 with its original spelling.",
     ),
     _entry(
+        "Era uma vez...", "Júlia Lopes de Almeida", 1934, 1917, "pt",
+        "A Brazilian fairy tale: Princess Edeltrudes, raised "
+        "without ever hearing a 'no', learns to look at other "
+        "people — the worst blind person is the one who will "
+        "not see. The first children's book in Portuguese on "
+        "this shelf, shelved in the 1917 edition with its "
+        "original spelling.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -498,6 +507,18 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "source transcription keeps its plain-text marks, e.g. "
         "'v. s.^a'), source eBook #16425",
         _source_license(1890), 16425, "a7aacc7332296867b8263b0fdb0d2c2ba48730719b164ff0b78a85921d2a19c3", 201115),
+    _epub_source(
+        "Era uma vez...", "Era uma vez...",
+        "Júlia Lopes de Almeida",
+        1917, "pt",
+        "Original Portuguese text, 1917 edition (Rio de "
+        "Janeiro, Jacintho Ribeiro dos Santos, in the author's "
+        "lifetime), original spelling (no translator and no "
+        "modern editorial apparatus; the epigraph verses are "
+        "by Filinto de Almeida, died 1945; the copy carries no "
+        "interior illustrations, only the unsigned 1917 "
+        "cover), source eBook #69239",
+        _source_license(1934), 69239, "5284d2c831a2c1411fe4411d5184d6be24e88550ff44e95bfb4eeb8d116f9ece", 79506),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

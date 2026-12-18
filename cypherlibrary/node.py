@@ -54,6 +54,7 @@ from .fulltext import (
     FullTextIndex,
     FullTextReport,
     extract_segments,
+    fair_budgets,
     match_segments,
     truncate_segments,
 )
@@ -3902,7 +3903,18 @@ class Node:
         ones — nothing is fetched to search). Bounded scan; extracted
         segments are cached in the local full-text index, but the held
         bytes are re-verified before a cached entry is trusted, so a
-        tampered chunk is skipped exactly as without the cache."""
+        tampered chunk is skipped exactly as without the cache.
+
+        The character budget is shared fairly, never first-come: it
+        used to be spent in title order, so one 25 MB import ate it
+        whole and the classics after it silently left the search.
+        Now every held work is measured first and the budget is
+        water-filled over them (fulltext.fair_budgets): ordinary
+        books are searched whole, a giant is searched in part and
+        named partial, and works past the count cap are named
+        unsearched. The bounds themselves are unchanged -- same
+        total characters, same work count, same per-work bytes --
+        only who they blind has changed: nobody, silently."""
         report = FullTextReport()
         held = []
         by_work = self.records_by_work()
@@ -3916,48 +3928,66 @@ class Node:
         held.sort()
         self.fulltext_index.retain(
             {wid for wid in self.manifests if self.has_work(wid)})
-        total_chars = 0
-        for _, work_id, manifest, record, fmt in held:
-            if report.scanned >= MAX_WORKS_SCANNED or \
-                    total_chars >= MAX_TOTAL_TEXT_CHARS:
-                report.truncated = True
-                break
-            if manifest.size > MAX_WORK_BYTES:
-                report.skipped += 1
-                continue
+        report.unsearched = [record for _t, _w, _m, record, _f
+                             in held[MAX_WORKS_SCANNED:]]
+        held = held[:MAX_WORKS_SCANNED]
+
+        def load(work_id, fmt):
+            """Verified segments for one work, or None when the bytes
+            fail verification or do not parse as claimed."""
             try:
                 data = self.get_work(work_id)  # verifies every hash
             except (IntegrityError, KeyError):
                 self.fulltext_index.discard(work_id)
-                report.skipped += 1
-                continue
+                return None
             segments = self.fulltext_index.get(work_id, fmt)
             if segments is None:
                 try:
                     segments = extract_segments(fmt, data)
                 except ValueError:
-                    report.skipped += 1
-                    continue
+                    return None
                 self.fulltext_index.put(work_id, fmt, segments)
+            return segments
+
+        # Measure first. Segments stay in hand only while their
+        # total is sane; past that a work is loaded again for its
+        # turn (from the index when it was cached), so measuring a
+        # shelf of giants never holds them all in memory at once.
+        measured = []  # (work_id, record, fmt, segments or None, length)
+        kept_chars = 0
+        for _, work_id, manifest, record, fmt in held:
+            if manifest.size > MAX_WORK_BYTES:
+                report.skipped += 1
+                continue
+            segments = load(work_id, fmt)
+            if segments is None:
+                report.skipped += 1
+                continue
+            length = sum(len(text) for _where, text in segments)
+            if kept_chars + length > MAX_TOTAL_TEXT_CHARS * 2:
+                segments = None
+            else:
+                kept_chars += length
+            measured.append((work_id, record, fmt, segments, length))
+        budgets = fair_budgets([entry[4] for entry in measured],
+                               MAX_TOTAL_TEXT_CHARS)
+        for (work_id, record, fmt, segments, length), budget \
+                in zip(measured, budgets):
             report.scanned += 1
-            # The character budget binds inside one work too: a
-            # single TXT may carry far more text than the whole
-            # scan budget, and checking the budget only between
-            # works let that one work be searched entire (and,
-            # past the index cap, re-extracted and re-searched on
-            # every query). Search what the budget allows and say
-            # the scan stopped early.
-            segments, cut = truncate_segments(
-                segments, MAX_TOTAL_TEXT_CHARS - total_chars)
-            if cut:
-                report.truncated = True
-            total_chars += sum(len(text) for _, text in segments)
+            if budget < length:
+                report.partial.append(record)
+            if segments is None:
+                segments = load(work_id, fmt)
+                if segments is None:
+                    continue  # verified a moment ago; never invent
+            segments, _cut = truncate_segments(segments, budget)
             matched = match_segments(segments, query)
             if matched:
                 snippet, location, occurrences = matched
                 report.hits.append(FullTextHit(
                     record=record, snippet=snippet, location=location,
                     occurrences=occurrences))
+        report.truncated = bool(report.partial or report.unsearched)
         report.hits.sort(key=lambda h: (-h.occurrences, h.record.title.lower()))
         report.total_hits = len(report.hits)
         report.hits = report.hits[:limit]

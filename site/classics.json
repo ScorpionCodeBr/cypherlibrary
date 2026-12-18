@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 35 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 30,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 36 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 31,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -278,6 +278,18 @@
       "edition": "Original Portuguese text, first edition (Porto, 1862, in the author's lifetime), original spelling ('Amor de Perdição (Memorias d'uma familia)' on its title page; no translator and no modern editorial apparatus; the source transcription keeps its plain-text marks, e.g. 'v. s.^a'), source eBook #16425",
       "file": "books/amor-de-perdicao.epub",
       "read": "read/amor-de-perdicao.html"
+    },
+    {
+      "title": "Era uma vez...",
+      "author": "Júlia Lopes de Almeida",
+      "year": 1917,
+      "language": "pt",
+      "format": "epub",
+      "size": 79506,
+      "sha256": "5284d2c831a2c1411fe4411d5184d6be24e88550ff44e95bfb4eeb8d116f9ece",
+      "edition": "Original Portuguese text, 1917 edition (Rio de Janeiro, Jacintho Ribeiro dos Santos, in the author's lifetime), original spelling (no translator and no modern editorial apparatus; the epigraph verses are by Filinto de Almeida, died 1945; the copy carries no interior illustrations, only the unsigned 1917 cover), source eBook #69239",
+      "file": "books/era-uma-vez.epub",
+      "read": "read/era-uma-vez.html"
     },
     {
       "title": "Don Quijote de la Mancha",

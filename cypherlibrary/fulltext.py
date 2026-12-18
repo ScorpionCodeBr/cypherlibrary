@@ -5,8 +5,12 @@ searches the words inside held TXT/MD/EPUB/PDF works, reusing the
 same bounded plain-text extraction the reader uses — so a hostile
 book contributes only inert words, never markup or actions, and
 catalog-only works are never fetched to search them. Matching is
-accent-insensitive and every query token must appear, as in catalog
-search.
+accent-insensitive and whole-word -- "Capitú" never matches
+CAPITULO, and there is no stemming -- every loose query word must
+appear, and a quoted phrase must appear contiguous and in order,
+so "where was that sentence?" gets the sentence, with the snippet
+taken from the passage itself rather than the first common word
+in a license page.
 
 Extracted segments are cached in a persistent local index
 (``fulltext_index.json`` beside the node's state) so repeat searches
@@ -89,9 +93,6 @@ MAX_INDEX_FILE_BYTES = 64 * 1024 * 1024
 MAX_SEGMENTS_PER_WORK = 5_000
 MAX_LOCATION_CHARS = 500
 
-_WORD = re.compile(r"\S+")
-
-
 @dataclass
 class FullTextHit:
     record: CatalogRecord
@@ -109,7 +110,12 @@ class FullTextReport:
     total_hits: int = 0
     scanned: int = 0
     skipped: int = 0  # held but unparseable, oversized, or unverifiable
-    truncated: bool = False  # scan caps stopped it before every held work
+    truncated: bool = False  # a cap cut some work short or out
+    # The works a cap actually touched, named, so the reader can
+    # say which books were searched in part and which not at all
+    # instead of one vague "not everything was searched".
+    partial: list[CatalogRecord] = field(default_factory=list)
+    unsearched: list[CatalogRecord] = field(default_factory=list)
 
 
 def _clean(value: str) -> str:
@@ -225,65 +231,373 @@ def truncate_segments(
     return kept, False
 
 
+# A word inside a book, for matching: letters/digits (never the
+# underscore), keeping any combining marks that belong to them, so
+# a decomposed "a\u0301gua" is one word and not two. Query tokens
+# come from search._tokens, which folds first and so never carries
+# a combining mark; a text word matches a token only when the whole
+# folded word equals it -- "Capitú" no longer matches CAPITULO in
+# every book on the shelf, and there is no stemming: "ressaca"
+# does not find "ressacas", because inventing word families would
+# put words in a book that the book does not contain.
+_COMBINING = ("\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff"
+              "\u20d0-\u20ff\ufe20-\ufe2f")
+_TEXT_TOKEN = re.compile(
+    rf"[^\W_]+(?:[{_COMBINING}]+[^\W_]*)*")
+_TOKEN_CHAR = rf"(?:[^\W_]|[{_COMBINING}])"
+# Bounds on the passage machinery, all inside the scan budget: how
+# far apart two words of a quoted phrase may sit (punctuation and
+# line breaks, not a chapter of dots), how near unquoted words must
+# be to count as one passage, how many surface spellings of one
+# token a pattern will carry, and how many anchor words a
+# co-occurrence walk examines before it settles.
+MAX_PHRASE_GAP_CHARS = 120
+PASSAGE_WINDOW_CHARS = 500
+MAX_SURFACES_PER_TOKEN = 256
+MAX_ANCHORS_EXAMINED = 2_000
+MAX_QUERY_CHARS = 2_000
+
+
+@dataclass(frozen=True)
+class FullTextQuery:
+    """One full-text query: quoted phrases and loose words.
+
+    ``"olhos de ressaca"`` is a phrase -- those words, contiguous,
+    in that order; words outside quotes must each appear as a whole
+    word somewhere in the work. Nothing is dropped as a stopword:
+    searching ``de`` finds ``de``, counted honestly.
+    """
+
+    phrases: tuple[tuple[str, ...], ...] = ()
+    terms: tuple[str, ...] = ()
+
+    @property
+    def tokens(self) -> tuple[str, ...]:
+        seen: dict[str, None] = {}
+        for phrase in self.phrases:
+            for token in phrase:
+                seen.setdefault(token)
+        for token in self.terms:
+            seen.setdefault(token)
+        return tuple(seen)
+
+    def __bool__(self) -> bool:
+        return bool(self.phrases or self.terms)
+
+
+_QUOTE_PAIRS = {'"': '"', "“": "”", "«": "»"}
+
+
+def parse_full_text_query(query: str) -> FullTextQuery:
+    """Quotes (straight, curly, or guillemets) make a phrase; an
+    unclosed quote phrases the rest of the query, because a person
+    who typed ``"olhos de ressaca`` meant the phrase, not an error.
+    Empty quotes mean nothing. At most MAX_QUERY_TOKENS tokens are
+    kept, in typed order, so a hostile query is bounded work."""
+    text = query[:MAX_QUERY_CHARS]
+    pieces: list[tuple[bool, str]] = []  # (quoted, chunk)
+    start = 0
+    index = 0
+    while index < len(text):
+        closer = _QUOTE_PAIRS.get(text[index])
+        if closer is None:
+            index += 1
+            continue
+        pieces.append((False, text[start:index]))
+        end = text.find(closer, index + 1)
+        if end == -1:
+            pieces.append((True, text[index + 1:]))
+            start = len(text)
+            break
+        pieces.append((True, text[index + 1:end]))
+        index = start = end + 1
+    if start < len(text):
+        pieces.append((False, text[start:]))
+    phrases: list[tuple[str, ...]] = []
+    terms: list[str] = []
+    budget = MAX_QUERY_TOKENS
+    for quoted, chunk in pieces:
+        if budget <= 0:
+            break
+        tokens = _tokens(chunk)[:budget]
+        if not tokens:
+            continue
+        budget -= len(tokens)
+        if quoted:
+            phrase = tuple(tokens)
+            if phrase not in phrases:
+                phrases.append(phrase)
+        else:
+            for token in tokens:
+                if token not in terms:
+                    terms.append(token)
+    return FullTextQuery(tuple(phrases), tuple(terms))
+
+
+def _scan_tokens(segments, wanted):
+    """(counts, surfaces) for the wanted tokens over ``segments``.
+
+    Counts are whole-word occurrences, exact. Surfaces are the
+    spellings the book itself uses for each token ("Capitú",
+    "CAPITÚ", "capitu"), which is what lets a plain C regex find
+    positions and phrases accent-insensitively afterwards, without
+    folding the book word by word in Python. The chunk walk and
+    distinct-word counting are the old fast shape, kept: per chunk
+    the Python work is proportional to its distinct words, and an
+    ASCII chunk with no token anywhere in it is skipped whole."""
+    counts: Counter = Counter()
+    surfaces: dict[str, set[str]] = {token: set() for token in wanted}
+    cache: dict[str, tuple[tuple[str, str], ...]] = {}
+    for _location, text in segments:
+        for _offset, chunk in _match_chunks(text):
+            if chunk.isascii():
+                lowered = chunk.lower()
+                if not any(token in lowered for token in wanted):
+                    continue
+            for word, count in Counter(chunk.split()).items():
+                matched = cache.get(word)
+                if matched is None:
+                    matched = tuple(
+                        (folded, surface)
+                        for surface in _TEXT_TOKEN.findall(word)
+                        if (folded := _fold(surface)) in wanted)
+                    if len(word) <= _MAX_CACHED_WORD_CHARS \
+                            and len(cache) < _MAX_FOLD_CACHE:
+                        cache[word] = matched
+                for token, surface in matched:
+                    counts[token] += count
+                    known = surfaces[token]
+                    if len(known) < MAX_SURFACES_PER_TOKEN:
+                        known.add(surface)
+    return counts, surfaces
+
+
+def _alternation(surfaces) -> str:
+    # Longest first, so a spelling carrying combining marks wins
+    # over the bare one at the same place. Every surface is escaped:
+    # book and query words are data, never pattern.
+    return "|".join(re.escape(surface) for surface in
+                    sorted(surfaces, key=len, reverse=True))
+
+
+def _token_pattern(surfaces):
+    if not surfaces:
+        return None
+    return re.compile(rf"(?<!{_TOKEN_CHAR})(?:{_alternation(surfaces)})"
+                      rf"(?!{_TOKEN_CHAR})")
+
+
+def _phrase_pattern(phrase, surfaces):
+    if any(not surfaces.get(token) for token in phrase):
+        return None
+    gap = rf"[\W_]{{1,{MAX_PHRASE_GAP_CHARS}}}"
+    body = gap.join(rf"(?:{_alternation(surfaces[token])})"
+                    for token in phrase)
+    return re.compile(rf"(?<!{_TOKEN_CHAR})(?:{body})(?!{_TOKEN_CHAR})")
+
+
+def _spans(pattern, text, limit=None):
+    found = []
+    if pattern is None:
+        return found
+    for match in pattern.finditer(text):
+        found.append((match.start(), match.end()))
+        if limit is not None and len(found) >= limit:
+            break
+    return found
+
+
+def _passages(text, parsed, surfaces, counts, limit):
+    """Passage spans in one text, in order, at most ``limit``.
+
+    A quoted query's passages are the phrase itself. One loose
+    word's are its occurrences. Several loose words' are the
+    places they actually meet -- every word within
+    PASSAGE_WINDOW_CHARS of the rarest one -- so the passage shown
+    is the passage found, not the first "de" in a license page.
+    When the words never meet, the rarest word's own places stand
+    in, honestly: the work matched, the words are scattered."""
+    if parsed.phrases:
+        spans = []
+        for phrase in parsed.phrases:
+            spans.extend(_spans(_phrase_pattern(phrase, surfaces),
+                                text, limit + 1))
+        spans.sort()
+        kept = []
+        for span in spans:
+            if kept and span[0] < kept[-1][1]:
+                continue  # overlapping phrases: one passage
+            kept.append(span)
+            if len(kept) >= limit:
+                break
+        return kept
+    if len(parsed.terms) == 1:
+        return _spans(_token_pattern(surfaces[parsed.terms[0]]),
+                      text, limit)
+    anchor = min(parsed.terms, key=lambda t: counts.get(t, 0))
+    others = [(term, _token_pattern(surfaces[term]))
+              for term in parsed.terms if term != anchor]
+    anchors = _spans(_token_pattern(surfaces[anchor]), text,
+                     MAX_ANCHORS_EXAMINED)
+    passages = []
+    for start, end in anchors:
+        if passages and start < passages[-1][1]:
+            continue
+        low = max(0, start - PASSAGE_WINDOW_CHARS)
+        high = min(len(text), end + PASSAGE_WINDOW_CHARS)
+        span = [start, end]
+        for _term, pattern in others:
+            near = _spans(pattern, text[low:high]) if pattern else []
+            if not near:
+                break
+            # The occurrence nearest the anchor, not merely first.
+            best = min(near, key=lambda s: abs(low + s[0] - start))
+            span[0] = min(span[0], low + best[0])
+            span[1] = max(span[1], low + best[1])
+        else:
+            passages.append(tuple(span))
+            if len(passages) >= limit:
+                return passages
+    return passages or anchors[:limit]
+
+
+def find_passages(text: str, query: str, limit: int = 200):
+    """(spans, more) -- where ``query`` occurs in one plain text,
+    under exactly the search's rules, for the reading page to
+    highlight. At most ``limit`` spans; ``more`` says the text held
+    further passages past them, so a counter never claims the cut
+    is the whole answer."""
+    parsed = parse_full_text_query(query)
+    if not parsed or not text:
+        return [], False
+    counts, surfaces = _scan_tokens([("", text)], set(parsed.tokens))
+    if any(not counts.get(token) for token in parsed.tokens):
+        return [], False
+    spans = _passages(text, parsed, surfaces, counts, limit + 1)
+    return spans[:limit], len(spans) > limit
+
+
+def fair_budgets(lengths: list[int], total: int) -> list[int]:
+    """``total`` characters shared over works of ``lengths`` by
+    water-filling: every work rises to the same level, works
+    shorter than the level are searched whole and hand their unused
+    share to the longer ones. One 25 MB import can no longer blind
+    the classics -- it is searched in part, and named as partial --
+    and a lone work still gets the whole budget. The sum never
+    passes ``total``; no work is allotted more than it holds."""
+    budgets = [0] * len(lengths)
+    remaining = max(0, total)
+    open_works = [i for i, length in enumerate(lengths) if length > 0]
+    while open_works and remaining > 0:
+        share = remaining // len(open_works)
+        if share == 0:
+            for i in open_works[:remaining]:
+                budgets[i] += 1
+            break
+        still_open = []
+        for i in open_works:
+            room = lengths[i] - budgets[i]
+            given = min(room, share)
+            budgets[i] += given
+            remaining -= given
+            if budgets[i] < lengths[i]:
+                still_open.append(i)
+        if len(still_open) == len(open_works):
+            # Nobody finished: the level was the share, and what
+            # remains is smaller than one more round.
+            for i in still_open[:remaining]:
+                budgets[i] += 1
+            break
+        open_works = still_open
+    return budgets
+
+
 def match_segments(
     segments: list[tuple[str, str]], query: str
 ) -> tuple[str, str, int] | None:
-    """(snippet, location, occurrences) when every query token appears
-    in some word of the text, else None. The snippet is centred on
-    the first matching word, in the work's own words."""
-    query_tokens = set(_tokens(query)[:MAX_QUERY_TOKENS])
-    if not query_tokens:
+    """(snippet, location, occurrences) when the work matches, else
+    None. Whole words only, accent-insensitive; a quoted phrase
+    must occur contiguous and in order inside one segment (a
+    chapter break is a real break); loose words must each occur
+    somewhere. Occurrences count each phrase occurrence once plus
+    each loose word's occurrences. The snippet is the first real
+    passage -- the phrase, or the first place the loose words meet
+    -- in the work's own words."""
+    parsed = parse_full_text_query(query)
+    if not parsed:
         return None
-    found: set[str] = set()
-    occurrences = 0
-    first: tuple[str, str, int, int] | None = None  # location, text, start, end
-    fold_cache: dict[str, str] = {}
-    for location, text in segments:
-        for offset, chunk in _match_chunks(text):
-            if chunk.isascii():
-                # Folding ASCII is lowercasing, so a token absent
-                # from the lowered chunk is absent from every word
-                # in it — skip the chunk without splitting it. A
-                # non-ASCII token likewise cannot occur in an ASCII
-                # word, so it simply never passes this scan.
-                lowered = chunk.lower()
-                if not any(token in lowered for token in query_tokens):
+    counts, surfaces = _scan_tokens(segments, set(parsed.tokens))
+    if any(not counts.get(token) for token in parsed.tokens):
+        return None
+    occurrences = sum(counts[term] for term in parsed.terms)
+    first = None  # (segment index, location, text, start, end)
+    if parsed.phrases:
+        for phrase in parsed.phrases:
+            pattern = _phrase_pattern(phrase, surfaces)
+            found = 0
+            for number, (location, text) in enumerate(segments):
+                if pattern is None:
+                    break
+                # Counted in C: a phrase of common words can occur
+                # millions of times inside the budget, and a Python
+                # loop over every occurrence was the whole cost.
+                hit = pattern.search(text)
+                if hit is None:
                     continue
-            matching_words: set[str] = set()
-            for word, count in Counter(chunk.split()).items():
-                folded = fold_cache.get(word)
-                if folded is None:
-                    folded = _fold(word)
-                    if len(word) <= _MAX_CACHED_WORD_CHARS \
-                            and len(fold_cache) < _MAX_FOLD_CACHE:
-                        fold_cache[word] = folded
-                matched = [t for t in query_tokens if t in folded]
-                if matched:
-                    occurrences += count
-                    found.update(matched)
-                    matching_words.add(word)
-            if matching_words and first is None:
-                # Locate the earliest matching word for the snippet.
-                # This scan runs once, over one bounded chunk (or one
-                # oversized word), never over the whole work.
-                for word in _WORD.finditer(chunk):
-                    if word.group() in matching_words:
-                        first = (location, text,
-                                 offset + word.start(),
-                                 offset + word.end())
-                        break
-    if len(found) < len(query_tokens) or first is None:
+                found += pattern.subn("", text)[1]
+                if first is None or (number, hit.start()) < first[:2]:
+                    first = (number, hit.start(), location, text,
+                             hit.end())
+            if not found:
+                return None
+            occurrences += found
+    else:
+        for number, (location, text) in enumerate(segments):
+            # Only a segment holding the anchor can hold a passage;
+            # a segment where the words meet beats an earlier one
+            # where the anchor stands alone, so walk them all until
+            # a meeting is found, remembering the first stand-in.
+            spans = _passages(text, parsed, surfaces, counts, 1)
+            if not spans:
+                continue
+            start, end = spans[0]
+            if first is None:
+                first = (number, start, location, text, end)
+            if len(parsed.terms) == 1 or _meets(text, parsed, surfaces,
+                                                spans[0]):
+                first = (number, start, location, text, end)
+                break
+    if first is None:
         return None
-    location, text, start, end = first
-    half = MAX_SNIPPET_CHARS // 2
-    begin = max(0, start - half)
-    finish = min(len(text), end + half)
+    _number, start, location, text, end = first
+    # A little of what came before, more of what follows, and
+    # never half a word at either edge when a space is near.
+    begin = max(0, start - 80)
+    if begin:
+        space = text.find(" ", begin, start)
+        if space != -1:
+            begin = space + 1
+    finish = min(len(text), max(end, begin + MAX_SNIPPET_CHARS))
+    if finish < len(text) and finish > end:
+        space = text.rfind(" ", end, finish)
+        if space != -1:
+            finish = space
     snippet = _clean(text[begin:finish])
     if begin > 0:
         snippet = "…" + snippet
     if finish < len(text):
         snippet += "…"
-    return snippet[: MAX_SNIPPET_CHARS + 2], _clean(location)[:200], occurrences
+    return snippet[: MAX_SNIPPET_CHARS + 2], _clean(location)[:200], \
+        occurrences
+
+
+def _meets(text, parsed, surfaces, span) -> bool:
+    """Whether every loose word occurs inside ``span`` -- a real
+    meeting, not the anchor standing alone."""
+    piece = text[span[0]:span[1]]
+    return all(_spans(_token_pattern(surfaces[term]), piece, 1)
+               for term in parsed.terms)
+
 
 
 def _sane_segments(raw: object) -> list[tuple[str, str]] | None:

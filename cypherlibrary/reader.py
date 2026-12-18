@@ -108,6 +108,7 @@ from .formatcheck import (
     check_claimed_format,
     decode_plain_text,
 )
+from .fulltext import MAX_TOTAL_TEXT_CHARS, find_passages
 from .network import NetworkError, NetworkService
 from .node import Node
 from .notes import MAX_NOTE_TEXT
@@ -329,6 +330,115 @@ def _part_with_text(parts: list[str], query: str,
                 return number
     return None
 
+# Highlighting a searched passage in the reading page. The showing
+# is this reader's own markup over escaped book words, so a passage
+# found in the plain text can be marked by inserting <mark> around
+# the text runs it covers -- never inside a tag, never unescaping
+# anything, no script, the CSP untouched. The book index and the
+# source-rights fold are chrome, not the book: a chapter title in a
+# collapsed index must not be the "passage" a reader lands on.
+_CHROME_FOLD = re.compile(
+    r'<details class="(?:book-index|source-rights)">.*?</details>',
+    re.DOTALL)
+_ENTITY = re.compile(r"&(?:#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
+MAX_HIGHLIGHTED_PASSAGES = 100
+
+
+def _plain_with_map(markup: str):
+    """(plain, chunks) for generated markup: the words a reader
+    sees, one space where a tag stood, and for each text run
+    (plain start, plain end, markup start, markup end, exact) --
+    exact when the run maps character for character, which every
+    run without an entity does. An entity is its own chunk, so a
+    passage covering "&amp;" marks the whole entity and a search
+    for "amp" finds no word that is not there."""
+    chrome = [(m.start(), m.end()) for m in _CHROME_FOLD.finditer(markup)]
+    plain: list[str] = []
+    chunks: list[tuple[int, int, int, int, bool]] = []
+    size = 0
+
+    def add(text: str, start: int, end: int, exact: bool) -> None:
+        nonlocal size
+        if text:
+            chunks.append((size, size + len(text), start, end, exact))
+            plain.append(text)
+            size += len(text)
+
+    def space() -> None:
+        nonlocal size
+        plain.append(" ")
+        size += 1
+
+    position = 0
+    for tag in _TAG_MARKUP.finditer(markup):
+        run = (position, tag.start())
+        position = tag.end()
+        if any(start <= run[0] < end for start, end in chrome):
+            space()
+            continue
+        cursor = run[0]
+        for entity in _ENTITY.finditer(markup, run[0], run[1]):
+            add(markup[cursor:entity.start()], cursor, entity.start(),
+                True)
+            add(html.unescape(entity.group()), entity.start(),
+                entity.end(), False)
+            cursor = entity.end()
+        add(markup[cursor:run[1]], cursor, run[1], True)
+        space()
+    if position < len(markup) and not any(
+            start <= position < end for start, end in chrome):
+        add(html.unescape(markup[position:]), position, len(markup),
+            "&" not in markup[position:])
+    return "".join(plain), chunks
+
+
+def _mark_html(markup: str, chunks, spans) -> str:
+    """The markup with each passage wrapped in <mark>, the first
+    text run of passage N carrying id="trecho-N" so a plain
+    fragment lands on it, exactly as #continuar lands on a saved
+    chapter. A passage crossing inline tags marks each run it
+    covers; tags themselves are never touched."""
+    inserts: list[tuple[int, int, str]] = []  # (place, order, tag)
+    for number, (start, end) in enumerate(spans, 1):
+        anchored = False
+        for p_start, p_end, h_start, h_end, exact in chunks:
+            if p_end <= start or p_start >= end:
+                continue
+            if exact:
+                low = h_start + max(0, start - p_start)
+                high = h_start + min(p_end, end) - p_start
+            else:
+                low, high = h_start, h_end
+            if low >= high:
+                continue
+            anchor = "" if anchored else f' id="trecho-{number}"'
+            anchored = True
+            inserts.append((low, 1, f'<mark class="trecho"{anchor}>'))
+            inserts.append((high, 0, "</mark>"))
+    pieces = []
+    position = 0
+    for place, _order, tag in sorted(inserts, key=lambda i: (i[0], i[1])):
+        pieces.append(markup[position:place])
+        pieces.append(tag)
+        position = place
+    pieces.append(markup[position:])
+    return "".join(pieces)
+
+
+def _mark_plain(text: str, spans) -> str:
+    """Plain book text, escaped as always, passages in <mark>."""
+    pieces = []
+    position = 0
+    for number, (start, end) in enumerate(spans, 1):
+        pieces.append(_esc(text[position:start]))
+        pieces.append(f'<mark class="trecho" id="trecho-{number}">')
+        pieces.append(_esc(text[start:end]))
+        pieces.append("</mark>")
+        position = end
+    pieces.append(_esc(text[position:]))
+    return "".join(pieces)
+
+
 _READABLE_FORMATS = {"txt", "md", "epub", "pdf"}
 # Places inside a reading page a link may ask for by name. A
 # fragment never reaches the server, so a continue-reading link
@@ -546,6 +656,7 @@ vertical-align:top}
 th{background:var(--wash)}
 dt{font-weight:bold;margin-top:.6rem} dd{margin-left:1.5rem}
 mark{background:var(--mark-bg);color:var(--mark-ink);padding:0 .1rem}
+mark.trecho{outline:1px solid var(--gold);border-radius:.2rem;scroll-margin-top:1.2rem}
 details{margin:1rem 0} summary{cursor:pointer}
 details.record-details{margin:.7rem 0 0}
 details.record-details summary{color:var(--link);font-weight:600}
@@ -6884,6 +6995,76 @@ class Reader:
                 return found
         return 1
 
+    def _with_passages(self, parts, chosen, find, work_id,
+                       plain=False, movable=True):
+        """(chosen, shown, strip) for a searched passage: the part
+        that first carries it, that part with every passage in
+        <mark id="trecho-N">, and a strip counting them with plain
+        anchor links to each and to the other parts that carry
+        passages. No script: the fragment does the landing, as
+        #continuar already did. The query is searched for and
+        carried in links, never reflected into the page. The scan
+        over parts is bounded by the search's own character budget,
+        and a passage this reading cannot show is said so, not
+        silently dropped at the top of the book."""
+        if not find:
+            return chosen, (_esc(parts[chosen - 1]) if plain
+                            else parts[chosen - 1]), ""
+        found = {}
+        scanned = 0
+        for number, piece in enumerate(parts, 1):
+            if scanned > MAX_TOTAL_TEXT_CHARS:
+                break
+            text, chunks = ((piece, None) if plain
+                            else _plain_with_map(piece))
+            scanned += len(text)
+            spans, more = find_passages(
+                text, find, MAX_HIGHLIGHTED_PASSAGES)
+            if spans:
+                found[number] = (spans, more, chunks)
+        if movable and found:
+            chosen = min(found)
+        others = [number for number in sorted(found)
+                  if number != chosen]
+        elsewhere = ""
+        if others:
+            elsewhere = (
+                " " + self._t("Passages also in:") + " "
+                + " · ".join(
+                    f'<a href="/read/{quote(work_id)}?'
+                    + _esc(urlencode({"parte": number,
+                                      "achar": find}))
+                    + f'#trecho-1">'
+                    + self._tf("part {0}", number) + "</a>"
+                    for number in others) + ".")
+        if chosen not in found:
+            note = (self._t("No passage from your search in this "
+                            "part.") + elsewhere if found else
+                    self._t("I could not highlight the passage in "
+                            "this reading; the book is open normally, "
+                            "and the search result shows the passage "
+                            "itself."))
+            return chosen, (_esc(parts[chosen - 1]) if plain
+                            else parts[chosen - 1]), \
+                f'<p class="reading-strip">{note}</p>'
+        spans, more, chunks = found[chosen]
+        shown = (_mark_plain(parts[chosen - 1], spans) if plain
+                 else _mark_html(parts[chosen - 1], chunks, spans))
+        strip = (
+            '<p class="reading-strip">'
+            + self._tf("{0} [[0:passage|passages]] from your search "
+                       "highlighted in this part.",
+                       self._num(len(spans)))
+            + (" " + self._t(
+                "There are further passages in this part beyond "
+                "these.") if more else "")
+            + (" " + self._t("Go to passage:") + " "
+               + " ".join(f'<a href="#trecho-{number}">{number}</a>'
+                          for number in range(1, len(spans) + 1))
+               if len(spans) > 1 else "")
+            + elsewhere + "</p>")
+        return chosen, shown, strip
+
     @staticmethod
     def _rewrite_anchor_links(markup: str, work_id: str, part: int,
                               anchors: dict[str, int]) -> str:
@@ -9741,25 +9922,45 @@ class Reader:
                     "oversized, or unverifiable)",
                     self._num(report.skipped))
                    if report.skipped else "")
-                + (self._t("; the scan stopped at its cap, so not "
-                           "every held work was searched")
-                   if report.truncated else "")
                 + self._t(". Catalog-only works are never fetched "
                           "to search them.</p>"),
+                '<p class="meta">' + self._t(
+                    "Quotes find the exact phrase, like "
+                    "\u201colhos de ressaca\u201d; without quotes, "
+                    "every word must appear as a whole word.") + "</p>",
             ]
+            def named(records):
+                titles = ", ".join(_esc(r.title) for r in records[:5])
+                if len(records) > 5:
+                    titles += " " + self._tf(
+                        "and {0} more", self._num(len(records) - 5))
+                return titles
+            if report.partial:
+                parts.append(
+                    '<p class="meta">' + self._tf(
+                        "Very long books share the search limit, so "
+                        "one giant book never blinds the rest. "
+                        "Searched only in part: {0}.",
+                        named(report.partial)) + "</p>")
+            if report.unsearched:
+                parts.append(
+                    '<p class="meta">' + self._tf(
+                        "Not searched this time, past the limit of "
+                        "books per search: {0}.",
+                        named(report.unsearched)) + "</p>")
             for hit in hits:
                 where = f" · {_esc(hit.location)}" if hit.location else ""
                 parts.append(
                     _record_line(self.node, hit.record, self.display.language,
                              available_on_network=self.network.running)
                     + "<div class=\"meta\">"
-                    + self._tf("{0} matching [[0:word|words]]",
+                    + self._tf("{0} [[0:occurrence|occurrences]]",
                                self._num(hit.occurrences))
                     + f"{where}</div><div>{_esc(hit.snippet)}</div>"
                     + f'<div><a href="/read/'
                       f'{quote(hit.record.work_id)}?'
-                      + _esc(urlencode({"achar": query[:80]}))
-                      + '">' + self._t(
+                      + _esc(urlencode({"achar": query}))
+                      + '#trecho-1">' + self._t(
                           "Read in the part with this passage")
                       + "</a></div>"
                 )
@@ -10574,6 +10775,8 @@ class Reader:
                 is not None:
             return None
         fragment = _READ_DESTINATIONS.get(destination, "")
+        if find and not fragment:
+            fragment = "#trecho-1"
         # The real opening keeps the ask whole -- the saved place,
         # the part, or the searched passage -- so preparing a long
         # book never drops the reader back at its first page. The
@@ -10584,7 +10787,7 @@ class Reader:
         if part is not None:
             ask["parte"] = str(part)
         if find:
-            ask["achar"] = find[:80]
+            ask["achar"] = find[:MAX_QUERY_LENGTH]
         opening = (f"/read/{quote(work_id)}?"
                    + urlencode(ask) + fragment)
         title = records[0].title
@@ -10676,19 +10879,22 @@ class Reader:
                     rf'(<(?:h[1-6]|p) id="{re.escape(target[0])}")',
                     r'<span id="continuar"></span>\1', epub, count=1)
             parts = _split_showing(epub, MAX_READ_CHARS)
-            chosen = self._choose_part(parts, part, destination, find)
+            chosen = self._choose_part(parts, part, destination)
+            chosen, shown, passage_strip = self._with_passages(
+                parts, chosen, find, work_id,
+                movable=part is None and destination != "continuar")
             anchors = _anchor_parts(parts)
             strip = self._rewrite_anchor_links(
                 self._reading_strip(entry, target, exact),
                 work_id, chosen, anchors)
             return self._render(
-                title, header + strip
+                title, header + strip + passage_strip
                 + self._chapter_mark_form(work_id, entries, entry)
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
                 + f"<article{lang}>"
                 + self._rewrite_anchor_links(
-                    parts[chosen - 1], work_id, chosen, anchors)
+                    shown, work_id, chosen, anchors)
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
                 + footer)
@@ -10699,15 +10905,18 @@ class Reader:
             # to the part that carries their page.
             parts = _split_showing(self._pdf_body(data, work_id),
                                    MAX_READ_CHARS)
-            chosen = self._choose_part(parts, part, destination, find)
+            chosen = self._choose_part(parts, part, destination)
+            chosen, shown, passage_strip = self._with_passages(
+                parts, chosen, find, work_id,
+                movable=part is None and destination != "continuar")
             return self._render(
                 title, header + self._reading_strip(entry)
+                + passage_strip
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
                 + f"<article{lang}>"
                 + self._rewrite_anchor_links(
-                    parts[chosen - 1], work_id, chosen,
-                    _anchor_parts(parts))
+                    shown, work_id, chosen, _anchor_parts(parts))
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
                 + footer)
@@ -10717,14 +10926,18 @@ class Reader:
         # no cache holds the old decoding either.
         text = decode_plain_text(data)
         parts = _split_text(text, MAX_READ_CHARS) or [""]
-        chosen = self._choose_part(parts, part, destination, find,
+        chosen = self._choose_part(parts, part, destination,
                                    plain=True)
+        chosen, shown, passage_strip = self._with_passages(
+            parts, chosen, find, work_id, plain=True,
+            movable=part is None and destination != "continuar")
         body = (
             header
             + self._reading_strip(entry)
+            + passage_strip
             + self._parts_nav(work_id, chosen, len(parts),
                               opening=True)
-            + f"<article{lang}><pre>{_esc(parts[chosen - 1])}</pre></article>"
+            + f"<article{lang}><pre>{shown}</pre></article>"
             + self._parts_nav(work_id, chosen, len(parts))
             + footer
         )
@@ -13440,7 +13653,7 @@ def make_reader_server(
                     if raw_part.isascii() and raw_part.isdigit():
                         part = (10 ** 9 if len(raw_part) > 9
                                 else int(raw_part))
-                    find = params.get("achar", [""])[0][:80]
+                    find = params.get("achar", [""])[0][:MAX_QUERY_LENGTH]
                     preparing = (None if params.get("open") == ["1"]
                                  else reader.preparation_page(
                                      work_id, destination, part, find))

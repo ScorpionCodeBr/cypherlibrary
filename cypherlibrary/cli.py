@@ -2635,7 +2635,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{_printable(record.title)} — "
                   f"{_printable(record.author) or 'unknown author'}"
                   f" [{_printable(record.format) or '?'}]{where}, "
-                  f"{hit.occurrences} matching word(s)")
+                  f"{hit.occurrences} occurrence(s)")
             print(f"  {record.work_id}")
             print(f"  {hit.snippet}")
         if report.total_hits > len(report.hits):
@@ -2649,9 +2649,19 @@ def main(argv: list[str] | None = None) -> int:
                   f"{report.total_hits} match(es) found inside held "
                   "works; raise --limit to see more.")
         print(f"Searched {report.scanned} held work(s)"
-              f"{f', skipped {report.skipped}' if report.skipped else ''}"
-              f"{'; scan stopped at its cap, not every held work was '
-              'searched' if report.truncated else ''}.")
+              f"{f', skipped {report.skipped}' if report.skipped else ''}.")
+        # Named, never a vague cap: which giants were searched in
+        # part (the budget is shared fairly, so they blind nobody)
+        # and which works the count cap left out this time.
+        for label, records in (("Searched only in part", report.partial),
+                               ("Not searched this time",
+                                report.unsearched)):
+            if records:
+                titles = ", ".join(_printable(r.title)
+                                   for r in records[:5])
+                if len(records) > 5:
+                    titles += f" and {len(records) - 5} more"
+                print(f"{label}: {titles}.")
         return 0
 
     if args.command == "search":

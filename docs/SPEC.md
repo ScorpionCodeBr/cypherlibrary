@@ -798,16 +798,24 @@ v0.3 search item (`cypherlibrary/fulltext.py`, CLI
 `search --full-text`, reader checkbox): only works whose chunks this
 shelf holds are searched, in TXT/MD directly and EPUB/PDF through
 the same bounded plain-text extraction as in-place reading; every
-query token must appear in some word, matching is accent-insensitive,
-and a hit carries a snippet plus chapter/page location when known.
+query word must appear as a whole word -- "Capitú" never matches
+CAPITULO, and there is no stemming -- matching is accent-insensitive,
+a quoted phrase must appear contiguous and in order inside one
+segment, and a hit carries a snippet taken from the passage itself
+(the phrase, or the first place loose words meet) plus chapter/page
+location when known. In the reader, "read in the part with this
+passage" lands on that passage: every passage in the part is marked
+with a plain anchor (no script), counted honestly, with links to
+each and to the other parts that carry passages.
 Catalog-only works are never fetched to search them, a work whose
 bytes do not parse as their claimed format (or fail verification) is
 skipped and counted, and snippets are single printable lines. The
-scan is bounded (500 works, 64 MiB per work, 20M characters) and
-reports when it stopped early; the character budget binds inside
-one oversized work too, not only between works, so a single TXT
-carrying more text than the whole budget is searched up to the
-budget and reported truncated. Matching walks each segment in
+scan is bounded (500 works, 64 MiB per work, 20M characters), and
+the character budget is water-filled over the held works rather
+than spent in title order: ordinary books are searched whole, a
+giant import is searched in part and named partial instead of
+blinding the rest of the shelf, works past the count cap are named
+unsearched, and a lone oversized work still gets the whole budget. Matching walks each segment in
 whitespace-bounded chunks and counts distinct words per chunk, so
 a work of small repeated words does not cost a Python fold per
 word on every search. Extracted segments are cached in a

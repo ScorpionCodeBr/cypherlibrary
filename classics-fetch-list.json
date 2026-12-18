@@ -416,6 +416,24 @@
       "size": 201115
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/69239/pg69239.epub",
+      "title": "Era uma vez...",
+      "author": "Júlia Lopes de Almeida",
+      "year": 1917,
+      "language": "pt",
+      "edition": "Original Portuguese text, 1917 edition (Rio de Janeiro, Jacintho Ribeiro dos Santos, in the author's lifetime), original spelling (no translator and no modern editorial apparatus; the epigraph verses are by Filinto de Almeida, died 1945; the copy carries no interior illustrations, only the unsigned 1917 cover), source eBook #69239",
+      "license": "Public domain: the author died in 1934, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #69239 (catalog page https://www.gutenberg.org/ebooks/69239); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "5284d2c831a2c1411fe4411d5184d6be24e88550ff44e95bfb4eeb8d116f9ece",
+      "size": 79506
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
