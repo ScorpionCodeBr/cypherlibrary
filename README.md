@@ -234,10 +234,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 38 Portuguese-language
+The starter shelf carries real books: 39 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), readable offline with no network. The curated list is
-46 classics / 51 works; *Os Sertões* (16 MB scan) and the
+47 classics / 52 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -603,6 +603,50 @@ whole shelf is still slow without a sign of life, old spelling
 terminal step, there is no living volunteer network -- the
 network is opt-in and off by default -- and the author's Windows
 11 retest is the final proof of the installer.
+
+The book says when it ends, and today's spelling finds an old
+edition's words. The last part names the end ("You reached the
+end of ..."), offers one "I finished this book" click, says
+beforehand what place would be lost, and a cut or partial showing
+never fakes a whole end. LIV's own words are no longer counted as
+the book's: in Dom Casmurro "leitura" is the book's 3, the phrase
+"cópia verificada" is honestly zero, Capitú stays 345, and every
+search strip names the term searched. Search -- in this book and
+over the shelf, quoted too -- folds old Portuguese spelling only
+for matching: teoria finds theoria, farmácia finds pharmacia,
+janela finds janella, and the passage always shows the edition's
+own words; the catalog search deliberately does not fold, and
+some old forms still slip through (throno, jornaes, machina).
+A hostile EPUB chapter has a bounded, stated cost: 20,000 markup
+elements per chapter and 60,000 per book, sized from real books,
+a chapter past the cap skipped whole with a note in your language
+and the verified download kept (a byte-cap hostile chapter that
+did not finish in 90 seconds is now refused in about a second;
+six real books extract byte-identically). The reading cache is
+rebuilt once per book read, so no old showing keeps LIV's words
+searchable. New book: *Amor de Salvação*, Camilo Castelo Branco,
+the Porto edition of 1864 in his lifetime (no edition number on
+the title page, none claimed; period spelling, FIM where the
+edition prints it; declared residual: the enumeration of short
+internal quotations comes from directed sweeps plus sampling, not
+a line-by-line reading, and the cover is source-generated) --
+47 classics, 52 files, 48 cards, 39 Portuguese EPUBs inside the
+program, starter 43. The signed new-books catalog still carries
+51: the curation key lives outside the repository and was not
+available to this release, so the new book travels in the program
+and on the site, not yet through that channel. Honest limits:
+there is no living volunteer network -- the network is opt-in and
+off by default; whole-shelf full-text search is still slow
+without a sign of life (about 6 seconds warm on the starter
+shelf, 19.3 seconds under load); some old spellings escape; a
+book full of junk inline styles inside the caps can still take a
+long time to open (bounded, not fast -- named queue); restoring
+is still a terminal step; a backup is still made without checking
+the books for damage already there, and restore is all-or-nothing,
+so one rotten block in the .zip refuses the whole shelf (found by
+this cycle's rigorous clients, not fixed here, named queue); and
+the author's Windows 11 retest is the final proof of the
+installer.
 
 ## The honest limit
 

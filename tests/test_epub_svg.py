@@ -227,9 +227,11 @@ def test_empty_or_refused_inline_svg_shows_nothing():
         # No drawing element: not a picture, words do not leak.
         '<svg xmlns="http://www.w3.org/2000/svg">'
         "<title>Só título</title></svg>"
-        # Past the element cap: refused whole, not truncated.
+        # Past the SVG element cap (10,000) but inside the
+        # chapter cap (20,000): drawing refused whole, not
+        # truncated, and the chapter still reads.
         '<svg xmlns="http://www.w3.org/2000/svg">'
-        + "<g/>" * 20_000 + '<rect width="1" height="1"/></svg>'
+        + "<g/>" * 15_000 + '<rect width="1" height="1"/></svg>'
     )
     data = make_book([("c1", "cap1.xhtml", chapter("Um", body))])
     book = extract_epub_text(data)
@@ -310,9 +312,10 @@ def test_html_fallback_svg_cover_wrapper_and_skipped_svg():
 def test_html_fallback_unclosed_and_oversized_svg():
     sloppy = (
         "<html><body><p>Texto<br>"
-        # Past the element cap: refused whole, words do not leak,
-        # and the rest of the chapter still reads.
-        '<svg viewBox="0 0 4 4">' + "<g></g>" * 20_000
+        # Past the SVG element cap (10,000) but inside the
+        # chapter cap (20,000): refused whole, words do not
+        # leak, and the rest of the chapter still reads.
+        '<svg viewBox="0 0 4 4">' + "<g></g>" * 15_000
         + '<rect width="1" height="1"></rect><text>grande</text>'
         "</svg><p>Meio<br>"
         # Never closed: the drawing still shows at chapter end.

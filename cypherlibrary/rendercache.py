@@ -97,7 +97,14 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # note is folded instead of standing before the book; a showing
 # kept by renderer/6 would serve the flattened headings forever,
 # so it is rebuilt. Anchors never move.
-RENDERER_VERSION = "renderer/7"
+# renderer/8: EPUB chapters are bounded by element caps (a hostile
+# chapter cached before the cap must not keep its old showing) and
+# the book index carries the reading-contents class that keeps
+# LIV's own chrome out of the searchable text (a showing kept by
+# renderer/7 would count LIV's words as the book's forever), so
+# it is rebuilt once; the cost is one re-render per book read.
+# Anchors never move.
+RENDERER_VERSION = "renderer/8"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.

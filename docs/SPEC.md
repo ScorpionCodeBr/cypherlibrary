@@ -913,8 +913,22 @@ around the occurrence asked for. Quoted words are the exact
 phrase; loose words list the places they meet, mark the words
 rather than the stretch between them, and state the exact
 phrase's own count beside their own, and any bound that bites is
-declared on the page. Old spelling is not folded yet: a modern
-spelling does not find the edition's theoria or pharmacia.
+declared on the page. Old Portuguese spelling folds for matching
+only, in this book and over the shelf, quoted too (the words must
+still stand side by side in order): teoria finds theoria,
+farmacia finds pharmacia, janela finds janella, ele finds elle,
+and the passage always shows the edition's own words; the catalog
+search deliberately does not fold, and some old forms still slip
+through (throno, jornaes, machina), said on the page. LIV's own
+chrome -- the folded extraction note, the book index, the source
+license -- is never part of the searchable text, and every search
+strip names the term searched. The last part of a book names its
+end and offers one finish click, saying beforehand what saved
+place would be lost; a cut or partial showing never fakes a whole
+end. An EPUB chapter past 20,000 markup elements, or a book past
+60,000 in all, is skipped whole with a note and the verified
+download kept; junk inline styles inside those caps can still
+open slowly, a declared limit.
 Catalog-only works are never fetched to search them, a work whose
 bytes do not parse as their claimed format (or fail verification) is
 skipped and counted, and snippets are single printable lines. The

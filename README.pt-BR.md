@@ -238,10 +238,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 38 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 39 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), para ler
-offline, sem rede. A lista curada tem 46 clássicos / 51 obras;
+offline, sem rede. A lista curada tem 47 clássicos / 52 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -629,6 +629,52 @@ lenta sem sinal de vida, a ortografia antiga (theoria, pharmacia)
 ainda é barreira, restaurar ainda é um passo de terminal, ainda não
 existe rede viva de voluntários — a rede é opcional e vem desligada
 — e o reteste do autor no Windows 11 é a prova final do instalador.
+
+O livro diz quando acaba, e a grafia de hoje acha as palavras de
+uma edição antiga. A última parte nomeia o fim ("Você chegou ao
+fim de ..."), oferece um clique "Terminei este livro", diz antes
+que lugar se perderia, e uma leitura cortada ou parcial nunca
+finge um fim inteiro. As palavras do próprio LIV não contam mais
+como palavras do livro: no Dom Casmurro "leitura" são as 3 do
+livro, a frase "cópia verificada" é honestamente zero, Capitú
+continua 345, e cada faixa de busca nomeia o termo buscado. A
+busca — neste livro e na prateleira, entre aspas também — dobra a
+ortografia portuguesa antiga só para casar: teoria acha theoria,
+farmácia acha pharmacia, janela acha janella, e o trecho sempre
+mostra as palavras da edição; a busca do catálogo deliberadamente
+não dobra, e algumas formas antigas ainda escapam (throno,
+jornaes, machina). Um capítulo de EPUB hostil tem custo limitado e
+dito: 20.000 elementos de marcação por capítulo e 60.000 por
+livro, medidos em livros reais, capítulo acima do teto pulado
+inteiro com nota na sua língua e a cópia verificada guardada (um
+capítulo hostil no teto de bytes que não acabava em 90 segundos
+agora é recusado em cerca de um segundo; seis livros reais saem
+idênticos byte a byte). O cache de leitura é refeito uma vez por
+livro lido, para nenhuma leitura antiga manter as palavras do LIV
+buscáveis. Livro novo: *Amor de Salvação*, Camilo Castelo Branco,
+a edição do Porto de 1864, em vida dele (a folha de rosto não diz
+número de edição, nenhum é afirmado; ortografia da época, FIM onde
+a edição imprime; residual declarado: a enumeração das citações
+curtas internas vem de varreduras dirigidas mais amostragem, não
+de leitura linha a linha, e a capa é gerada pela fonte) — 47
+clássicos, 52 arquivos, 48 cartões, 39 EPUBs em português dentro
+do programa, 43 obras iniciais. O catálogo assinado de livros
+novos ainda carrega 51: a chave de curadoria mora fora do
+repositório e não estava disponível nesta versão, então o livro
+novo viaja no programa e no site, ainda não por esse canal.
+Limites honestos: ainda não existe rede viva de voluntários — a
+rede é opcional e vem desligada; a busca no texto inteiro da
+prateleira ainda é lenta sem sinal de vida (cerca de 6 segundos
+quente na prateleira inicial, 19,3 segundos sob carga); algumas
+grafias antigas escapam; um livro cheio de estilos embutidos
+inúteis dentro dos tetos ainda pode demorar a abrir (limitado,
+não rápido — fila nomeada); restaurar ainda é um passo de
+terminal; a cópia de segurança ainda é feita sem conferir se os
+livros já estão danificados, e a restauração é tudo-ou-nada,
+então um bloco podre no .zip recusa a prateleira inteira (achado
+pelos clientes rigorosos deste ciclo, não corrigido aqui, fila
+nomeada); e o reteste do autor no Windows 11 é a prova final do
+instalador.
 
 ## O limite honesto
 

@@ -147,11 +147,19 @@ def test_loose_words_say_what_they_count_and_paint_the_words():
 
 
 def test_zero_is_honest_about_old_spelling():
+    # 0.27.0 inverted this on purpose: today's spelling finds
+    # the edition's words, shown as printed. A true zero still
+    # names the term searched and the old forms that slip through.
     node, record = shelf("A theoria e a pharmacia da bella casa.\n")
     page = Reader(node).read_page(record.work_id,
                                   find="teoria").decode()
-    assert "does not appear in this book's own text" in page
-    assert "theoria, pharmacia, bella" in page
+    assert "does not appear in this book's own text" not in page
+    assert 'id="trecho-1"' in page and "theoria" in page
+    zero = Reader(node).read_page(record.work_id,
+                                  find="ausente").decode()
+    assert "“ausente” does not appear in this book's own text" in zero
+    assert "teoria finds theoria, janela finds janella" in zero
+    assert "throno, jornaes, machina" in zero
 
 
 def test_the_list_names_the_chapter_and_escapes_the_book():

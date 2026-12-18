@@ -4997,6 +4997,41 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.27.0 (2026-12-18): the book says when it ends,
+  and today's spelling finds an old edition's words. The last
+  part names the end, offers one finish click, says beforehand
+  what place would be lost, and a cut showing never fakes a whole
+  end; LIV's own chrome left the searchable text (Dom Casmurro:
+  leitura 6 to the book's 3, "copia verificada" to zero, Capitu
+  345), every strip names the term, and the renderer stamp moved
+  to renderer/8 so no cached showing keeps LIV's words searchable
+  or a hostile book uncapped (one re-render per book read).
+  Search folds old Portuguese spelling for matching only --
+  teoria finds theoria (20 in Papeis Avulsos), ele finds elle,
+  quoted too, the edition's words always shown, the catalog
+  deliberately not folded, collisions and misses declared
+  (throno, jornaes, machina escape). EPUB element caps sized from
+  real books: 20,000 per chapter, 60,000 per book, refused whole
+  with a note, download kept; a byte-cap hostile chapter past 90
+  seconds unfinished is now refused in about a second, six real
+  books byte-identical. New book: Amor de Salvacao (Camilo, Porto
+  1864, no edition number claimed, FIM before the license,
+  residual declared) -- 47 classics, 52 files, 48 cards, 39
+  Portuguese EPUBs (10,594,487 B), starter 43; the signed catalog
+  still carries 51, the curation key outside the repository and
+  unavailable to this release, so the book travels in the program
+  and on the site only. Declared limits: no living volunteer
+  network (opt-in, off by default); whole-shelf full-text search
+  still slow without a sign of life (about 6 s warm, 19.3 s under
+  load); some old spellings escape; junk inline styles inside the
+  caps can still open slowly (measured 87.7 s for 2,000 styled
+  paragraphs -- named queue, parse a style block once); restoring
+  still terminal-only; a backup is made without checking existing
+  damage and restore is all-or-nothing (this cycle's rigorous
+  clients, not fixed here -- named queue: check and warn on
+  backup, quarantine on restore, restore in the window); and the
+  author's Windows 11 retest is the installer's final proof.
+
 - [x] Release 0.26.0 (2026-12-18): search inside the book being
   read, and every occurrence is reachable. The reading page
   carries a box for this book only, listing occurrences a page at
