@@ -218,21 +218,31 @@ Publishing is not the only exit from that page. **Keep a draft on
 this machine** stores every field -- title or none, no publication
 check -- in `drafts.json` beside the shelf, atomically and
 owner-only. Many named drafts coexist, each with its own identity:
-Write lists them by title and day (never a snippet), keeping the
-draft that is open updates that draft only, **Keep as a new draft**
-is the explicit other choice, and an invented identity opens a
-blank form, told plainly that the draft is not on this machine,
-and overwrites nothing. Every form that opens a draft names the
-exact version it was opened from (a stamp over the kept fields,
-no clock and no migration): a stale tab, a second window, or
-concurrent saves never overwrite newer words in silence -- the
-first save lands and the rest get a 409 naming the newer draft
-beside their own words whole, to keep as a new draft or not.
-Preview and publishing refuse the stale version the same way, a
-discard confirmation discards only the version it showed, a
-missing stamp is no free pass, and re-sending exactly what is
-kept (or a brand-new draft's refresh) is that draft again, never
-a conflict or a twin. A draft file from before
+Write lists them by title, day, word count, and a short excerpt of
+how each starts and ends (the writer's own drafts, on their own
+machine, on that page only -- same-titled drafts of one minute are
+tellable apart), keeping the draft that is open updates that draft
+only, **Keep as a new draft** is the explicit other choice, and an
+invented identity opens a blank form, told plainly that the draft
+is not on this machine, and overwrites nothing. Every form that
+opens a draft names the exact version it was opened from (a stamp
+over the kept fields, no clock and no migration): a stale tab, a
+second window, or concurrent saves never overwrite newer words in
+silence -- the first save lands and the rest get a 409 that is a
+choice, not the plain form again: both versions side by side
+(title, moment to the second, word count, escaped excerpt), the
+submitted words and fields whole below, and only actions that can
+work -- keeping them as a new draft, highlighted and focused, or
+letting go of them and opening the newer version, in words that
+say what that costs. Publishing, keeping over the newer version,
+and previewing are not offered there, because each would only meet
+the same 409. Preview and publishing refuse the stale version the
+same way, a discard confirmation discards only the version it
+showed, a missing stamp is no free pass, and re-sending exactly a
+kept form -- a refresh, or the rescue button clicked twice or four
+times at once, under the drafts lock -- is that draft again, never
+a conflict or a twin, and the answer opens it by name; a different
+text kept as new still creates its draft. A draft file from before
 identities existed loads whole. **Preview** keeps the draft first,
 then renders it through the identical closed Markdown renderer a
 reader will see -- no second rendering path -- beside a short
@@ -4818,7 +4828,18 @@ optional author and year may ride with the batch, for files that
 state none (every TXT/MD, an EPUB/PDF that leaves them blank);
 what a file declares always wins, never replaced in silence,
 each row says which was used, and the report counts who entered
-without an author. Shared fields the catalog cannot hold refuse
+without an author. A producer placeholder declares nothing, in
+every door that reads EPUB/PDF metadata (the window, the CLI, bulk,
+fetch lists): an author that is only "Unknown", "autor
+desconhecido", "N/A", punctuation, or the like -- the whole field,
+folded for case, accents, and punctuation -- is a blank, the typed
+author fills it, and the report names the placeholder it set
+aside; a title that is only "untitled", "sem título", "Document1",
+or the like is no stated title, refused in a batch and asked for
+singly, never guessed. "Anonymous"/"Anônimo" is not a placeholder
+but a real bibliographic claim, and stands; fields a person types
+are never filtered at all. There is no year 0: a file dated 0000
+states no year, and the forms refuse 0 aloud. Shared fields the catalog cannot hold refuse
 once at the form, in the reader's language, and a refused batch
 -- a whole folder past the cap included -- comes back at the
 batch form with every typed field kept, saying the browser does

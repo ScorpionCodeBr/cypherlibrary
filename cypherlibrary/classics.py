@@ -365,6 +365,18 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "the book page.",
     ),
     _entry(
+        "A Queda dum Anjo", "Camilo Castelo Branco",
+        1890, 1866, "pt",
+        "The parliamentary satire: Calisto Eloy, the upright "
+        "morgado of Caçarelhos, is elected deputy, goes to "
+        "Lisbon and falls -- chapter by chapter, from 'O "
+        "heroe do conto' to baron, between the chamber, the "
+        "salons and Iphigenia. Shelved here in the 1866 "
+        "Campos Junior edition, period spelling, the old "
+        "transcription's marks and the copy's limits declared "
+        "on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -863,6 +875,38 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "eBook #27637",
         _source_license(1900), 27637,
         "8f2a69e9ee9a59d2773b7dfe3075c0c10eed76136b8b2544806534af29d1ff70", 235671),
+    _epub_source(
+        "A Queda dum Anjo",
+        "A Queda dum Anjo", "Camilo Castelo Branco",
+        1866, "pt",
+        "Original Portuguese text, the 1866 Livraria de "
+        "Campos Junior (Lisboa) edition, in the author's "
+        "lifetime -- only what the title page says is claimed "
+        "here (no first-edition claim); period spelling ('A "
+        "QUEDA D'UM ANJO' and 'Camillo Castello Branco' on "
+        "the title page, 'heroe', 'pae', 'egreja', 'hontem'); "
+        "the dedication to Antonio Rodrigues Sampaio and "
+        "notes [1]-[21] are the work's own -- no translator, "
+        "no preface or notes by anyone else; no page markers "
+        "in the copy, completeness checked by the printed "
+        "index (dedication, chapters I-XXXVI with their "
+        "subtitles and Conclusão, matching exactly), the FIM "
+        "and the paired notes, not by pagination; the source "
+        "copy is an old plain-text transcription and keeps "
+        "its marks in the exact bytes (asterisks around the "
+        "chapter subtitles, 'v. ex.^a' superscripts, '[~q]' "
+        "abbreviations in note [6]) -- the site page removes "
+        "only the subtitle asterisks, joins each subtitle to "
+        "its numeral as the printed index does, and renders "
+        "the caret superscripts as superscripts, declared "
+        "there, without rewriting a word; the notes carry no "
+        "anchors, so they are not clickable; transcription "
+        "slips may exist and were not audited page by page "
+        "against the printed edition; no interior "
+        "illustrations, only the source-generated cover, not "
+        "a period cover, source eBook #17927",
+        _source_license(1890), 17927,
+        "8686ba92a1dc56311818c65fc8e8db8b12029a0e35a4b842469f281c1a21b453", 212396),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

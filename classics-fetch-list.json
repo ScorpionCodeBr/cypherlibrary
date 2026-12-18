@@ -632,6 +632,24 @@
       "size": 235671
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/17927/pg17927.epub",
+      "title": "A Queda dum Anjo",
+      "author": "Camilo Castelo Branco",
+      "year": 1866,
+      "language": "pt",
+      "edition": "Original Portuguese text, the 1866 Livraria de Campos Junior (Lisboa) edition, in the author's lifetime -- only what the title page says is claimed here (no first-edition claim); period spelling ('A QUEDA D'UM ANJO' and 'Camillo Castello Branco' on the title page, 'heroe', 'pae', 'egreja', 'hontem'); the dedication to Antonio Rodrigues Sampaio and notes [1]-[21] are the work's own -- no translator, no preface or notes by anyone else; no page markers in the copy, completeness checked by the printed index (dedication, chapters I-XXXVI with their subtitles and Conclusão, matching exactly), the FIM and the paired notes, not by pagination; the source copy is an old plain-text transcription and keeps its marks in the exact bytes (asterisks around the chapter subtitles, 'v. ex.^a' superscripts, '[~q]' abbreviations in note [6]) -- the site page removes only the subtitle asterisks, joins each subtitle to its numeral as the printed index does, and renders the caret superscripts as superscripts, declared there, without rewriting a word; the notes carry no anchors, so they are not clickable; transcription slips may exist and were not audited page by page against the printed edition; no interior illustrations, only the source-generated cover, not a period cover, source eBook #17927",
+      "license": "Public domain: the author died in 1890, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #17927 (catalog page https://www.gutenberg.org/ebooks/17927); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "8686ba92a1dc56311818c65fc8e8db8b12029a0e35a4b842469f281c1a21b453",
+      "size": 212396
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

@@ -76,6 +76,16 @@ def get_write(base, suffix=""):
     return headers, body.decode()
 
 
+def textarea_of(page):
+    # The form's own words: the drafts list above it carries a short
+    # excerpt of every draft, so "not on the page" is no longer the
+    # question -- "not in the form" is.
+    match = re.search(
+        r'<textarea name="text"[^>]*>(.*?)</textarea>', page, re.S)
+    assert match
+    return match.group(1)
+
+
 def publish(base, token, **overrides):
     fields = write_fields(
         token, title="A Biblioteca de Todos", kind="", text=TEXT)
@@ -94,7 +104,9 @@ def test_draft_button_and_untitled_draft_survives_a_restart(shelf):
     token = token_of(page)
     # No title: publication would refuse, a draft must not.
     status, headers, _ = post(base, "/write/draft", write_fields(token))
-    assert status == 303 and headers["Location"] == "/write"
+    # The answer opens the draft it kept, by name.
+    assert status == 303 and headers["Location"] == \
+        f"/write?draft={DraftState(path).all()[0].draft_id}"
     assert not node.records  # nothing was published or signed
     _, page = get_write(base)
     assert CANARY in page
@@ -174,12 +186,20 @@ def test_edition_draft_never_steps_on_the_new_work_draft(shelf):
     status, headers, _ = post(base, "/write/draft", write_fields(
         token, text="Revisão em curso.\n", edition_of=work_id))
     assert status == 303
-    assert headers["Location"] == f"/write?edition_of={work_id}"
+    # The answer opens the revision draft it kept, by name -- and
+    # that page's form holds the revision, edition link and all.
+    assert re.fullmatch(r"/write\?draft=[0-9a-f]{32}",
+                        headers["Location"])
+    _, page = get_write(base, headers["Location"][len("/write"):])
+    assert "Revisão em curso." in textarea_of(page)
+    assert f'value="{work_id}"' in page
     _, page = get_write(base)
-    assert "Obra nova." in page and "Revisão em curso." not in page
+    assert "Obra nova." in textarea_of(page)
+    assert "Revisão em curso." not in textarea_of(page)
     _, page = get_write(base, f"?edition_of={work_id}")
     # The kept revision wins over prefilling from the old edition.
-    assert "Revisão em curso." in page and "Obra nova." not in page
+    assert "Revisão em curso." in textarea_of(page)
+    assert "Obra nova." not in textarea_of(page)
     # Discarding asks first -- the draft is the only copy -- and
     # discarding one leaves the other.
     status, _, body = post(base, "/write/draft-discard",

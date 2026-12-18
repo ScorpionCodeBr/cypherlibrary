@@ -189,3 +189,33 @@ def test_cli_seed_help_describes_the_real_starter_shelf(capsys):
     out = " ".join(capsys.readouterr().out.split())
     assert "complete Portuguese-language public-domain classics" in out
     assert "not a great library yet" not in out
+
+
+def test_pre_line_running_text_loses_the_editions_side_inset():
+    # Hidden clients, 2026-12-18: every body paragraph of the
+    # bundled classics carries margin-left/right:2em inline with
+    # white-space:pre-line (author <br> breaks -- verse is
+    # pre-wrap), and the running-text rule exempted all
+    # white-space:pre, leaving a 360px phone about 198px of
+    # text at the extra-large size. The pre-line rule zeroes the
+    # side inset and stated measure only; centred/right/end
+    # passages are exempt, and verse (pre-wrap) is never named.
+    assert ('article p[style*="white-space:pre-line"]:not( '
+            '[style*="text-align:center"],[style*="text-align:right"], '
+            '[style*="text-align:end"]){ '
+            'margin-left:0!important;margin-right:0!important; '
+            'width:auto!important;max-width:none!important; '
+            'min-width:0!important}') in CSS
+    for rule in re.findall(r"[^{}]*white-space:pre-line[^{}]*\{[^}]+\}", CSS):
+        assert "pre-wrap" not in rule
+        assert "margin-top" not in rule  # the book's gap stays
+    # Cascade arithmetic on a 360px phone, from the stylesheet's
+    # own numbers: body padding 1.1rem a side, article padding
+    # 1.9rem a side (1rem = 16px). With the edition's 4em inset
+    # at the extra-large 1.35rem the column was under 200px;
+    # with the inset zeroed it is the whole article column.
+    assert "padding:0 1.1rem 2.5rem" in CSS
+    assert "padding:1.8rem 1.9rem" in CSS
+    column = 360 - 2 * 1.1 * 16 - 2 * 1.9 * 16 - 2  # article border
+    assert column - 4 * 1.35 * 16 < 200  # what the clients measured
+    assert column > 260  # what the reader gets now

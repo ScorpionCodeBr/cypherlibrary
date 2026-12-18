@@ -176,6 +176,13 @@ MAX_UPLOAD_FORM_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024
 # single upload, so fifty ordinary EPUBs fit and a hostile or
 # accidental thousand-file pick is refused before anything signs.
 MAX_BATCH_FILES = 50
+# The Add forms' one-line fields: the page says maxlength, and the
+# typed batch author is held to the same number on the way in, so a
+# crafted or pasted 600-character author is refused at the form
+# instead of signed onto fifty records.  What a file declares about
+# itself keeps the catalog's wider limit -- a real list of authors
+# can be long, and it was not typed into this field.
+MAX_ADD_FIELD_CHARS = 500
 # A text written in the reader: a whole novel fits, a runaway
 # paste does not pin the shelf. URL-encoding can triple
 # non-ASCII bytes, so the form cap is larger than the text cap;
@@ -561,6 +568,16 @@ _FAVICON_SVG = (
 # and stated colours. ``start`` under a left choice is kept: it
 # is already ragged, and it is the correct side for a
 # right-to-left passage. Preformatted text is never justified.
+# One refinement, found by the hidden clients: ``pre-line`` is
+# not verse -- extraction gives verse ``pre-wrap`` and gives
+# ``pre-line`` only to a block whose author broke lines with
+# ``<br>``, which in the bundled classics is the whole running
+# body, inset 2em on both sides. Exempting it left a 360px
+# phone a roughly 198px text column at the extra-large size.
+# So a ``pre-line`` paragraph that is not centred or set to the
+# right/end also loses its side inset and stated measure; its
+# line breaks, gap, and leading stay the book's, and verse
+# (``pre-wrap``) keeps everything.
 # The inline declarations stay in the page, so the book's stated
 # presentation is still there to inspect; only the cascade
 # changes, which is why the same cached book HTML serves every
@@ -659,6 +676,12 @@ margin-bottom:var(--para-gap,1em)!important;
 margin-left:0!important;margin-right:0!important;
 width:auto!important;max-width:none!important;
 min-width:0!important;line-height:inherit!important}
+article p[style*="white-space:pre-line"]:not(
+[style*="text-align:center"],[style*="text-align:right"],
+[style*="text-align:end"]){
+margin-left:0!important;margin-right:0!important;
+width:auto!important;max-width:none!important;
+min-width:0!important}
 article :is(li,dt,dd,blockquote):not([style*="white-space:pre"]){
 line-height:inherit!important}
 .work{background:var(--shelf);border:1px solid var(--rule);
@@ -8827,6 +8850,49 @@ class Reader:
             "open a folded section first if you want it on paper.</p>"
             "<h2>Bringing works in</h2>")
             + self._first_run_guide().split("</h2>", 1)[1]
+            + "<p>" + self._tf(
+                "<strong>Several files at once.</strong> The same "
+                "Add a book page takes up to {0} EPUB, PDF, TXT, "
+                "or MD files in one batch, and ends with a report "
+                "file by file: what was added, what was already "
+                "here, and what was refused and why. One bad file "
+                "stops no neighbour. If the files share an author "
+                "or a year — a folder of your own articles, or "
+                "the works of one writer — type the author of all "
+                "these files (and the year) in the batch form: it "
+                "fills in only the files that state none, and "
+                "what an EPUB or PDF declares about itself "
+                "always wins. A placeholder declares nothing, "
+                "though: a file whose author is “Unknown” or "
+                "“autor desconhecido” — the word a program writes "
+                "when nobody typed a name — counts as a file "
+                "without an author, so the author you typed is "
+                "used, and the report says so; a file called "
+                "“untitled” is refused in a batch, because a "
+                "batch never guesses a title, and enters singly "
+                "with a title you type. The one license you state "
+                "is signed onto every file that enters, so batch "
+                "only works it truly covers. If the form refuses "
+                "the batch, your typed fields stay on the page; "
+                "only the file selection has to be picked again, "
+                "because the browser does not keep it.",
+                self._num(MAX_BATCH_FILES)) + "</p>"
+            + self._t(
+                "<h2>Writing, and when two versions appear</h2>"
+                "<p>On the <a href=\"/write\">Write</a> page, a "
+                "draft stays only on this machine and is kept "
+                "when you press Keep or Preview — nothing saves "
+                "by itself while you type, so keep or preview "
+                "whenever you pause. If the same draft was changed "
+                "after you opened it — an old tab, or a second "
+                "window — LIV stops instead of choosing for you: "
+                "nothing is overwritten, published, or discarded, "
+                "the newer version stays untouched, and the words "
+                "you just sent come back whole in the form. To "
+                "keep both, choose <em>Keep as a new draft</em> "
+                "first; then open whichever version you want. "
+                "Opening the newer version before that leaves the "
+                "words in the form unsaved.</p>")
             + self._t(
                 "<h2>Taking a book off your shelf</h2>"
                 "<p>No delete switch means nobody can erase a "
@@ -8859,24 +8925,52 @@ class Reader:
                 "personal data. Disconnecting on the same page "
                 "stops announcing, serving, and syncing.</p>")
             + self._operator_guide()
-            + self._t("<h2>Your reading progress</h2>"
-            "<p>Status, percent, and bookmark notes are kept only on "
-            "this machine and are never synced or shared.</p>"
-            "<h2>Display</h2>"
-            "<p>Text size, typeface, line spacing, theme, reading "
-            "width, text alignment, and paragraph spacing are "
-            "set on the <a href=\"/display\">display page</a> and "
-            "kept only on this machine; if a combination is hard "
-            "to read, <em>Reset to defaults</em> on that page puts "
-            "only those choices back. The theme follows your "
-            "system unless you choose light or dark there. They "
-            "style these pages and the text extracted from books; "
-            "sizes, colors, line spacing, alignment, and "
-            "paragraph margins a book states for "
-            "itself remain the book's, and your browser's zoom "
-            "still works on top.</p>"
-            "<h2>If something looks wrong</h2>"
-            "<p>") + self._command("doctor") + self._t(" audits this shelf "
+            + self._t(
+                "<h2>Your reading progress</h2>"
+                "<p>Status, percent, and bookmark notes are kept "
+                "only on this machine and are never synced or "
+                "shared. Type the percent the way you would write "
+                "it — 42, 42,5, 42.5, or 42% all work. What is "
+                "kept is the nearest whole percent, so 42,5 comes "
+                "back shown as 43%: that is the rounding, not a "
+                "mistake of yours.</p>")
+            + self._t(
+                "<h2>Inside a long book</h2>"
+                "<p>An EPUB with chapters opens with a folded "
+                "<em>Book index</em> at the top of the reading "
+                "page: open it and every part and chapter is one "
+                "click from where it begins, or type a chapter in "
+                "<em>Go to a chapter</em> — 55, CXXIX, or part of "
+                "the title. The index is built from the headings "
+                "that edition itself carries, and some old "
+                "editions mark only part of their chapters, so an "
+                "index can be shorter than the book; nothing is "
+                "invented to fill it. A PDF that carries an "
+                "outline shows it as its contents, leading to "
+                "the page.</p>")
+            + self._t(
+                "<h2>Display</h2>"
+                "<p>Text size, typeface, line spacing, theme, "
+                "reading width, text alignment, and paragraph "
+                "spacing are set on the "
+                "<a href=\"/display\">display page</a> and kept "
+                "only on this machine; if a combination is hard "
+                "to read, <em>Reset to defaults</em> on that page "
+                "puts only those choices back. The theme follows "
+                "your system unless you choose light or dark "
+                "there. Your choices reach the book itself, not "
+                "only the pages around it: <em>Extra large</em> "
+                "makes the book's text extra large — chapter "
+                "titles included, never smaller than the text — "
+                "and <em>Sans-serif</em> sets the book in a "
+                "sans-serif typeface, even when the file asked "
+                "for a small serif of its own. What the book sets "
+                "apart stays the book's: centered passages, "
+                "verse, a quotation's inset, emphasis, and stated "
+                "colors. Your browser's zoom still works on "
+                "top.</p>"
+                "<h2>If something looks wrong</h2>"
+                "<p>") + self._command("doctor") + self._t(" audits this shelf "
             "read-only and names any problem with a suggested next "
             "step; ") + self._command("backup backup.zip")
             + self._t(" copies the shelf into one archive first. Neither "
@@ -9024,7 +9118,8 @@ class Reader:
             return (
                 f"<p><label>{label}<br>"
                 f"<input type=\"{kind}\" name=\"{name}\" size=\"{size}\" "
-                f"maxlength=\"500\" value=\"{_esc(kept.get(name, ''))}\"{extra}>"
+                f"maxlength=\"{MAX_ADD_FIELD_CHARS}\" "
+                f"value=\"{_esc(kept.get(name, ''))}\"{extra}>"
                 "</label></p>")
 
         body = (
@@ -9072,7 +9167,7 @@ class Reader:
                 "it in LIV, export it as PDF or EPUB first.</p>")
             + field("author", self._t("Author (blank: read it from the EPUB/PDF)"))
             + field("year", self._t("Year"), size=8, kind="number",
-                    extra=' min="0" max="2100"')
+                    extra=' min="1" max="2100"')
             + field("language", self._t("Language (pt, en, es, fr…)"), size=12)
             + field("license", self._t(
                 "License / rights (required — your signed claim)"),
@@ -9153,7 +9248,7 @@ class Reader:
                 "Author of all these files (optional)"), kept=bv)
             + field("year", self._t(
                 "Year of all these files (optional)"), size=8,
-                kind="number", extra=' min="0" max="2100"', kept=bv)
+                kind="number", extra=' min="1" max="2100"', kept=bv)
             + self._t(
                 "<p class=\"meta\">The author and year you type here "
                 "are for files that state none — every TXT or MD, "
@@ -9162,7 +9257,9 @@ class Reader:
                 "wins: the batch never replaces a declared author "
                 "or year, and the report says, file by file, "
                 "which one was used and how many entered without "
-                "an author.</p>")
+                "an author. A placeholder declares nothing: an "
+                "author of “Unknown” counts as blank, so the "
+                "author you typed is used instead.</p>")
             + field("license", self._t(
                 "License / rights (required — your signed claim)"),
                 extra=" required", kept=bv)
@@ -9289,8 +9386,11 @@ class Reader:
                 year = int(year_text)
             except ValueError:
                 raise ValueError(self._t("the year must be a whole number"))
-            if not 0 <= year <= 2100:
-                raise ValueError(self._t("the year must be between 0 and 2100"))
+            if not 1 <= year <= 2100:
+                raise ValueError(self._t(
+                    "the year must be between 1 and 2100 — there "
+                    "is no year 0; leave it blank if you do not "
+                    "know the year"))
         # The name is a claim, checked before anything is signed,
         # title typed or not: a photo renamed .epub used to enter
         # whenever a title was typed, and never open again. Only a
@@ -9314,6 +9414,18 @@ class Reader:
             # record is signed with the reader's key.
             tags = tags or found.tags
         if not title:
+            if found is not None and found.junk_title:
+                # "untitled" is a program's blank, not a title --
+                # but only the file's word is judged.  Typed, the
+                # very same word is the person's claim and stands.
+                raise ValueError(self._tf(
+                    "give the work a title — this file calls "
+                    "itself “{0}”, which is the placeholder a "
+                    "program writes when nobody typed a title, "
+                    "and LIV will not sign that as one. The title "
+                    "you type is the title it gets, even that very "
+                    "word if the work is really called so",
+                    found.junk_title))
             raise ValueError(self._t(
                 "give the work a title — this file does not state "
                 "one the reader can read"))
@@ -9427,9 +9539,18 @@ class Reader:
             except ValueError:
                 raise ValueError(self._t(
                     "the year must be a whole number"))
-            if not 0 <= shared_year <= 2100:
+            if not 1 <= shared_year <= 2100:
                 raise ValueError(self._t(
-                    "the year must be between 0 and 2100"))
+                    "the year must be between 1 and 2100 — there "
+                    "is no year 0; leave it blank if you do not "
+                    "know the year"))
+        if len(shared_author) > MAX_ADD_FIELD_CHARS:
+            raise ValueError(self._tf(
+                "the author of all these files is too long — at "
+                "most {0} characters, the same limit the field "
+                "itself states — so nothing was added. Shorten "
+                "it and bring the batch again",
+                self._num(MAX_ADD_FIELD_CHARS)))
         # The shared fields are judged once, at the form: a license
         # or tag list the catalog cannot hold used to come back as
         # the core's English, repeated on every refused file.
@@ -9499,10 +9620,19 @@ class Reader:
                    "tags": ", ".join(shared_tags)}
             if suffix in (".epub", ".pdf"):
                 if found is None or not found.title.strip():
-                    row["reason"] = self._t(
-                        "it states no title LIV can read, and a "
-                        "batch never guesses one; add it singly "
-                        "with a title you type")
+                    if found is not None and found.junk_title:
+                        row["reason"] = self._tf(
+                            "the file calls itself “{0}”, which is "
+                            "the placeholder a program writes when "
+                            "nobody typed a title, not a title — and "
+                            "a batch never guesses one; add it "
+                            "singly with a title you type",
+                            found.junk_title)
+                    else:
+                        row["reason"] = self._t(
+                            "it states no title LIV can read, and a "
+                            "batch never guesses one; add it singly "
+                            "with a title you type")
                     continue
                 # Declared wins, the batch only fills a blank --
                 # and the row says which, so a shared author typed
@@ -9528,6 +9658,25 @@ class Reader:
                 elif declared:
                     source = self._t(
                         "title and author from the file itself")
+                elif found.junk_author and shared_author:
+                    # "Unknown" used to beat the typed author and be
+                    # signed.  It is a blank, and the row says so
+                    # rather than letting the person wonder which
+                    # name their shelf now carries.
+                    source = self._tf(
+                        "title from the file itself; the file "
+                        "named “{0}” as its author, which is the "
+                        "placeholder a program writes when nobody "
+                        "typed one, so it counted as no author and "
+                        "the batch author you typed was used",
+                        found.junk_author)
+                elif found.junk_author:
+                    source = self._tf(
+                        "title from the file itself; the file "
+                        "named “{0}” as its author, which is the "
+                        "placeholder a program writes when nobody "
+                        "typed one, so it entered without an author",
+                        found.junk_author)
                 elif shared_author:
                     source = self._t(
                         "title from the file itself; it stated no "
@@ -9903,18 +10052,7 @@ class Reader:
                 "shelf and its books are untouched; keeping a new "
                 "draft replaces the damaged file.</p>")
                if draft_corrupt else "")
-            + (("<p role=\"alert\"><strong>"
-                + self._t("Two versions, both safe.") + "</strong> "
-                + self._tf(
-                    "The newer version, kept on {0}, is untouched. "
-                    "The words you just sent are in the form below, "
-                    "whole. To keep both, choose Keep as a new "
-                    "draft below first; then open whichever you "
-                    "want. Opening the newer version before that "
-                    "leaves the words below unsaved.",
-                    self._datetime(conflict.saved_at))
-                + f' <a href="/write?draft={conflict.draft_id}">'
-                + self._t("Open the newer version") + "</a></p>")
+            + (self._conflict_choice(conflict, v)
                if conflict is not None else "")
             + ((
                 "<p><strong>"
@@ -9937,8 +10075,8 @@ class Reader:
                 "<p><button type=\"submit\">"
                 + self._t("Discard draft")
                 + "</button></p></form>")
-               if draft_saved_at else "")
-            + self._drafts_list()
+               if draft_saved_at and conflict is None else "")
+            + (self._drafts_list() if conflict is None else "")
             + ((self._t(
                     "<h2>Preview — this is how it will read</h2>")
                 + self._t(
@@ -9950,8 +10088,8 @@ class Reader:
                    if str(v.get("title", "")).strip() else "")
                 + f'<article class="markdown">{preview_html}'
                   "</article>")
-               if preview_html else "")
-            + self._t(
+               if preview_html and conflict is None else "")
+            + ("" if conflict is not None else self._t(
                 "<p>Write a text and publish it onto your shelf. It "
                 "becomes a work like any book here: stored by its "
                 "content hash, catalogued with a record signed by "
@@ -9971,9 +10109,16 @@ class Reader:
                 "and state your license below; a third party's "
                 "work belongs here only if it is in the public "
                 "domain — bring that file through "
-                "<a href=\"/add\">Add a book</a> instead.</p>")
-            + "<form action=\"/write\" method=\"post\">"
-            f"<input type=\"hidden\" name=\"token\" "
+                "<a href=\"/add\">Add a book</a> instead.</p>"))
+            # The conflict form has one job, so it posts there
+            # itself: Enter in a field rescues the words as a new
+            # draft instead of meeting the same 409, or publishing.
+            + ('<form id="write-form" action="/write/draft" '
+               'method="post">'
+               '<input type="hidden" name="draft_mode" value="new">'
+               if conflict is not None else
+               "<form action=\"/write\" method=\"post\">")
+            + f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
             f"<input type=\"hidden\" name=\"draft_id\" "
             f"value=\"{_esc(v.get('draft_id', ''))}\">"
@@ -10006,7 +10151,7 @@ class Reader:
                 "characters)", self._num(MAX_WRITE_TEXT_CHARS))
             + "<br><textarea name=\"text\" rows=\"24\" cols=\"72\">"
             f"{_esc(v.get('text', ''))}</textarea></label></p>"
-            + self._t(
+            + ("" if conflict is not None else self._t(
                 "<details><summary>Formatting, if you want it"
                 "</summary><p class=\"meta\">Plain words are "
                 "fine. If you want formatting, these are enough: "
@@ -10015,23 +10160,31 @@ class Reader:
                 "<code>&gt; a quotation</code>, "
                 "<code>- a list item</code>, and a blank line "
                 "between paragraphs. Preview shows exactly how "
-                "it will read before you publish.</p></details>")
-            + "<p><button type=\"submit\">"
-            + self._t("Publish on my shelf")
-            + "</button> "
-            "<button type=\"submit\" formaction=\"/write/draft\">"
-            + self._t("Keep a draft on this machine")
-            + "</button> "
-            "<button type=\"submit\" "
-            "formaction=\"/write/preview\">"
-            + self._t("Preview (also keeps the draft)")
-            + "</button>"
-            + ((" <button type=\"submit\" name=\"draft_mode\" "
-                "value=\"new\" formaction=\"/write/draft\">"
-                + self._t("Keep as a new draft") + "</button>")
-               if v.get("draft_id") else "")
-            + "</p></form>"
-            + self._t(
+                "it will read before you publish.</p></details>"))
+            # Only buttons that can work: in a conflict, publishing,
+            # keeping over the newer version, and previewing would
+            # each meet the same 409 again, so they are not offered
+            # at all -- the rescue stands here too, for whoever
+            # changed the words below before choosing.
+            + (("<p>" + self._keep_as_new_button() + "</p>")
+               if conflict is not None else
+               ("<p><button type=\"submit\">"
+                + self._t("Publish on my shelf")
+                + "</button> "
+                "<button type=\"submit\" formaction=\"/write/draft\">"
+                + self._t("Keep a draft on this machine")
+                + "</button> "
+                "<button type=\"submit\" "
+                "formaction=\"/write/preview\">"
+                + self._t("Preview (also keeps the draft)")
+                + "</button>"
+                + ((" <button type=\"submit\" name=\"draft_mode\" "
+                    "value=\"new\" formaction=\"/write/draft\">"
+                    + self._t("Keep as a new draft") + "</button>")
+                   if v.get("draft_id") else "")
+                + "</p>"))
+            + "</form>"
+            + ("" if conflict is not None else self._t(
                 "<p class=\"meta\">Drafts stay only on this "
                 "machine — never published, signed, or shared — "
                 "and publishing clears only the draft you "
@@ -10044,15 +10197,143 @@ class Reader:
                 "claim, and other shelves judge it for themselves. "
                 "Rich formats (EPUB, PDF) enter through Add a book "
                 "instead — your own work, or one in the public "
-                "domain, there too.</p>")
+                "domain, there too.</p>"))
         )
-        return self._render(self._t("Write"), body)
+        return self._render(
+            self._t("Write — two versions to choose between")
+            if conflict is not None else self._t("Write"), body)
+
+    def _draft_moment(self, timestamp: int) -> str:
+        """A draft's moment, seconds and all: the two versions of
+        a conflict are often kept inside one minute, and a minute
+        alone tells nobody which came when."""
+        if not timestamp:
+            return self._t("never")
+        import datetime as _dt
+        moment = _dt.datetime.fromtimestamp(timestamp)
+        if self.lang == "pt-BR":
+            return moment.strftime("%d/%m/%Y às %H:%M:%S")
+        return moment.strftime("%Y-%m-%d %H:%M:%S")
+
+    @staticmethod
+    def _draft_excerpt(text: object) -> tuple[str, int]:
+        """How a draft starts and ends, and how many words it has.
+
+        Both ends, because two versions of one text usually share
+        their opening and part company later; the middle is never
+        poured onto a page that only has to tell drafts apart.
+        Control and direction-override characters are left out of
+        the excerpt -- someone's words do not get to rearrange
+        LIV's own page -- while the form keeps the words whole.
+        The caller escapes; an excerpt is words, never markup.
+        """
+        words = str(text).split()
+        flat = " ".join(words)
+        if len(flat) > 230:
+            flat = flat[:150].rstrip() + " … " + flat[-75:].lstrip()
+        flat = "".join(
+            char for char in flat
+            if unicodedata.category(char)
+            not in ("Cc", "Cf", "Zl", "Zp"))
+        return flat, len(words)
+
+    def _word_count(self, count: int) -> str:
+        return self._tf("{0} [[0:word|words]]", self._num(count))
+
+    def _keep_as_new_button(self, at_top: bool = False) -> str:
+        """The conflict's one safe action, highlighted.
+
+        At the top it names the form below as its own (plain HTML,
+        no script), so the choice can be made where it is read,
+        with whatever the form carries by then; it takes the
+        focus, because an accidental Enter on it keeps both
+        versions and loses nothing.
+        """
+        return (
+            '<button class="primary" type="submit" '
+            + ('form="write-form" ' if at_top else "")
+            + 'name="draft_mode" value="new" '
+              'formaction="/write/draft"'
+            + (" autofocus" if at_top else "") + ">"
+            + self._t("Keep as a new draft") + "</button>")
+
+    def _conflict_choice(self, conflict, v: dict) -> str:
+        """Two versions side by side, and only what can work.
+
+        The page used to keep the stale stamp and offer Publish,
+        Keep, and Preview before the rescue -- three buttons that
+        could only answer the same 409, so a hurried person looped
+        -- and showed nothing to choose by but a minute.  Now the
+        submitted words and the kept version each stand with their
+        title, moment, word count, and excerpt, keeping both is
+        the highlighted action, and letting go of the submitted
+        words is a link that says what it costs.  Nothing here
+        overwrites anything; the form below still carries the
+        submitted words and fields whole.
+        """
+        def version(heading: str, values: dict, moment: str) -> str:
+            excerpt, count = self._draft_excerpt(
+                values.get("text", ""))
+            title = str(values.get("title", "")).strip() \
+                or self._t("Untitled draft")
+            return (
+                f"<h3>{heading}</h3>"
+                f"<p><strong>{_esc(title)}</strong> "
+                f'<span class="meta">{_esc(moment)} · '
+                f"{self._word_count(count)}</span></p>"
+                + "<p>" + (_esc(excerpt) if excerpt
+                           else self._t("No words yet.")) + "</p>")
+
+        return (
+            "<p role=\"alert\"><strong>"
+            + self._t("Two versions, both safe.") + "</strong> "
+            + self._tf(
+                "The newer version, kept on {0}, is untouched. "
+                "The words you just sent are in the form below, "
+                "whole. To keep both, choose Keep as a new "
+                "draft below first; then open whichever you "
+                "want. Opening the newer version before that "
+                "leaves the words below unsaved.",
+                self._draft_moment(conflict.saved_at))
+            + "</p>"
+            + "<h2>" + self._t("Compare the two versions") + "</h2>"
+            + version(
+                self._t("The words you just sent"), v,
+                self._tf("sent on {0} — not kept yet",
+                         self._draft_moment(int(time.time()))))
+            + version(
+                self._t("The newer version, kept on this machine"),
+                conflict.values,
+                self._tf("kept on {0}",
+                         self._draft_moment(conflict.saved_at)))
+            + "<p>" + self._keep_as_new_button(at_top=True) + "</p>"
+            + self._t(
+                "<p class=\"meta\">Keeping your words as a new "
+                "draft keeps both versions on this machine, and "
+                "sending the same words again never makes a second "
+                "copy. You can change the words or the fields in "
+                "the form below first. Publishing, keeping over "
+                "the newer version, and previewing are not offered "
+                "here, because each of them would only meet this "
+                "same choice again.</p>")
+            + f'<p><a href="/write?draft={conflict.draft_id}">'
+            + self._t("Let go of the words you just sent and open "
+                      "the newer version")
+            + "</a> — "
+            + self._t("only the version kept on this machine stays; "
+                      "LIV has no other copy of the words you just "
+                      "sent.")
+            + "</p>")
 
     def _drafts_list(self) -> str:
-        """Every text in progress, by its title, one click away.
+        """Every text in progress, one click away, tellable apart.
 
-        Titles and days only -- never a snippet -- so opening one
-        draft does not spill another draft's words onto the page.
+        Title and minute alone left same-titled drafts
+        indistinguishable -- exactly the drafts a rescue makes --
+        so each line also carries its word count and a short
+        excerpt of how it starts and ends.  These are the writer's
+        own drafts on their own machine, shown on this page only:
+        still never signed, synced, bundled, gossiped, or searched.
         """
         drafts = self.drafts.all()
         if not drafts:
@@ -10061,13 +10342,18 @@ class Reader:
         for draft in drafts:
             title = draft.values.get("title", "").strip() \
                 or self._t("Untitled draft")
+            excerpt, count = self._draft_excerpt(
+                draft.values.get("text", ""))
             items += (
                 f'<li><a href="/write?draft={draft.draft_id}">'
                 f"{_esc(title)}</a>"
                 + (self._t(" (new edition)") if draft.context
                    else "")
                 + f' <span class="meta">'
-                  f"{_esc(self._datetime(draft.saved_at))}</span>"
+                  f"{_esc(self._datetime(draft.saved_at))} · "
+                  f"{self._word_count(count)}</span><br>"
+                + (_esc(excerpt) if excerpt
+                   else self._t("No words yet."))
                 + "</li>")
         return (
             "<h2>" + self._t("Your drafts on this machine")
@@ -10140,12 +10426,14 @@ class Reader:
                 "opinion, legal, or academic article"))
         values["kind"] = values.get("kind", "").strip()
         try:
+            # "As a new draft" names no draft to update -- and gets
+            # no pass around the exact-duplicate guard either, so
+            # the rescue sent twice is one draft (see drafts.py).
             return self.drafts.save(
                 values,
                 "" if fields.get("draft_mode") == "new"
                 else str(fields.get("draft_id", "")),
-                expected_stamp=str(fields.get("draft_stamp", "")),
-                explicit_new=fields.get("draft_mode") == "new")
+                expected_stamp=str(fields.get("draft_stamp", "")))
         except DraftConflict as error:
             raise self._conflict(error) from error
         except DraftUnknown as error:
@@ -16023,9 +16311,12 @@ def make_reader_server(
                     return
                 if path != "/write":
                     edition = fields.get("edition_of", "").strip()
+                    kept_id = ""
                     if path == "/write/draft":
                         try:
-                            edition = reader.save_draft(fields).context
+                            kept_draft = reader.save_draft(fields)
+                            edition = kept_draft.context
+                            kept_id = kept_draft.draft_id
                         except ValueError as error:
                             page, status = reader.write_refusal(
                                 error, fields)
@@ -16077,9 +16368,15 @@ def make_reader_server(
                                 return
                         except OSError:
                             pass  # it shows again; nothing was lost
-                    target = "/write" + (
-                        f"?edition_of={quote(edition)}"
-                        if is_valid_work_id(edition) else "")
+                    # A save comes back to the draft it kept, by
+                    # name -- the existing one when the same form
+                    # was sent again -- never to whichever draft
+                    # happens to be newest by now.
+                    target = (
+                        f"/write?draft={kept_id}" if kept_id else
+                        "/write" + (
+                            f"?edition_of={quote(edition)}"
+                            if is_valid_work_id(edition) else ""))
                     self._send(b"", "text/plain; charset=utf-8",
                                status=303,
                                extra={"Location": target})

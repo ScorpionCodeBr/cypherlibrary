@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import io
 import re
+import unicodedata
 import zipfile
 from dataclasses import dataclass, field
 from xml.etree import ElementTree
@@ -46,11 +47,18 @@ class MetadataError(ValueError):
 class ExtractedMetadata:
     """Bibliographic fields read from a work, ready to prefill a record.
 
-    Empty means "not stated in the file", never a guess.
+    Empty means "not stated in the file", never a guess. A producer
+    placeholder ("Unknown", "untitled") states nothing either, so
+    it also leaves the field empty; ``junk_author`` / ``junk_title``
+    then keep the placeholder the file carried, verbatim, so a
+    caller can say honestly what the file said and why it was not
+    signed. They are set only while their field is empty.
     """
 
     title: str = ""
     author: str = ""
+    junk_title: str = ""
+    junk_author: str = ""
     year: int | None = None
     language: str = ""
     isbn: str = ""
@@ -66,6 +74,122 @@ def _clean(value: str, limit: int) -> str:
         ch if ch.isprintable() else " " for ch in value
     )
     return " ".join(cleaned.split())[:limit].strip()
+
+
+# Placeholders a producer writes when nobody filled the field in.
+# An EPUB whose dc:creator is "Unknown" used to count as a declared
+# author: it beat the author a person typed for a whole batch and
+# was signed as if someone were called Unknown (hidden-client
+# finding, 2026-12-18).  Only unequivocal junk is listed here, and
+# only as a whole field, compared folded (case, accents, and
+# punctuation do not make "[UNKNOWN]" or "N/A" a person); a real
+# name that merely contains one of these words is untouched.
+#
+# "Anonymous" / "Anônimo" is deliberately NOT junk.  An anonymous
+# work is a real bibliographic fact -- the Cartas Chilenas and
+# half the pamphlets of the eighteenth century are catalogued
+# exactly so -- and "the author chose not to be named" is a
+# different statement from "nobody filled this field in".  The
+# same goes for "s.n.", "various authors", and "et al.": thin
+# cataloguing, perhaps, but a claim, and a claim the file made is
+# kept for the curator to judge.  What is dropped here claims
+# nothing at all.  And this only ever judges what a *file* states:
+# a title or author a person types is never filtered, so a work
+# really called "Untitled" enters under that name the moment
+# someone types it.
+_JUNK_AUTHORS = frozenset({
+    "unknown", "unknown author", "unknown authors",
+    "unknown creator", "author unknown", "creator unknown",
+    "no author", "not specified", "unspecified", "not stated",
+    "desconhecido", "desconhecida", "autor desconhecido",
+    "autora desconhecida", "autores desconhecidos",
+    "sem autor", "sem autora", "autor nao informado",
+    "nao informado", "nao informada",
+    "desconocido", "autor desconocido", "sin autor",
+    "n a", "none", "null", "undefined", "missing", "tbd",
+})
+_JUNK_TITLES = frozenset({
+    "untitled", "untitled document", "untitled book",
+    "no title", "unknown", "unknown title",
+    "sem titulo", "documento sem titulo", "livro sem titulo",
+    "sin titulo", "documento sin titulo",
+    "n a", "none", "null", "undefined", "missing", "tbd",
+})
+# "Untitled 2", "sem título (1)", and the word processor's
+# "Document1" / "Documento2" are the same blank with a counter.
+_JUNK_TITLE_NUMBERED = re.compile(
+    r"^(?:untitled|sem titulo|sin titulo|document|documento)"
+    r" ?\d{1,3}$")
+
+
+def _fold_placeholder(value: str) -> str:
+    """One metadata field, folded for the placeholder comparison:
+    accents off, case folded, every run of punctuation or symbols
+    one space.  A field of punctuation alone ("-", "?", "...")
+    folds to empty, which is exactly what it states."""
+    decomposed = unicodedata.normalize("NFKD", value)
+    letters = "".join(
+        ch if ch.isalnum() else " "
+        for ch in decomposed
+        if not unicodedata.combining(ch))
+    return " ".join(letters.casefold().split())
+
+
+def _junk_author(value: str) -> bool:
+    folded = _fold_placeholder(value)
+    return bool(value.strip()) and (not folded
+                                    or folded in _JUNK_AUTHORS)
+
+
+def _junk_title(value: str) -> bool:
+    folded = _fold_placeholder(value)
+    return bool(value.strip()) and (
+        not folded or folded in _JUNK_TITLES
+        or bool(_JUNK_TITLE_NUMBERED.match(folded)))
+
+
+def _state_title(metadata: ExtractedMetadata, value: str) -> None:
+    """Take one title a file states, unless it states nothing.
+
+    A placeholder never fills the field, so a real title later in
+    the same file (a second dc:title, the PDF Info dictionary
+    behind a junk XMP packet) still wins; the placeholder is kept
+    only to be reported if nothing real turns up."""
+    if not value or metadata.title:
+        return
+    if _junk_title(value):
+        metadata.junk_title = metadata.junk_title or _clean(
+            value, MAX_SHORT_FIELD)
+    else:
+        metadata.title = value
+
+
+def _state_creators(metadata: ExtractedMetadata,
+                    creators: list[str]) -> None:
+    """Take the creators a file states, one by one.
+
+    A placeholder beside a real name ("Unknown" and the actual
+    author, as converters leave behind) drops alone; only when
+    every creator is a placeholder is the author unstated, with
+    the placeholder kept for the report."""
+    if metadata.author:
+        return
+    real = [name for name in creators if name and not _junk_author(name)]
+    if real:
+        metadata.author = _clean("; ".join(real), MAX_TEXT_FIELD)
+    elif creators:
+        metadata.junk_author = metadata.junk_author or _clean(
+            "; ".join(creators), MAX_SHORT_FIELD)
+
+
+def _finish(metadata: ExtractedMetadata) -> ExtractedMetadata:
+    """A placeholder explains a blank; beside a real field it is
+    noise no caller should have to re-judge."""
+    if metadata.title:
+        metadata.junk_title = ""
+    if metadata.author:
+        metadata.junk_author = ""
+    return metadata
 
 
 def _read_member(archive: zipfile.ZipFile, name: str) -> bytes:
@@ -137,7 +261,9 @@ def _parse_year(value: str) -> int | None:
     if not match:
         return None
     year = int(match.group(1))
-    return year if -5000 <= year <= 2200 else None
+    # There is no year 0 in the civil calendar; a file dated 0000
+    # is a producer's blank, not a publication year.
+    return year if year and -5000 <= year <= 2200 else None
 
 
 def extract_epub_metadata(data: bytes) -> ExtractedMetadata:
@@ -181,8 +307,8 @@ def extract_epub_metadata(data: bytes) -> ExtractedMetadata:
         text = _clean("".join(element.itertext()), MAX_TEXT_FIELD)
         if not text:
             continue
-        if name == "title" and not metadata.title:
-            metadata.title = text
+        if name == "title":
+            _state_title(metadata, text)
         elif name == "creator":
             creators.append(text)
         elif name == "language" and not metadata.language:
@@ -200,7 +326,7 @@ def extract_epub_metadata(data: bytes) -> ExtractedMetadata:
                 metadata.isbn = _clean(isbn.group(1), MAX_SHORT_FIELD)
             elif doi and not metadata.doi:
                 metadata.doi = _clean(doi.group(1), MAX_SHORT_FIELD)
-    metadata.author = _clean("; ".join(creators), MAX_TEXT_FIELD)
+    _state_creators(metadata, creators)
     seen: set[str] = set()
     for subject in subjects:
         key = subject.casefold()
@@ -209,7 +335,7 @@ def extract_epub_metadata(data: bytes) -> ExtractedMetadata:
             metadata.tags.append(subject)
         if len(metadata.tags) >= MAX_TAGS:
             break
-    return metadata
+    return _finish(metadata)
 
 
 # ---------------------------------------------------------------- PDF
@@ -382,8 +508,8 @@ def _apply_xmp(metadata: ExtractedMetadata, data: bytes) -> bool:
                         part.strip() for part in re.split(r"[,;]", text)
                         if part.strip()
                     )
-                elif attr_name == "title" and not metadata.title:
-                    metadata.title = text
+                elif attr_name == "title":
+                    _state_title(metadata, text)
                 elif attr_name == "rights" and not metadata.rights:
                     metadata.rights = text
             continue
@@ -393,8 +519,9 @@ def _apply_xmp(metadata: ExtractedMetadata, data: bytes) -> bool:
         values = _xmp_values(element)
         if not values:
             continue
-        if name == "title" and not metadata.title:
-            metadata.title = values[0]
+        if name == "title":
+            for value in values:
+                _state_title(metadata, value)
         elif name == "creator":
             creators.extend(values)
         elif name == "language" and not metadata.language:
@@ -418,8 +545,7 @@ def _apply_xmp(metadata: ExtractedMetadata, data: bytes) -> bool:
                     metadata.isbn = _clean(isbn.group(1), MAX_SHORT_FIELD)
                 elif doi and not metadata.doi:
                     metadata.doi = _clean(doi.group(1), MAX_SHORT_FIELD)
-    if creators and not metadata.author:
-        metadata.author = _clean("; ".join(creators), MAX_TEXT_FIELD)
+    _state_creators(metadata, creators)
     _add_tags(metadata, subjects)
     return True
 
@@ -453,14 +579,18 @@ def extract_pdf_metadata(data: bytes) -> ExtractedMetadata:
     _apply_xmp(metadata, data)
     info = _info_dict_bytes(data)
     if info is not None:
-        if not metadata.title:
-            metadata.title = _clean(_info_value(info, b"Title"), MAX_TEXT_FIELD)
+        # The Info dictionary fills gaps, a junk XMP field
+        # included: a placeholder never blocks a real name.
+        _state_title(metadata,
+                     _clean(_info_value(info, b"Title"), MAX_TEXT_FIELD))
         if not metadata.author:
-            metadata.author = _clean(_info_value(info, b"Author"), MAX_TEXT_FIELD)
+            stated = _clean(_info_value(info, b"Author"),
+                            MAX_TEXT_FIELD)
+            _state_creators(metadata, [stated] if stated else [])
         keywords = _info_value(info, b"Keywords")
         if keywords:
             _add_tags(metadata, [
                 part.strip() for part in re.split(r"[,;]", keywords)
                 if part.strip()
             ])
-    return metadata
+    return _finish(metadata)

@@ -224,13 +224,23 @@ def test_unknown_draft_is_said_plainly_and_refresh_makes_no_twin(shelf):
     assert post(base, "/write/draft", fields(token))[0] == 303
     assert post(base, "/write/draft", fields(token))[0] == 303
     assert len(DraftState(path).all()) == 1
-    # An explicit "keep as a new draft" is still the person's call,
-    # identical words included.
+    # An explicit "keep as a new draft" of the exact same form is
+    # that draft again, not a twin: it is the rescue button, and a
+    # double click on it under stress must not duplicate (its own
+    # tests).  A different text is still the person's call.
     page = get(base, "/write")
-    assert post(base, "/write/draft", fields(
+    status, headers, _ = post(base, "/write/draft", fields(
         token, draft_id=hidden(page, "draft_id"),
         draft_stamp=hidden(page, "draft_stamp"),
-        draft_mode="new"))[0] == 303
+        draft_mode="new"))
+    assert status == 303
+    assert headers["Location"] == \
+        f"/write?draft={hidden(page, 'draft_id')}"
+    assert len(DraftState(path).all()) == 1
+    assert post(base, "/write/draft", fields(
+        token, draft_id=hidden(page, "draft_id"),
+        draft_stamp=hidden(page, "draft_stamp"), draft_mode="new",
+        text="OUTRO-TEXTO\n"))[0] == 303
     assert len(DraftState(path).all()) == 2
 
 

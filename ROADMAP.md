@@ -4997,6 +4997,50 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.18.0 (2026-12-18): a conflict is a choice, a
+  placeholder declares nothing, and the book gets its column back.
+  The 409 a stale draft tab meets is no longer the plain form
+  again with buttons that would only meet the same 409: both
+  versions stand side by side (title, moment to the second, word
+  count, escaped excerpt), the submitted words and fields whole
+  below, and only actions that can work -- keep them as a new
+  draft, highlighted and focused, or let go of them and open the
+  newer version, in words that say what that costs. Keeping as
+  new is idempotent under the drafts lock: a refresh, a double
+  click, or four concurrent rescues make one draft and open it by
+  name, while a different text still creates its own; the draft
+  list tells same-titled drafts apart with word counts and
+  excerpts. Producer placeholders declare nothing in every door
+  that reads EPUB/PDF metadata: an author that is only "Unknown",
+  "autor desconhecido", "N/A", punctuation, or the like -- the
+  whole field, folded -- is a blank the typed author fills, named
+  in the report; a title that is only "untitled", "sem titulo",
+  "Document1", or the like is refused in a batch and asked for
+  singly, never guessed; "Anonymous"/"Anonimo" is a real
+  bibliographic claim and stands; typed fields are never filtered;
+  the batch author has a 500-character ceiling said aloud; and
+  there is no year 0. The help page says all of this, the batch,
+  and the extra-large size. And the hidden clients' column:
+  pre-line is not verse -- extraction gives verse pre-wrap and
+  pre-line only to author line breaks, which in the bundled
+  classics is the whole running body inset 2em a side, leaving a
+  360px phone about 198px of text at extra large. A pre-line
+  paragraph that is not centred or set right/end now loses its
+  side inset and stated measure; breaks, gap, leading, verse, and
+  quotations stay the book's. Declared limits, named not fixed
+  this cycle: free search still matches inside words (a short
+  author name can return the whole shelf), the starter works are
+  still signed by the user's own shelf key without saying so, and
+  a large shelf still has no pagination or compression. And the
+  shelf gains *A Queda dum Anjo* (1866) by Camilo Castelo Branco,
+  the Livraria de Campos Junior edition of 1866 in the author's
+  lifetime, period spelling, no first-edition claim beyond what
+  the title page says, the dedication and notes the work's own,
+  no third-party apparatus; the exact EPUB keeps the old
+  plain-text transcription's marks, and the site page makes only
+  the minimal cleanup declared there -- 43 classics, 48 works, 35
+  Portuguese EPUBs bundled.
+
 - [x] Release 0.17.0 (2026-12-18): the book index is whole
   again, and a chapter title is never smaller than the book. An
   auto-split edition cuts files at headings and names each file

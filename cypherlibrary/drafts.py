@@ -325,8 +325,7 @@ class DraftState:
         raise DraftConflict("draft changed since it was opened", draft)
 
     def save(self, values: dict, draft_id: str = "",
-             expected_stamp: str = "",
-             explicit_new: bool = False) -> Draft:
+             expected_stamp: str = "") -> Draft:
         """Keep one draft. Raises ValueError, keeping nothing, on
         anything past the form's caps -- never a silent cut.
 
@@ -336,10 +335,15 @@ class DraftState:
         :class:`DraftConflict` with the newer draft untouched,
         and an unknown identity raises :class:`DraftUnknown`
         instead of quietly becoming a new draft.  Blank is a new
-        draft, except that re-sending exactly a kept draft (a
-        refresh) is that draft again, not a twin -- unless a new
-        draft was asked for by name, which is the writer's call
-        identical words included.
+        draft, except that re-sending exactly a kept draft -- the
+        whole form, words and fields alike -- is that draft again,
+        never a twin.  That holds for the explicit "keep as a new
+        draft" too, which arrives here with no identity: it is the
+        rescue button, pressed exactly under stress, so a double
+        click or four clicks at once must land one draft, under
+        the lock, and come back to it.  A different text, or the
+        same words under different fields, is a different form
+        and still creates the new draft that was asked for.
         """
         context = _context_of(values)
         text = values.get("text", "")
@@ -361,7 +365,7 @@ class DraftState:
                 if expected_stamp != previous.stamp:
                     raise DraftConflict(
                         "draft changed since it was opened", previous)
-            elif not explicit_new:
+            else:
                 same = next(
                     (d for d in self.drafts.values()
                      if d.context == context

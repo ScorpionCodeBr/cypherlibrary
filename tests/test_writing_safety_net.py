@@ -86,6 +86,16 @@ def hidden_draft_stamp(page):
     return match.group(1)
 
 
+def textarea_of(page):
+    # The form's own words: the drafts list above it carries a short
+    # excerpt of every draft, so "not on the page" is no longer the
+    # question -- "not in the form" is.
+    match = re.search(
+        r'<textarea name="text"[^>]*>(.*?)</textarea>', page, re.S)
+    assert match
+    return match.group(1)
+
+
 def test_two_named_drafts_coexist_and_neither_is_silently_overwritten(shelf):
     _, base, path = shelf
     _, page = get(base, "/write")
@@ -94,7 +104,7 @@ def test_two_named_drafts_coexist_and_neither_is_silently_overwritten(shelf):
     # A second text, started blank, is a second draft -- not a
     # silent overwrite of the first.
     _, blank = get(base, "/write?new=1")
-    assert "As palavras do primeiro." not in blank
+    assert "As palavras do primeiro." not in textarea_of(blank)
     assert post(base, "/write/draft", fields(
         token, title="Segundo texto",
         text="As palavras do segundo.\n"))[0] == 303
@@ -106,10 +116,13 @@ def test_two_named_drafts_coexist_and_neither_is_silently_overwritten(shelf):
     # Each opens as itself.
     pages = [get(base, f"/write?draft={i}")[1]
              for i in dict.fromkeys(draft_ids(page))]
-    assert any("As palavras do primeiro." in p for p in pages)
-    assert any("As palavras do segundo." in p for p in pages)
+    assert any("As palavras do primeiro." in textarea_of(p)
+               for p in pages)
+    assert any("As palavras do segundo." in textarea_of(p)
+               for p in pages)
     # Keeping the open draft updates that draft only.
-    first = next(p for p in pages if "As palavras do primeiro." in p)
+    first = next(p for p in pages
+                 if "As palavras do primeiro." in textarea_of(p))
     assert post(base, "/write/draft", fields(
         token, draft_id=hidden_draft_id(first),
         draft_stamp=hidden_draft_stamp(first),
@@ -125,7 +138,7 @@ def test_two_named_drafts_coexist_and_neither_is_silently_overwritten(shelf):
     # An invented draft id opens nothing, overwrites nothing, and
     # is said plainly instead of quietly becoming a new draft.
     _, page = get(base, "/write?draft=" + "ab" * 16)
-    assert "Primeiro, revisto." not in page
+    assert "Primeiro, revisto." not in textarea_of(page)
     assert "not on this machine" in page
     status, _, body = post(base, "/write/draft", fields(
         token, draft_id="ab" * 16, title="Inventado",
@@ -151,7 +164,8 @@ def test_publishing_another_text_keeps_the_draft(shelf):
     opened = next(
         get(base, f"/write?draft={i}")[1]
         for i in dict.fromkeys(draft_ids(page))
-        if "Nao me apague." in get(base, f"/write?draft={i}")[1])
+        if "Nao me apague." in textarea_of(
+            get(base, f"/write?draft={i}")[1]))
     status, _, _ = post(base, "/write", fields(
         token, title="Guardado", text="Nao me apague, publique.\n",
         draft_id=hidden_draft_id(opened),
