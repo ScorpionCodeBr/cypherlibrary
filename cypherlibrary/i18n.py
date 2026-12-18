@@ -391,6 +391,35 @@ def known_license(language: str, value: str) -> str | None:
             "da fonte, nos bytes exatos, são da própria "
             "fonte, e o catálogo de origem declara esta cópia "
             "em domínio público nos Estados Unidos.")
+    # LIV's own piece-by-piece license for the 1886 sonnets
+    # (source eBook #20142), keyed to that one signed text as
+    # above; the declared limits travel into Portuguese with
+    # it, never dropped in translation.
+    if (value.startswith("Public domain, piece by piece "
+                         "(source eBook #20142):")):
+        return (
+            "Domínio público, peça por peça — o poeta morreu "
+            "em 1891, então, pela Lei 9.610/1998, art. 41 "
+            "(vida + 70 anos), os poemas e sonetos estão em "
+            "domínio público desde 1962; o prefácio assinado "
+            "é de J. P. Oliveira Martins (m. 1894), em "
+            "domínio público desde 1965 pelo mesmo artigo, e "
+            "cita os versos do próprio poeta e uma pergunta "
+            "curta de um amigo sem nome, impressa em 1886; as "
+            "duas epígrafes são antigas — um verso de salmo "
+            "em latim e “Morrer é ser iniciado”, creditado na "
+            "cópia só à Anthologia Grega, sem tradutor "
+            "nomeado, como impresso em 1886; as dedicatórias "
+            "são só nomes. Limite declarado, aqui e não "
+            "escondido: a enumeração das citações veio de "
+            "varredura dirigida e amostragem, não de leitura "
+            "linha a linha — uma citação curta não notada "
+            "foi, de todo modo, impressa em 1886. Sem edição "
+            "moderna, tradução, notas nem aparelho moderno; "
+            "os créditos de transcrição e a licença da fonte, "
+            "nos bytes exatos, são da própria fonte, e o "
+            "catálogo de origem declara esta cópia em domínio "
+            "público nos Estados Unidos.")
     if value in ("Public domain", "Public domain."):
         return "Domínio público"
     return None
