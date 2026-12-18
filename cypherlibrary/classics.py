@@ -407,6 +407,21 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "book page.",
     ),
     _entry(
+        "Marilia de Dirceo", "Tomás António Gonzaga",
+        # 1824 is the year of this copy's first two Lisbon
+        # parts (third part 1812), proved on its title pages
+        # -- never a first-edition claim; see edition below.
+        1810, 1824, "pt",
+        "Dirceu's liras to Marilia, the arcadian love poetry tied "
+        "to the Inconfidencia Mineira: the free pastor of the "
+        "first part, the prisoner of the second, and the third "
+        "part with sonnets and odes as printed in 1812. Shelved "
+        "here in the Lisbon copy whose first two parts are dated "
+        "1824 and third 1812 -- 1824 is this copy's year, never a "
+        "first-edition claim -- period spelling, a verse per "
+        "line, transcription marks and limits declared.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1059,6 +1074,53 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "copy is public domain in the USA. The operator checks "
         "the edition in hand before signing.",
         74854, "76d884cae9fffc1b3a0f5f939132ce41781c83ee7903ba254a3caadc396ca7fe", 600437, illustrated=True),
+    _epub_source(
+        "Marilia de Dirceo",
+        "Marilia de Dirceo", "Tomás António Gonzaga",
+        1824, "pt",
+        "Original Portuguese text, the Lisbon copy proved on its "
+        "own title pages: first and second parts 'POR T.A.G.', "
+        "Lisbon, Typ. de J.F.M. de Campos, 1824, and a third "
+        "part, Lisbon, Impressao Regia, 1812, 'Com licenca', "
+        "bound in the same source copy; the card's 1824 is this "
+        "copy's year for its first two parts, not a first edition "
+        "and no earlier year claimed from outside the copy; "
+        "period spelling as transcribed ('hum', 'Deos', 'Lyra', "
+        "'bella', 'ceo' with its accents as set), no modern "
+        "apparatus, notes or introduction -- only the anonymous "
+        "1812 editor's 'AO LEITOR.', which warns that another "
+        "third part then in print was by another hand; the third "
+        "part's attribution is the 1812 edition's, its title page "
+        "transcribed 'POR F.A.G.' exactly as the copy has it, and "
+        "authenticity of every third-part poem, sonnet and ode is "
+        "not asserted here; the marked 'Traduccao.' lira stays as "
+        "printed in 1812; transcription marks stay visible "
+        "('[~q]', '[~u]', 'FIM DA 1.^a PARTE.'), no cleanup "
+        "claimed; printed closes kept ('FIM DA 1.^a PARTE.', "
+        "'FIM.' after the second part, 'FIM' at the end), none "
+        "invented; repeated 'LYRA' headings stay repeated by "
+        "part, so a generated index must qualify them; no "
+        "illustrations, only the source-generated cover, not a "
+        "period cover; completeness by the three title pages, the "
+        "part closes and the final ode, not page by page against "
+        "a facsimile, and transcription slips may exist, kept "
+        "exactly; a verse per line in the program; source eBook "
+        "#18082",
+        "Public domain, piece by piece: the author died in 1810 "
+        "(the source catalog's dates), so a life-plus-70-years "
+        "term expired long ago; every other piece in the copy was "
+        "printed in 1812 or 1824 -- the anonymous 1812 editor's "
+        "'AO LEITOR.' (anonymous on the face of the copy, article "
+        "43 of Brazilian Law 9.610/1998 term ended in 1883), the "
+        "marked translation and any third-part poem whose hand is "
+        "disputed, all by then-published authors of the early "
+        "nineteenth century at the latest, no modern edition, "
+        "translation, notes or apparatus; the source "
+        "transcription credits and license in the exact bytes are "
+        "the source's own, and the source catalog states this "
+        "copy is public domain in the USA. The operator checks "
+        "the edition in hand before signing.",
+        18082, "02c37e86c08b76b4c4ff54b96b39e88847999480fb971f2f14746b5b463d9ec2", 138701),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

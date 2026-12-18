@@ -56,11 +56,11 @@ def test_cantos_is_declared_pinned_and_shelved():
     assert hashlib.sha256(data).hexdigest() == SHA
     assert len(data) == 600437
     # The counters this book moves, measured on the lists.
-    assert len(CLASSICS) == 45 and len(CLASSIC_SOURCES) == 50
+    assert len(CLASSICS) == 46 and len(CLASSIC_SOURCES) == 51
     pt_epub = [s for s in CLASSIC_SOURCES
                if s.language == "pt" and s.format == "epub"]
-    assert len(pt_epub) == 37
-    assert sum(s.size for s in pt_epub) == 10_246_936
+    assert len(pt_epub) == 38
+    assert sum(s.size for s in pt_epub) == 10_385_637
     acervo = json.loads((ROOT / "site/acervo.json").read_text(
         encoding="utf-8"))
     assert any(b["title"] == "Cantos" and b["sha256"] == SHA

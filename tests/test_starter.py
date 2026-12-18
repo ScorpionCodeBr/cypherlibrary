@@ -16,8 +16,8 @@ def test_seed_pins_works_and_publishes_collection():
     node = Node("shelf")
     identity = Identity.generate()
     report = seed_starter(node, identity)
-    assert report["works"] == len(STARTER_WORKS) == 41
-    assert report["added"] == 41 and report["already"] == 0
+    assert report["works"] == len(STARTER_WORKS) == 42
+    assert report["added"] == 42 and report["already"] == 0
     assert report["collection_action"] == "published"
     for work in STARTER_WORKS:
         manifest, _ = split_work(work.data)
@@ -41,7 +41,7 @@ def test_seed_is_idempotent_and_ids_match_across_shelves():
     report_a = seed_starter(first, identity)
     records_before = len(first.records)
     again = seed_starter(first, identity)
-    assert again["added"] == 0 and again["already"] == 41
+    assert again["added"] == 0 and again["already"] == 42
     assert again["collection_action"] == "already-current"
     assert again["collection_id"] == report_a["collection_id"]
     assert len(first.records) == records_before
@@ -64,7 +64,7 @@ def test_seed_updates_own_stale_starter_collection():
     current = node.current_collections()
     assert len(current) == 1
     assert current[0].version == stale.version + 1
-    assert len(current[0].work_ids) == 41
+    assert len(current[0].work_ids) == 42
 
 
 def test_seeded_collection_builds_a_verifiable_commons_package():
@@ -73,7 +73,7 @@ def test_seeded_collection_builds_a_verifiable_commons_package():
     node = Node("shelf")
     report = seed_starter(node, Identity.generate())
     data, built = build_commons(node, report["follow_id"])
-    assert built["works"] == 41 and built["held"] == 41
+    assert built["works"] == 42 and built["held"] == 42
     assert built["warnings"] == []
     assert verify_commons(data)["ok"]
 
@@ -87,6 +87,6 @@ def test_cli_seed_twice(tmp_path, capsys):
     assert cli_main(["--data", data, "commons", "seed"]) == 0
     out = capsys.readouterr().out
     assert "already-current" in out
-    assert "0 added, 41 already here" in out
+    assert "0 added, 42 already here" in out
     assert cli_main(["--data", data, "search", "biblioteca"]) == 0
     assert "biblioteca viva" in capsys.readouterr().out
