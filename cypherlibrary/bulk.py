@@ -40,7 +40,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .catalog import future_year_note
-from .formatcheck import pdf_problem, plain_text_problem
+from .formatcheck import (
+    pdf_problem,
+    plain_text_is_blank,
+    plain_text_problem,
+)
 from .identity import Identity
 from .metadata import (
     MetadataError, extract_epub_metadata, extract_pdf_metadata,
@@ -259,6 +263,11 @@ def plan_bulk_import(
             problem = plain_text_problem(data)
             if problem:
                 item.reason = f"not plain text: {problem}"
+                continue
+            if plain_text_is_blank(data):
+                item.reason = ("no words in it -- only spaces and "
+                               "line breaks; bring the copy that "
+                               "has the text")
                 continue
             item.title = _filename_title(path)
             if not item.title:

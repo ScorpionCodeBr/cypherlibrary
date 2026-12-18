@@ -68,7 +68,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 from .bulk import MAX_BULK_FILE_BYTES, _merge_tags
-from .formatcheck import pdf_problem
+from .formatcheck import pdf_problem, plain_text_is_blank
 from .identity import Identity
 from .metadata import MetadataError, extract_epub_metadata, extract_pdf_metadata
 from .peers import is_public_address
@@ -492,6 +492,12 @@ def apply_fetch_list(node, identity: Identity, plan: FetchPlan, *,
                 report.skipped.append(
                     (entry.url, "bytes are not UTF-8 text; refusing to "
                                 "sign them as TXT/MD"))
+                continue
+            if plain_text_is_blank(data):
+                report.skipped.append(
+                    (entry.url, "the text carries no words -- only "
+                                "spaces and line breaks; refusing "
+                                "to sign an empty book"))
                 continue
 
         title = entry.title or (found.title if found else "")
