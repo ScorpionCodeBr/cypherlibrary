@@ -495,6 +495,70 @@ def find_passages(text: str, query: str, limit: int = 200):
     return spans[:limit], len(spans) > limit
 
 
+def occurrences_in_text(text: str, query: str, limit: int):
+    """(spans, more, exact, common_capped) for one book's own
+    occurrence list, under the search's rules but never lying
+    about what a span is.
+
+    A quoted phrase or one word gives its real occurrences.
+    Several loose words give only the places they actually meet
+    (every word near the rarest one) -- never the rarest word
+    standing alone dressed up as a passage -- and ``exact``
+    counts how often those words also stand contiguous in the
+    typed order, so the reading page can reconcile its number
+    with the shelf search's "the exact phrase appears N times"
+    instead of showing two unexplained counts. ``exact`` is
+    ``None`` when the query is not loose words. ``common_capped``
+    says the rarest loose word occurred more often than the
+    co-occurrence walk examines, so a count of meetings is a
+    floor the caller must declare, not a total. At most ``limit``
+    spans; ``more`` says the text held further ones."""
+    parsed = parse_full_text_query(query)
+    if not parsed or not text or limit <= 0:
+        return [], False, None, False
+    counts, surfaces = _scan_tokens([("", text)], set(parsed.tokens))
+    loose = not parsed.phrases and len(parsed.terms) > 1
+    if any(not counts.get(token) for token in parsed.tokens):
+        return [], False, (0 if loose else None), False
+    spans = _passages(text, parsed, surfaces, counts, limit + 1)
+    exact = None
+    common_capped = False
+    if loose:
+        pattern = _phrase_pattern(parsed.terms, surfaces)
+        exact = pattern.subn("", text)[1] if pattern else 0
+        anchor = min(parsed.terms, key=lambda t: counts.get(t, 0))
+        common_capped = counts[anchor] > MAX_ANCHORS_EXAMINED
+        if spans and not _meets(text, parsed, surfaces, spans[0]):
+            spans = []  # the words are scattered; no meeting here
+    return spans[:limit], len(spans) > limit, exact, common_capped
+
+
+def passage_word_spans(text: str, query: str, span) -> list:
+    """What to paint inside one passage: the phrase or the word
+    itself, or -- for loose words -- each searched word where it
+    stands, never the whole stretch between them. Painting the
+    stretch yellowed half a paragraph, dialogue included, and
+    told the reader nothing about which words matched. Only the
+    passage's own characters are scanned, so this stays cheap
+    however common the words are in the book."""
+    parsed = parse_full_text_query(query)
+    if parsed.phrases or len(parsed.terms) <= 1:
+        return [span]
+    piece = text[span[0]:span[1]]
+    _counts, surfaces = _scan_tokens([("", piece)], set(parsed.tokens))
+    words = []
+    for token in parsed.terms:
+        words.extend((span[0] + start, span[0] + end)
+                     for start, end in _spans(
+                         _token_pattern(surfaces[token]), piece))
+    words.sort()
+    kept = []
+    for word in words:
+        if not kept or word[0] >= kept[-1][1]:
+            kept.append(word)
+    return kept or [span]
+
+
 def fair_budgets(lengths: list[int], total: int) -> list[int]:
     """``total`` characters shared over works of ``lengths`` by
     water-filling: every work rises to the same level, works
