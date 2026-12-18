@@ -4997,6 +4997,28 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.19.0 (2026-12-18): search begins words, your own
+  key says you, and a repeated chapter says where. Free-text
+  catalog tokens must start a word ("Eca" 48 to 8 on the starter
+  shelf, only Eca; "mach" still finds Machado; one character only
+  a whole word; hidden own-tag codes whole words only; whole-word
+  outranks prefix-only at equal weight; the author filter follows;
+  full-text already counted whole words, now proven on the trap
+  words). One curator-link helper names this shelf's key "you
+  (this shelf)" on cards, work page, collections and notes, and
+  the honest sentence rides with the starter button itself (first
+  run, help, empty search; concisely the showcase door): starter
+  records are signed with this shelf's key, editions the reader
+  never checked. Signing model unchanged; independent attestation
+  remains a decision for the author. Only a chapter label the
+  index really repeats gains the heading above its run and, when
+  that still collides, its position; unique labels, anchors,
+  percents and the index list untouched. The help terminal section
+  carries no English leftovers in Portuguese. Declared limits: no
+  pagination/compression, no search progress, articles/comments
+  highs from the hidden clients queued, a staged verified
+  public-domain book held for a dedicated integration front.
+
 - [x] Release 0.18.0 (2026-12-18): a conflict is a choice, a
   placeholder declares nothing, and the book gets its column back.
   The 409 a stale draft tab meets is no longer the plain form
