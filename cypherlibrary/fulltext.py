@@ -6,8 +6,13 @@ same bounded plain-text extraction the reader uses — so a hostile
 book contributes only inert words, never markup or actions, and
 catalog-only works are never fetched to search them. Matching is
 accent-insensitive and whole-word -- "Capitú" never matches
-CAPITULO, and there is no stemming -- every loose query word must
-appear, and a quoted phrase must appear contiguous and in order,
+CAPITULO, and there is no stemming -- and old Portuguese spelling
+is folded in the comparison only, never in the text shown, so
+"teoria" finds the theoria an old edition prints and the passage
+still shows the edition's own words (see :func:`_old_spelling`
+for the measured rules and their known collisions). Every loose
+query word must appear, and a quoted phrase must appear
+contiguous and in order,
 so "where was that sentence?" gets the sentence, with the snippet
 taken from the passage itself rather than the first common word
 in a license page.
@@ -257,7 +262,10 @@ def truncate_segments(
 # folded word equals it -- "Capitú" no longer matches CAPITULO in
 # every book on the shelf, and there is no stemming: "ressaca"
 # does not find "ressacas", because inventing word families would
-# put words in a book that the book does not contain.
+# put words in a book that the book does not contain. Folding an
+# old spelling (see _old_spelling) is not a word family: theoria
+# is the word teoria as an old edition prints it, and the passage
+# shown prints it that way still.
 _COMBINING = ("\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff"
               "\u20d0-\u20ff\ufe20-\ufe2f")
 _TEXT_TOKEN = re.compile(
@@ -274,6 +282,245 @@ PASSAGE_WINDOW_CHARS = 500
 MAX_SURFACES_PER_TOKEN = 256
 MAX_ANCHORS_EXAMINED = 2_000
 MAX_QUERY_CHARS = 2_000
+
+
+# Old Portuguese spelling, folded in the comparison only.
+#
+# Measured on the bundled shelf before this existed (38 Portuguese
+# books, 2,386,818 words): "teoria" found nothing in the book
+# printing theoria 20 times, "ele", "janela" and "bela" found
+# nothing in Os Maias (elle 1,240, janella 66, bella 81 there),
+# "ano" and "ação" nothing in Memórias Póstumas (anno, acção),
+# "pai" nothing in Dom Casmurro (pae 74), "Iaiá" nothing in Iaiá
+# Garcia itself (Yaya 366). The shelf is old editions; a reader
+# typing today's spelling was told, honestly but uselessly, that
+# the word is not there. So a folded word (lowercase, no accents,
+# see search._fold) is folded once more, the same function on the
+# query and on the book's words, so the old spelling typed on
+# purpose works too. Nothing stored changes: the persistent index
+# holds the extracted text itself, never folded words, so no index
+# version moves and no cache is invalidated; snippets, passages,
+# and painted words are the edition's own, byte for byte, because
+# positions are found through the book's real surface spellings
+# (see _scan_tokens). A quoted phrase folds like everything else:
+# "teoria do medalhão" in quotes is that phrase, contiguous and in
+# order, in whichever spelling the edition prints it -- accents
+# already never mattered inside quotes, and a spelling is not a
+# different sentence. What quotes still promise is contiguity and
+# order, and that is unchanged.
+#
+# The rules are the ones the shelf itself shows, each kept as
+# narrow as the evidence allows, because the same shelf holds
+# English, French, and Spanish books and a rule must not merge
+# their words either:
+#
+# - ph -> f (pharmacia, philosophia, sopha), rh -> r (rhetorica,
+#   rhythmo), chr -> cr (christo, chronica, sepulchro).
+# - th -> t only in a word of six letters or more, with a letter
+#   after it and that letter not r (theoria, theatro, thesouro,
+#   sympathia, catholico, enthusiasmo, Jacintho). The bounds are
+#   what keep English whole: the, that, this, with, then/ten,
+#   than/tan, bath/bat, thick/tick are too short or end in th, and
+#   three/tree, through/trough, thread/tread, threat/treat are
+#   the thr this refuses -- at the price of throno and thema,
+#   which stay unfindable by trono and tema.
+# - A word-initial sc before e/i loses the s (scena, sciencia,
+#   sceptico); medial sc is modern (nascer, consciência) and is
+#   never touched.
+# - y -> i when no vowel stands before it (typo, mysterio, lyra,
+#   Pery); after a vowel it stays, so English day, pay, and they
+#   are never dai, pai, or thei.
+# - An h between vowels drops (ahi, cahir, sahir, comprehender);
+#   an initial h never does (hora is not ora).
+# - A silent c, p, or b before t and a vowel drops (facto,
+#   projecto, escripto, optimo, subtil), except p after a: apto,
+#   rapto, and captar are modern words distinct from ato, rato,
+#   and catar, so baptista and captivo stay a declared miss.
+# - mn before a vowel -> n (somno, hymno, columna, comnosco), and
+#   m before f or t -> n (emfim, comtigo, and, after the silent p
+#   goes, assumpto and prompto).
+# - A doubled b c d f g l m n p t between letters singles (elle,
+#   janella, anno, acção, effeito, commum, apparecer, attencao,
+#   abbade, suggestao). rr and ss are NEVER singled: they are
+#   modern and meaning-bearing (carro/caro, serra/sera,
+#   passo/paso). A double at a word's end is never singled
+#   either, which keeps English off/of, inn/in, and all/al apart.
+# - A final z -> s (paiz, atraz, quiz, portuguez). A z between
+#   vowels stays: doze is not dose and cozer is not coser, so
+#   brazileiro and surpreza stay misses.
+# - The endings the shelf prints by the thousand: -ea(s) -> -eia(s)
+#   (idéa, aldea, assemblea), -eo(s) -> -eu(s) (ceo, chapeo, seo,
+#   respondeo), and a singular -ae -> -ai (pae, vae, sae). The
+#   plural -aes is refused: mães and pães must not become mais
+#   and pais, so jornaes and taes stay misses, as does heroe
+#   (-oe would take põe and perdoe with it).
+# - A short whole-word table for the frequent forms no narrow rule
+#   reaches (cousa 1,575 and dous 1,318 on the shelf, hontem,
+#   hombros, hum, herva, edade, egreja, Yaya, foy, rey, mezes,
+#   apezar, azas, Brazil, tam). Whole words only, never a prefix
+#   or a stem, and the modern form folds to itself.
+#
+# Known collisions, chosen with open eyes and small against the
+# words recovered: pacto answers pato (4 occurrences on the whole
+# shelf; facto and acto alone are 431) and, in a Portuguese
+# edition, fato the suit meets facto the fact; área answers areia;
+# Bahia answers baía; English lather answers later, rather rater,
+# supper super, dinner diner, dye die, style stile, scent cent;
+# French salle answers sale, fille file, ville vile, comme come.
+# Each is one word in a book of another language or a rare pair,
+# never a common word swallowing another, and the passage shown
+# always prints the book's own spelling, so a reader sees what
+# was actually found. Still unfindable by the modern word, and
+# declared rather than guessed at: throno, thema, heroe, jornaes,
+# machina and chimica (ch is a modern sound: chuva), echo,
+# baptista, brazileiro, asthma. There is still no stemming and no
+# typo correction: ressaca does not find ressacas.
+_OLD_WORDS = {
+    "cousa": "coisa", "cousas": "coisas", "dous": "dois",
+    "hontem": "ontem", "hombro": "ombro", "hombros": "ombros",
+    "hum": "um", "huma": "uma", "huns": "uns", "humas": "umas",
+    "herva": "erva", "hervas": "ervas", "edade": "idade",
+    "edades": "idades", "egreja": "igreja", "egrejas": "igrejas",
+    "yaya": "iaia", "foy": "foi", "rey": "rei", "mezes": "meses",
+    "apezar": "apesar", "azas": "asas", "brazil": "brasil",
+    "tam": "tao",
+}
+# One search decides whether a word can change at all: most words
+# of any book (casa, de, janela, capitú, ressaca) carry none of
+# these and are returned as they are, so the rules below run only
+# on the words that might be old.
+_OLD_TRIGGER = re.compile(
+    r"th|ph|rh|chr|y|mn|mf|mt|ct|pt|bt|^sc[ei]"
+    r"|([bcdfglmnpt])\1|[aeiou]h[aeiou]|z$|e[ao]s?$|ae$")
+_OLD_TH = re.compile(r"th(?=[a-qs-z])")
+_OLD_SC = re.compile(r"^sc(?=[ei])")
+_OLD_Y = re.compile(r"(?<![aeiou])y")
+_OLD_H = re.compile(r"(?<=[aeiou])h(?=[aeiou])")
+_OLD_SILENT = re.compile(r"(?<=[a-z])(?:c|(?<!a)p|b)(?=t[aeiou])")
+_OLD_MN = re.compile(r"(?<=[a-z])mn(?=[aeiou])")
+_OLD_M = re.compile(r"(?<=[a-z])m(?=[ft][aeiou])")
+_OLD_DOUBLE = re.compile(r"(?<=[a-z])([bcdfglmnpt])\1+(?=[a-z])")
+_OLD_ENDINGS = (
+    (re.compile(r"(?<=[a-z])ea(s?)$"), r"eia\1"),
+    (re.compile(r"(?<=[a-z])eo(s?)$"), r"eu\1"),
+    (re.compile(r"(?<=[a-z])ae$"), "ai"),
+)
+
+
+def _old_spelling(word: str) -> str:
+    """One folded word with old Portuguese spelling folded away,
+    for comparison only (the rules and collisions are stated
+    above). The same function folds the query and the book, so
+    either spelling typed finds either spelling printed. Each
+    rule runs only on a word carrying its own letters, checked in
+    C first: a search folds the distinct words of whole books,
+    and fourteen substitutions on every triggered word cost more
+    than the search they serve."""
+    word = _OLD_WORDS.get(word, word)
+    if len(word) > 128 or not _OLD_TRIGGER.search(word):
+        # A word that long is not a spelling, and folding one is
+        # how a hostile book turns a search quadratic: a run of a
+        # million and a half b's made the doubled-consonant rule
+        # backtrack through all of them, at every position. It
+        # still answers itself exactly, as it did before.
+        return word
+    long_enough = len(word) >= 6
+    if "ph" in word:
+        word = word.replace("ph", "f")
+    if "chr" in word:
+        word = word.replace("chr", "cr")
+    if "rh" in word:
+        word = word.replace("rh", "r")
+    if long_enough and "th" in word:
+        word = _OLD_TH.sub("t", word)
+    if word.startswith("sc"):
+        word = _OLD_SC.sub("c", word)
+    if "y" in word:
+        word = _OLD_Y.sub("i", word)
+    if "h" in word:
+        word = _OLD_H.sub("", word)
+    if "ct" in word or "pt" in word or "bt" in word:
+        word = _OLD_SILENT.sub("", word)
+    if "mn" in word:
+        word = _OLD_MN.sub("n", word)
+    if "mf" in word or "mt" in word:
+        word = _OLD_M.sub("n", word)
+    word = _OLD_DOUBLE.sub(r"\1", word)
+    if word.endswith("z") and len(word) > 1 and "a" <= word[-2] <= "z":
+        word = word[:-1] + "s"
+    if word.endswith(("ea", "eas", "eo", "eos", "ae")):
+        for pattern, replacement in _OLD_ENDINGS:
+            word = pattern.sub(replacement, word)
+    return word
+
+_OLD_FORMS: dict[str, list[str]] = {}
+for _old, _modern in _OLD_WORDS.items():
+    _OLD_FORMS.setdefault(_modern, []).append(_old)
+
+
+def _chunk_pattern(token: str):
+    """A pattern every word folding to ``token`` must match, for
+    skipping an ASCII chunk whole.
+
+    The old skip asked whether the token itself stood in the chunk;
+    teoria does not stand in a chunk printing theoria, so that
+    question would now skip the very books this folding is for.
+    Each letter therefore answers for what may have folded into it
+    -- t for th, ct, pt, bt, and tt; f for ph and ff; n for mn and,
+    before f or t, for m; a single consonant for its double; i for
+    y and for the i an old -ea never had; the h an old cahir kept
+    between vowels; and the whole-word table's own forms. It is a
+    superset on purpose: a chunk it matches is scanned word by
+    word and judged exactly, a chunk it does not match cannot hold
+    a word that folds to the token. Bounded pieces only, no nested
+    quantifier, so a hostile chunk costs one C scan."""
+    pieces = []
+    for index, char in enumerate(token):
+        before = token[index - 1] if index else ""
+        after = token[index + 1] if index + 1 < len(token) else ""
+        if before in "aeiou" and char in "aeiou":
+            pieces.append("h?")
+        if char == "t":
+            # A silent c, p, or b only drops inside a word, so a
+            # token starting in t anchors the scan on t itself.
+            piece = r"t[ht]?" if not index else r"[cpb]?t[ht]?"
+        elif char == "f":
+            piece = r"(?:ph|f{1,8})"
+        elif char == "c" and not index and after in "ei":
+            piece = r"(?:sc|c{1,8})"
+        elif char == "c" and after == "r":
+            piece = r"(?:ch|c{1,8})"
+        elif char == "r":
+            piece = "rh?"
+        elif char == "n" and not index:
+            piece = "n"
+        elif char == "n":
+            piece = (r"(?:mn|n{1,8}|m)" if after in "ft"
+                     else r"(?:mn|n{1,8})")
+        elif char == "i" and before == "e" \
+                and token[index + 1:] in ("a", "as"):
+            piece = "[iy]?"
+        elif char == "i" and before == "a" and not after:
+            piece = "[iye]"
+        elif char == "i":
+            piece = "[iy]"
+        elif char == "u" and before == "e" \
+                and token[index + 1:] in ("", "s"):
+            piece = "[uo]"
+        elif char == "s" and not after:
+            piece = "[sz]"
+        elif char in "bcdfglmp":
+            piece = char + "{1,8}"
+        else:
+            piece = re.escape(char)
+        pieces.append(piece)
+    forms = ["".join(pieces)] + [re.escape(old) for old in
+                                 _OLD_FORMS.get(token, ())]
+    # Whole words only, as the matching itself is: the boundaries
+    # are also what keep a chunk that is one repeated letter from
+    # being retried at every letter of it.
+    return re.compile(r"(?<![a-z0-9])(?:%s)(?![a-z0-9])"
+                      % "|".join(forms))
 
 
 @dataclass(frozen=True)
@@ -337,7 +584,12 @@ def parse_full_text_query(query: str) -> FullTextQuery:
     for quoted, chunk in pieces:
         if budget <= 0:
             break
-        tokens = _tokens(chunk)[:budget]
+        # Old spelling folds here, in quotes and out of them, so
+        # "bela bella" is one word asked once and a quoted phrase
+        # is the same sentence in either spelling (see
+        # _old_spelling).
+        tokens = [_old_spelling(token)
+                  for token in _tokens(chunk)[:budget]]
         if not tokens:
             continue
         budget -= len(tokens)
@@ -362,23 +614,52 @@ def _scan_tokens(segments, wanted):
     folding the book word by word in Python. The chunk walk and
     distinct-word counting are the old fast shape, kept: per chunk
     the Python work is proportional to its distinct words, and an
-    ASCII chunk with no token anywhere in it is skipped whole."""
+    ASCII chunk holding nothing that could fold to a token is
+    skipped whole (see :func:`_chunk_pattern` -- teoria itself
+    does not stand in a chunk printing theoria). A word is counted
+    once however it is spelled: folding decides which token a
+    surface answers, never how many times the book printed it,
+    and the surfaces kept are the book's own, so every position,
+    snippet, and painted word afterwards is the original text."""
     counts: Counter = Counter()
     surfaces: dict[str, set[str]] = {token: set() for token in wanted}
     cache: dict[str, tuple[tuple[str, str], ...]] = {}
+    needles = [(token, _chunk_pattern(token)) for token in wanted]
+    # The first letters a word folding to a token can start with:
+    # the token's own, p for a ph- the f came from, s for a sc-,
+    # y for an i, and the whole-word table's own (hontem, egreja,
+    # Yaya). Every other word of the book -- most of them -- is
+    # judged by that one letter and never folded at all, which is
+    # what keeps this search the speed it was: folding every
+    # distinct word of Os Maias cost half as much again.
+    starts = set()
+    for token in wanted:
+        starts.add(token[0])
+        if token[0] == "f":
+            starts.add("p")
+        elif token[0] == "i":
+            starts.add("y")
+        elif token[0] == "c" and token[1:2] in ("e", "i"):
+            starts.add("s")
+        starts.update(old[0] for old in _OLD_FORMS.get(token, ()))
     for _location, text in segments:
         for _offset, chunk in _match_chunks(text):
             if chunk.isascii():
                 lowered = chunk.lower()
-                if not any(token in lowered for token in wanted):
+                if not any(token in lowered
+                           or pattern.search(lowered)
+                           for token, pattern in needles):
                     continue
             for word, count in Counter(chunk.split()).items():
                 matched = cache.get(word)
                 if matched is None:
                     matched = tuple(
-                        (folded, surface)
+                        (token, surface)
                         for surface in _TEXT_TOKEN.findall(word)
-                        if (folded := _fold(surface)) in wanted)
+                        if (folded := _fold(surface))
+                        and folded[0] in starts
+                        and (token := folded if folded in wanted
+                             else _old_spelling(folded)) in wanted)
                     if len(word) <= _MAX_CACHED_WORD_CHARS \
                             and len(cache) < _MAX_FOLD_CACHE:
                         cache[word] = matched
@@ -598,10 +879,11 @@ def match_segments(
     segments: list[tuple[str, str]], query: str
 ) -> tuple[str, str, int, tuple, str] | None:
     """(snippet, location, occurrences, rank, kind) when the work
-    matches, else None. Whole words only, accent-insensitive; a
-    quoted phrase must occur contiguous and in order inside one
-    segment (a chapter break is a real break); loose words must
-    each occur somewhere.
+    matches, else None. Whole words only, accent-insensitive, old
+    Portuguese spelling folded in the comparison only (see
+    _old_spelling); a quoted phrase must occur contiguous and in
+    order inside one segment (a chapter break is a real break);
+    loose words must each occur somewhere.
 
     Ranking is adjacency, never raw counts: a person who remembers
     "conselheiro Vale morreu" without knowing about quotes gets the
