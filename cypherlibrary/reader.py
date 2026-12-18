@@ -884,6 +884,21 @@ border:1px solid var(--rule);padding:.2rem .85rem;font-size:.88rem}
 .mark-here button:hover{color:var(--link)}
 p.mark-here{color:var(--muted);font-size:.92rem;
 border-left:3px solid var(--gold);padding-left:.7rem}
+nav.help-contents{display:block;background:var(--wash);
+border:1px solid var(--rule);border-top:3px solid var(--gold);
+border-radius:.9rem;padding:.85rem 1.05rem;margin:1rem 0}
+.help-contents p{margin:0;color:var(--link)}
+.help-contents ul{list-style:none;margin:.4rem 0 0;padding:0;
+columns:15rem;column-gap:2rem}
+.help-contents li{margin:.1rem 0;break-inside:avoid}
+.help-contents a{display:inline-block;padding:.18rem 0;
+color:var(--link);border:0;border-radius:0;font-size:1rem;
+letter-spacing:normal;text-decoration:none}
+.help-contents a:hover{background:transparent;color:var(--link);
+text-decoration:underline}
+h2.help-section{scroll-margin-top:1.2rem}
+h2.help-section:focus{outline:3px solid var(--link);
+outline-offset:2px}
 .reading-strip{background:var(--wash);border:1px solid var(--rule);
 border-left:3px solid var(--gold);border-radius:.9rem;
 padding:.75rem 1rem;margin:1rem 0}
@@ -950,7 +965,9 @@ border-color:CanvasText}
 .skip{background:Canvas;color:LinkText}
 a:focus-visible,button:focus-visible,input:focus-visible,
 select:focus-visible,textarea:focus-visible,summary:focus-visible{
-outline-color:Highlight}}
+outline-color:Highlight}
+.help-contents a{color:LinkText}
+h2.help-section:focus{outline-color:Highlight}}
 @page{margin:2cm}
 @media print{
 :root{color-scheme:light}
@@ -9878,6 +9895,76 @@ class Reader:
             return "Options saved."
         raise NetworkError("unknown network action")
 
+    @staticmethod
+    def _help_section(anchors, fragment: str) -> str:
+        """Give one manual section its stable anchor or anchors.
+
+        The anchor lives here, never in a translated string: the
+        i18n catalog keys on the exact English fragment, so an
+        ``id`` written into the prose would break its Portuguese,
+        and an anchor derived from the rendered heading would
+        change with the language. Named beside the section it
+        belongs to, the same anchor answers in Portuguese and in
+        English, so a saved link to a section survives switching
+        the reader's language. A fragment carrying two headings
+        names both, in order. ``tabindex="-1"`` lets a keyboard or
+        screen reader land on the heading itself, not only scroll
+        to it. A named anchor with no heading left is a programming
+        error in this page, said loudly instead of a contents link
+        pointing nowhere.
+        """
+        if isinstance(anchors, str):
+            anchors = (anchors,)
+        for anchor in anchors:
+            if "<h2>" not in fragment:
+                raise ValueError(
+                    f"help section {anchor!r} has no heading")
+            fragment = fragment.replace(
+                "<h2>",
+                f'<h2 id="{anchor}" class="help-section" '
+                'tabindex="-1">',
+                1)
+        return fragment
+
+    def _help_with_contents(self, body: str) -> str:
+        """The manual with a short clickable contents at the top.
+
+        Hidden clients measured the help at well over two thousand
+        words with no way in but scrolling: a manual is consulted,
+        not read through. The contents is built from the headings
+        actually rendered -- never a second hand-kept list -- so
+        its words are the page's own language and it cannot drift
+        from the sections below it; a section heading without an
+        anchor is refused here rather than silently left out.
+        Plain fragment links only: this reader runs no script, so
+        the contents works by mouse, touch, and keyboard alike,
+        and it carries no heading of its own, leaving the page's
+        one H1 and its consecutive H2 sections exactly as they
+        were. It stands after the opening paragraph and before
+        the first section, and printing drops it with the other
+        navigation.
+        """
+        if "<h2>" in body:
+            raise ValueError(
+                "a help section heading has no anchor; name it "
+                "with _help_section so the contents can reach it")
+        headings = re.findall(
+            r'<h2 id="([^"]+)"[^>]*>(.*?)</h2>', body, re.S)
+        if not headings:
+            return body
+        label = self._t("Contents")
+        items = "".join(
+            f'<li><a href="#{_esc(anchor)}">'
+            + _esc(html.unescape(
+                re.sub(r"<[^>]+>", "", text)).strip())
+            + "</a></li>"
+            for anchor, text in headings)
+        contents = (
+            f'<nav class="help-contents" aria-label="{_esc(label)}">'
+            f"<p><strong>{_esc(label)}</strong></p>"
+            f"<ul>{items}</ul></nav>")
+        return body.replace("<h2 ", contents + "<h2 ", 1)
+
     def help_page(self) -> bytes:
         """The manual, in the order a reader needs it.
 
@@ -9889,10 +9976,12 @@ class Reader:
         nobody needs it to use the LIV. The page never points at
         a search that is not on it (the search is on the shelf
         page, linked) and never links to itself for more detail:
-        this is the detail.
+        this is the detail. A short clickable contents at the top
+        reaches every section by its stable anchor, so the manual
+        can be consulted instead of only scrolled.
         """
         body = (
-            self._t(
+            self._help_section("finding-and-reading", self._t(
                 "<h1>Help</h1><p>CypherLibrary (LIV) is a library "
                 "kept on volunteers' own shelves. There is no central "
                 "server, no account, and no delete switch: a work "
@@ -9919,8 +10008,8 @@ class Reader:
                 "switch it on. Printing a page prints the work itself "
                 "in black on white, without the navigation or forms; "
                 "open a folded section first if you want it on "
-                "paper.</p>")
-            + self._t(
+                "paper.</p>"))
+            + self._help_section("continue-reading", self._t(
                 "<h2>Continue reading</h2><p>Nothing here is tracked "
                 "by itself: opening a book remembers nothing, and no "
                 "scroll position is followed. <em>Continue "
@@ -9938,8 +10027,8 @@ class Reader:
                 "it — 42, 42,5, 42.5, or 42% all work. What is kept "
                 "is the nearest whole percent, so 42,5 comes back "
                 "shown as 43%: that is the rounding, not a mistake of "
-                "yours.</p>")
-            + self._t(
+                "yours.</p>"))
+            + self._help_section("inside-a-long-book", self._t(
                 "<h2>Inside a long book</h2>"
                 "<p>An EPUB with chapters opens with a folded "
                 "<em>Book index</em> at the top of the reading "
@@ -9952,8 +10041,8 @@ class Reader:
                 "index can be shorter than the book; nothing is "
                 "invented to fill it. A PDF that carries an "
                 "outline shows it as its contents, leading to "
-                "the page.</p>")
-            + self._t(
+                "the page.</p>"))
+            + self._help_section("comments-and-likes", self._t(
                 "<h2>Comments and likes</h2><p>On a work's record "
                 "page, an article has comments and a book has notes "
                 "from readers; either way, what you write is a signed "
@@ -9967,8 +10056,8 @@ class Reader:
                 "signed with your shelf key, one per key, and you can "
                 "undo it on the same button. Like and comment counts "
                 "are what this shelf has seen; there is no global "
-                "ranking.</p>")
-            + self._t(
+                "ranking.</p>"))
+            + self._help_section("collections", self._t(
                 "<h2>Collections</h2><p>A collection is a signed "
                 "reading list: on the <a "
                 "href=\"/collections\">collections page</a> you can "
@@ -9980,8 +10069,8 @@ class Reader:
                 "to remove them by accident. Following downloads "
                 "nothing by itself and switches no network on: with "
                 "the network off, nothing arrives until you connect. "
-                "Stopping following deletes nothing already kept.</p>")
-            + self._t(
+                "Stopping following deletes nothing already kept.</p>"))
+            + self._help_section("new-books", self._t(
                 "<h2>New books</h2><p>New public-domain books enter a "
                 "signed catalog published with the site, and <a "
                 "href=\"/channel\">New books</a> is where you check for "
@@ -9993,8 +10082,8 @@ class Reader:
                 "automatic download on that page. With the network "
                 "off, if you never check, nothing arrives; there is "
                 "no account and no central server, only a signed file "
-                "any mirror can carry.</p>")
-            + self._t(
+                "any mirror can carry.</p>"))
+            + self._help_section("bringing-works-in", self._t(
                 "<h2>Bringing works in</h2>")
             + self._first_run_guide(help_link=False).split("</h2>", 1)[1]
             + "<p>" + self._tf(
@@ -10023,8 +10112,8 @@ class Reader:
                 "the batch, your typed fields stay on the page; "
                 "only the file selection has to be picked again, "
                 "because the browser does not keep it.",
-                self._num(MAX_BATCH_FILES)) + "</p>"
-            + self._t(
+                self._num(MAX_BATCH_FILES)) + "</p>")
+            + self._help_section("writing", self._t(
                 "<h2>Writing, and when two versions appear</h2>"
                 "<p>On the <a href=\"/write\">Write</a> page, a "
                 "draft stays only on this machine and is kept "
@@ -10039,8 +10128,8 @@ class Reader:
                 "keep both, choose <em>Keep as a new draft</em> "
                 "first; then open whichever version you want. "
                 "Opening the newer version before that leaves the "
-                "words in the form unsaved.</p>")
-            + self._t(
+                "words in the form unsaved.</p>"))
+            + self._help_section("taking-a-book-off-your-shelf", self._t(
                 "<h2>Taking a book off your shelf</h2>"
                 "<p>No delete switch means nobody can erase a "
                 "book from every shelf — your own shelf is "
@@ -10048,8 +10137,8 @@ class Reader:
                 "shelf: the copy on this computer goes, the "
                 "catalog record stays, it does not come back on "
                 "its own or behind your back, and Books and "
-                "articles you removed is the way back.</p>")
-            + self._t(
+                "articles you removed is the way back.</p>"))
+            + self._help_section("the-network", self._t(
                 "<h2>The network</h2>"
                 "<p>The <a href=\"/network\">network page</a> "
                 "connects this shelf to the other LIV shelves. "
@@ -10070,8 +10159,8 @@ class Reader:
                 "IP address is visible to peers and meeting "
                 "points, and there is no account and no "
                 "personal data. Disconnecting on the same page "
-                "stops announcing, serving, and syncing.</p>")
-            + self._t(
+                "stops announcing, serving, and syncing.</p>"))
+            + self._help_section("your-folder-and-safety-copy", self._t(
                 "<h2>Your folder and your safety copy</h2>"
                 "<p>Your shelf lives in one folder on this computer "
                 "— no central server keeps it for you. The "
@@ -10079,8 +10168,8 @@ class Reader:
                 "that folder and downloads one complete backup "
                 "file, identity included, for changing computers "
                 "or surviving a dead disk; keep that file like a "
-                "password.</p>")
-            + self._t(
+                "password.</p>"))
+            + self._help_section(("display", "if-something-looks-wrong"), self._t(
                 "<h2>Display</h2>"
                 "<p>Text size, typeface, line spacing, theme, "
                 "reading width, text alignment, and paragraph "
@@ -10106,10 +10195,11 @@ class Reader:
             "read-only and names any problem with a suggested next "
             "step; ") + self._command("backup backup.zip")
             + self._t(" copies the shelf into one archive first. Neither "
-            "dials anyone.</p>")
-            + self._operator_guide()
+            "dials anyone.</p>"))
+            + self._help_section("terminal", self._operator_guide())
         )
-        return self._render(self._t("Help"), body)
+        return self._render(
+            self._t("Help"), self._help_with_contents(body))
 
     def display_page(self) -> bytes:
         def options(values, labels, current):

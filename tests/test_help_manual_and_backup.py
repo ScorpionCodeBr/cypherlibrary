@@ -85,12 +85,15 @@ def test_help_covers_reading_comments_tags_collections_and_new_books():
 
 def test_help_puts_reading_before_the_terminal():
     page = reader_in("pt-BR").help_page().decode()
-    terminal = page.index("Para quem opera uma prateleira pelo terminal")
+    # Section headings themselves, in order (the clickable
+    # contents repeats their words at the top, so a plain search
+    # of the page would find the contents, not the sections).
+    headings = re.findall(r"<h2[^>]*>(.*?)</h2>", page)
+    terminal = "Para quem opera uma prateleira pelo terminal"
     for heading in ("Encontrar e ler", "Continuar lendo",
                     "Dentro de um livro longo"):
-        assert page.index(heading) < terminal, heading
+        assert headings.index(heading) < headings.index(terminal)
     # The operator section is the last one on the page.
-    headings = re.findall(r"<h2>(.*?)</h2>", page)
     assert "terminal" in headings[-1], headings
 
 
