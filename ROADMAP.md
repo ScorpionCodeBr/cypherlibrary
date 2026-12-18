@@ -4939,11 +4939,63 @@ not code.
   exists, the network is opt-in and off by default; Wine
   emulation does not prove real SmartScreen, antivirus or Edge,
   and the author's Windows 11 retest is the final proof.
-- [ ] Next hidden-client focus, recorded not yet fixed: the
-  initial seeding is still silent for its first seconds, the
-  author order on the shelf is unlabelled, the removed page says
-  books even when it holds articles, shelf saves are not yet
-  two-phase, and fetch lists do not yet share the file gate.
+- [x] Release 0.4.13 (2026-12-17): stocking a shelf says what
+  it is doing. Reproduced on the exact published 0.4.12 over
+  HTTP, fresh shelf: the showcase "read" click and the starter
+  works click answered no byte at all until every bundled
+  classic was decoded, signed and saved, then a bare redirect
+  with an empty body -- the first click a new reader ever
+  makes, met with a silent screen (17.418s and 9.392s to the
+  first byte on a heavily loaded machine; the seconds are
+  inflated, the silence until the end is the fact). The
+  previous focus held: a new edition of an article still keeps
+  the article. Now a token-guarded click that really has
+  shelving ahead is answered at once with an honest waiting
+  page with no script (meta refresh, "Continue now", no
+  percentage and no exact time promised, Portuguese and
+  English), and the consent that POST proved is kept on this
+  machine as one single-use step under a strong random name
+  (at most 8 kept, expiring in 600 seconds); the step is
+  claimed before any work, so a replay or a race never stocks
+  twice, and an invented, expired or used name is refused in
+  plain words with nothing done. Everything already here goes
+  straight on, with no wait invented -- the check only looks,
+  without decoding or rehashing; removals stay removed, and
+  the showcase book removed comes back alone. The waiting
+  page was measured at 0.005s. Two smaller dishonesties close
+  too: the book order is labelled (alphabetical by author,
+  then title, only where that is true), the pager is honest
+  for each order instead of claiming "by title" for all of
+  them, and page links carry a non-default order instead of
+  dropping it on page two; the removed page and its links say
+  books and articles. Hidden rigorous clients on the exact
+  built artifact then found four more, all fixed here with a
+  regression each: books asked for most-recent or
+  most-relevant interleaved the shelf groups under repeated
+  headings carrying a whole-group count over one book, so
+  headings now belong only to the grouped default order and
+  the other orders are a flat list; alphabetical keys did not
+  fold accents, so an author starting with an accented letter
+  sorted after Z -- author and title keys now fold accents;
+  the waiting pages promised "a few seconds", and now say a
+  slow computer can take a minute or more and that the page
+  moves on by itself, still with no invented percentage; and
+  the removal confirmation says article for an article.
+  Honest limits: a damaged copy in place
+  goes straight to the seed that repairs it, with no waiting
+  page first; in a continue-versus-refresh race one step wins
+  and the other sees that the step no longer counts; the
+  no live volunteer network exists, the network is
+  opt-in and off by default; the installer is unsigned, Wine
+  emulation does not prove real SmartScreen, antivirus or
+  Edge, and the author's Windows 11 retest is the final proof.
+- [ ] Next hidden-client focus, recorded not yet fixed: twin
+  editions carry no seal in the lists, so two near-identical
+  cards do not say how they relate; some dates are shown in
+  UTC where the reader expects local time; curator jargon
+  still reaches ordinary screens; shelf saves are not yet
+  two-phase; fetch lists do not yet share the file gate; and
+  a new verified public-domain book is still to be added.
 
 - [x] Release 0.4.10 (2026-12-17): a book's record page speaks
   to its reader. Reproduced on the exact published 0.4.9: Dom

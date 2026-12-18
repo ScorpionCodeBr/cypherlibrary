@@ -435,8 +435,8 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
         if respect_declined and work_id in node.declined:
             # The app's starter button stocks a shelf; it does not
             # undo removals. Bringing one back is its own click,
-            # in Books you removed. The collection still lists
-            # the whole starter commons: the list is what ships,
+            # in Books and articles you removed. The collection
+            # still lists the whole starter commons: the list is what ships,
             # the shelf is what this reader keeps.
             skipped_removed += 1
             continue
@@ -527,6 +527,59 @@ def seed_starter(node, identity, respect_declined: bool = False) -> dict:
         "follow_id": collection.follow_id,
         "name": collection.name,
     }
+
+
+def starter_stocking_needed(node, own_key: str = "") -> bool:
+    """Whether stocking would visibly change this shelf, cheaply.
+
+    The reader asks before it answers, so a click that really
+    shelves books can say so at once instead of going silent, and
+    a click with everything already here goes straight on with no
+    invented wait. This only looks: a starter work the reader did
+    not remove that is missing, incomplete, unpinned, or recorded
+    under this shelf's key with other words, no key of this shelf's
+    own yet, or a starter collection that is absent or no longer
+    lists exactly what ships. Nothing is decoded and no held bytes
+    are re-hashed here -- that verification stays in
+    ``seed_starter`` itself, so a copy damaged in place, which this
+    look cannot see, is still repaired by the seeding that follows
+    either way; it just gets no waiting page first. A shelf holding
+    nothing at all answers without even importing the bundled
+    classics, so the very first click is answered at once too.
+    """
+    if not node.manifests:
+        return True
+    works = _starter_works()
+    for work in works:
+        if work.work_id in node.declined:
+            continue
+        manifest = node.manifests.get(work.work_id)
+        if manifest is None \
+                or getattr(manifest, "work_id", None) != work.work_id \
+                or not node.has_work(work.work_id) \
+                or work.work_id not in node.pinned:
+            return True
+    if not own_key:
+        # Seeding would sign this shelf's own records and its
+        # starter collection, even over copies already here.
+        return True
+    for work in works:
+        if work.work_id in node.declined:
+            continue
+        own = [record for record in node.records_for(work.work_id)
+               if record.curator == own_key]
+        if not own or not all(
+                _starter_record_matches(record, work) for record in own):
+            return True
+    existing = [
+        collection for collection in node.current_collections()
+        if collection.curator == own_key
+        and collection.name == STARTER_COLLECTION_NAME
+    ]
+    return not (existing and existing[0].series
+                and existing[0].work_ids
+                == [work.work_id for work in works]
+                and existing[0].description == STARTER_DESCRIPTION)
 
 
 def starter_work_id_for_title(title: str) -> str | None:

@@ -67,7 +67,7 @@ def test_removed_article_card_and_page_do_not_contradict(network_on):
     page = reader.work_page(record.work_id).decode()
     assert "Você removeu este artigo da sua prateleira" in page
     assert "ele não volta sozinho — só volta se você pedir" in page
-    assert '<a href="/removed">Livros que você removeu</a>' in page
+    assert '<a href="/removed">Livros e artigos que você removeu</a>' in page
     assert "Trazer de volta" in page
     # No header badge or paragraph arguing with the notice.
     assert "aguardando uma fonte" not in page
@@ -121,7 +121,7 @@ def test_removed_book_page_and_friends_speak_plainly():
     page = reader.work_page(record.work_id).decode()
     assert "Você removeu este livro da sua prateleira" in page
     assert "ele não volta sozinho — só volta se você pedir" in page
-    assert '<a href="/removed">Livros que você removeu</a>' in page
+    assert '<a href="/removed">Livros e artigos que você removeu</a>' in page
     removed = reader.removed_page().decode()
     assert "eles não voltam sozinhos — cada um só volta se você " \
            "pedir" in removed
@@ -185,4 +185,4 @@ def test_english_is_plain_too(monkeypatch):
     assert "sync from more peers" not in empty
     work = reader.work_page(record.work_id).decode()
     assert "it does not come back on its own" in work
-    assert '<a href="/removed">Books you removed</a>' in work
+    assert '<a href="/removed">Books and articles you removed</a>' in work

@@ -14,7 +14,7 @@ the shelf at all.
 Semantics decided for the starter button: removing is the
 reader's decision, so the button stocks what is missing, never
 resurrects what was removed, and says on screen how many removals
-it respected, pointing at Books you removed as the individual way
+it respected, pointing at Books and articles you removed as the individual way
 back. Only the reader's own click (Bring it back, an explicit
 download, Read on the showcase) undoes a removal.
 """
@@ -73,7 +73,7 @@ def test_starter_notice_says_how_many_removals_were_respected():
     assert ("1 livro que você tinha removido continua removido"
             in one)
     assert 'href="/removed"' in one
-    assert "Livros que você removeu" in one
+    assert "Livros e artigos que você removeu" in one
     two = reader.home(starter_notice=True,
                       starter_skipped_removed=2).decode("utf-8")
     assert ("2 livros que você tinha removido continuam removidos"

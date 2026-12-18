@@ -115,6 +115,7 @@ from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
 from .rendercache import context_digest
 from .starter import (is_bundled_starter_work,
                        restore_starter_work, seed_starter,
+                       starter_stocking_needed,
                        starter_work_id_for_title)
 from .search import SearchFilters
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
@@ -124,6 +125,12 @@ from .work import IntegrityError, is_hex, is_valid_work_id, work_id_for
 
 MAX_QUERY_LENGTH = 500
 MAX_RESULTS = 100
+# A stocking step the reader already consented to, waiting for the
+# waiting page's refresh to claim it: long enough for a slow disk
+# or a person reading the page, short enough that a forgotten step
+# does not linger, and few enough that clicks cannot pin memory.
+STOCKING_STEP_SECONDS = 600
+MAX_STOCKING_STEPS = 8
 MAX_FORM_BYTES = 8192
 # A signed note is up to MAX_NOTE_TEXT characters; URL-encoding
 # can triple non-ASCII bytes, so its form cap is larger.
@@ -6671,6 +6678,10 @@ class Reader:
         self.form_token = secrets.token_hex(16)
         self._identity: Identity | None = None
         self._add_lock = threading.Lock()
+        # Consented stocking steps not yet claimed, by their
+        # one-time name: (what was asked, when it stops counting).
+        self._stocking_steps: dict[str, tuple[str, float]] = {}
+        self._stocking_lock = threading.Lock()
         # The automatic network connection: constructed (reading
         # the persisted choice) but never started here — starting
         # is make_reader_server's job, and only when the reader
@@ -7247,6 +7258,107 @@ class Reader:
         self.network.note_local_change()
         return report
 
+    def stocking_page(self, action: str) -> bytes:
+        """An honest page at once, when stocking would be slow.
+
+        Stocking a fresh shelf decodes, signs and saves every
+        bundled classic -- seconds of real work -- and the click
+        used to answer nothing until it was done, so the very
+        first screen a new reader met simply sat there. The
+        preparation page's pattern cannot be copied as it stands,
+        though: opening a book changes nothing, while stocking
+        signs with this shelf's key, which is why its button is a
+        token-guarded POST. So the consent that POST already proved
+        is kept here, on this machine, as one step under a strong
+        random name nothing else can guess; this page says in plain
+        words what is happening and moves on to that step by meta
+        refresh (no script runs here), with a plain link if the
+        refresh does not happen. The step is claimed exactly once,
+        before any work, and expires -- another website, which can
+        neither read our pages nor guess the name, still cannot
+        stock someone else's shelf, and a name used, expired or
+        invented stocks nothing. No percentage and no exact time
+        are promised: this page does not know either.
+        """
+        now = time.monotonic()
+        with self._stocking_lock:
+            self._stocking_steps = {
+                name: step for name, step
+                in self._stocking_steps.items() if step[1] > now}
+            while len(self._stocking_steps) >= MAX_STOCKING_STEPS:
+                oldest = min(self._stocking_steps,
+                             key=lambda n: self._stocking_steps[n][1])
+                del self._stocking_steps[oldest]
+            name = secrets.token_urlsafe(32)
+            while name in self._stocking_steps:
+                name = secrets.token_urlsafe(32)
+            self._stocking_steps[name] = (
+                action, now + STOCKING_STEP_SECONDS)
+        step = f"/stocking/{name}"
+        if action == "showcase":
+            doing = self._t(
+                "LIV is putting this book on your shelf. The first "
+                "time, the starter works come with it; on a slow "
+                "computer that can take a minute or more -- you "
+                "do not need to do anything: this page moves on "
+                "by itself and takes you to the book as soon as "
+                "it is ready.")
+        else:
+            doing = self._t(
+                "LIV is putting the starter works on your shelf. "
+                "The first time can take a minute or more on a "
+                "slow computer -- you do not need to do anything: "
+                "this page moves on by itself and takes you to "
+                "your shelf as soon as they are there.")
+        body = (
+            self._t("<h1>Putting works on your shelf</h1>")
+            + '<p class="reading-strip">' + doing + "</p>"
+            + self._t(
+                "<p class=\"meta\">Nothing is downloaded: these "
+                "works already come with LIV, and they are being "
+                "checked and kept on this computer. Every other "
+                "work you removed stays removed.</p>"
+                if action == "showcase" else
+                "<p class=\"meta\">Nothing is downloaded: these "
+                "works already come with LIV, and they are being "
+                "checked and kept on this computer. Anything you "
+                "removed stays removed.</p>")
+            + f'<p><a class="work-action" href="{_esc(step)}">'
+            + self._t("Continue now") + "</a></p>")
+        return self._render(
+            self._t("Putting works on your shelf"), body,
+            refresh_url=step)
+
+    def claim_stocking_step(self, name: str) -> str | None:
+        """The consented step under this name, exactly once.
+
+        Claimed before any work runs, so the same name can never
+        stock twice -- not from a second click, a replay, or two
+        requests at the same moment. A name invented, expired, or
+        already used all answer the same nothing, so probing
+        learns nothing either.
+        """
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name or ""):
+            return None
+        with self._stocking_lock:
+            step = self._stocking_steps.pop(name, None)
+        if step is None or step[1] <= time.monotonic():
+            return None
+        return step[0]
+
+    def stocking_step_gone_page(self) -> bytes:
+        """A stocking step that no longer counts, in plain words."""
+        body = (
+            self._t("<h1>This step no longer counts</h1>")
+            + self._t(
+                "<p>It was already used, or it expired, so "
+                "nothing was done now. Look at your shelf: if the "
+                "works are not there yet, use the button again.</p>")
+            + '<p><a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(self._t("This step no longer counts"),
+                            body)
+
     def _first_run_guide(self) -> str:
         """What an empty shelf shows instead of a dead end.
 
@@ -7779,9 +7891,8 @@ class Reader:
                 "yours. Open the book and choose Remove from my "
                 "shelf: the copy on this computer goes, the "
                 "catalog record stays, it does not come back on "
-                "its own or behind your back, and Books you "
-                "removed "
-                "is the way back.</p>")
+                "its own or behind your back, and Books and "
+                "articles you removed is the way back.</p>")
             + self._t(
                 "<h2>The network</h2>"
                 "<p>The <a href=\"/network\">network page</a> "
@@ -9040,12 +9151,21 @@ class Reader:
               f'download>{self._t("Download EPUB")}</a>'
             + "</div></div></section>")
 
-    def showcase_read_work_id(self) -> str:
-        """Shelve the bundled showcase book if needed; its ID."""
+    def held_showcase_work_id(self) -> str | None:
+        """The showcase book already here, or nothing. Looking
+        only, so a click with no work to do is never shown a wait
+        that is not happening."""
         for record in self.node.records.values():
             if record.title == SHOWCASE_TITLE and \
                     self.node.has_work(record.work_id):
                 return record.work_id
+        return None
+
+    def showcase_read_work_id(self) -> str:
+        """Shelve the bundled showcase book if needed; its ID."""
+        held = self.held_showcase_work_id()
+        if held is not None:
+            return held
         # A removed showcase book comes back alone: clicking Read
         # on the showcase must not reseed every classic the reader
         # took off the shelf on purpose.
@@ -9209,12 +9329,13 @@ class Reader:
             and r.work_id not in self.node.declined))
         if sort == "relevance":
             catalog.sort(key=lambda r: (
-                -self.node.article_relevance(r), r.title.lower()))
+                -self.node.article_relevance(r),
+                _fold_for_find(r.title)))
         elif sort == "recent":
             catalog.sort(key=lambda r: (
-                -r.created_at, r.title.lower()))
+                -r.created_at, _fold_for_find(r.title)))
         elif kind:
-            catalog.sort(key=lambda r: r.title.lower())
+            catalog.sort(key=lambda r: _fold_for_find(r.title))
         else:
             # Books sit on labelled shelves — public-domain
             # classics, my shelf, available on the network —
@@ -9223,7 +9344,8 @@ class Reader:
                      in enumerate(SHELF_GROUPS)}
             catalog.sort(key=lambda r: (
                 order[_shelf_group(self.node, r)],
-                (r.author or "").lower(), r.title.lower()))
+                _fold_for_find(r.author or ""),
+                _fold_for_find(r.title)))
         last_page = max(1, -(-len(catalog) // MAX_RESULTS))
         page = min(max(page, 1), last_page)
         start = (page - 1) * MAX_RESULTS
@@ -9236,14 +9358,49 @@ class Reader:
         # what they always were.
         continue_reading, reading_page = self._continue_reading(
             reading_page, catalog_page=page, error=reading_error)
+        # The order is stated where it is seen, and only as it
+        # really is: books sit in their labelled groups,
+        # alphabetical by author then title inside each -- never
+        # "by title", which the pager used to claim for every
+        # order there was. Article tabs already label relevance
+        # and recent with the active link; a title order asked for
+        # by address has no link, so it is named here too.
+        if sort == "relevance":
+            order_note = ("" if kind else self._t(
+                "<p class=\"meta\">Most relevant first.</p>"))
+            pager_template = (
+                "Showing {0}–{1} of {2} works in this shelf's "
+                "catalog, most relevant first "
+                "(page {3} of {4}).")
+        elif sort == "recent":
+            order_note = ("" if kind else self._t(
+                "<p class=\"meta\">Most recent first.</p>"))
+            pager_template = (
+                "Showing {0}–{1} of {2} works in this shelf's "
+                "catalog, most recent first (page {3} of {4}).")
+        elif kind:
+            order_note = self._t(
+                "<p class=\"meta\">Alphabetical by title.</p>")
+            pager_template = (
+                "Showing {0}–{1} of {2} works in this shelf's "
+                "catalog, by title (page {3} of {4}).")
+        else:
+            order_note = self._t(
+                "<p class=\"meta\">In each group, books are "
+                "alphabetical by author, then by title.</p>")
+            pager_template = (
+                "Showing {0}–{1} of {2} works in this shelf's "
+                "catalog, grouped by shelf, then by author and "
+                "title (page {3} of {4}).")
+        if not catalog:
+            order_note = ""
         note = ""
         pager = ""
         if last_page > 1:
             note = (
                 "<p class=\"meta\">"
                 + self._tf(
-                    "Showing {0}–{1} of {2} works in this shelf's "
-                    "catalog, by title (page {3} of {4}).",
+                    pager_template,
                     self._num(start + 1),
                     self._num(start + len(records)),
                     self._num(len(catalog)), page, last_page)
@@ -9252,6 +9409,11 @@ class Reader:
                       if reading_page > 1 else "")
             if kind:
                 suffix += f"&amp;kind={kind}"
+            # Paging keeps the order it is paging: dropping it
+            # sent page two of the most recent back to the
+            # default order, under a note naming neither.
+            if sort != ("relevance" if kind else "title"):
+                suffix += f"&amp;sort={sort}"
             links = []
             if page > 1:
                 links.append(
@@ -9292,7 +9454,8 @@ class Reader:
                     "To bring [[0:it|one of them]] back, open ",
                     self._num(starter_skipped_removed))
                 + '<a href="/removed">'
-                + self._t("Books you removed") + "</a>.</p>")
+                + self._t("Books and articles you removed")
+                + "</a>.</p>")
                if starter_notice and starter_skipped_removed > 0
                else "")
             + (("<p>" + self._t("That did not work:")
@@ -9327,8 +9490,14 @@ class Reader:
                 "the catalog until a copy returns — download or "
                 "follow the author and your shelf becomes a new "
                 "source.</p>") if kind else "")
+            + order_note
             + note
-            + ((self._grouped_books(catalog, records) if not kind
+            # Shelf headings only make sense in the grouped
+            # order itself: most-recent or most-relevant books
+            # interleave the groups, and headings there repeated
+            # with a whole-group count over a single book.
+            + ((self._grouped_books(catalog, records)
+                if not kind and sort == "title"
                 else "".join(_record_line(
                     self.node, r, self.display.language,
                     available_on_network=self.network.running)
@@ -9656,14 +9825,16 @@ class Reader:
                 "catalog record stays, and it does not come back "
                 "on its own — it only returns if you ask. "
                 "Everything you removed waits in "
-                "<a href=\"/removed\">Books you removed</a>.</p>"
+                "<a href=\"/removed\">Books and articles you "
+                "removed</a>.</p>"
                 if article is not None else
                 "<p><span class=\"badge\">removed</span> You "
                 "removed this book from your shelf. The catalog "
                 "record stays, and it does not come back on its "
                 "own — it only returns if you ask. Everything you "
                 "removed waits in "
-                "<a href=\"/removed\">Books you removed</a>.</p>")
+                "<a href=\"/removed\">Books and articles you "
+                "removed</a>.</p>")
                 + self._restore_form(work_id))
         elif held:
             readable = any(r.format in _READABLE_FORMATS for r in records)
@@ -9941,7 +10112,7 @@ class Reader:
         if not count:
             return ""
         return ('<p class="meta"><a href="/removed">'
-                + self._tf("Books you removed ({0})",
+                + self._tf("Books and articles you removed ({0})",
                            self._num(count))
                 + "</a></p>")
 
@@ -9980,35 +10151,68 @@ class Reader:
             return None
         title = records[0].title if records else work_id
         held = self.node.has_work(work_id)
-        parts = [self._t("<h1>Remove this book?</h1>"),
+        # An article is called an article here too: the page it
+        # waits in learned that in this release, and the question
+        # that sends it there says the same word.
+        article = bool(records and
+                       (getattr(records[0], "kind", "") or ""))
+        parts = [self._t("<h1>Remove this article?</h1>"
+                         if article else
+                         "<h1>Remove this book?</h1>"),
                  f"<p><strong>{_esc(title)}</strong></p>"]
         if error:
             parts.append(f"<p><strong>{_esc(error)}</strong></p>")
         if self.node.is_pledged(work_id):
             parts.append(self._t(
+                "<p>This article is covered by a preservation "
+                "commitment on this shelf, so it cannot be "
+                "removed while that commitment is active. The "
+                "protection exists so an article this shelf "
+                "promised to keep never goes away by accident.</p>"
+                if article else
                 "<p>This book is covered by a preservation "
                 "commitment on this shelf, so it cannot be "
                 "removed while that commitment is active. The "
                 "protection exists so a book this shelf promised "
                 "to keep never goes away by accident.</p>"))
         else:
-            parts.append(self._t(
-                "<p>Removing deletes <strong>the copy kept on "
-                "this computer</strong> and takes the book off "
-                "your shelf listings.</p>") if held else self._t(
-                "<p>This book is only in the catalog here — "
-                "there is no copy on this computer. Removing "
-                "takes it off your shelf listings.</p>"))
-            parts.append(self._t(
-                "<p>The catalog record stays, so the book is not "
-                "erased from existence: it does not come back on "
-                "its own or behind your back, nobody else's shelf "
-                "is "
-                "touched, and your reading progress is kept. "
-                "You can bring it back any time from Books you "
-                "removed. A classic that ships with the LIV "
-                "returns at once; any other book needs a source "
-                "online, or the file again.</p>"))
+            if article:
+                parts.append(self._t(
+                    "<p>Removing deletes <strong>the copy kept on "
+                    "this computer</strong> and takes the article "
+                    "off your shelf listings.</p>" if held else
+                    "<p>This article is only in the catalog here "
+                    "— there is no copy on this computer. "
+                    "Removing takes it off your shelf "
+                    "listings.</p>"))
+                parts.append(self._t(
+                    "<p>The catalog record stays, so the article "
+                    "is not erased from existence: it does not "
+                    "come back on its own or behind your back, "
+                    "nobody else's shelf is touched, and your "
+                    "reading progress is kept. You can bring it "
+                    "back any time from Books and articles you "
+                    "removed; its copy returns from a source "
+                    "online, or the file again.</p>"))
+            else:
+                parts.append(self._t(
+                    "<p>Removing deletes <strong>the copy kept on "
+                    "this computer</strong> and takes the book off "
+                    "your shelf listings.</p>") if held else self._t(
+                    "<p>This book is only in the catalog here — "
+                    "there is no copy on this computer. Removing "
+                    "takes it off your shelf listings.</p>"))
+                parts.append(self._t(
+                    "<p>The catalog record stays, so the book is not "
+                    "erased from existence: it does not come back on "
+                    "its own or behind your back, nobody else's shelf "
+                    "is "
+                    "touched, and your reading progress is kept. "
+                    "You can bring it back any time from Books and "
+                    "articles you removed. A classic that ships "
+                    "with the LIV "
+                    "returns at once; any other book needs a source "
+                    "online, or the file again.</p>"))
             parts.append(
                 f'<form action="/remove/{quote(work_id)}" '
                 'method="post">'
@@ -10018,37 +10222,44 @@ class Reader:
                 + self._t("Yes, remove it") + "</button></form>")
         parts.append(
             f'<p><a href="/work/{quote(work_id)}">'
-            + self._t("Cancel — keep this book") + "</a></p>")
-        return self._render(self._t("Remove this book?"),
-                            "".join(parts))
+            + self._t("Cancel — keep this article" if article
+                      else "Cancel — keep this book")
+            + "</a></p>")
+        return self._render(
+            self._t("Remove this article?" if article
+                    else "Remove this book?"),
+            "".join(parts))
 
     def removed_page(self) -> bytes:
-        """Every book removed here, each with its way back. The
-        catalog record stayed, so titles are real; a removal
-        with no record (an operator unpin) shows its ID."""
-        parts = [self._t("<h1>Books you removed</h1>")]
+        """Every book and article removed here, each with its way
+        back. The catalog record stayed, so titles are real; a
+        removal with no record (an operator unpin) shows its ID.
+        Named for everything it holds: an article waiting here
+        under a books-only name reads as lost."""
+        parts = [self._t(
+            "<h1>Books and articles you removed</h1>")]
         removed = sorted(self.node.declined)
         if not removed:
             parts.append(self._t(
-                "<p>You have not removed any book. Removing a "
-                "book is local and reversible, and it would "
-                "wait here to come back.</p>"))
+                "<p>You have not removed any book or article. "
+                "Removing one is local and reversible, and it "
+                "would wait here to come back.</p>"))
         else:
             parts.append(self._t(
-                "<p class=\"meta\">These books are off your "
-                "shelf, and they do not come back on their own — "
-                "each one only returns if you ask. A classic that "
-                "ships with the LIV "
-                "returns at once; any other book is allowed "
-                "again and its copy returns from a source "
-                "online, or the file again.</p>"))
+                "<p class=\"meta\">These books and articles are "
+                "off your shelf, and they do not come back on "
+                "their own — each one only returns if you ask. A "
+                "classic that ships with the LIV returns at once; "
+                "any other book or article is allowed again and "
+                "its copy returns from a source online, or the "
+                "file again.</p>"))
             rows = []
             for work_id in removed:
                 records = self.node.records_for(work_id)
                 title = (records[0].title if records
                          else work_id)
                 author = (records[0].author if records else "")
-                rows.append((title.lower(), work_id, title,
+                rows.append((_fold_for_find(title), work_id, title,
                              author, bool(records)))
             for _, work_id, title, author, known in sorted(rows):
                 label = (f'<a href="/work/{quote(work_id)}">'
@@ -10063,7 +10274,7 @@ class Reader:
                     + "</div></div>")
         parts.append('<p><a href="/shelf">'
                      + self._t("Back to your shelf") + "</a></p>")
-        return self._render(self._t("Books you removed"),
+        return self._render(self._t("Books and articles you removed"),
                             "".join(parts))
 
     def _showing_context(self, work_id: str, kind: str,
@@ -10142,11 +10353,12 @@ class Reader:
             '<p class="reading-strip">'
             + self._t(
                 "LIV is preparing this book for reading. The first "
-                "opening takes longer and can take a few seconds "
-                "-- you do not need to do anything: this page "
-                "takes you to the book by itself as soon as it is "
-                "ready. After that, this book opens right away on "
-                "this machine.")
+                "opening takes longer; on a slow computer it can "
+                "take a minute or more -- you do not need to do "
+                "anything: this page moves on by itself and takes "
+                "you to the book as soon as it is ready. After "
+                "that, this book opens right away on this "
+                "machine.")
             + "</p>"
             '<p class="meta">'
             + self._t(
@@ -11720,7 +11932,8 @@ class Reader:
         # listing, and both malformed report both errors, each
         # in its own section, under the header.
         works = _dedupe_by_work(
-            sorted(records, key=lambda r: r.title.lower()))
+            sorted(records,
+                   key=lambda r: _fold_for_find(r.title)))
         works_last_page = max(1, -(-len(works) // MAX_RESULTS))
         page = 1 if error else min(
             max(page, 1), works_last_page)
@@ -11925,6 +12138,51 @@ def make_reader_server(
             self._send(body, "text/html; charset=utf-8", status=500,
                        extra={"Content-Security-Policy": _PAGE_CSP})
 
+        def _finish_stocking(self, action: str):
+            """Do one consented stocking and land where it always
+            landed: the book, or the shelf with its notice --
+            including how many removals were respected. A refusal
+            or a disk that said no is explained the same plain way
+            whether the work ran behind a waiting page or at once
+            because everything already looked here."""
+            if action == "showcase":
+                try:
+                    work_id = reader.showcase_read_work_id()
+                except ValueError as error:
+                    self._html(reader.home(
+                        starter_error=reader._friendly(error)),
+                        status=400)
+                    return
+                except OSError:
+                    self._html(reader.home(
+                        starter_error=reader._disk_refusal()),
+                        status=400)
+                    return
+                self._send(b"", "text/plain; charset=utf-8",
+                           status=303,
+                           extra={"Location":
+                                  f"/read/{quote(work_id)}"})
+                return
+            try:
+                report = reader.seed_starter_works()
+            except ValueError as error:
+                self._html(reader.home(
+                    starter_error=reader._friendly(error)),
+                    status=400)
+                return
+            except OSError:
+                self._html(reader.home(
+                    starter_error=reader._disk_refusal()),
+                    status=400)
+                return
+            skipped = int(report.get("skipped_removed", 0))
+            self._send(b"", "text/plain; charset=utf-8",
+                       status=303,
+                       extra={"Location":
+                              "/shelf?starter=1"
+                              + (f"&kept-removed={skipped}"
+                                 if skipped > 0 else "")})
+
         def do_POST(self):
             self.run_guarded(self._post, self._send_500)
 
@@ -12083,21 +12341,18 @@ def make_reader_server(
                                "text/plain; charset=utf-8",
                                status=403)
                     return
-                try:
-                    work_id = reader.showcase_read_work_id()
-                except ValueError as error:
-                    self._html(reader.home(
-                        starter_error=str(error)), status=400)
+                # Already here: straight to the book, no wait
+                # invented. Anything else is real shelving, so the
+                # consent this token just proved becomes one
+                # stocking step and the reader is told at once.
+                held = reader.held_showcase_work_id()
+                if held is not None:
+                    self._send(b"", "text/plain; charset=utf-8",
+                               status=303,
+                               extra={"Location":
+                                      f"/read/{quote(held)}"})
                     return
-                except OSError:
-                    self._html(reader.home(
-                        starter_error=reader._disk_refusal()),
-                        status=400)
-                    return
-                self._send(b"", "text/plain; charset=utf-8",
-                           status=303,
-                           extra={"Location":
-                                  f"/read/{quote(work_id)}"})
+                self._html(reader.stocking_page("showcase"))
                 return
             if path.startswith("/channel/"):
                 # Checking/downloading changes this shelf, so it
@@ -12172,25 +12427,16 @@ def make_reader_server(
                                "text/plain; charset=utf-8",
                                status=403)
                     return
-                try:
-                    report = reader.seed_starter_works()
-                except ValueError as error:
-                    self._html(reader.home(
-                        starter_error=reader._friendly(error)),
-                        status=400)
+                # Real shelving ahead: say so at once, behind the
+                # one step this token consented to. Everything
+                # already here goes straight through the seeding
+                # itself -- which still verifies what it holds --
+                # with no wait invented for work that is not there.
+                if starter_stocking_needed(
+                        reader.node, reader._own_curator_key()):
+                    self._html(reader.stocking_page("starter"))
                     return
-                except OSError:
-                    self._html(reader.home(
-                        starter_error=reader._disk_refusal()),
-                        status=400)
-                    return
-                skipped = int(report.get("skipped_removed", 0))
-                self._send(b"", "text/plain; charset=utf-8",
-                           status=303,
-                           extra={"Location":
-                                  "/shelf?starter=1"
-                                  + (f"&kept-removed={skipped}"
-                                     if skipped > 0 else "")})
+                self._finish_stocking("starter")
                 return
             if path == "/write":
                 # Publishing signs a work onto this shelf, so it
@@ -12753,6 +12999,19 @@ def make_reader_server(
                 self._html(reader.help_page())
             elif path == "/display":
                 self._html(reader.display_page())
+            elif path.startswith("/stocking/"):
+                # Not an open door: this claims a step a
+                # token-guarded POST already consented to, under a
+                # name only that answer carried, exactly once. An
+                # invented, expired or used name stocks nothing
+                # and says no more than that.
+                action = reader.claim_stocking_step(
+                    path.removeprefix("/stocking/"))
+                if action is None:
+                    self._html(reader.stocking_step_gone_page(),
+                               status=400)
+                else:
+                    self._finish_stocking(action)
             elif path == "/removed":
                 self._html(reader.removed_page())
             elif path.startswith("/remove/"):

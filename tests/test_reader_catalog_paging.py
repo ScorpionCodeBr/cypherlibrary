@@ -3,7 +3,7 @@
 Reproduced before the fix: with 125 works on a shelf the home
 catalog showed the first 100 by title and the remaining 25 were
 unreachable from home -- the note said to search for the rest.
-Now ``/?page=N`` walks the same title order in consecutive
+Now ``/?page=N`` walks the same shelf order in consecutive
 MAX_RESULTS slices, each page stating honestly which works it
 shows of the distinct-work total, with Previous/Next links only
 where such a page exists. A malformed page number is reported
@@ -52,7 +52,8 @@ def _work_ids(page_html):
 def test_first_page_links_to_second_and_states_its_range():
     page = Reader(_node_with_works(TOTAL)).home().decode()
     assert (f"Showing 1–{MAX_RESULTS} of {TOTAL} works in this "
-            "shelf's catalog, by title (page 1 of 2).") in page
+            "shelf's catalog, grouped by shelf, then by author "
+            "and title (page 1 of 2).") in page
     assert '<a href="/shelf?page=2">Next page</a>' in page
     assert "Previous page" not in page
     catalog = _catalog(page)
@@ -63,7 +64,8 @@ def test_first_page_links_to_second_and_states_its_range():
 def test_second_page_shows_the_partial_rest():
     page = Reader(_node_with_works(TOTAL)).home(page=2).decode()
     assert (f"Showing {MAX_RESULTS + 1}–{TOTAL} of {TOTAL} works "
-            "in this shelf's catalog, by title (page 2 of 2).") \
+            "in this shelf's catalog, grouped by shelf, then by "
+            "author and title (page 2 of 2).") \
         in page
     assert '<a href="/shelf?page=1">Previous page</a>' in page
     assert "Next page" not in page

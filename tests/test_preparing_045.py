@@ -62,7 +62,8 @@ def test_first_opening_prepares_at_once_then_book_then_direct(
         status, headers, page = fetch(base, f"/read/{record.work_id}")
         assert status == 200
         assert "está preparando este livro" in page
-        assert "pode levar alguns segundos" in page
+        assert "pode levar um minuto ou mais" in page
+        assert "alguns segundos" not in page
         assert "você não precisa fazer nada" in page
         # Honest, not eternal -- and since 0.4.7 an unrelated
         # update alone no longer charges it again.

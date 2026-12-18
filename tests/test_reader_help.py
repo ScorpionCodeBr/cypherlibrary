@@ -113,6 +113,20 @@ def test_starter_button_stocks_empty_shelf_in_one_click(tmp_path):
             headers={"Content-Type":
                      "application/x-www-form-urlencoded"})
         response = conn.getresponse()
+        waiting = response.read().decode()
+        conn.close()
+        # Real shelving ahead, so the click is answered at once
+        # with the waiting page (0.4.13); its refresh -- the one
+        # step this token consented to -- does the stocking.
+        assert response.status == 200
+        assert "putting the starter works on your shelf" in waiting
+        assert not node.records
+        step = re.search(
+            r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
+            waiting).group(1)
+        conn = http.client.HTTPConnection(host, timeout=60)
+        conn.request("GET", step)
+        response = conn.getresponse()
         response.read()
         conn.close()
         assert response.status == 303

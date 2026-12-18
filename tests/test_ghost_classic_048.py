@@ -141,8 +141,16 @@ def test_full_disk_on_starter_button_is_explained_in_portuguese(
     server, base = serve_reader_in_thread(Node(name="ghost-full"))
     try:
         _, _, home = _request(base, "GET", "/")
-        status, _, page = _request(base, "POST", "/starter-works",
-                                   {"token": _token(home)})
+        status, _, waiting = _request(base, "POST", "/starter-works",
+                                      {"token": _token(home)})
+        # The click is answered at once (0.4.13); the disk refuses
+        # the step its refresh claims, and that answer is the one
+        # that must explain itself.
+        assert status == 200
+        step = re.search(
+            r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
+            waiting).group(1)
+        status, _, page = _request(base, "GET", step)
     finally:
         server.shutdown()
     assert status == 400
