@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797561314,
+  "published_at": 1797563319,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -289,6 +289,19 @@
       "file": "books/a-falencia.epub"
     },
     {
+      "title": "Amor de Perdição",
+      "author": "Camilo Castelo Branco",
+      "year": 1862,
+      "language": "pt",
+      "format": "epub",
+      "size": 201115,
+      "sha256": "a7aacc7332296867b8263b0fdb0d2c2ba48730719b164ff0b78a85921d2a19c3",
+      "edition": "Original Portuguese text, first edition (Porto, 1862, in the author's lifetime), original spelling ('Amor de Perdição (Memorias d'uma familia)' on its title page; no translator and no modern editorial apparatus; the source transcription keeps its plain-text marks, e.g. 'v. s.^a'), source eBook #16425",
+      "license": "Public domain: the author died in 1890, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, first edition (Porto, 1862, in the author's lifetime), original spelling ('Amor de Perdição (Memorias d'uma familia)' on its title page; no translator and no modern editorial apparatus; the source transcription keeps its plain-text marks, e.g. 'v. s.^a'), source eBook #16425. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/amor-de-perdicao.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -446,5 +459,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "b56829f99cc7bfe7d4b086207edf1feeb73df8f02334f46dc924328e6fdc7a4f252268e24f1478f894607e2d5a5226bb0ea6979dcd2c2950e192819239f46a02"
+  "signature": "913f382788e9677fc9a21599af1fbe60341a71dd93800209ec8f01af0d5dda39e4d318b6042aaf67e3208b430ee79fe737ecaca4919bccd8415a213e83d7600c"
 }
