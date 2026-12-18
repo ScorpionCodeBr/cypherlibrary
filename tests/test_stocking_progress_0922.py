@@ -227,7 +227,10 @@ def test_the_state_page_counts_lets_you_live_and_lands(tmp_path,
         assert "você pode usar o resto do liv" in page.lower()
         assert "Nenhuma estimativa" in page
         assert "<script" not in page
-        strip = page.split('class="reading-strip">')[1].split("</p>")[0]
+        # The count itself takes the focus on each reload (hidden
+        # clients, 2026-12-18), so the strip carries its anchor.
+        strip = page.split('id="estado" tabindex="-1" autofocus>')[1] \
+            .split("</p>")[0]
         assert "%" not in strip  # a count, never an invented percent
 
         # The rest of LIV really answers meanwhile, and carries
