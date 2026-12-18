@@ -4186,7 +4186,9 @@ class Node:
                 return self._word_indexes[key]
             total = sum(len(index) for index
                         in self._word_indexes.values() if index)
-        if self.fulltext_index.get_report(work_id, fmt) is None:
+        if not self.fulltext_index.holds(work_id, fmt):
+            # Presence only: the segments are already in hand, and
+            # asking the index must not decode the book again.
             return None
         built = None if total >= MAX_WORD_INDEX_TOKENS_TOTAL \
             else build_word_index(segments)
