@@ -326,6 +326,19 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "source copy's limits declared on the book page.",
     ),
     _entry(
+        "Prosas Bárbaras", "Eça de Queirós", 1900,
+        1903, "pt",
+        "The young Eca before the novels: the Gazeta de "
+        "Portugal feuilletons of 1866-1867 and kin texts "
+        "-- Notas Marginais, Macbeth, O Senhor Diabo, "
+        "Memorias de uma Forca, the unfinished A Morte "
+        "de Jesus -- gathered after his death with Jayme "
+        "Batalha Reis's long biographical introduction. "
+        "Shelved here in the 1903 Chardron edition, "
+        "period spelling, the copy's limits declared on "
+        "the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -737,6 +750,37 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "interior illustrations, only the source-generated "
         "cover), source eBook #23145",
         _source_license(1900), 23145, "787d5ff380a66aa6b47e891b76cd9b3a1be33c2ed2cdb3fe1110b317c73d9120", 384807),
+    _epub_source(
+        "Prosas Bárbaras",
+        "Prosas Bárbaras",
+        "Eça de Queirós",
+        1903, "pt",
+        "Original Portuguese text, the 1903 Livraria Chardron "
+        "(Lello & Irmão, Porto) edition, posthumous -- the "
+        "young Eca's Gazeta de Portugal feuilletons and kin "
+        "texts, with the long biographical introduction by "
+        "Jayme Batalha Reis (1847-1935; the introduction is "
+        "itself public domain in Brazil since 2006); period "
+        "spelling ('Prosas Barbaras' unaccented on the title "
+        "page, 'auctor', 'marginaes'), the publisher's "
+        "catalogue and the Brazil property notice kept as "
+        "printed; the source copy's two notes declared: the "
+        "source corrected the printed errata's problems "
+        "(the errata itself kept) and punctuation and "
+        "spelling problems, nothing corrected here; the "
+        "frontispiece monument did not come as an image, "
+        "only its caption, and 'A Morte de Jesus' stayed "
+        "unfinished, as the editors' printed note says (no "
+        "translator, no interior illustrations, only the "
+        "1903 title page), source eBook #68986",
+        "Public domain: the author died in 1900 and the "
+        "introduction author, Jaime Batalha Reis, in "
+        "1935, so life-plus-70-years terms have expired "
+        "(the introduction in Brazil since 2006), and "
+        "the source catalog states this copy is public "
+        "domain in the USA. The operator checks the "
+        "edition in hand before signing.", 68986,
+        "adb83ee9da8e25755652f4ccb2263672df13ed11d0707f1152f20fbb140ca4ca", 298541),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

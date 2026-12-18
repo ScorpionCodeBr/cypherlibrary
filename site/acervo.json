@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797581554,
+  "published_at": 1797583159,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -419,6 +419,19 @@
       "file": "books/a-ilustre-casa-de-ramires.epub"
     },
     {
+      "title": "Prosas Bárbaras",
+      "author": "Eça de Queirós",
+      "year": 1903,
+      "language": "pt",
+      "format": "epub",
+      "size": 298541,
+      "sha256": "adb83ee9da8e25755652f4ccb2263672df13ed11d0707f1152f20fbb140ca4ca",
+      "edition": "Original Portuguese text, the 1903 Livraria Chardron (Lello & Irmão, Porto) edition, posthumous -- the young Eca's Gazeta de Portugal feuilletons and kin texts, with the long biographical introduction by Jayme Batalha Reis (1847-1935; the introduction is itself public domain in Brazil since 2006); period spelling ('Prosas Barbaras' unaccented on the title page, 'auctor', 'marginaes'), the publisher's catalogue and the Brazil property notice kept as printed; the source copy's two notes declared: the source corrected the printed errata's problems (the errata itself kept) and punctuation and spelling problems, nothing corrected here; the frontispiece monument did not come as an image, only its caption, and 'A Morte de Jesus' stayed unfinished, as the editors' printed note says (no translator, no interior illustrations, only the 1903 title page), source eBook #68986",
+      "license": "Public domain: the author died in 1900 and the introduction author, Jaime Batalha Reis, in 1935, so life-plus-70-years terms have expired (the introduction in Brazil since 2006), and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the 1903 Livraria Chardron (Lello & Irmão, Porto) edition, posthumous -- the young Eca's Gazeta de Portugal feuilletons and kin texts, with the long biographical introduction by Jayme Batalha Reis (1847-1935; the introduction is itself public domain in Brazil since 2006); period spelling ('Prosas Barbaras' unaccented on the title page, 'auctor', 'marginaes'), the publisher's catalogue and the Brazil property notice kept as printed; the source copy's two notes declared: the source corrected the printed errata's problems (the errata itself kept) and punctuation and spelling problems, nothing corrected here; the frontispiece monument did not come as an image, only its caption, and 'A Morte de Jesus' stayed unfinished, as the editors' printed note says (no translator, no interior illustrations, only the 1903 title page), source eBook #68986. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/prosas-barbaras.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -576,5 +589,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "52dda4c95113762b99946229ac67bb98ba65eddfd123ba61451e8df2d8fa0c779a3e7cd7d5c9b1c909e5041eb3ad978865900eb84d3068c0df651d9ebf1c7500"
+  "signature": "8304ff042aa76b1b306dd97416a2e6b9f5f2c3283f29dafe67ffc88eb724b5069a757c65d667c6e74f5389cb8be5006f36628749a839cc518149c5bfb8cbef04"
 }

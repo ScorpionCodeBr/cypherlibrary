@@ -4997,6 +4997,36 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.15.0 (2026-12-18): a library arrives in
+  one pass, a forked collection has a way out, and duplicates ask
+  first. Add a book gains adding many files at once: up to 50
+  EPUB/PDF/TXT/MD files under one rights claim you type and tick
+  for the whole batch, then a per-file report of what was added,
+  what was already here, and what was refused and why; EPUB/PDF
+  titles come from the file itself (one stating no title is
+  refused, never guessed), TXT/MD titles from the filename, said
+  in the report, and no other format rides along. A collection of
+  your own that forks -- the same list edited on a second computer
+  -- is no longer a dead end: each version offers continuing from
+  it as a new signed collection, deleting nothing and forging no
+  winner, while a follower of the old list sees the follow paused
+  by the fork and can stop. A duplicate collection name asks first
+  (case and accents let no twin through), twins carry their counts
+  and descriptions on a work's page, and a double click there is a
+  success, not an error after success. Declared limits: a batch
+  fits the page's 128 MiB, so a very large library comes in a few
+  batches; no folder pick, no preview screen, and no local archive
+  for a mistaken collection yet. And the shelf gains *Prosas
+  Barbaras* (1903) by Eca de Queiros, the posthumous youthful
+  feuilletons with Jayme Batalha Reis's introduction (itself
+  public domain in Brazil since 2006), in the 1903 Chardron
+  edition, period spelling; the source copy's two notes (printed
+  errata and punctuation/spelling problems corrected by the
+  source), the missing frontispiece image and the unfinished 'A
+  Morte de Jesus' declared on the book page, no interior
+  illustrations -- 40 classics, 45 works, 32 Portuguese EPUBs
+  bundled.
+
 - [x] Release 0.14.0 (2026-12-18): writing with a
   safety net, and someone who only writes is no longer greeted as
   an empty shelf. Drafts are many and named, each with its own

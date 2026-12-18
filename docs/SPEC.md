@@ -4775,6 +4775,31 @@ falls back whole. Saving writes an
 exclusively created 0600 temporary file renamed over
 `display.json`, and a failed save rolls memory back to disk.
 
+Batch import in the window and the fork exit (reader behaviour, not
+protocol): the Add page accepts up to 50 EPUB/PDF/TXT/MD files in one
+token-guarded multipart form, under the same whole-form byte cap as a
+single upload and one explicit, ticked rights claim signed onto every
+file that enters — never the rights a file states about itself.
+Batch-wide checks refuse whole before anything signs; after them each
+file passes the identical single-upload format gate, EPUB/PDF fields
+come from the file's own metadata (no stated title is refused, never
+guessed from the filename), TXT/MD titles come from the filename and
+the per-file report discloses it, duplicates (held, or repeated in
+the batch) sign nothing, and every other format is refused per file so
+a program or archive cannot ride in inside a folder of books. No
+script is involved and nothing dials anyone. A forked collection of
+the shelf's own offers, on each version's page, a continuation: a new
+signed series copied whole from that version (works in order,
+description, an editable suggested name that must not duplicate a
+current list of yours), history untouched and no winner forged; a
+followed forked list shows the follow paused, in the list and on its
+page, with stopping still offered. Creating or renaming into a
+normalized duplicate name (case, accents, spacing) requires an
+explicit ticked confirmation, and the starter name is refused however
+spelled. Add/remove from a work's page is idempotent when the current
+list already says what a resent form asked; a stale tab whose wish
+the current list does not say is still refused.
+
 ## 9. Catalog bundles (move a catalog by file)
 
 - A **catalog bundle** (`cypherlibrary-catalog-bundle/1`, CLI

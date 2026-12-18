@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 44 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 39,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 45 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 40,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -386,6 +386,18 @@
       "edition": "Original Portuguese text, the 1900 Livraria Chardron (Lello & Irmão, Porto) edition, semi-posthumous -- the serial ran unfinished in the Revista Moderna (1897-1899) and the book came out in 1900, shortly after the author's death, its own printed note stating that the proof revision from page 417 to the end was not his and followed the original strictly; period spelling ('A Illustre Casa de Ramires' and 'Queiroz' on the title page, 'aldêa'), the Brazil property notice and the publisher's catalogue kept as printed; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #23145",
       "file": "books/a-ilustre-casa-de-ramires.epub",
       "read": "read/a-ilustre-casa-de-ramires.html"
+    },
+    {
+      "title": "Prosas Bárbaras",
+      "author": "Eça de Queirós",
+      "year": 1903,
+      "language": "pt",
+      "format": "epub",
+      "size": 298541,
+      "sha256": "adb83ee9da8e25755652f4ccb2263672df13ed11d0707f1152f20fbb140ca4ca",
+      "edition": "Original Portuguese text, the 1903 Livraria Chardron (Lello & Irmão, Porto) edition, posthumous -- the young Eca's Gazeta de Portugal feuilletons and kin texts, with the long biographical introduction by Jayme Batalha Reis (1847-1935; the introduction is itself public domain in Brazil since 2006); period spelling ('Prosas Barbaras' unaccented on the title page, 'auctor', 'marginaes'), the publisher's catalogue and the Brazil property notice kept as printed; the source copy's two notes declared: the source corrected the printed errata's problems (the errata itself kept) and punctuation and spelling problems, nothing corrected here; the frontispiece monument did not come as an image, only its caption, and 'A Morte de Jesus' stayed unfinished, as the editors' printed note says (no translator, no interior illustrations, only the 1903 title page), source eBook #68986",
+      "file": "books/prosas-barbaras.epub",
+      "read": "read/prosas-barbaras.html"
     },
     {
       "title": "Don Quijote de la Mancha",

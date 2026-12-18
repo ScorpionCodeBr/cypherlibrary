@@ -578,6 +578,24 @@
       "size": 384807
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/68986/pg68986.epub",
+      "title": "Prosas Bárbaras",
+      "author": "Eça de Queirós",
+      "year": 1903,
+      "language": "pt",
+      "edition": "Original Portuguese text, the 1903 Livraria Chardron (Lello & Irmão, Porto) edition, posthumous -- the young Eca's Gazeta de Portugal feuilletons and kin texts, with the long biographical introduction by Jayme Batalha Reis (1847-1935; the introduction is itself public domain in Brazil since 2006); period spelling ('Prosas Barbaras' unaccented on the title page, 'auctor', 'marginaes'), the publisher's catalogue and the Brazil property notice kept as printed; the source copy's two notes declared: the source corrected the printed errata's problems (the errata itself kept) and punctuation and spelling problems, nothing corrected here; the frontispiece monument did not come as an image, only its caption, and 'A Morte de Jesus' stayed unfinished, as the editors' printed note says (no translator, no interior illustrations, only the 1903 title page), source eBook #68986",
+      "license": "Public domain: the author died in 1900 and the introduction author, Jaime Batalha Reis, in 1935, so life-plus-70-years terms have expired (the introduction in Brazil since 2006), and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #68986 (catalog page https://www.gutenberg.org/ebooks/68986); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "adb83ee9da8e25755652f4ccb2263672df13ed11d0707f1152f20fbb140ca4ca",
+      "size": 298541
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

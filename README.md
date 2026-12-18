@@ -230,10 +230,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 31 Portuguese-language
+The starter shelf carries real books: 32 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), readable offline with no network. The curated list is
-39 classics / 44 works; *Os Sertões* (16 MB scan) and the
+40 classics / 45 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -269,6 +269,26 @@ inside the books already kept here, and a shelf keeping no books yet
 is offered the starter works that ship with LIV. The Portuguese tag
 on screen is the tag you can search: `clássico` and `domínio público`
 find what `classic` and `public-domain` signed.
+
+A library also arrives in one pass: **Add a book → Add several files
+at once** takes up to 50 EPUB, PDF, TXT, or MD files under one rights
+claim you type and tick for the whole batch, then reports file by file
+what was added, what was already here, and what was refused and why.
+EPUB/PDF titles come from each file itself (one stating no title is
+refused, never guessed), TXT/MD titles from the filename, disclosed in
+the report, and no other format rides in inside a batch. A collection
+of yours that forks — the same list edited on a second computer — is
+no longer a dead end: each version offers **Continue from this
+version**, a new signed collection copied from it, nothing erased and
+no winner forged, while whoever followed the old list sees the follow
+paused by the fork and can stop. A duplicate collection name asks
+first (case and accents do not sneak a twin past), twins carry their
+counts and descriptions on a work's page, and a double click there is
+success, not an error after the success. Honest limits: a batch fits
+the page's 128 MiB, so a very large library comes in a few batches;
+there is no folder pick or preview screen yet, and no local archive
+for a mistaken collection — the report and the duplicate question are
+the rails that exist.
 
 ## The honest limit
 

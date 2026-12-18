@@ -234,10 +234,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 31 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 32 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 39 clássicos / 44 obras;
+offline, sem rede. A lista curada tem 40 clássicos / 45 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -275,6 +275,28 @@ guardados aqui, e uma prateleira que ainda não guarda nenhum livro
 recebe a oferta das obras iniciais que vêm com o LIV. A etiqueta em
 português na tela é a etiqueta que você pode buscar: `clássico` e
 `domínio público` acham o que `classic` e `public-domain` assinaram.
+
+Uma biblioteca também chega numa passagem só: **Adicionar um livro →
+Adicionar vários arquivos de uma vez** aceita até 50 arquivos EPUB,
+PDF, TXT ou MD sob uma declaração de direitos que você digita e marca
+para o lote inteiro, e depois relata arquivo a arquivo o que foi
+adicionado, o que já estava aqui e o que foi recusado e por quê. Os
+títulos de EPUB/PDF vêm do próprio arquivo (um que não declara título
+é recusado, nunca chutado), os de TXT/MD vêm do nome do arquivo, dito
+no relatório, e nenhum outro formato entra de carona num lote. Uma
+coleção sua que bifurca — a mesma lista editada num segundo
+computador — não é mais um beco sem saída: cada versão oferece
+**Continuar a partir desta versão**, uma coleção nova assinada copiada
+dela, sem apagar nada e sem forjar vencedora, enquanto quem seguia a
+lista antiga vê o seguimento pausado pela bifurcação e pode parar. Um
+nome de coleção duplicado pergunta antes (caixa e acentos não deixam
+uma gêmea passar), as gêmeas carregam as contagens e as descrições na
+página da obra, e um duplo clique ali é sucesso, não um erro depois do
+sucesso. Limites honestos: um lote cabe nos 128 MiB da página, então
+uma biblioteca muito grande vem em alguns lotes; ainda não há escolha
+de pasta nem tela de prévia, nem arquivo local para uma coleção
+errada — o relatório e a pergunta do duplicado são os trilhos que
+existem.
 
 ## O limite honesto
 

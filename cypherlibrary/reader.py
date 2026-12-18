@@ -169,6 +169,11 @@ MAX_COLLECTION_FORM_BYTES = 256 * 1024
 # still enter through the CLI ``add`` on this machine.
 MAX_UPLOAD_BYTES = 128 * 1024 * 1024
 MAX_UPLOAD_FORM_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024
+# One batch in the window: a person's folder of books in one pass,
+# bounded by count as well as by the same whole-form byte cap as a
+# single upload, so fifty ordinary EPUBs fit and a hostile or
+# accidental thousand-file pick is refused before anything signs.
+MAX_BATCH_FILES = 50
 # A text written in the reader: a whole novel fits, a runaway
 # paste does not pin the shelf. URL-encoding can triple
 # non-ASCII bytes, so the form cap is larger than the text cap;
@@ -6997,14 +7002,17 @@ _PARAGRAPH_SPACING_LABELS = {
 
 
 
-def _parse_multipart(content_type: str, body: bytes):
-    """``(fields, filename, data)`` from one multipart/form-data body.
+def _parse_multipart_files(content_type: str, body: bytes,
+                           max_files: int = 1):
+    """``(fields, [(field, filename, data), ...])`` from one body.
 
     Hand-parsed with hard bounds instead of a general MIME stack:
-    at most a handful of parts, text fields capped like every other
-    reader form, and exactly one file part. The filename is returned
-    only so its suffix can name the format -- it is never a path.
-    Anything malformed raises ValueError for a friendly page.
+    text fields capped like every other reader form, at most
+    ``max_files`` file parts, and only a handful of parts past
+    them. A filename is returned only so its suffix can name the
+    format (and, for plain text in a batch, its stem the title the
+    report discloses) -- it is never a path. Anything malformed
+    raises ValueError for a friendly page.
     """
     match = re.search(r'boundary=(?:"([^"]{1,200})"|([^;\s]{1,200}))',
                       content_type or "")
@@ -7012,11 +7020,10 @@ def _parse_multipart(content_type: str, body: bytes):
         raise ValueError("that upload did not arrive as a form")
     boundary = (match.group(1) or match.group(2)).encode("utf-8", "replace")
     parts = body.split(b"--" + boundary)
-    if len(parts) < 3 or len(parts) > 24:
+    if len(parts) < 3 or len(parts) > max_files + 24:
         raise ValueError("that upload did not arrive as a form")
     fields: dict[str, str] = {}
-    filename = ""
-    data: bytes | None = None
+    files: list[tuple[str, str, bytes]] = []
     for part in parts[1:-1]:
         if part.startswith(b"\r\n"):
             part = part[2:]
@@ -7032,16 +7039,26 @@ def _parse_multipart(content_type: str, body: bytes):
         name = name_match.group(1)
         file_match = re.search(r'filename="([^"]*)"', disposition)
         if file_match is not None:
-            if data is not None:
-                raise ValueError("add one book at a time")
-            filename = file_match.group(1)[:512]
-            data = payload
+            if len(files) >= max_files:
+                raise ValueError(
+                    "too many files in one batch: at most 50 at a "
+                    "time, so nothing was added. Bring the rest in "
+                    "another batch"
+                    if max_files > 1 else "add one book at a time")
+            files.append((name, file_match.group(1)[:512], payload))
         else:
             if len(payload) > MAX_FORM_BYTES:
                 raise ValueError("one of the fields is too long")
             fields[name] = payload.decode("utf-8", "replace")
-    if data is None:
+    if not files:
         raise ValueError("choose the book file first")
+    return fields, files
+
+
+def _parse_multipart(content_type: str, body: bytes):
+    """``(fields, filename, data)``: exactly one file, as before."""
+    fields, files = _parse_multipart_files(content_type, body)
+    _field, filename, data = files[0]
     return fields, filename, data
 
 
@@ -8994,6 +9011,63 @@ class Reader:
             "domain — the license field is your signed claim "
             "about the rights, and other shelves judge it for "
             "themselves.</p>")
+            + self._t("<h2>Add several files at once</h2>")
+            + "<p>" + self._tf(
+                "Pick up to {0} EPUB, PDF, TXT, or MD files and "
+                "they enter in one pass, with a report file by "
+                "file at the end: what was added, what was already "
+                "here, and what was refused and why. One bad file "
+                "stops no neighbour and signs no junk. An EPUB or "
+                "PDF is catalogued from the title and author it "
+                "states itself — one that states no title is "
+                "refused here, so add it singly above with a title "
+                "you type. A TXT or MD file carries no such record, "
+                "so its title is its filename, and the report says "
+                "so. Any other format — a Word document, a program, "
+                "an archive — never enters in a batch; add it "
+                "singly above, where you can say what it is. The "
+                "whole batch fits the same {1} MiB this page takes, "
+                "so a very large library comes in a few batches. "
+                "Nothing is uploaded to a server and no network is "
+                "switched on: the files move from your browser to "
+                "this shelf on this machine.",
+                self._num(MAX_BATCH_FILES),
+                MAX_UPLOAD_BYTES // (1024 * 1024)) + "</p>"
+            + self._t(
+                "<p class=\"rights-note\"><strong>One rights claim "
+                "for the whole batch.</strong> The license below is "
+                "signed onto every file that enters, so batch only "
+                "works it truly covers — your own works under one "
+                "license, or public-domain works, for example. "
+                "Works under different rights belong in different "
+                "batches. Rights a file states about itself are "
+                "never signed in your name.</p>")
+            + "<form action=\"/add\" method=\"post\" "
+            "enctype=\"multipart/form-data\">"
+            f"<input type=\"hidden\" name=\"token\" "
+            f"value=\"{self.form_token}\">"
+            '<input type="hidden" name="batch" value="1">'
+            + self._t("<p><label>Book files (EPUB, PDF, TXT, or MD "
+                      "— pick several)<br>")
+            + '<input type="file" name="books" multiple required '
+            'accept=".epub,.pdf,.txt,.md"></label></p>'
+            + self._kind_select(v.get("kind", ""))
+            + field("license", self._t(
+                "License / rights (required — your signed claim)"),
+                extra=" required")
+            + field("language", self._t(
+                "Language for files that state none (pt, en, es, fr…)"),
+                size=12)
+            + field("tags", self._t("Tags, comma-separated"))
+            + '<p><label><input type="checkbox" '
+            'name="confirm_shared_license" value="1" required> '
+            + self._t(
+                "The license above is my signed claim about the "
+                "rights of every file in this batch")
+            + "</label></p>"
+            + "<p><button type=\"submit\">"
+            + self._t("Add these files to my shelf")
+            + "</button></p></form>"
         )
         return self._render(self._t("Add a book"), body)
 
@@ -9169,6 +9243,202 @@ class Reader:
                 raise ValueError(self._friendly(error)) from error
         self.network.note_local_change()
         return record.work_id, False
+
+    def add_many_uploads(self, fields: dict,
+                         files: list) -> list:
+        """Add a batch picked in the window; one report row a file.
+
+        The CLI ``add-many`` conventions, for the person who never
+        opens a terminal: EPUB/PDF fields from each file's own
+        metadata (no stated title, no guess -- refused, to be
+        added singly), TXT/MD titled from the filename and
+        disclosed as such, duplicates skipped, every other format
+        refused so a program or archive can never ride in inside a
+        folder of books. Each file that enters goes through the
+        identical ``add_upload`` gate a single book takes, so the
+        format claim is checked the same way and the signed record
+        is the same object. What differs from the terminal bulk is
+        the rights: the one license the person typed and ticked is
+        signed onto every file, never the rights a file states
+        about itself -- the record is signed with the reader's key.
+
+        The batch-wide checks (count, the ticked shared claim, a
+        real language code, a known kind) all run before anything
+        signs; after that one bad file is one refused row, never a
+        failed batch and never signed junk. Nothing here dials
+        anyone: the bytes arrived from this machine's browser.
+        """
+        picked = [(name, data) for name, data in files
+                  if name or data]
+        if not picked:
+            raise ValueError(self._t("choose the book files first"))
+        if len(picked) > MAX_BATCH_FILES:
+            raise ValueError(self._tf(
+                "too many files in one batch: at most {0} at a "
+                "time, so nothing was added. Bring the rest in "
+                "another batch", self._num(MAX_BATCH_FILES)))
+        license_text = fields.get("license", "").strip()
+        if not license_text:
+            raise ValueError(self._t(
+                "state the license / rights for the batch before "
+                "anything is signed — it is your signed claim "
+                "about every file that enters, so it cannot be "
+                "left blank; nothing was added"))
+        if fields.get("confirm_shared_license") != "1":
+            raise ValueError(self._t(
+                "tick the box saying the license is your signed "
+                "claim about every file in the batch — nothing "
+                "was added. Works under different rights belong "
+                "in different batches"))
+        shared_language = self._typed_language(
+            fields.get("language", ""))
+        work_kind = fields.get("kind", "").strip()
+        if work_kind not in ("",) + ARTICLE_KINDS:
+            raise ValueError(self._t(
+                "choose what you are publishing: a book, or an "
+                "opinion, legal, or academic article"))
+        shared_tags = [tag.strip() for tag
+                       in fields.get("tags", "").split(",")
+                       if tag.strip()]
+        report = []
+        seen: set = set()
+        for filename, data in picked:
+            shown = "".join(
+                char for char in filename.replace("\\", "/")
+                .rsplit("/", 1)[-1][:200] if char.isprintable()) \
+                or self._t("the file you picked")
+            row = {"filename": shown, "status": "refused",
+                   "reason": "", "work_id": "", "title": ""}
+            report.append(row)
+            suffix = ""
+            if "." in shown:
+                tail = shown.rsplit(".", 1)[1].lower()
+                if tail.isalnum() and len(tail) <= 10:
+                    suffix = "." + tail
+            if suffix not in (".epub", ".pdf", ".txt", ".md"):
+                row["reason"] = self._t(
+                    "only EPUB, PDF, TXT, or MD files enter in a "
+                    "batch; add this one singly, where you can say "
+                    "what it is")
+                continue
+            if not data:
+                row["reason"] = self._t("that file is empty")
+                continue
+            if len(data) > MAX_UPLOAD_BYTES:
+                row["reason"] = self._tf(
+                    "larger than {0} MiB, the limit of this page; "
+                    "bring a smaller copy of it",
+                    MAX_UPLOAD_BYTES // (1024 * 1024))
+                continue
+            work_id = work_id_for(data)
+            if work_id in seen:
+                row["status"] = "already"
+                row["work_id"] = work_id
+                row["reason"] = self._t(
+                    "the same bytes were already in this batch")
+                continue
+            seen.add(work_id)
+            if self.node.has_work(work_id) \
+                    and self.node.records_for(work_id):
+                row["status"] = "already"
+                row["work_id"] = work_id
+                row["title"] = self.node.records_for(work_id)[0].title
+                row["reason"] = self._t("already on this shelf")
+                continue
+            try:
+                found = check_claimed_format(suffix, data)
+            except ClaimedFormatError as error:
+                row["reason"] = self._wrong_file_words(error)
+                continue
+            one = {"license": license_text, "kind": work_kind,
+                   "language": shared_language,
+                   "tags": ", ".join(shared_tags)}
+            if suffix in (".epub", ".pdf"):
+                if found is None or not found.title.strip():
+                    row["reason"] = self._t(
+                        "it states no title LIV can read, and a "
+                        "batch never guesses one; add it singly "
+                        "with a title you type")
+                    continue
+                one["title"] = found.title
+                one["author"] = found.author
+                one["year"] = (str(found.year)
+                               if found.year is not None else "")
+                one["language"] = (
+                    normalize_language(found.language)
+                    or shared_language)
+                tags = list(dict.fromkeys(
+                    [*found.tags, *shared_tags]))
+                one["tags"] = ", ".join(tags[:32])
+                source = self._t(
+                    "title and author from the file itself")
+            else:
+                stem = shown.rsplit(".", 1)[0]
+                title = " ".join(
+                    re.sub(r"[_-]+", " ", stem).split())[:300].strip()
+                if not title:
+                    row["reason"] = self._t(
+                        "its filename yields no title; add it "
+                        "singly with a title you type")
+                    continue
+                one["title"] = title
+                source = self._t("title from the filename")
+            row["title"] = one["title"]
+            try:
+                added_id, already = self.add_upload(one, shown, data)
+            except NonBookConfirmationNeeded:
+                row["reason"] = self._t(
+                    "inside, it is not a known book format; a "
+                    "batch never confirms that for you — add it "
+                    "singly if you mean it")
+                continue
+            except ValueError as error:
+                row["reason"] = str(error)
+                continue
+            row["work_id"] = added_id
+            row["status"] = "already" if already else "added"
+            row["reason"] = (self._t("already on this shelf")
+                             if already else source)
+        return report
+
+    def batch_report_page(self, report: list) -> bytes:
+        """What the batch did, file by file: added (and where the
+        title came from), already here, or refused and why. The
+        counts lead, so fifty files need no counting by eye."""
+        counts = {status: sum(1 for row in report
+                              if row["status"] == status)
+                  for status in ("added", "already", "refused")}
+        words = {"added": self._t("added"),
+                 "already": self._t("already here"),
+                 "refused": self._t("refused")}
+        rows = []
+        for row in report:
+            title = ""
+            if row["title"] and row["work_id"]:
+                title = (f' — <a href="/work/{quote(row["work_id"])}">'
+                         f'{_esc(row["title"])}</a>')
+            elif row["title"]:
+                title = " — " + _esc(row["title"])
+            rows.append(
+                '<div class="work"><strong>'
+                + _esc(row["filename"]) + "</strong> "
+                + f'<span class="badge">{words[row["status"]]}</span>'
+                + title
+                + f'<div class="meta">{_esc(row["reason"])}</div></div>')
+        body = (
+            self._t("<h1>Your files, one by one</h1>")
+            + "<p>" + self._tf(
+                "{0} [[0:file|files]] added, {1} already here, "
+                "{2} refused. Nothing refused was signed, and "
+                "nothing already here was signed again.",
+                self._num(counts["added"]),
+                self._num(counts["already"]),
+                self._num(counts["refused"])) + "</p>"
+            + "".join(rows)
+            + '<p><a href="/shelf">' + self._t("Back to your shelf")
+            + '</a> · <a href="/add">' + self._t("Add more files")
+            + "</a></p>")
+        return self._render(self._t("Your files, one by one"), body)
 
     def stash_pending_upload(self, fields: dict, filename: str,
                              data: bytes, kind: str) -> str:
@@ -13390,6 +13660,46 @@ class Reader:
         return [(cid, c) for cid, c in self._own_current_collections()
                 if not self._is_starter_collection(c)]
 
+    @staticmethod
+    def _normalized_collection_name(name: str) -> str:
+        """A name as a person compares it: case, accents, and
+        spacing do not make two lists different, so "Clássicos",
+        "classicos", and "  CLÁSSICOS " are one name here."""
+        plain = "".join(
+            char for char in unicodedata.normalize("NFKD", name)
+            if not unicodedata.combining(char))
+        return " ".join(plain.casefold().split())
+
+    def _own_collection_named(self, name: str,
+                              exclude: str = ""):
+        """A current list of your own already using this name."""
+        wanted = self._normalized_collection_name(name)
+        for cid, collection in self._own_current_collections():
+            if cid != exclude and self._normalized_collection_name(
+                    collection.name) == wanted:
+                return cid, collection
+        return None
+
+    def _check_duplicate_collection_name(self, fields: dict,
+                                         name: str,
+                                         exclude: str = "") -> None:
+        """A twin name asks first, never enters in silence. The
+        form handed back carries the ticked confirmation; a
+        person who truly wants two lists under one name can have
+        them, told apart by their counts and descriptions."""
+        twin = self._own_collection_named(name, exclude=exclude)
+        if twin is not None and fields.get(
+                "confirm_duplicate_name") != "1":
+            _cid, collection = twin
+            raise ValueError(self._tf(
+                "you already have a collection called {0} "
+                "({1} [[1:work|works]]). Nothing was signed. "
+                "Give this one another name, or tick the box in "
+                "the form if you really want a second collection "
+                "under the same name",
+                collection.name,
+                self._num(len(collection.work_ids))))
+
     def _active_pledge_targets(self) -> set:
         now = int(time.time())
         return {p.target for p in self.node.pledges.values()
@@ -13433,7 +13743,9 @@ class Reader:
                 "that name is longer than {0} characters; shorten "
                 "it — nothing was signed",
                 self._num(MAX_COLLECTION_NAME)))
-        if name == STARTER_COLLECTION_NAME:
+        if self._normalized_collection_name(name) == \
+                self._normalized_collection_name(
+                    STARTER_COLLECTION_NAME):
             raise ValueError(self._t(
                 "that is the name of the starter collection LIV "
                 "itself keeps, so a collection of your own needs "
@@ -13489,6 +13801,7 @@ class Reader:
                 return done
             name, description, chosen = \
                 self._checked_collection_fields(fields, work_ids)
+            self._check_duplicate_collection_name(fields, name)
             try:
                 collection = self.node.publish_collection(
                     self._curator_identity(), name, chosen,
@@ -13562,6 +13875,10 @@ class Reader:
                 works = ([w for w in base.work_ids if w in chosen]
                          + [w for w in chosen
                             if w not in base.work_ids])
+            if self._normalized_collection_name(name) != \
+                    self._normalized_collection_name(base.name):
+                self._check_duplicate_collection_name(
+                    fields, name, exclude=collection_id)
             if (name == base.name
                     and description == base.description
                     and works == list(base.work_ids)):
@@ -13594,6 +13911,22 @@ class Reader:
                 or work_id in self.node.manifests):
             raise KeyError(work_id)
         with self._add_lock:
+            held = self.node.collections.get(collection_id)
+            if held is not None and self._is_own_key(held.curator) \
+                    and not self._is_starter_collection(held):
+                state, current = self._collection_state(
+                    collection_id, held)
+                if state == "old" and current is not None and \
+                        (work_id in current[1].work_ids) == \
+                        (action == "add"):
+                    # A double click, or the same form resent: the
+                    # current list already says exactly what this
+                    # form asked, so it is success, not an error
+                    # after the success. A stale tab whose wish the
+                    # current list does not say still meets the
+                    # older-version refusal below -- nothing newer
+                    # is quietly undone.
+                    return current[0]
             base = self._editable_collection(collection_id)
             listed = work_id in base.work_ids
             if listed == (action == "add"):
@@ -13607,6 +13940,78 @@ class Reader:
                 raise self._collection_refusal(error) from error
         self.network.note_local_change()
         return updated.collection_id
+
+    def _continued_collection_name(self, collection) -> str:
+        """The name a continuation starts with: the list's own,
+        marked as continued, and numbered past any list of yours
+        already using it. Editable in the form, never imposed."""
+        base = self._tf("{0} (continued)", collection.name)
+        base = base[:MAX_COLLECTION_NAME].strip()
+        name, number = base, 2
+        while self._own_collection_named(name) is not None:
+            suffix = f" {number}"
+            name = base[:MAX_COLLECTION_NAME - len(suffix)] \
+                .strip() + suffix
+            number += 1
+        return name
+
+    def continue_collection(self, collection_id: str,
+                            fields: dict) -> str:
+        """Continue a forked list of your own from one version.
+
+        Two signed versions claim to be the newest -- the same key
+        edited on a second computer, a restored backup -- and no
+        edit can honestly land on top of either. The way out is a
+        new signed series copied from the version the person
+        picks: same works in the same order, same description, a
+        name they can change. Nothing is erased, no winner is
+        forged, and the forked history stays exactly as signed;
+        whoever followed the old list keeps what they kept and can
+        follow the new one if they choose. Works are copied whole,
+        past the checklist cap and including works this shelf does
+        not know yet, because the signed list already named them.
+        """
+        with self._add_lock:
+            done = self._collection_submission_done(fields)
+            if done:
+                return done
+            collection = self.node.collections.get(collection_id)
+            if collection is None:
+                raise KeyError(collection_id)
+            if not self._is_own_key(collection.curator):
+                raise ValueError(self._t(
+                    "this collection was signed by someone else, "
+                    "so only they can continue it. You can create "
+                    "a collection of your own instead — nothing "
+                    "was changed"))
+            state, _current = self._collection_state(
+                collection_id, collection)
+            if state != "forked":
+                raise ValueError(self._t(
+                    "this collection is not forked, so it needs "
+                    "no continuation — edit its current version "
+                    "instead. Nothing was changed"))
+            name, _description, _chosen = \
+                self._checked_collection_fields(
+                    {"name": fields.get("name", ""),
+                     "description": collection.description}, [])
+            if self._own_collection_named(name) is not None:
+                raise ValueError(self._tf(
+                    "you already have a collection called {0}, "
+                    "and a continuation under the same name would "
+                    "be one more list to tell apart. Choose "
+                    "another name — nothing was signed", name))
+            try:
+                continued = self.node.publish_collection(
+                    self._curator_identity(), name,
+                    list(collection.work_ids),
+                    description=collection.description)
+            except ValueError as error:
+                raise self._collection_refusal(error) from error
+            self._remember_collection_submission(
+                fields, continued.collection_id)
+        self.network.note_local_change()
+        return continued.collection_id
 
     def follow_collection(self, collection_id: str,
                           action: str) -> None:
@@ -13756,6 +14161,23 @@ class Reader:
               f'cols="48" maxlength="'
               f'{MAX_COLLECTION_DESCRIPTION}">'
             + _esc(description) + "</textarea></label></p>")
+        twin = (self._own_collection_named(
+                    name, exclude=collection_id)
+                if name.strip() and (base is None or
+                    self._normalized_collection_name(name) !=
+                    self._normalized_collection_name(base.name))
+                else None)
+        if twin is not None:
+            parts.append(
+                '<p><label><input type="checkbox" '
+                'name="confirm_duplicate_name" value="1"> '
+                + self._tf(
+                    "I know I already have a collection called "
+                    "{0} ({1} [[1:work|works]]) and I really want "
+                    "a second one under the same name",
+                    _esc(twin[1].name),
+                    self._num(len(twin[1].work_ids)))
+                + "</label></p>")
         if too_large:
             parts.append(
                 '<input type="hidden" name="works_unchanged" '
@@ -13844,6 +14266,40 @@ class Reader:
                 + ' <a href="/collections/new">'
                 + self._t("create your own collection")
                 + "</a>.</p>")
+        if state == "forked" and self._is_own_key(collection.curator):
+            return (
+                '<p class="meta">' + self._t(
+                    "This collection is yours, and it is forked: "
+                    "two signed versions claim to be the newest, "
+                    "as happens when the same list is edited on a "
+                    "second computer or a restored backup. No edit "
+                    "can land on top of either, and LIV will not "
+                    "pick a winner for you. The way out is to "
+                    "continue from the version you want: a new "
+                    "collection of yours, signed now, with this "
+                    "version's works in the same order and its "
+                    "description. Nothing is erased and the "
+                    "forked history stays exactly as signed; "
+                    "whoever followed the old list keeps what they "
+                    "kept, and can follow the new one if they "
+                    "choose. Each version's own page offers its "
+                    "own continuation, so open the other version "
+                    "from the history above if that is the one you "
+                    "want.") + "</p>"
+                + f'<form action="/collections/continue/'
+                  f'{quote(collection_id)}" method="post">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                f'<input type="hidden" name="submission_id" '
+                f'value="{secrets.token_hex(16)}">'
+                "<p><label>" + self._t("Name of the new collection")
+                + f'<br><input type="text" name="name" size="48" '
+                  f'maxlength="{MAX_COLLECTION_NAME}" required '
+                  f'value="{_esc(self._continued_collection_name(collection))}">'
+                  "</label></p>"
+                + '<p><button class="primary" type="submit">'
+                + self._t("Continue from this version")
+                + "</button></p></form>")
         if self._is_own_key(collection.curator):
             if state in ("current", "legacy"):
                 return (
@@ -13861,6 +14317,31 @@ class Reader:
                         "cannot be called back.") + "</p>")
             return ""
         if state == "forked":
+            targets = self._collection_follow_targets(
+                collection_id, collection)
+            if set(targets) & self._active_pledge_targets():
+                return (
+                    '<p class="meta"><strong>' + self._t(
+                        "You follow this collection, and following "
+                        "is paused by the fork.") + "</strong> "
+                    + self._t(
+                        "Two signed versions claim to be the "
+                        "newest, so this shelf brings nothing new "
+                        "from the list and picks no winner. "
+                        "Everything already kept here stays kept. "
+                        "If its curator continues the list under a "
+                        "new collection, following that one is your "
+                        "choice again; until then you can simply "
+                        "wait, or stop following now.") + "</p>"
+                    + f'<form action="/collections/follow/'
+                      f'{quote(collection_id)}" method="post">'
+                    f'<input type="hidden" name="token" '
+                    f'value="{self.form_token}">'
+                    '<input type="hidden" name="action" '
+                    'value="unfollow">'
+                    '<button type="submit">'
+                    + self._t("Stop following")
+                    + "</button></form>")
             return ('<p class="meta">' + self._t(
                 "Following is not offered while the list is "
                 "forked: it would keep nothing until its curator "
@@ -13910,11 +14391,18 @@ class Reader:
         editable = self._editable_collections()
         for cid, collection in editable[:MAX_RESULTS]:
             listed = work_id in collection.work_ids
+            about = " ".join(collection.description.split())
+            if len(about) > 80:
+                about = about[:79].rstrip() + "…"
             parts.append(
                 '<div class="work">'
                 f'<a href="/collection/{quote(cid)}">'
                 f"{_esc(collection.name)}</a> "
                 '<span class="meta">'
+                + self._tf("{0} [[0:work|works]]",
+                           self._num(len(collection.work_ids)))
+                + (f" · {_esc(about)}" if about else "")
+                + " · "
                 + self._t("this work is in it" if listed
                           else "this work is not in it")
                 + "</span> "
@@ -14050,10 +14538,22 @@ class Reader:
                 links += self._tf(
                     ", and {0} more signed at this version",
                     self._num(len(leaders) - MAX_RESULTS))
+            fork_badge = ""
+            if own_key and leaders[0][1].curator == own_key:
+                fork_badge = (' <span class="badge">'
+                              + self._t("yours") + "</span>")
+            elif any(set(self._collection_follow_targets(cid, c))
+                     & followed for cid, c in leaders):
+                # A follow the fork paused must not vanish from
+                # the list that used to say "you follow it".
+                fork_badge = (' <span class="badge">'
+                              + self._t("following paused")
+                              + "</span>")
             items += (
                 "<div class=\"work\">"
                 f"{_esc(leaders[0][1].name)} "
                 + self._t("<span class=\"badge\">forked</span>")
+                + fork_badge
                 + self._t(
                     "<div class=\"meta\">Two different signed "
                     "versions claim to be the newest; neither is "
@@ -14758,19 +15258,20 @@ def make_reader_server(
                     length = -1
                 if length < 0 or length > MAX_UPLOAD_FORM_BYTES:
                     self._html(reader.add_page(error=reader._tf(
-                        "that file is too large for this page "
-                        "(over {0} MiB), so nothing was added. "
-                        "Bring a smaller copy of it (a compressed "
-                        "PDF, for example); the Help page keeps "
-                        "the path for whoever operates a shelf "
-                        "themselves",
+                        "that file — or that batch together — is "
+                        "too large for this page (over {0} MiB), "
+                        "so nothing was added. Bring a smaller "
+                        "copy, or split the batch in two; the Help "
+                        "page keeps the path for whoever operates "
+                        "a shelf themselves",
                         MAX_UPLOAD_BYTES // (1024 * 1024))),
                         status=413)
                     return
                 body = self.rfile.read(length)
                 try:
-                    fields, filename, data = _parse_multipart(
-                        self.headers.get("Content-Type", ""), body)
+                    fields, files = _parse_multipart_files(
+                        self.headers.get("Content-Type", ""), body,
+                        max_files=MAX_BATCH_FILES)
                 except ValueError as error:
                     self._html(reader.add_page(
                         error=reader._friendly(error)), status=400)
@@ -14779,6 +15280,30 @@ def make_reader_server(
                         fields.get("token", ""), reader.form_token):
                     self._forbidden()
                     return
+                if fields.get("batch") == "1":
+                    # Several files, one ticked rights claim, a
+                    # report file by file. The batch-wide checks
+                    # refuse whole; after them a bad file is a
+                    # refused row, so the answer is the report,
+                    # not an error that hides what did enter.
+                    try:
+                        report = reader.add_many_uploads(
+                            fields,
+                            [(name, data)
+                             for _field, name, data in files])
+                    except ValueError as error:
+                        self._html(reader.add_page(
+                            error=str(error), values=fields),
+                            status=400)
+                        return
+                    self._html(reader.batch_report_page(report))
+                    return
+                if len(files) != 1:
+                    self._html(reader.add_page(
+                        error=reader._t("add one book at a time"),
+                        values=fields), status=400)
+                    return
+                _field, filename, data = files[0]
                 try:
                     work_id, already = reader.add_upload(
                         fields, filename, data)
@@ -15446,6 +15971,37 @@ def make_reader_server(
                                extra={"Location":
                                       f"/collection/{quote(saved)}"
                                       f"?{flag}"})
+                    return
+                if action_path.startswith("continue/"):
+                    collection_id = action_path.removeprefix(
+                        "continue/")
+                    if not (is_valid_collection_id(collection_id)
+                            and collection_id
+                            in reader.node.collections):
+                        self._html(None)
+                        return
+                    try:
+                        saved = reader.continue_collection(
+                            collection_id, fields)
+                    except ValueError as error:
+                        self._html(reader.collection_page(
+                            collection_id,
+                            action_error=str(error)), status=400)
+                        return
+                    except OSError:
+                        self._html(reader.collection_page(
+                            collection_id,
+                            action_error=reader._t(
+                                "the collection could not be saved "
+                                "on this computer — the disk may be "
+                                "full or not writable. Free some "
+                                "space and try again")), status=500)
+                        return
+                    self._send(b"", "text/plain; charset=utf-8",
+                               status=303,
+                               extra={"Location":
+                                      f"/collection/{quote(saved)}"
+                                      "?created=1"})
                     return
                 if action_path.startswith("follow/"):
                     collection_id = action_path.removeprefix(
