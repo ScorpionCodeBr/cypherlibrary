@@ -347,6 +347,67 @@ PASSAGE_WINDOW_CHARS = 500
 MAX_SURFACES_PER_TOKEN = 256
 MAX_ANCHORS_EXAMINED = 2_000
 MAX_QUERY_CHARS = 2_000
+# How many pattern characters one alternation of spellings will
+# carry. The surface count alone was no bound at all: _fold deletes
+# combining marks, so "casa" plus fifteen thousand of them folds
+# to casa for every count of marks, and 256 such spellings -- well
+# inside every declared cap, the word index's four million surface
+# characters included -- compiled for 19.9 seconds of CPU and
+# 423 MB, again for every new query shape and every session, with
+# no cap at all on the scan path. The origin fix is in
+# _alternation: a spelling enters a pattern as its skeleton (the
+# characters folding does not delete) plus, per gap, the set of
+# deleted marks actually seen there, so mark runs cost a class,
+# never their length, and every mark spelling stays findable. This
+# cap is the backstop for what skeletons alone can still build (256
+# case variants of a 2,000-character query word): spellings past
+# it are counted exactly, as spellings past MAX_SURFACES_PER_TOKEN
+# already were, but a passage pattern does not carry them. Real
+# books come nowhere near it -- on a twelve-book sample of the
+# bundled shelf, the most spellings one token held was seven, the
+# longest spelling 21 characters.
+MAX_PATTERN_CHARS = 32_768
+
+
+def _vanishing_class() -> str:
+    """A compact character class of every character a text token
+    can carry that _fold deletes outright.
+
+    A token is word characters plus the combining ranges above.
+    Most of those ranges vanish in folding, but not all -- the
+    grapheme joiner, enclosing marks, and unassigned points fold
+    to themselves, so a pattern treating them as marks would find
+    words the scan never counted. Two word characters vanish too
+    (the halfwidth katakana voiced marks, whose decomposition is
+    a combining mark). Derived by asking _fold itself, so the
+    class cannot drift from the folding it serves; the ranges are
+    a few hundred points, asked once."""
+    points = [point
+              for low, high in ((0x0300, 0x036F), (0x1AB0, 0x1AFF),
+                                (0x1DC0, 0x1DFF), (0x20D0, 0x20FF),
+                                (0xFE20, 0xFE2F), (0xFF9E, 0xFF9F))
+              for point in range(low, high + 1)
+              if not _fold(chr(point))]
+    runs: list[list[int]] = []
+    for point in points:
+        if runs and point == runs[-1][1] + 1:
+            runs[-1][1] = point
+        else:
+            runs.append([point, point])
+    return "".join(chr(low) if low == high else f"{chr(low)}-{chr(high)}"
+                   for low, high in runs)
+
+
+_VANISHING_CLASS = _vanishing_class()
+_VANISHING_RUN = re.compile(f"[{_VANISHING_CLASS}]+")
+
+
+def _skeleton(surface: str) -> str:
+    """A spelling without the characters folding deletes. Two
+    spellings with one skeleton fold to the same word however
+    their marks differ, which is what lets a pattern carry them
+    as one."""
+    return _VANISHING_RUN.sub("", surface)
 
 
 # Old Portuguese spelling, folded in the comparison only.
@@ -845,19 +906,93 @@ def word_index_lookup(index, wanted):
     return counts, surfaces
 
 
-def _alternation(surfaces) -> str:
-    # Longest first, so a spelling carrying combining marks wins
-    # over the bare one at the same place. Every surface is escaped:
-    # book and query words are data, never pattern.
-    return "|".join(re.escape(surface) for surface in
-                    sorted(surfaces, key=len, reverse=True))
+def _alternation(surfaces, budget=MAX_PATTERN_CHARS) -> str:
+    """The spellings as one bounded pattern piece.
+
+    Spellings are grouped by skeleton (see _skeleton); a skeleton
+    carries, per gap between its characters, the set of folding-
+    deleted marks its spellings were actually seen with there, as
+    one ``[marks]*`` class. That is exact, not a shortcut: every
+    whole word the piece can match has a kept skeleton and only
+    deleted marks besides, so it folds to the word that skeleton
+    folds to -- never a word the scan did not count -- and every
+    kept spelling matches, however long its mark runs, including
+    mark spellings the surface cap dropped, which the literal
+    alternation silently missed. A skeleton seen only bare stays
+    literal, so an ordinary book's pattern is the one it always
+    was. A gap seen with most of the mark alphabet carries the
+    compact vanishing class instead of spelling the set out. Each
+    mark class is followed by a lookahead refusing its own marks,
+    so the engine can never hand marks back one by one: without
+    it, a quoted phrase after a fifteen-thousand-mark word retried
+    the phrase gap -- marks are non-word characters, so the gap
+    could eat them -- at every mark, minutes for one book.
+
+    What remains bounded by declaration is skeleton bulk itself:
+    pieces are kept shortest first up to MAX_PATTERN_CHARS (the
+    shortest always, so a token is never left patternless), and a
+    spelling past the cap is counted exactly but not carried,
+    exactly as a spelling past MAX_SURFACES_PER_TOKEN already was.
+    Every character is escaped: book and query words are data,
+    never pattern."""
+    groups: dict[str, list[set] | None] = {}
+    for surface in surfaces:
+        runs = list(_VANISHING_RUN.finditer(surface))
+        if not runs:
+            groups.setdefault(surface, None)
+            continue
+        skeleton = _skeleton(surface)
+        gaps = groups.get(skeleton)
+        if gaps is None:
+            gaps = groups[skeleton] = [set()
+                                       for _ in range(len(skeleton) + 1)]
+        marks_before = 0
+        for run in runs:
+            known = gaps[run.start() - marks_before]
+            marks_before += len(run.group())
+            # The distinct marks only, one C sweep each, and none
+            # past the point where the compact class stands in:
+            # a set update over a fifteen-thousand-mark run was
+            # most of the search that remained.
+            rest = run.group()
+            while rest and len(known) <= 24:
+                known.add(rest[0])
+                rest = rest.replace(rest[0], "")
+    pieces = []
+    for skeleton, gaps in groups.items():
+        if gaps is None:
+            piece = re.escape(skeleton)
+        else:
+            parts = []
+            for index, char in enumerate(skeleton + " "):
+                marks = gaps[index]
+                if marks:
+                    mark_class = _VANISHING_CLASS if len(marks) > 24 \
+                        else re.escape("".join(sorted(marks)))
+                    parts.append(f"[{mark_class}]*(?![{mark_class}])")
+                if index < len(skeleton):
+                    parts.append(re.escape(char))
+            piece = "".join(parts)
+        pieces.append((len(piece), skeleton, piece))
+    pieces.sort()
+    kept = []
+    total = 0
+    for length, skeleton, piece in pieces:
+        if kept and total + length > budget:
+            continue
+        kept.append((skeleton, piece))
+        total += length + 1
+    # Longest skeleton first, so the longer word wins at one place
+    # before a boundary has to refuse the shorter.
+    kept.sort(key=lambda item: (-len(item[0]), item[0]))
+    return "|".join(piece for _skeleton_text, piece in kept)
 
 
-def _token_pattern(surfaces):
+def _token_pattern(surfaces, budget=MAX_PATTERN_CHARS):
     if not surfaces:
         return None
-    return re.compile(rf"(?<!{_TOKEN_CHAR})(?:{_alternation(surfaces)})"
-                      rf"(?!{_TOKEN_CHAR})")
+    body = _alternation(surfaces, budget)
+    return re.compile(rf"(?<!{_TOKEN_CHAR})(?:{body})(?!{_TOKEN_CHAR})")
 
 
 def _phrase_pattern(phrase, surfaces):
@@ -930,16 +1065,29 @@ def _passages(text, parsed, surfaces, counts, limit):
         # whole-word boundaries mean the combined pattern can
         # only match the word standing there, and fifteen walks
         # of every segment was most of the cost left.
-        owner = {surface: number
-                 for number, (term, _pattern) in enumerate(others)
-                 for surface in surfaces[term]}
+        # Owned by skeleton, not spelling: a pattern piece matches
+        # a skeleton under any of its deleted marks (see
+        # _alternation), so the word standing there may be a mark
+        # spelling no surface list kept. One skeleton folds to one
+        # word, so it can answer two terms only if something is
+        # already inconsistent; then each word walks alone.
+        owner: dict[str, int] = {}
+        consistent = True
+        for number, (term, _pattern) in enumerate(others):
+            for surface in surfaces[term]:
+                skeleton = _skeleton(surface)
+                if owner.setdefault(skeleton, number) != number:
+                    consistent = False
         found: list[list] = [[] for _ in others]
-        combined = _token_pattern(owner) if len(owner) == sum(
-            len(surfaces[term]) for term, _pattern in others) \
-            else None
+        combined = _token_pattern(
+            {surface for term, _pattern in others
+             for surface in surfaces[term]},
+            # Each term's own budget, so combining the walks never
+            # drops a spelling a lone walk would have carried.
+            MAX_PATTERN_CHARS * len(others)) if consistent else None
         if combined is not None:
             for match in combined.finditer(text):
-                found[owner[match.group()]].append(
+                found[owner[_skeleton(match.group())]].append(
                     (match.start(), match.end()))
         positions = []
         for number, (term, pattern) in enumerate(others):
@@ -1267,26 +1415,53 @@ def match_segments(
             _clean(location)[:200], occurrences, rank, kind)
 
 
+# One word of a book, for display: past this a "word" is a hash, a
+# URL, or a letter under fifteen thousand combining marks. A
+# snippet cuts it after its opening characters and marks the cut
+# with a spaced ellipsis -- an omission the reader can see, never
+# a head spliced to a tail and passed off as the book's word, and
+# never the whole run carried to the page. No word of the
+# bundled sample came near it (longest spelling: 21 characters).
+_SNIPPET_WORD = re.compile(rf"{_TOKEN_CHAR}{{65,}}")
+
+
+def _shown(value: str) -> str:
+    return _clean(_SNIPPET_WORD.sub(
+        lambda match: match.group()[:32] + " …",
+        value))
+
+
 def _snippet(text, start, end, parsed, surfaces) -> str:
     """The passage in the work's own words, holding every query
-    word the passage holds. A passage that fits is shown whole,
-    with a little of what came before and more of what follows,
-    never half a word at either edge when a space is near. A wide
-    passage -- words near, but hundreds of characters apart -- is
-    shown as the words' own surroundings joined by ellipses,
-    instead of a blind cut that dropped the very word searched
-    for off the end."""
+    word the passage holds, inside MAX_SNIPPET_CHARS of the book
+    (the ellipses that say it was cut may stand outside). A passage
+    that fits is shown whole, with a little of what came before
+    and more of what follows, never half a word at either edge
+    when a space is near. A wide passage -- words near, but
+    hundreds of characters apart -- is shown as the words' own
+    surroundings joined by ellipses, instead of a blind cut that
+    dropped the very word searched for off the end; when even the
+    surroundings overflow, the surroundings shrink, never the
+    searched words, and a single word past display length (a
+    letter under thousands of combining marks measured a 2,005-
+    character snippet) is cut after its opening
+    characters, the cut marked by a spaced ellipsis. Only a
+    query whose
+    searched words alone overflow -- sixteen long words -- is cut
+    at the cap, with the ellipsis saying so."""
     if end - start > MAX_SNIPPET_CHARS:
-        windows = []
+        words = []
         for token in parsed.tokens:
             found = _spans(_token_pattern(surfaces[token]),
                            text[start:end], 1)
             if found:
-                word = (start + found[0][0], start + found[0][1])
-                windows.append((max(start, word[0] - 55),
-                                min(end, word[1] + 55), *word))
-        if windows:
-            windows.sort()
+                words.append((start + found[0][0],
+                              start + found[0][1]))
+        snippet = ""
+        for radius in (55, 32, 16, 0) if words else ():
+            windows = sorted(
+                (max(start, low - radius), min(end, high + radius),
+                 low, high) for low, high in words)
             merged = [list(windows[0])]
             for low, high, word_low, word_high in windows[1:]:
                 if low <= merged[-1][1]:
@@ -1304,29 +1479,37 @@ def _snippet(text, start, end, parsed, surfaces) -> str:
                 if high < end:
                     space = text.rfind(" ", word_high, high)
                     high = space if space != -1 else high
-                pieces.append(_clean(text[low:high]))
+                pieces.append(_shown(text[low:high]))
             snippet = " … ".join(piece for piece in pieces if piece)
             if merged[0][0] > 0:
                 snippet = "…" + snippet
             if merged[-1][1] < len(text):
                 snippet += "…"
-            return snippet
+            if len(snippet) <= MAX_SNIPPET_CHARS + 2:
+                return snippet
+        if snippet:
+            return snippet[:MAX_SNIPPET_CHARS + 1] + "…"
     begin = max(0, start - 80)
+    if end - start <= MAX_SNIPPET_CHARS:
+        # The passage whole, inside the cap: context before it
+        # yields, so a 240-character passage is not shown as 320.
+        begin = max(begin, end - MAX_SNIPPET_CHARS)
     if begin:
         space = text.find(" ", begin, start)
         if space != -1:
             begin = space + 1
-    finish = min(len(text), max(end, begin + MAX_SNIPPET_CHARS))
+    finish = min(len(text), begin + MAX_SNIPPET_CHARS)
     if finish < len(text) and finish > end:
         space = text.rfind(" ", end, finish)
         if space != -1:
             finish = space
-    snippet = _clean(text[begin:finish])
+    snippet = _shown(text[begin:finish])
     if begin > 0:
         snippet = "…" + snippet
     if finish < len(text):
         snippet += "…"
     return snippet
+
 
 def _meets(text, parsed, surfaces, span) -> bool:
     """Whether every loose word occurs inside ``span`` -- a real
