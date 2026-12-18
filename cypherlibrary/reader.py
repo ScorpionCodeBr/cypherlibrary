@@ -105,8 +105,10 @@ from .identity import (Identity, load_identity_file,
                        load_or_create_identity_file, pseudonym_for)
 from .formatcheck import (
     ClaimedFormatError,
+    NonBookConfirmationNeeded,
     check_claimed_format,
     decode_plain_text,
+    non_book_kind,
 )
 from .fulltext import MAX_TOTAL_TEXT_CHARS, find_passages
 from .network import NetworkError, NetworkService
@@ -133,6 +135,14 @@ MAX_RESULTS = 100
 # does not linger, and few enough that clicks cannot pin memory.
 STOCKING_STEP_SECONDS = 600
 MAX_STOCKING_STEPS = 8
+# A file that is not a known book format, waiting for its separate
+# confirmation: kept whole in memory on this machine, under a
+# strong random name, so confirming never means picking the file
+# again or retyping the form. Bounded the stocking steps' way --
+# few, expiring, claimed once -- and only a token-guarded form on
+# this machine can put one here.
+PENDING_UPLOAD_SECONDS = 600
+MAX_PENDING_UPLOADS = 4
 MAX_FORM_BYTES = 8192
 # A signed note is up to MAX_NOTE_TEXT characters; URL-encoding
 # can triple non-ASCII bytes, so its form cap is larger.
@@ -6444,6 +6454,27 @@ def _search_form(
     )
 
 
+def _format_words(language: str, value: str) -> str:
+    """A record's format the way a person should meet it.
+
+    A known book or document format is spelled out as always.
+    Anything else says what it is and that it is not a known book
+    format -- a program someone confirmed onto a shelf must never
+    sit on a card dressed as a book, and a file with no stated
+    format says that instead of saying nothing. The exact signed
+    value still waits untouched in the record details.
+    """
+    code = (value or "").strip().lower().lstrip(".")
+    if not code:
+        return translate(
+            language,
+            "no stated format — not a known book format")
+    if non_book_kind(code):
+        return format_template(
+            language, ".{0} — not a known book format", code)
+    return display_format(language, code)
+
+
 def _page_from_params(params: dict, name: str = "page",
                       language: str = "pt-BR") -> int:
     """Listing page from the query string, 1-based. Absent
@@ -6468,13 +6499,15 @@ def _page_from_params(params: dict, name: str = "page",
         return 1
     if not (raw.isascii() and raw.isdigit()):
         raise ValueError(translate(language,
-            "{0} must be a whole number, 1 or more").format(name))
+            "{0} must be a whole number, 1 or more").format(
+                translate(language, name)))
     if len(raw) > 9:
         return 10 ** 9
     page = int(raw)
     if page < 1:
         raise ValueError(translate(language,
-            "{0} must be a whole number, 1 or more").format(name))
+            "{0} must be a whole number, 1 or more").format(
+                translate(language, name)))
     return page
 
 
@@ -6494,8 +6527,13 @@ def _filters_from_params(params: dict,
         try:
             return int(raw)
         except ValueError:
+            # The parameter's own name is programmer English
+            # ("year from"); the person is told which year, in
+            # their language.
+            label = ("the starting year" if name == "year_from"
+                     else "the ending year")
             raise ValueError(translate(language, "{0} must be a year")
-                             .format(name.replace("_", " ")))
+                             .format(translate(language, label)))
 
     try:
         return SearchFilters(
@@ -6577,8 +6615,7 @@ def _record_line(node: Node, record: CatalogRecord,
             "in the catalog, waiting for a source" if kind else
             "catalog only — the copy is not here yet"))
     year = f" ({record.year})" if record.year else ""
-    fmt = (f" · {_esc(display_format(language, record.format))}"
-           if record.format else "")
+    fmt = f" · {_esc(_format_words(language, record.format))}"
     initials = "".join(
         word[0].upper() for word in record.title.split()[:2]
         if word and word[0].isalnum()) or "L"
@@ -6636,8 +6673,7 @@ def _record_line(node: Node, record: CatalogRecord,
         def twin_link(twin):
             details = " · ".join(part for part in (
                 str(twin.year) if twin.year else "",
-                display_format(language, twin.format)
-                if twin.format else "") if part)
+                _format_words(language, twin.format)) if part)
             label = twin.title + (f" ({details})" if details else "")
             return (f"<a href=\"/work/{quote(twin.work_id)}\">"
                     f"{_esc(label)}</a>")
@@ -6846,6 +6882,10 @@ class Reader:
         # one-time name: (what was asked, when it stops counting).
         self._stocking_steps: dict[str, tuple[str, float]] = {}
         self._stocking_lock = threading.Lock()
+        # Non-book files waiting for their confirmation, by their
+        # one-time name: (fields, filename, bytes, kind, expiry).
+        self._pending_uploads: dict[str, tuple] = {}
+        self._pending_upload_lock = threading.Lock()
         # The automatic network connection: constructed (reading
         # the persisted choice) but never started here — starting
         # is make_reader_server's job, and only when the reader
@@ -8531,8 +8571,8 @@ class Reader:
             "enctype=\"multipart/form-data\">"
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
-            + self._t("<p><label>Book file (EPUB, PDF, TXT, MD — "
-                      "any file)<br>")
+            + self._t("<p><label>Book file (EPUB, PDF, TXT, MD, "
+                      "or another book or document format)<br>")
             + "<input type=\"file\" name=\"book\" required>"
             "</label></p>"
             + field("title", self._t("Title (blank: read it from the EPUB/PDF)"))
@@ -8548,14 +8588,19 @@ class Reader:
                       "</button></p></form>")
             + "<p class=\"meta\">"
             + self._tf(
-                "Up to {0} MiB per book here; a bigger work can "
-                "still enter with the ",
+                "Up to {0} MiB per book on this page. A bigger "
+                "file does not enter here: bring a smaller copy "
+                "of it (a compressed PDF, for example), and the "
+                "Help page keeps the path for whoever operates "
+                "a shelf themselves. A file that is not a known "
+                "book or document format — a program, an archive "
+                "— is never taken in silence either: LIV asks you "
+                "to confirm it separately first. ",
                 MAX_UPLOAD_BYTES // (1024 * 1024))
-            + self._command("add big-book.pdf --title \"…\"")
-            + self._t(" command on this machine. Add public-domain "
-            "works only — the license field is your signed claim "
-            "that the work is in the public domain, and other "
-            "shelves judge it for themselves.</p>")
+            + self._t("Add public-domain works only — the license "
+            "field is your signed claim that the work is in the "
+            "public domain, and other shelves judge it for "
+            "themselves.</p>")
         )
         return self._render(self._t("Add a book"), body)
 
@@ -8619,7 +8664,9 @@ class Reader:
             "instead", "." + error.claim)
 
     def add_upload(self, fields: dict, filename: str,
-                   data: bytes) -> tuple[str, bool]:
+                   data: bytes,
+                   confirmed_non_book: bool = False
+                   ) -> tuple[str, bool]:
         """Add one uploaded work; ``(work_id, already_held)``.
 
         The identical path the CLI ``add`` takes -- ``node.add_work``
@@ -8632,8 +8679,11 @@ class Reader:
             raise ValueError(self._t("that file is empty"))
         if len(data) > MAX_UPLOAD_BYTES:
             raise ValueError(self._tf(
-                "that file is larger than {0} MiB; add it with "
-                "the command line on this machine instead",
+                "that file is larger than {0} MiB, the limit of "
+                "this page, so nothing was added. Bring a smaller "
+                "copy of it (a compressed PDF, for example); the "
+                "Help page keeps the path for whoever operates a "
+                "shelf themselves",
                 MAX_UPLOAD_BYTES // (1024 * 1024)))
         suffix = ""
         if "." in filename:
@@ -8695,6 +8745,14 @@ class Reader:
                     "it is in the public domain and why. The "
                     "license you type is your signed claim, so it "
                     "cannot be left blank; nothing was added."))
+            kind = non_book_kind(suffix, data)
+            if kind and not confirmed_non_book:
+                # Every other check passed and nothing is signed
+                # yet: a program or an archive may be what the
+                # owner means, but it never enters as a "book" in
+                # silence. The handler keeps the file and the
+                # typed fields and asks separately.
+                raise NonBookConfirmationNeeded(kind, suffix)
             try:
                 record = self.node.add_work(
                     data, self._curator_identity(), title=title,
@@ -8704,6 +8762,149 @@ class Reader:
                 raise ValueError(self._friendly(error)) from error
         self.network.note_local_change()
         return record.work_id, False
+
+    def stash_pending_upload(self, fields: dict, filename: str,
+                             data: bytes, kind: str) -> str:
+        """Keep one non-book file for its confirmation, by a
+        strong random name nothing else can guess -- the stocking
+        steps' pattern. The typed fields ride with the bytes, so
+        confirming loses neither the form nor the file; the store
+        is few and expiring, and only the token-guarded Add form
+        on this machine can put anything in it."""
+        now = time.monotonic()
+        with self._pending_upload_lock:
+            self._pending_uploads = {
+                name: kept for name, kept
+                in self._pending_uploads.items() if kept[4] > now}
+            while len(self._pending_uploads) >= MAX_PENDING_UPLOADS:
+                oldest = min(self._pending_uploads,
+                             key=lambda n: self._pending_uploads[n][4])
+                del self._pending_uploads[oldest]
+            name = secrets.token_urlsafe(32)
+            while name in self._pending_uploads:
+                name = secrets.token_urlsafe(32)
+            self._pending_uploads[name] = (
+                dict(fields), filename, data, kind,
+                now + PENDING_UPLOAD_SECONDS)
+        return name
+
+    def _pending_upload(self, name: str, claim: bool = False):
+        """One kept upload, or None. Claiming pops it before any
+        work runs, so the same name can never add twice -- not
+        from a second click, a replay, or two requests at the
+        same moment. A name invented, expired, or already used
+        all answer the same nothing."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name or ""):
+            return None
+        with self._pending_upload_lock:
+            kept = (self._pending_uploads.pop(name, None) if claim
+                    else self._pending_uploads.get(name))
+            if kept is not None and kept[4] <= time.monotonic():
+                self._pending_uploads.pop(name, None)
+                return None
+        return kept
+
+    def non_book_confirmation_page(self, name: str,
+                                   error: str = "") -> bytes | None:
+        """The separate question a non-book file must answer.
+
+        Nothing was added yet, and this page says so: what the
+        file is (a program, an archive, another kind of file),
+        that LIV cannot open it here and never runs it, that a
+        download comes back as a plain ``.bin`` attachment, and
+        that confirming signs it onto the shelf where other
+        shelves may replicate it. Everything typed is shown back
+        untouched, and only the ticked box -- not the button
+        alone -- is the confirmation."""
+        kept = self._pending_upload(name)
+        if kept is None:
+            return None
+        fields, filename, data, kind, _expiry = kept
+        suffix = ""
+        if "." in filename:
+            tail = filename.rsplit(".", 1)[1].lower()
+            if tail.isalnum() and len(tail) <= 10:
+                suffix = tail
+        what = {
+            "program": "This file looks like a program, not a book.",
+            "archive": "This file is an archive (a packed file), "
+                       "not a book.",
+        }.get(kind, "This file is not a known book or document "
+                    "format.")
+        shown_name = "".join(
+            char for char in filename[:200]
+            if char.isprintable()) or self._t("the file you picked")
+        rows = "".join(
+            f"<div><strong>{_esc(self._t(label))}:</strong> "
+            f"{_esc(fields.get(field, '').strip())}</div>"
+            for field, label in (
+                ("title", "Title"), ("author", "Author"),
+                ("year", "Year"), ("language", "Language"),
+                ("license", "License / rights"),
+                ("tags", "Tags"))
+            if fields.get(field, "").strip())
+        body = (
+            self._t("<h1>This is not a book format — keep it "
+                    "anyway?</h1>")
+            + (f"<p><strong>{self._t('That did not work:')}</strong> "
+               f"{_esc(error)}</p>" if error else "")
+            + "<p><strong>" + self._t(what) + "</strong> "
+            + self._t(
+                "Nothing was added yet. LIV cannot open this file "
+                "here and never runs it; if you keep it, it is "
+                "signed onto your shelf under its real format, "
+                "other shelves may replicate it when the network "
+                "is on, and downloading it brings back a plain "
+                ".bin attachment, never a file that opens by "
+                "itself. If you picked the wrong file, go back "
+                "and pick the book instead — nothing is lost.")
+            + "</p>"
+            + '<div class="work"><div class="work-body">'
+            + f'<div class="work-title">{_esc(shown_name)}</div>'
+            + '<div class="meta">'
+            + _esc(_format_words(self.lang, suffix))
+            + " · " + _esc(display_size(self.lang, len(data)))
+            + "</div>" + rows + "</div></div>"
+            + self._t(
+                "<p class=\"meta\">Everything you typed is above, "
+                "untouched, and the file itself is kept on this "
+                "machine for a few minutes so you do not have to "
+                "pick it again.</p>")
+            + '<form action="/add/confirm" method="post">'
+            + f'<input type="hidden" name="token" '
+              f'value="{self.form_token}">'
+            + f'<input type="hidden" name="pending" '
+              f'value="{_esc(name)}">'
+            + '<p><label><input type="checkbox" '
+              'name="confirm_non_book" value="1" required> '
+            + self._t(
+                "I know this file is not a known book format and "
+                "I want to keep it on my shelf anyway")
+            + "</label></p>"
+            + "<p><button type=\"submit\">"
+            + self._t("Keep this file anyway")
+            + "</button></p></form>"
+            + '<p><a href="/add">'
+            + self._t("Cancel — pick another file")
+            + "</a></p>")
+        return self._render(
+            self._t("This is not a book format"), body)
+
+    def pending_upload_gone_page(self) -> bytes:
+        """A confirmation that no longer counts, in plain words."""
+        body = (
+            self._t("<h1>This step no longer counts</h1>")
+            + self._t(
+                "<p>The file kept for confirmation was already "
+                "used, or it expired, so nothing was added now. "
+                "If you still want it on your shelf, pick it "
+                "again on the Add a book page.</p>")
+            + '<p><a href="/add">'
+            + self._t("Add a book") + "</a> · "
+            + '<a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(self._t("This step no longer counts"),
+                            body)
 
     def edition_form_values(self, work_id: str) -> tuple[dict, str]:
         """What the Write form starts from for a new edition.
@@ -10638,7 +10839,7 @@ class Reader:
                     self.lang, record.provenance or "")
                 language_plain = display_language(
                     self.lang, record.language or "")
-                format_plain = display_format(
+                format_plain = _format_words(
                     self.lang, record.format or "")
                 tags_plain = display_tags(self.lang, record.tags)
                 rows = [
@@ -11066,6 +11267,20 @@ class Reader:
                 "and returns with its text; anything else is "
                 "allowed again and needs a source online, or "
                 "the file again.</p>"))
+            trash_total = sum(
+                self.node.trash_size(work_id) for work_id in removed
+                if self.node.in_trash(work_id))
+            if trash_total:
+                # Each copy already states its own size; the total
+                # is the number that answers "how much is the
+                # trash holding on this computer?".
+                parts.append(
+                    '<p class="meta">' + self._tf(
+                        "The local trash holds {0} in all on this "
+                        "computer; that space is only freed by "
+                        "deleting a copy for good.",
+                        display_size(self.lang, trash_total))
+                    + "</p>")
             rows = []
             for work_id in removed:
                 records = self.node.records_for(work_id)
@@ -12956,11 +13171,58 @@ def make_reader_server(
                            status=status,
                            extra={"Content-Security-Policy": _PAGE_CSP})
 
+        def _forbidden(self, form: bool = True):
+            """A refusal a person can act on, still a 403.
+
+            The guard does not weaken by a word -- the token is
+            still required, a foreign host still reads nothing --
+            but the answer is a page in the reader's language
+            saying what happened, that nothing changed, and where
+            to go, instead of two raw words with no way back. It
+            is built from constants alone: no shelf data, no
+            token, nothing a foreign address could learn.
+            """
+            if form:
+                title = reader._t("This form no longer counts")
+                body = (
+                    reader._t("<h1>This form no longer counts</h1>")
+                    + reader._t(
+                        "<p>LIV refused this form because it is not "
+                        "one this shelf handed out just now — the "
+                        "page may be old (LIV was closed and "
+                        "reopened since), or another page tried to "
+                        "send it. Nothing was changed. Open the "
+                        "page again from here and try once more; "
+                        "what you had typed in the old page is not "
+                        "kept.</p>")
+                    + '<p><a href="/shelf">'
+                    + reader._t("Back to your shelf") + "</a> · "
+                    + '<a href="/add">'
+                    + reader._t("Add a book") + "</a></p>")
+            else:
+                title = reader._t("This address is not your shelf")
+                body = (
+                    reader._t(
+                        "<h1>This address is not your shelf</h1>")
+                    + reader._t(
+                        "<p>LIV only answers at its own address on "
+                        "this machine, so another site cannot read "
+                        "your shelf through your browser. Nothing "
+                        "was shown and nothing was changed. Open "
+                        "LIV the way you usually do — its own "
+                        "window or icon — and your shelf is "
+                        "there.</p>"))
+            self._send(
+                _page(title, body, reader.display.body_class(),
+                      reader.lang),
+                "text/html; charset=utf-8", status=403,
+                extra={"Content-Security-Policy": _PAGE_CSP})
+
         def _host_ok(self) -> bool:
             if loopback_only and not _host_header_is_loopback(self.headers.get("Host")):
                 # DNS-rebinding guard: a public hostname resolving to
                 # loopback must not read the shelf through the browser.
-                self._send(reader._t("forbidden host").encode("utf-8"), "text/plain; charset=utf-8", status=403)
+                self._forbidden(form=False)
                 return False
             return True
 
@@ -13049,9 +13311,12 @@ def make_reader_server(
                     length = -1
                 if length < 0 or length > MAX_UPLOAD_FORM_BYTES:
                     self._html(reader.add_page(error=reader._tf(
-                        "that file is too large for this form "
-                        "(over {0} MiB); add it with the command "
-                        "line on this machine instead",
+                        "that file is too large for this page "
+                        "(over {0} MiB), so nothing was added. "
+                        "Bring a smaller copy of it (a compressed "
+                        "PDF, for example); the Help page keeps "
+                        "the path for whoever operates a shelf "
+                        "themselves",
                         MAX_UPLOAD_BYTES // (1024 * 1024))),
                         status=413)
                     return
@@ -13065,15 +13330,83 @@ def make_reader_server(
                     return
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8", status=403)
+                    self._forbidden()
                     return
                 try:
                     work_id, already = reader.add_upload(
                         fields, filename, data)
+                except NonBookConfirmationNeeded as needed:
+                    # Not an error and not silence: the file and
+                    # everything typed are kept on this machine,
+                    # and the separate question is asked.
+                    name = reader.stash_pending_upload(
+                        fields, filename, data, needed.kind)
+                    self._html(
+                        reader.non_book_confirmation_page(name))
+                    return
                 except ValueError as error:
                     self._html(reader.add_page(
                         error=str(error), values=fields), status=400)
+                    return
+                flag = "already=1" if already else "added=1"
+                self._send(b"", "text/plain; charset=utf-8", status=303,
+                           extra={"Location":
+                                  f"/work/{quote(work_id)}?{flag}"})
+                return
+            if path == "/add/confirm":
+                # The separate confirmation a non-book file needs:
+                # same form token as the Add form itself, the
+                # one-time name the kept file waits under, and the
+                # ticked box -- the button alone confirms nothing.
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                try:
+                    fields = {
+                        key: values[0] for key, values in parse_qs(
+                            self.rfile.read(length).decode(
+                                "utf-8", "replace"),
+                            max_num_fields=32).items()
+                    }
+                except ValueError:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8",
+                               status=413)
+                    return
+                if not _token_matches(
+                        fields.get("token", ""), reader.form_token):
+                    self._forbidden()
+                    return
+                name = fields.get("pending", "")
+                if fields.get("confirm_non_book") != "1":
+                    page = reader.non_book_confirmation_page(
+                        name, error=reader._t(
+                            "tick the box if you really want to "
+                            "keep this file — nothing was added"))
+                    self._html(page if page is not None else
+                               reader.pending_upload_gone_page(),
+                               status=400)
+                    return
+                kept = reader._pending_upload(name, claim=True)
+                if kept is None:
+                    self._html(reader.pending_upload_gone_page(),
+                               status=400)
+                    return
+                kept_fields, filename, data, _kind, _expiry = kept
+                try:
+                    work_id, already = reader.add_upload(
+                        kept_fields, filename, data,
+                        confirmed_non_book=True)
+                except ValueError as error:
+                    self._html(reader.add_page(
+                        error=str(error), values=kept_fields),
+                        status=400)
                     return
                 flag = "already=1" if already else "added=1"
                 self._send(b"", "text/plain; charset=utf-8", status=303,
@@ -13132,9 +13465,7 @@ def make_reader_server(
                         return
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 if action.startswith("fetch/"):
                     work_id = action.removeprefix("fetch/")
@@ -13181,9 +13512,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 # Already here: straight to the book, no wait
                 # invented. Anything else is real shelving, so the
@@ -13219,9 +13548,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 try:
                     if action == "check":
@@ -13267,9 +13594,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 # Real shelving ahead: say so at once, behind the
                 # one step this token consented to. Everything
@@ -13318,9 +13643,7 @@ def make_reader_server(
                     return
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 if path != "/write":
                     edition = fields.get("edition_of", "").strip()
@@ -13408,9 +13731,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 if removing:
                     if reader.node.is_pledged(work_id):
@@ -13480,9 +13801,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 if unblocking:
                     reader.node.unblock_curator(curator)
@@ -13556,9 +13875,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 try:
                     if fields.get("action") == "follow":
@@ -13618,9 +13935,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8",
-                               status=403)
+                    self._forbidden()
                     return
                 try:
                     reader.node.publish_like(
@@ -13664,8 +13979,7 @@ def make_reader_server(
                 }
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._send(reader._t("bad form token").encode("utf-8"),
-                               "text/plain; charset=utf-8", status=403)
+                    self._forbidden()
                     return
                 try:
                     reader.add_note(work_id, fields)
@@ -13707,8 +14021,7 @@ def make_reader_server(
             fields = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
             token = fields.get("token", [""])[0]
             if not _token_matches(token, reader.form_token):
-                self._send(reader._t("bad form token").encode("utf-8"), "text/plain; charset=utf-8",
-                           status=403)
+                self._forbidden()
                 return
             if path == "/display":
                 # Reset rides the same route, so it gets the same

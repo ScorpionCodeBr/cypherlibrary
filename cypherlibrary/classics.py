@@ -266,6 +266,16 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "notes.",
     ),
     _entry(
+        "Helena", "Machado de Assis", 1908, 1876, "pt",
+        "Machado de Assis in his romantic phase: the will of "
+        "Conselheiro Vale acknowledges a daughter the family never "
+        "knew, Helena is taken into the house, and Estacio, the "
+        "son, falls for the one person he cannot love. Shelved "
+        "here in the first edition, 1876, original spelling -- "
+        "with one probable transcription slip in chapter I kept "
+        "exactly as in the copy and declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -566,6 +576,21 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "interior illustrations, only the typographic 1875 title "
         "page), source eBook #74475",
         _source_license(1884), 74475, "c25d379521577093bd3ec9957a0a97491b50fb7c397595587449b682f9decdf4", 280373),
+    _epub_source(
+        "Helena", "Helena",
+        "Machado de Assis",
+        1876, "pt",
+        "Original Portuguese text, first edition, 1876 (B. L. Garnier, "
+        "Rio de Janeiro, in the author's lifetime), original spelling "
+        "-- the source copy carries no transcription notes and has at "
+        "least one probable transcription slip already in chapter I "
+        "('acompanharam o fim do até a morada ultima', where the sense "
+        "asks for 'finado'), kept exactly as in the copy and declared "
+        "on the book page, never silently corrected (no translator and "
+        "no modern editorial apparatus; the copy carries no interior "
+        "illustrations, only the typographic 1876 title page), source "
+        "eBook #67162",
+        _source_license(1908), 67162, "b6265299a1d2c7de9186f4a3867509307cc06b4e0bc7d96a28d29512993fda6b", 214606),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

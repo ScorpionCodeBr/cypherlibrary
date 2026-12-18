@@ -91,6 +91,7 @@ _LAZY_NAMES = {
     'rotate_statement': 'keystatements',
     'ClaimedFormatError': 'formatcheck',
     'check_claimed_format': 'formatcheck',
+    'non_book_kind': 'formatcheck',
     'MetadataError': 'metadata',
     'extract_epub_metadata': 'metadata',
     'extract_pdf_metadata': 'metadata',
@@ -2459,6 +2460,16 @@ def main(argv: list[str] | None = None) -> int:
                   "--use-pdf-metadata on a file that states one",
                   file=sys.stderr)
             return 1
+        kind = non_book_kind(path.suffix, data)
+        if kind:
+            # The operator typed the command, so this door does
+            # not stop for the reader's separate confirmation --
+            # but a program or an archive never enters in silence
+            # here either, and scripts see the warning on stderr.
+            print(f"Warning: {_printable(path.name)} is not a "
+                  f"known book or document format ({kind}); it "
+                  "will be signed under its real format and other "
+                  "shelves may replicate it.", file=sys.stderr)
         identity = _load_or_create_identity(data_dir)
         try:
             record = node.add_work(

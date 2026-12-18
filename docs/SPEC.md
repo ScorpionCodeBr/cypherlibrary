@@ -897,8 +897,25 @@ someone else's shelf, and the file's name held to its bytes before
 anything is signed (`cypherlibrary/formatcheck.py`, the same gate
 at the CLI `add` and bulk `add-many` doors: a photo renamed
 `.epub`, text renamed `.pdf`, or binary renamed `.txt`/`.md` is
-refused in plain words with the typed fields kept, while any other
-file still enters under its real name and a legacy Windows-1252 or
+refused in plain words with the typed fields kept, a known book or
+document format still enters with no extra friction, a file that is
+not one — a program (by name or by its program signature, so a
+program renamed `.docx` is caught), an archive, a photo, no
+extension — never enters in silence: after every other check (a
+blank license is still its own error, an exact duplicate signs
+nothing new and needs no question) the reader keeps the file and
+the typed fields on this machine under a one-time expiring name and
+asks a separate confirmation only the ticked box answers, the CLI
+`add` warns on stderr and obeys the operator who typed the command,
+and the card and record label the real format ("not a known book
+format") while the download stays a plain `.bin` attachment — a
+question before signing, not a security gate, since a determined
+rename of something that is not a program still enters as a
+document; refusals a person meets are pages in their language (a
+stale form or a foreign host is still a 403, with what happened and
+a way back, built from constants alone; a file over the page limit
+says the limit and what to bring instead, with no terminal on the
+common path), and a legacy Windows-1252 or
 BOM-marked UTF-16 text is text, read and searched in the encoding
 it was saved in; the gate is structural — the EPUB package
 documents, the `%PDF-` header — never a rendering, so a sound

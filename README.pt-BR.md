@@ -93,9 +93,16 @@ pegam, e este foi feito para passar fácil de pessoa para pessoa — que
 ## Como funciona — em 3 passos
 
 1. **Adicione uma obra.** Um livro ou documento (PDF, EPUB, TXT, MD,
-   qualquer arquivo) é dividido em blocos verificáveis e nomeado pelo
-   hash do conteúdo (`cl1-<sha256>`). O mesmo arquivo sempre recebe o
-   mesmo nome, em todos os nós, então duplicatas se fundem sozinhas.
+   ou outro formato conhecido de livro ou documento) é dividido em
+   blocos verificáveis e nomeado pelo hash do conteúdo
+   (`cl1-<sha256>`). O mesmo arquivo sempre recebe o mesmo nome, em
+   todos os nós, então duplicatas se fundem sozinhas. Um arquivo que
+   não é formato de livro conhecido — um programa, um pacote
+   compactado — nunca entra em silêncio: o leitor pede uma
+   confirmação separada antes (o arquivo e tudo o que você digitou
+   ficam guardados), a linha de comando avisa, e o cartão e a ficha
+   rotulam o formato de verdade; o download de um arquivo assim
+   continua um anexo `.bin` simples.
 2. **Catalogue.** Um registro assinado descreve a obra — título, autor,
    ano, idioma, edição, ISBN/DOI quando houver, licença e direitos,
    proveniência, etiquetas. A assinatura é uma chave local, não uma
@@ -212,10 +219,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 25 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 26 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 33 clássicos / 38 obras;
+offline, sem rede. A lista curada tem 34 clássicos / 39 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -462,7 +469,7 @@ Não é uma revisão independente; essa ainda está por vir.
 ## Ajuda bem-vinda — isto é uma mensagem numa garrafa
 
 Estado honesto, dezembro de 2026: o **escopo de software da v1.0 da
-LIV está fechado** e a versão 0.8.0 está publicada, com a rede
+LIV está fechado** e a versão 0.9.0 está publicada, com a rede
 opt-in descrita acima. O ciclo central funciona e é testado —
 adicionar uma obra, catalogá-la com registro assinado, replicá-la para
 outro nó, desligar a origem, e a obra continua lá, verificável por

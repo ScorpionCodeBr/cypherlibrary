@@ -91,10 +91,16 @@ will go by VOX: LIV keeps, VOX speaks.
 
 ## How it works — in 3 steps
 
-1. **Add a work.** A book or document (PDF, EPUB, TXT, MD, any file) is
-   split into verifiable chunks and named by its content hash
-   (`cl1-<sha256>`). The same file always gets the same name, on every
-   node, so duplicates merge automatically.
+1. **Add a work.** A book or document (PDF, EPUB, TXT, MD, or another
+   known book or document format) is split into verifiable chunks and
+   named by its content hash (`cl1-<sha256>`). The same file always
+   gets the same name, on every node, so duplicates merge
+   automatically. A file that is not a known book format — a program,
+   an archive — never enters in silence: the reader asks for a
+   separate confirmation first (the file and everything typed kept),
+   the CLI warns on stderr, and the card and record label the real
+   format honestly; downloads of such a file stay a plain `.bin`
+   attachment.
 2. **Catalogue it.** A signed catalog record describes the work —
    title, author, year, language, edition, ISBN/DOI when present,
    license and rights, provenance, tags. The signature is a local key,
@@ -209,10 +215,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 25 Portuguese-language
+The starter shelf carries real books: 26 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), readable offline with no network. The curated list is
-33 classics / 38 works; *Os Sertões* (16 MB scan) and the
+34 classics / 39 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -472,7 +478,7 @@ budgets, unpinning, and backups.
 
 ## Help wanted — this is a message in a bottle
 
-Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.8.0 is published, with the opt-in network described above.
+Honest state, December 2026: LIV's **v1.0 software scope is closed** and version 0.9.0 is published, with the opt-in network described above.
 The core loop works and is tested — add a work, catalogue it with a
 signed record, replicate it to another node, switch the origin off,
 and the work is still there, hash-verifiable. The first human-use

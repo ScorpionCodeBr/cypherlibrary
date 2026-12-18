@@ -187,14 +187,24 @@ def test_valid_epub_and_pdf_enter_typed_or_prefilled():
 
 
 def test_any_other_file_still_enters_under_its_real_name():
+    # A known document enters with no friction; a non-book is no
+    # longer silent (test_non_book_asks_first.py) -- confirmed, it
+    # still enters under its real name, never refused.
+    from cypherlibrary.formatcheck import NonBookConfirmationNeeded
     node = Node(name="any")
     reader = Reader(node)
+    work_id, already = reader.add_upload(
+        dict(TYPED), "documento.docx", DOCX)
+    assert node.has_work(work_id) and not already
+    assert node.records_for(work_id)[0].format == "docx"
     for filename, data, fmt in [
-            ("documento.docx", DOCX, "docx"),
             ("foto.jpg", JPEG, "jpg"),
             ("sem-extensao", PNG, ""),
             ("arquivo.bin", CONTROLS, "bin")]:
-        work_id, already = reader.add_upload(dict(TYPED), filename, data)
+        with pytest.raises(NonBookConfirmationNeeded):
+            reader.add_upload(dict(TYPED), filename, data)
+        work_id, already = reader.add_upload(
+            dict(TYPED), filename, data, confirmed_non_book=True)
         assert node.has_work(work_id) and not already
         assert node.records_for(work_id)[0].format == fmt
 

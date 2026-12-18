@@ -4997,6 +4997,39 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.9.0 (2026-12-18): a file that is not a book
+  never enters in silence, and Helena joins the shelf. A known
+  book or document format still enters with no extra friction,
+  but a program (by name or by its program signature, so a
+  program renamed .docx is caught), an archive, a photo, or a
+  file with no extension makes the reader ask first: the file
+  and everything typed are kept on this machine under a
+  one-time expiring name, and nothing is signed until the
+  separate confirmation box is ticked. The CLI add warns on
+  stderr and obeys the operator, the card and the work page
+  label the real format honestly ("not a known book format"),
+  and downloads of such a file stay a plain .bin attachment.
+  Refusals a person meets are now pages in their language: a
+  stale form or a foreign host is still a 403, with what
+  happened and a way back, and a file over the page limit says
+  the limit and what to bring instead, with no terminal on the
+  common path. Under the standing public-domain rule, the shelf
+  gains *Helena* (1876) by Machado de Assis, first edition
+  (B. L. Garnier), original spelling, with one probable
+  transcription slip in chapter I kept exactly as in the copy
+  and declared on the book page, never silently corrected — no
+  interior illustrations in the source copy, only the
+  typographic 1876 title page (even as an anonymous ornament,
+  the Brazilian anonymous-work term expired at the end of 1946;
+  no identification was found, which is not proof none ever
+  existed) — 214,606 bytes pinned by sha256, 34 classics, 39
+  works, 26 Portuguese EPUBs bundled, re-signed catalog.
+  Honest limits: the confirmation is a question before signing,
+  not a security gate, since a determined rename of something
+  that is not a program still enters as a document; no live
+  volunteer network exists, the network is opt-in and off by
+  default; the installer is unsigned, and the author's Windows
+  11 retest is the final proof of the installer.
 - [x] Release 0.8.0 (2026-12-18): unlinked twins say so, and
   A Escrava Isaura joins the shelf. When two books share title
   and author but nobody signed a link between them, the card

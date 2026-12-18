@@ -11,11 +11,21 @@ reader's Add a book, the CLI ``add``, and bulk ``add-many``), so the
 refusal happens while the person is still looking at the form and
 can pick the right file.
 
-Only a false claim is refused. The catalog is for documents in
-general and the Add page says "any file", so a ``.docx``, a photo
-named ``.jpg``, or a file with no extension enters exactly as
+Only a false claim is refused outright. The catalog is for
+documents in general, so a ``.docx`` still enters exactly as
 before; what may not enter is a file whose name promises one of
 the four readable formats while its bytes are something else.
+
+A file that is not a known book or document format at all -- a
+program, an archive, a photo, a name with no extension -- is a
+third case, and it used to be the silent one: an ``.exe`` or a
+``.zip`` walked in as a "book", signed and ready to replicate,
+with no word said. It is still not refused (an owner may mean it),
+but the reader now asks for a separate, explicit confirmation
+first, and the card and record label the real format honestly.
+:func:`non_book_kind` is the one judgement behind that question,
+the CLI warning, and the label, so the three can never disagree
+about what counts as a book.
 
 The gates are the reader's own, never a second opinion:
 
@@ -64,6 +74,85 @@ from .metadata import (
 )
 
 CLAIMED_FORMATS = ("epub", "pdf", "txt", "md")
+
+# Formats a person plausibly means by "a book or a document": the
+# four the reader opens, the ebook and office formats the record
+# display already spelled out, and the other book-shaped formats
+# (scanned books, comics, typeset source). These enter with no
+# extra friction. Anything else is not refused -- it asks first.
+KNOWN_BOOK_FORMATS = frozenset({
+    "epub", "pdf", "txt", "md", "mobi", "azw", "azw3", "fb2",
+    "djvu", "cbz", "cbr", "chm", "html", "htm", "docx", "doc",
+    "odt", "rtf", "tex",
+})
+
+# Names that say "program" or "archive" out loud, so the
+# confirmation can say which it is instead of a vague warning.
+_PROGRAM_FORMATS = frozenset({
+    "exe", "dll", "msi", "com", "scr", "bat", "cmd", "ps1", "sh",
+    "app", "deb", "rpm", "dmg", "pkg", "jar", "apk", "run",
+    "elf", "so", "dylib",
+})
+_ARCHIVE_FORMATS = frozenset({
+    "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst", "iso",
+    "img",
+})
+
+# A program by its insides, whatever its name claims: a Windows
+# program (``MZ`` with the NUL bytes a real header carries, so
+# prose that happens to start with those two letters is not one),
+# an ELF program, or a Mach-O one. The four readable formats are
+# held to their own gates before this is asked, so a program
+# renamed ``.docx`` is the case this catches.
+_MACH_O_MARKS = (b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
+                 b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe",
+                 b"\xca\xfe\xba\xbe")
+
+
+def _looks_like_a_program(data: bytes) -> bool:
+    if data.startswith(b"\x7fELF") or data.startswith(_MACH_O_MARKS):
+        return True
+    return data[:2] == b"MZ" and b"\x00" in data[:64]
+
+
+def non_book_kind(claimed: str, data: bytes = b"") -> str:
+    """Why a file is not a known book format, or ``""`` when it is.
+
+    ``"program"`` (by name or by insides), ``"archive"``, or
+    ``"other"`` -- a photo, an unknown suffix, no suffix at all.
+    The judgement is by the name's claim plus the program
+    signatures: it is a question asked before signing, not a
+    security gate, and a determined rename to ``.docx`` of
+    something that is not a program still enters as a document.
+    What it ends is the accident: the wrong file picked in a
+    hurry, signed in silence.
+    """
+    claim = claimed.strip().lower().lstrip(".")
+    if _looks_like_a_program(data) or claim in _PROGRAM_FORMATS:
+        return "program"
+    if claim in KNOWN_BOOK_FORMATS:
+        return ""
+    if claim in _ARCHIVE_FORMATS:
+        return "archive"
+    return "other"
+
+
+class NonBookConfirmationNeeded(ValueError):
+    """A file that may enter, but never in silence.
+
+    Carries the ``kind`` from :func:`non_book_kind` and the claimed
+    format, so the surface that asked can put the confirmation in
+    its own words. Raised only after every other check passed --
+    a blank license or a false EPUB claim is still its own error,
+    and an exact duplicate signs nothing new, so it needs no
+    confirmation.
+    """
+
+    def __init__(self, kind: str, claimed: str):
+        super().__init__(
+            "that file is not a known book or document format")
+        self.kind = kind
+        self.claimed = claimed
 
 
 class ClaimedFormatError(ValueError):
