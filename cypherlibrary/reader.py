@@ -15903,13 +15903,19 @@ class Reader:
         _load_text_extractors()
         try:
             book = extract_epub_text(data)
-        except EpubTextError as error:
+        except EpubTextError:
+            # The extractor's English operator detail stays out
+            # of the page, exactly as at the add door: the person
+            # hears what happened and what to do, in their words.
             return (
-                "<p>" + self._tf(
+                "<p>" + self._t(
                     "This work is catalogued as an EPUB, but its "
-                    "bytes could not be opened as one here ({0}). "
-                    "Download the verified copy to open it in a "
-                    "local reader app.", _esc(error)) + "</p>"), [], 0
+                    "bytes could not be opened as one here — the "
+                    "file may be broken or incomplete, or not an "
+                    "EPUB at all. Nothing on this shelf was "
+                    "changed. Download the verified copy to try "
+                    "a local reader app, or bring another copy "
+                    "of the same work.") + "</p>"), [], 0
         # The heading a file opens with became that file's title
         # and left the flow, so a chapter an auto-splitter cut a
         # file at was in neither the reading nor the index --
@@ -16118,13 +16124,18 @@ class Reader:
         _load_text_extractors()
         try:
             book = extract_pdf_text(data)
-        except PdfTextError as error:
+        except PdfTextError:
+            # As with EPUB above: no English operator detail on
+            # the page, only what happened and what to do.
             return (
-                "<p>" + self._tf(
+                "<p>" + self._t(
                     "This work is catalogued as a PDF, but its "
-                    "bytes could not be opened as one here ({0}). "
-                    "Download the verified copy to open it in a "
-                    "local reader app.", _esc(error)) + "</p>")
+                    "bytes could not be opened as one here — the "
+                    "file may be broken or incomplete, or not a "
+                    "PDF at all. Nothing on this shelf was "
+                    "changed. Download the verified copy to try "
+                    "a local reader app, or bring another copy "
+                    "of the same work.") + "</p>")
         if not book.has_text and not book.images and not book.outline \
                 and not any(page.links for page in book.pages):
             return self._t(

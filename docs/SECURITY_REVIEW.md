@@ -64,10 +64,12 @@ renamed over `drafts.json`, with memory rolled back on failure),
 `drill.py`,
 `epub_text.py`,
 `fetchlist.py`, `formatcheck.py` (the shared door gate: a file
-whose name claims one of the four readable formats must carry
-that format's bytes before any add path signs it, using the
-reader's own structural checks; text is judged binary-or-not,
-never by failing UTF-8), `fulltext.py`, `fuzzing.py`, `health.py`,
+whose name claims one of the four readable formats, or a DOCX,
+must carry that format's bytes before any add path signs it,
+using the reader's own structural checks -- a PDF needs a whole
+document behind its header (scanned and encrypted pass; only the
+provably broken is refused) and a DOCX the package its name
+claims; text is judged binary-or-not, never by failing UTF-8), `fulltext.py`, `fuzzing.py`, `health.py`,
 `holders.py`, `holepunch.py`, `httpserver.py`, `i18n.py`, `identity.py`, `jbig2.py`, `jpeg2000.py`,
 `jpeg2000_decode.py`, `jpeg2000_tier1.py`,
 `jpeg2000_wavelet.py`, `keystatements.py`,

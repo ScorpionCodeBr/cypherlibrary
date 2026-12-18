@@ -994,14 +994,18 @@ progress/display forms so a cross-site form cannot stock
 someone else's shelf, and the file's name held to its bytes before
 anything is signed (`cypherlibrary/formatcheck.py`, the same gate
 at the CLI `add` and bulk `add-many` doors: a photo renamed
-`.epub`, text renamed `.pdf`, or binary renamed `.txt`/`.md` is
-refused in plain words with the typed fields kept, a known book or
-document format still enters with no extra friction, a file that is
-not one — a program (by name or by its program signature, so a
-program renamed `.docx` is caught), an archive, a photo, no
-extension — never enters in silence: after every other check (a
-blank license is still its own error, an exact duplicate signs
-nothing new and needs no question) the reader keeps the file and
+`.epub`, text renamed `.pdf`, binary renamed `.txt`/`.md`, a PDF
+header with no whole document behind it (scanned and encrypted
+PDFs pass; only the provably broken is refused), or a `.docx`
+that is not the package its name claims (a program renamed
+`.docx` included) is refused in plain words, the file named, with
+the typed fields kept; a known book or document format still
+enters with no extra friction, and a file that is not one — a
+program, an archive, a photo, no extension — never enters in
+silence and is named before anything is demanded of the person
+(an exact duplicate signs nothing new and needs no question; the
+missing title or license is asked only of whoever decides to
+keep the file): the reader keeps the file and
 the typed fields on this machine under a one-time expiring name and
 asks a separate confirmation only the ticked box answers, the CLI
 `add` warns on stderr and obeys the operator who typed the command,
