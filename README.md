@@ -230,10 +230,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 36 Portuguese-language
+The starter shelf carries real books: 37 Portuguese-language
 public-domain EPUB classics are bundled inside the software
-(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay), readable offline with no network. The curated list is
-44 classics / 49 works; *Os Sertões* (16 MB scan) and the
+(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias), readable offline with no network. The curated list is
+45 classics / 50 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -374,7 +374,7 @@ discarded, and nothing typed is filtered; the window still refuses
 a typed BC year -- a declared limit. The shelf gains *Inocencia*
 (1872), by the Visconde de Taunay, in the illustrated 1906 edition:
 its famous XXXVII misprint kept and declared, 123 glossary notes,
-the source license never mid-novel -- 44 classics, 49 files, 36
+the source license never mid-novel -- 45 classics, 50 files, 37
 Portuguese EPUBs inside the program. Honest limits: backup is
 still terminal-only, long first waits still show no progress, most
 of that book's notes still glue their number to the first word in

@@ -389,6 +389,24 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "XXXVII slip and its limits declared on the book page.",
     ),
     _entry(
+        "Cantos", "Antônio Gonçalves Dias",
+        # 1860 is the third edition's year, the only year of
+        # the collection the copy proves -- the gathering
+        # predates it (prologue of 1857) and no first-edition
+        # or first-gathering year is claimed; see the edition
+        # line of its source copy below.
+        1864, 1860, "pt",
+        "The gathered poetry of Goncalves Dias: the Canca\u0327o "
+        "do Exilio, Y-Juca-Pyrama, the Cancao do Tamoyo, the "
+        "Sextilhas de Frei Antao, Herculano's 1847 article and "
+        "the poet's own notes. Shelved here in the third edition, "
+        "Leipzig, 1860, in his lifetime -- 1860 is this edition's "
+        "year, never a first-edition claim -- period spelling "
+        "with the source transcription's declared consistency, a "
+        "verse per line, and the copy's limits declared on the "
+        "book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -980,6 +998,67 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "states this copy is public domain in the USA. The "
         "operator checks the edition in hand before signing.",
         68635, "aae8733f55017efc1234d0846bbc6e91aadad2d0be812d65c9c2cf5b3b9590ed", 737915, illustrated=True),
+    _epub_source(
+        "Cantos",
+        "Cantos", "Antônio Gonçalves Dias",
+        1860, "pt",
+        "Original Portuguese text, the third edition, Leipzig, "
+        "1860 ('TERCEIRA EDICÇÃO.' on the title page), in the "
+        "author's lifetime, dedicated to Dr. G. S. de Capanema; "
+        "the card's 1860 is this edition's year, the only year "
+        "the copy proves for it -- not a first edition and not "
+        "the first gathering: it gathers Primeiros (prologue Rio, "
+        "July 1846), Segundos, Novos and Ultimos Cantos (footnote "
+        "[4]: printed in 1851), the gathering's 'Sirva de "
+        "Prologo' is dated Dresden, 30 March 1857, so the "
+        "gathering predates 1860, and the copy does not give the "
+        "first gathering's year, not invented here; period "
+        "spelling ('seo', 'meo', 'Deos', 'céo', 'Y-Juca-Pyrama', "
+        "'exilio' unaccented, 'sabiá' accented), with Herculano's "
+        "1847 article and the poet's own notes; the source "
+        "transcription declares, in its NOTAS DE TRANSCRIÇÃO kept "
+        "at the close, evident errors corrected and spelling, "
+        "punctuation and hyphenization made consistent where a "
+        "predominant preference was found -- untouched "
+        "orthography is not claimed; the foreign epigraphs are "
+        "the edition's, the marked translations the poet's; "
+        "repeated headings stay repeated as printed ('PRIMEIROS "
+        "CANTOS.', 'POESIAS AMERICANAS.', 'POESIAS DIVERSAS.' and "
+        "'HYMNOS.' twice each; 'TABYRA.', 'AOS PERNAMBUCANOS.' "
+        "and 'TABYRA. (POESIA AMERICANA.)' where the index lists "
+        "two), an untitled 'IV. ——' stays untitled, and the "
+        "Ultimos dedication to A. T. de Carvalho Leal has no "
+        "heading, so a generated index may miss it; the scanned "
+        "real 1860 title page as cover and the portrait it "
+        "announces; no printed FIM, and none invented; "
+        "completeness by printed index, printed pagination "
+        "(vii-xx and 3-422 in order, only blank leaves 114, 168 "
+        "and 270 missing) and the close (last poem, notes, four "
+        "paired footnotes, Leipzig colophon), not page by page "
+        "against a facsimile; slips may exist ('nossas ores' in "
+        "the dedication, likely truncated 'flores'), kept "
+        "exactly; a verse per line, the stanzas separated, in "
+        "program and site page, whose only cleanup is declared "
+        "there; source eBook #74854",
+        "Public domain, piece by piece: the author died in 1864, "
+        "Alexandre Herculano, whose 1847 article the edition "
+        "carries, in 1877, and Carlos Guido, quoted in part in "
+        "the poet's own 'Retractação' note, in 1918, so "
+        "life-plus-70-years terms have expired; the epigraphs and "
+        "the citations in the notes were all printed in this 1860 "
+        "edition, their identifiable authors dead in the "
+        "nineteenth century (the latest identified, Zorrilla, in "
+        "1893) -- residual honesty declared: two or three "
+        "abbreviated epigraph attributions were not identified "
+        "name by name, short quotations printed in 1860 by then "
+        "adult, published authors, no modern apparatus; the "
+        "portrait engraving is anonymous on the face of the copy "
+        "(only the poet's facsimile signature), published in "
+        "1860, so under article 43 of Brazilian Law 9.610/1998 "
+        "its term ended in 1931. The source catalog states this "
+        "copy is public domain in the USA. The operator checks "
+        "the edition in hand before signing.",
+        74854, "76d884cae9fffc1b3a0f5f939132ce41781c83ee7903ba254a3caadc396ca7fe", 600437, illustrated=True),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

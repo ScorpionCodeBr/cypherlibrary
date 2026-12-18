@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 49 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 44,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 50 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 45,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -446,6 +446,18 @@
       "edition": "Original Portuguese text, the 1906 N. Falcone & Cia. (S. Paulo) edition, 'Decimo Primeiro Milheiro' on the title page, posthumous (the author died in 1899) -- not a first edition, and only what the title page says is claimed here; the card's 1872 is the conventional year (the author's dedication is dated 8 July 1872) and this copy's own preface says the novel 'appareceu em 1873'; period spelling ('INNOCENCIA', 'Matto-Grosso', 'hospedes', 'morphetico', 'IDYLLIO'); the apparatus is all of the period, nothing modern: an unsigned preface dated S. Paulo, December 1905, which declares slight editorial touches ('ligeiros retoques') to the first chapters from originals the author left, a quotation from Francisco Octaviano (1825-1889), the chapter epigraphs and their unnamed translations as printed in the work and this edition, and 123 sertao-glossary notes with paired anchors and no modern signature; six period illustrations by Alfredo Norfini (1867-1944) with their captions (captions repeat a body sentence, as printed) and the scanned 1906 title page as cover, a real title page, not a generated or colour period cover; chapter I carries its own subsections II and III before chapter II, so a generated index shows them between chapters I and II, as the edition sets them; where the printed index asks XXVII the copy heads the chapter 'CAPITULO XXXVII SCENAS INTIMAS' -- kept exactly in the EPUB and on the site page, never silently renumbered, declared there; the site page's only cleanup is declared there; no page markers, completeness checked by the printed index (dedication, preface, chapters I-XXX with that one slip, epilogue), the FIM and the 123 paired notes, not by pagination; transcription slips beyond the XXXVII may exist and were not audited page by page against the printed edition; source eBook #68635",
       "file": "books/inocencia.epub",
       "read": "read/inocencia.html"
+    },
+    {
+      "title": "Cantos",
+      "author": "Antônio Gonçalves Dias",
+      "year": 1860,
+      "language": "pt",
+      "format": "epub",
+      "size": 600437,
+      "sha256": "76d884cae9fffc1b3a0f5f939132ce41781c83ee7903ba254a3caadc396ca7fe",
+      "edition": "Original Portuguese text, the third edition, Leipzig, 1860 ('TERCEIRA EDICÇÃO.' on the title page), in the author's lifetime, dedicated to Dr. G. S. de Capanema; the card's 1860 is this edition's year, the only year the copy proves for it -- not a first edition and not the first gathering: it gathers Primeiros (prologue Rio, July 1846), Segundos, Novos and Ultimos Cantos (footnote [4]: printed in 1851), the gathering's 'Sirva de Prologo' is dated Dresden, 30 March 1857, so the gathering predates 1860, and the copy does not give the first gathering's year, not invented here; period spelling ('seo', 'meo', 'Deos', 'céo', 'Y-Juca-Pyrama', 'exilio' unaccented, 'sabiá' accented), with Herculano's 1847 article and the poet's own notes; the source transcription declares, in its NOTAS DE TRANSCRIÇÃO kept at the close, evident errors corrected and spelling, punctuation and hyphenization made consistent where a predominant preference was found -- untouched orthography is not claimed; the foreign epigraphs are the edition's, the marked translations the poet's; repeated headings stay repeated as printed ('PRIMEIROS CANTOS.', 'POESIAS AMERICANAS.', 'POESIAS DIVERSAS.' and 'HYMNOS.' twice each; 'TABYRA.', 'AOS PERNAMBUCANOS.' and 'TABYRA. (POESIA AMERICANA.)' where the index lists two), an untitled 'IV. ——' stays untitled, and the Ultimos dedication to A. T. de Carvalho Leal has no heading, so a generated index may miss it; the scanned real 1860 title page as cover and the portrait it announces; no printed FIM, and none invented; completeness by printed index, printed pagination (vii-xx and 3-422 in order, only blank leaves 114, 168 and 270 missing) and the close (last poem, notes, four paired footnotes, Leipzig colophon), not page by page against a facsimile; slips may exist ('nossas ores' in the dedication, likely truncated 'flores'), kept exactly; a verse per line, the stanzas separated, in program and site page, whose only cleanup is declared there; source eBook #74854",
+      "file": "books/cantos.epub",
+      "read": "read/cantos.html"
     },
     {
       "title": "Don Quijote de la Mancha",
