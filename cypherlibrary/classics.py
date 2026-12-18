@@ -477,6 +477,25 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "page.",
     ),
     _entry(
+        "Os Sonetos Completos",
+        "Antero de Quental",
+        # 1886 is the year of this Porto edition, in the
+        # poet's lifetime; its title page states no edition
+        # number -- never a first-edition claim; see below.
+        1891, 1886, "pt",
+        "The philosophical sonnets of Antero de Quental -- "
+        "'Homo', 'Elogio da Morte', 'O Inconsciente', 'Na mão "
+        "de Deus' -- poetry, not a novel, with five longer "
+        "opening poems and Oliveira Martins' signed preface. "
+        "Shelved here in the Porto edition of 1886, in the "
+        "poet's lifetime -- the title page states no edition "
+        "number, so no first-edition claim is made, and "
+        "'completos' is that title's own word, not a promise "
+        "of sonnets written after it -- period spelling, "
+        "transcription slips kept exactly, and the copy's "
+        "limits declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1360,6 +1379,75 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "states this copy is public domain in the USA. The "
         "operator checks the edition in hand before signing.",
         30461, "cc297e687a3d0053ee87e19b06f39b5c86e9cd1851eb747c300224b329466e5b", 134508),
+    _epub_source(
+        "Os Sonetos Completos",
+        "Os Sonetos Completos",
+        "Antero de Quental",
+        1886, "pt",
+        "Original Portuguese text, the Porto edition of 1886 "
+        "proved on its own title page ('OS SONETOS COMPLETOS "
+        "/ DE / Anthero de Quental / publicados por / J. P. "
+        "Oliveira Martins', Porto, 1886), in the poet's "
+        "lifetime; the title page states no edition number, "
+        "so 1886 is this edition's year, not a first edition "
+        "and none claimed from outside the copy; poetry, not "
+        "a novel -- Oliveira Martins' signed preface, five "
+        "longer opening poems (Os Captivos, Os Vencidos, "
+        "Entre Sombras, Hymno da Manhã, A Fada Negra), then "
+        "the sonnets in five dated series, 1860-1862 to "
+        "1880-1884, closing with 'Na mão de Deus' and the "
+        "printed first-line index, 109 entries, each matched "
+        "to the body; 'completos' is the 1886 title's own "
+        "word, not a claim that sonnets written after this "
+        "edition are here; other hands: that preface "
+        "(Oliveira Martins, died 1894), two ancient epigraphs "
+        "-- the Latin 'Dixit insipiens in corde suo: non est "
+        "Deus' and 'Morrer é ser iniciado', credited in the "
+        "copy only to the Greek Anthology, no translator "
+        "named -- and dedications that are names only; the "
+        "preface quotes the poet's own verses and one unnamed "
+        "friend's short question; declared limit: that "
+        "enumeration is by directed sweeps (guillemets, "
+        "epigraphs, dedications, likely author names) plus "
+        "sampling, not a line-by-line reading; period "
+        "spelling as transcribed ('céo', 'lucta', "
+        "'philosophia'), no cleanup claimed, and "
+        "transcription slips observed and kept exactly -- the "
+        "last sonnet closes 'Dorme na não de Deus' for 'mão', "
+        "and the printed index differs from the body here and "
+        "there ('Ardentes filhas do prazer' against "
+        "'Ausentes', 'para dar nasceste' against 'dor'); "
+        "plain-text marks kept in the exact bytes ('C.^a', "
+        "'Ex.^{ma}', '[pag. 121]' in the index); no "
+        "illustrations and no modern editorial apparatus; "
+        "only the source-generated cover, not a period cover; "
+        "completeness by title page, dated series, closing "
+        "sonnet and printed index matched entry by entry, not "
+        "page by page against a facsimile; source eBook "
+        "#20142",
+        "Public domain, piece by piece (source eBook #20142): "
+        "the poet died in 1891, so under Brazilian Law "
+        "9.610/1998, article 41 (life plus 70 years), the "
+        "poems and sonnets have been public domain since "
+        "1962; the signed preface is by J. P. Oliveira "
+        "Martins (died 1894), public domain since 1965 under "
+        "the same article, and it quotes the poet's own "
+        "verses and one unnamed friend's short question, "
+        "printed in 1886; the two epigraphs are ancient -- a "
+        "Latin psalm line and 'Morrer é ser iniciado', "
+        "credited in the copy only to the Greek Anthology "
+        "with no translator named, as printed in 1886; "
+        "dedications are names only; declared limit, here "
+        "rather than hidden: the enumeration of quotations is "
+        "by directed sweeps plus sampling, not a line-by-line "
+        "reading -- any unnoticed short quotation was in any "
+        "case printed in 1886; no modern edition, "
+        "translation, notes or apparatus; the source "
+        "transcription credits and license in the exact bytes "
+        "are the source's own, and the source catalog states "
+        "this copy is public domain in the USA. The operator "
+        "checks the edition in hand before signing.",
+        20142, "61d1e5d32760f5369587d4a0e341c4e56947248f8aed1999f89cd117d1bf622f", 136028),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",
