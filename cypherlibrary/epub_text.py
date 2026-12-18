@@ -4026,9 +4026,33 @@ _EMPHASIS_TAGS = {
 }
 
 
+# Cleaned emphasis sets already seen, by the set that was asked
+# about. The cleaning below asks hundreds of stated-property
+# questions of one small set, and a book asks it again for nearly
+# every run -- measured, seven calls per plain paragraph, almost
+# all of them about sets seen thousands of times before. The
+# answer is a pure function of the set, so remembering it changes
+# only the cost. Bounded: a book stating more distinct sets than
+# this simply starts the remembering over, never grows it.
+_CLEAN_EMPHASIS_CACHE: dict = {}
+_MAX_CLEAN_EMPHASIS_CACHE = 8_192
+
+
 def _clean_emphasis(emphasis) -> frozenset:
     if isinstance(emphasis, str) or emphasis is None:
         return frozenset()
+    asked = frozenset(emphasis)
+    remembered = _CLEAN_EMPHASIS_CACHE.get(asked)
+    if remembered is not None:
+        return remembered
+    cleaned = _clean_emphasis_uncached(asked)
+    if len(_CLEAN_EMPHASIS_CACHE) >= _MAX_CLEAN_EMPHASIS_CACHE:
+        _CLEAN_EMPHASIS_CACHE.clear()
+    _CLEAN_EMPHASIS_CACHE[asked] = cleaned
+    return cleaned
+
+
+def _clean_emphasis_uncached(emphasis) -> frozenset:
     cleaned = frozenset(emphasis) & _EMPHASIS_KINDS
     # At most one stated language rides a run, as its
     # normalized ``lang:<tag>`` entry; a hand-built set
@@ -24691,7 +24715,6 @@ class _CssAlignRule:
 
 _CSS_SELECTOR = re.compile(
     r"^(\*|[A-Za-z][A-Za-z0-9-]*)?((?:[.#][A-Za-z0-9_-]+)*)$")
-_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 _CSS_COMMENT_OR_QUOTE = re.compile(r"/\*|['\"]")
 
 
@@ -25788,6 +25811,8 @@ def _cascaded(style: str | None, prop: str, allowed,
     browser cascade (inline ``!important`` > sheet ``!important``
     > inline > sheet), or "" when nothing states a value this
     reader honours."""
+    if not style and not rules:
+        return ""  # nothing stated anywhere; the long way says so too
     inline, inline_important = _css_declaration(
         style or "", prop, allowed)
     sheet, sheet_important = _sheet_value(
@@ -25808,6 +25833,8 @@ def _cascaded_decoration(style: str | None, prop: str,
     the shorthand and the thickness longhand, whose inline
     values reduce through ``reducer`` and whose stylesheet
     rules already keep only the reduced value."""
+    if not style and not rules:
+        return ""
     inline, inline_important = _decoration_declaration(
         style or "", prop, reducer)
     sheet, sheet_important = _sheet_value(
@@ -42049,7 +42076,37 @@ _SVG_ATTRIBUTES = {
     "maskUnits", "maskContentUnits", "mask-type",
 }
 _FRAGMENT_URL = re.compile(r"url\(\s*['\"]?#[^)'\"\s]+['\"]?\s*\)")
-_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+
+
+def _without_css_comments(value: str) -> str:
+    """SVG CSS with every closed ``/* ... */`` comment removed.
+
+    Exactly what substituting ``/* ... */`` lazy pattern (dotall) left —
+    the first closing mark ends a comment, an unclosed one stays
+    as stated — found in one pass instead: that pattern over a
+    style full of unclosed comment marks rescanned to the end
+    from every mark, quadratic in bytes a book signs (measured:
+    48 KB of marks cost most of nine seconds, and an SVG may
+    carry two megabytes, its style attribute unbounded before
+    this ran). Once no closing mark remains, no later mark can
+    close either, so the rest stands whole. Unlike the
+    stylesheet stripper above this keeps no quote awareness,
+    because the substitution it replaces had none: what an SVG
+    style may state does not change here, only what it costs."""
+    pieces = []
+    index = 0
+    while True:
+        opening = value.find("/*", index)
+        if opening < 0:
+            pieces.append(value[index:])
+            break
+        closing = value.find("*/", opening + 2)
+        if closing < 0:
+            pieces.append(value[index:])
+            break
+        pieces.append(value[index:opening])
+        index = closing + 2
+    return "".join(pieces)
 
 
 def _svg_local(tag: object) -> str:
@@ -42077,7 +42134,7 @@ def _svg_attribute_ok(name: str, value: str) -> bool:
             ord(ch) < 0x20 and ch not in "\t\n\r" for ch in value):
         return False
     if name == "style":
-        return _css_is_inert(_CSS_COMMENT.sub("", value))
+        return _css_is_inert(_without_css_comments(value))
     lowered = value.lower()
     if "javascript:" in lowered or "expression(" in lowered:
         return False
@@ -42136,7 +42193,7 @@ def _sanitize_svg(data: bytes) -> bytes | None:
                 # Keep the inert declarations, drop only the ones
                 # that would fetch or script.
                 kept = [decl.strip() for decl in
-                        _CSS_COMMENT.sub("", value).split(";")
+                        _without_css_comments(value).split(";")
                         if decl.strip() and _css_is_inert(decl)]
                 if kept:
                     clean.set(name, "; ".join(kept))
@@ -42144,7 +42201,7 @@ def _sanitize_svg(data: bytes) -> bytes | None:
             if name in _SVG_ATTRIBUTES and _svg_attribute_ok(name, value):
                 clean.set(name, value)
         if tag == "style":
-            css = _CSS_COMMENT.sub("", element.text or "")
+            css = _without_css_comments(element.text or "")
             if not _css_is_inert(css):
                 return None
             clean.text = css
