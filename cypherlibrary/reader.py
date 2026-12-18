@@ -6537,7 +6537,8 @@ def _shelf_group(node: Node, record: CatalogRecord) -> str:
 
 def _record_line(node: Node, record: CatalogRecord,
                  language: str = "pt-BR",
-                 available_on_network: bool = False) -> str:
+                 available_on_network: bool = False,
+                 show_similar: bool = True) -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     held = node.has_work(record.work_id)
     kind = getattr(record, "kind", "") or ""
@@ -6616,6 +6617,39 @@ def _record_line(node: Node, record: CatalogRecord,
     elif any(getattr(other, "edition_of", "") == record.work_id
              for other in node.editions_of(record.work_id)):
         edition_badge = t("there is a newer edition")
+    # Editions nobody signed a link between used to sit side by
+    # side saying nothing: two printings of one book, catalogued
+    # by different people, looked like a mistake or a duplicate.
+    # A work this shelf knows with the same title and author
+    # (accents and case aside, an author on both sides) now gets
+    # an honest hint and a direct link -- never a merge, never a
+    # claim that it IS another edition, and never for the signed
+    # family above, which already says what it is. At most three
+    # links ride a card (a fourth is asked for only to know more
+    # wait); the work's own page lists them all, paged. The
+    # section that already lists them turns this off, so a card
+    # there does not point back at the list it stands in.
+    similar_html = ""
+    twins = (node.unlinked_same_title_author([record], limit=4)
+             if show_similar else [])
+    if twins:
+        def twin_link(twin):
+            details = " · ".join(part for part in (
+                str(twin.year) if twin.year else "",
+                display_format(language, twin.format)
+                if twin.format else "") if part)
+            label = twin.title + (f" ({details})" if details else "")
+            return (f"<a href=\"/work/{quote(twin.work_id)}\">"
+                    f"{_esc(label)}</a>")
+        similar_html = (
+            "<div class=\"meta\">"
+            + t("No signed link — only the same title and author: ")
+            + " · ".join(twin_link(twin) for twin in twins[:3])
+            + (f" · <a href=\"/work/{quote(record.work_id)}"
+               "#same-title-author\">"
+               + t("more on this work's page") + "</a>"
+               if len(twins) > 3 else "")
+            + "</div>")
     counters = ""
     if kind in KIND_SINGULAR:
         likes = len(node.likers_for(record.work_id))
@@ -6647,10 +6681,14 @@ def _record_line(node: Node, record: CatalogRecord,
         + f"<span class=\"badge\">{_esc(badges[0])}</span>"
         + (f" <span class=\"badge\">{_esc(edition_badge)}</span>"
            if edition_badge else "")
+        + (f" <span class=\"badge\">"
+           f"{_esc(t('there may be another edition here'))}</span>"
+           if twins else "")
         + f"<div class=\"meta\">{t('catalogued by ')}"
         f"<a href=\"/curator/{quote(record.curator)}\">{_esc(record.curator_pseudonym)}</a>"
         "</div>"
-        f"{action}</div></div>"
+        + similar_html
+        + f"{action}</div></div>"
     )
 
 
@@ -10326,6 +10364,8 @@ class Reader:
     def work_page(self, work_id: str, page: int = 1,
                   error: str = "", editions_page: int = 1,
                   editions_error: str = "",
+                  similar_page: int = 1,
+                  similar_error: str = "",
                   notice: str = "", note_error: str = "",
                   note_values: dict | None = None,
                   network_error: str = "") -> bytes | None:
@@ -10358,6 +10398,33 @@ class Reader:
             1, -(-len(editions) // MAX_RESULTS))
         editions_page = 1 if editions_error else min(
             max(editions_page, 1), editions_last_page)
+        # The unlinked look-alikes page the same independent way
+        # again (``similar_page``): works with the same title and
+        # author that no signed record joins to this one, gathered
+        # over every record of this work -- curators who wrote the
+        # title differently each bring their own matches -- and
+        # never the signed family above.
+        similar = (self.node.unlinked_same_title_author(records)
+                   if records else [])
+        similar_last_page = max(
+            1, -(-len(similar) // MAX_RESULTS))
+        similar_page = 1 if similar_error else min(
+            max(similar_page, 1), similar_last_page)
+
+        def work_href(page_value=None, editions_value=None,
+                      similar_value=None):
+            """This page carrying exactly the listings named, in
+            the order the links always carried them; a listing
+            left out (its first page, or a malformed number that
+            must carry nothing) stays out of the address."""
+            query = "&amp;".join(
+                f"{name}={value}" for name, value in (
+                    ("page", page_value),
+                    ("editions_page", editions_value),
+                    ("similar_page", similar_value))
+                if value is not None)
+            return (f"/work/{quote(work_id)}"
+                    + (f"?{query}" if query else ""))
         parts = [f"<h1{_lang_attr(records)}>{_esc(title)}</h1>"]
         article = next(
             (r for r in records
@@ -10528,9 +10595,9 @@ class Reader:
         # were asked for correctly and still render -- even when
         # there are no records at all (a manifest-only work).
         if error:
-            href = f"/work/{quote(work_id)}"
-            if editions_page > 1:
-                href += f"?editions_page={editions_page}"
+            href = work_href(
+                editions_value=editions_page if editions_page > 1 else None,
+                similar_value=similar_page if similar_page > 1 else None)
             parts.append(
                 "<p>" + self._tf(
                     "That page number does not work: {0}. "
@@ -10635,20 +10702,20 @@ class Reader:
                     f"{_esc(record.curator_pseudonym)}</a></div></div>"
                 )
             if records_last_page > 1:
-                suffix = (
-                    f"&amp;editions_page={editions_page}"
-                    if editions_page > 1 else "")
                 links = []
-                if page > 1:
+                for target, label in ((page - 1, "Previous page"),
+                                      (page + 1, "Next page")):
+                    if not 1 <= target <= records_last_page:
+                        continue
+                    href = work_href(
+                        page_value=target,
+                        editions_value=(editions_page
+                                        if editions_page > 1 else None),
+                        similar_value=(similar_page
+                                       if similar_page > 1 else None))
                     links.append(
-                        f"<a href=\"/work/{quote(work_id)}"
-                        f"?page={page - 1}{suffix}\">"
-                        + self._t("Previous page") + "</a>")
-                if page < records_last_page:
-                    links.append(
-                        f"<a href=\"/work/{quote(work_id)}"
-                        f"?page={page + 1}{suffix}\">"
-                        + self._t("Next page") + "</a>")
+                        f"<a href=\"{href}\">"
+                        + self._t(label) + "</a>")
                 parts.append(
                     "<p class=\"meta\">" + " · ".join(links)
                     + "</p>")
@@ -10661,9 +10728,9 @@ class Reader:
         # other editions to list, and its recovery link keeps the
         # records page.
         if editions_error:
-            href = f"/work/{quote(work_id)}"
-            if page > 1:
-                href += f"?page={page}"
+            href = work_href(
+                page_value=page if page > 1 else None,
+                similar_value=similar_page if similar_page > 1 else None)
             parts.append(
                 self._t("<h2>Other editions</h2>")
                 + "<p>" + self._tf(
@@ -10696,12 +10763,11 @@ class Reader:
                         (editions_page + 1, "Next page")):
                     if not 1 <= target <= editions_last_page:
                         continue
-                    href = (f"/work/{quote(work_id)}"
-                            f"?editions_page={target}")
-                    if page > 1:
-                        href = (f"/work/{quote(work_id)}"
-                                f"?page={page}"
-                                f"&amp;editions_page={target}")
+                    href = work_href(
+                        page_value=page if page > 1 else None,
+                        editions_value=target,
+                        similar_value=(similar_page
+                                       if similar_page > 1 else None))
                     links.append(
                         f"<a href=\"{href}\">{self._t(label)}</a>")
                 pager = ("<p class=\"meta\">"
@@ -10712,6 +10778,76 @@ class Reader:
                              available_on_network=self.network.running)
                              for r in shown)
                          + pager)
+        # The look-alikes, under their own heading and in plain
+        # words about what is and is not known: a resemblance a
+        # reader can check, never an edition claim, never merged
+        # into the signed editions above. Paged like the other
+        # listings, a malformed ``similar_page`` reported here
+        # only, even when there is nothing to list.
+        if similar_error:
+            href = work_href(
+                page_value=page if page > 1 else None,
+                editions_value=(editions_page
+                                if editions_page > 1 else None))
+            parts.append(
+                '<h2 id="same-title-author">'
+                + _esc(self._t("Same title and author")) + "</h2>"
+                + "<p>" + self._tf(
+                    "That page number does not work: {0}. "
+                    "Nothing was listed here; ",
+                    _esc(similar_error))
+                + f"<a href=\"{href}\">"
+                + self._t("go to the first page of the works "
+                          "with the same title and author")
+                + "</a>.</p>")
+        elif similar:
+            start = (similar_page - 1) * MAX_RESULTS
+            shown = similar[start:start + MAX_RESULTS]
+            note = ""
+            pager = ""
+            if similar_last_page > 1:
+                note = (
+                    "<p class=\"meta\">"
+                    + self._tf(
+                        "Showing {0}–{1} of {2} works with the "
+                        "same title and author (page {3} of {4}).",
+                        self._num(start + 1),
+                        self._num(start + len(shown)),
+                        self._num(len(similar)), similar_page,
+                        similar_last_page)
+                    + "</p>")
+                links = []
+                for target, label in (
+                        (similar_page - 1, "Previous page"),
+                        (similar_page + 1, "Next page")):
+                    if not 1 <= target <= similar_last_page:
+                        continue
+                    href = work_href(
+                        page_value=page if page > 1 else None,
+                        editions_value=(editions_page
+                                        if editions_page > 1 else None),
+                        similar_value=target)
+                    links.append(
+                        f"<a href=\"{href}\">{self._t(label)}</a>")
+                pager = ("<p class=\"meta\">"
+                         + " · ".join(links) + "</p>")
+            parts.append(
+                '<h2 id="same-title-author">'
+                + _esc(self._t("Same title and author")) + "</h2>"
+                + self._t(
+                    "<p class=\"meta\">This shelf knows other "
+                    "works with the same title and author (accents "
+                    "and capitalization aside). They may be other "
+                    "editions — or different works that share a "
+                    "name. No signed record links them to this "
+                    "one, so nothing was merged: you decide.</p>")
+                + note
+                + "".join(
+                    _record_line(self.node, r, self.lang,
+                    available_on_network=self.network.running,
+                    show_similar=False)
+                    for r in shown)
+                + pager)
         if work_id not in self.node.declined or held:
             parts.append(
                 self._t("<h2>On your shelf</h2>")
@@ -13878,6 +14014,12 @@ def make_reader_server(
                             params, "editions_page", reader.lang)
                     except ValueError as exc:
                         editions_error = str(exc)
+                    similar_page, similar_error = 1, ""
+                    try:
+                        similar_page = _page_from_params(
+                            params, "similar_page", reader.lang)
+                    except ValueError as exc:
+                        similar_error = str(exc)
                     notice = (
                         "Added to your shelf. It is stored by its "
                         "content hash, signed into the catalog, and "
@@ -13903,6 +14045,8 @@ def make_reader_server(
                         work_id, page, error=error,
                         editions_page=editions_page,
                         editions_error=editions_error,
+                        similar_page=similar_page,
+                        similar_error=similar_error,
                         notice=notice))
             elif path.startswith("/read/") \
                     and path.endswith("/chapter"):

@@ -376,6 +376,13 @@ _PT_BR: dict[str, str] = {
     "Most relevant": "Mais relevantes",
     "newer edition": "edição mais nova",
     "there is a newer edition": "há uma edição mais nova",
+    "there may be another edition here": "pode haver outra edição aqui",
+    "No signed link — only the same title and author: ": "Sem vínculo assinado — só título e autor iguais: ",
+    "more on this work's page": "mais na ficha desta obra",
+    "Same title and author": "Título e autor iguais",
+    "<p class=\"meta\">This shelf knows other works with the same title and author (accents and capitalization aside). They may be other editions — or different works that share a name. No signed record links them to this one, so nothing was merged: you decide.</p>": "<p class=\"meta\">Esta prateleira conhece outras obras com título e autor iguais (sem contar acentos e maiúsculas). Elas podem ser outras edições — ou obras diferentes com o mesmo nome. Nenhum registro assinado faz essa ligação, então nada foi fundido: você decide.</p>",
+    "Showing {0}–{1} of {2} works with the same title and author (page {3} of {4}).": "Mostrando {0}–{1} de {2} obras com título e autor iguais (página {3} de {4}).",
+    "go to the first page of the works with the same title and author": "ir para a primeira página das obras com título e autor iguais",
 
     "<p class=\"meta\">Relevance counts likes and comments this shelf has seen, with curators you follow weighing more, older pieces fading with time; pieces with no likes or comments yet simply come newest first. There is no global ranking: keys are free to mint, so counts can be inflated elsewhere — this order is your shelf's view, not a verdict.</p>":
         "<p class=\"meta\">A relevância conta curtidas e comentários que esta prateleira já viu, com peso maior para curadores que você segue, e textos mais antigos vão perdendo força com o tempo; textos sem curtidas nem comentários ainda vêm simplesmente dos mais novos para os mais velhos. Não há ranking global: chaves são grátis de criar, então contagens podem ser infladas em outro lugar — esta ordem é a visão da sua prateleira, não um veredito.</p>",

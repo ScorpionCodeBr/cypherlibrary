@@ -44,6 +44,7 @@ from .catalog import (
     is_valid_series_id,
     new_series_id,
     record_for_work,
+    title_author_key,
 )
 from .fulltext import (
     MAX_TOTAL_TEXT_CHARS,
@@ -625,7 +626,7 @@ def _plain_mapping(*args, **kwargs) -> dict:
 
 
 class _RecordsByWork(LockedDict):
-    """The catalog dict, keeping work/edition/curator indexes current.
+    """The catalog dict, keeping work/edition/curator/title-author indexes current.
 
     ``records_for`` and ``editions_of`` are asked on every reader
     work page; scanning the whole catalog for each made a page cost
@@ -645,7 +646,8 @@ class _RecordsByWork(LockedDict):
     it. If ``node.records`` is ever replaced wholesale with a plain
     dict, the Node falls back to scanning rather than trusting a
     stale index. Mutating a stored record's
-    ``work_id``/``edition_of``/``curator`` in place is not tracked;
+    ``work_id``/``edition_of``/``curator``/``title``/``author`` in
+    place is not tracked;
     nothing in the codebase does that -- records are replaced, not
     edited.
     """
@@ -654,6 +656,20 @@ class _RecordsByWork(LockedDict):
         self._by_work: dict[str, dict[str, CatalogRecord]] = {}
         self._by_edition: dict[str, dict[str, CatalogRecord]] = {}
         self._by_curator: dict[str, dict[str, CatalogRecord]] = {}
+        # (folded title, folded author) -> records, so a list
+        # card asking "does this shelf know another work with
+        # this title and author?" reads one small group instead
+        # of scanning the catalog per card (quadratic on a page
+        # of a large shelf). Records with no key (blank author)
+        # are simply absent.
+        self._by_title_author: dict[
+            tuple[str, str], dict[str, CatalogRecord]] = {}
+        # Catalog-ordered title/author groups, kept only while
+        # ``version`` stands still: a page whose cards all share
+        # one huge group sorts it once, not once per card.
+        self._title_author_order: dict[
+            tuple[str, str], list[tuple[int, CatalogRecord]]] = {}
+        self._title_author_version = -1
         self._sequence: dict[str, int] = {}
         self._next_sequence = 0
         # Bumped on every mutation route; Node._save compares it
@@ -682,6 +698,10 @@ class _RecordsByWork(LockedDict):
             self._by_edition.setdefault(edition_of, {})[record_id] = record
         curator = getattr(record, "curator", "")
         self._by_curator.setdefault(curator, {})[record_id] = record
+        key = title_author_key(getattr(record, "title", ""),
+                               getattr(record, "author", ""))
+        if key is not None:
+            self._by_title_author.setdefault(key, {})[record_id] = record
 
     def _unindex(self, record_id, record):
         self._drop(self._by_work, record.work_id, record_id)
@@ -690,6 +710,10 @@ class _RecordsByWork(LockedDict):
             self._drop(self._by_edition, edition_of, record_id)
         self._drop(self._by_curator, getattr(record, "curator", ""),
                    record_id)
+        key = title_author_key(getattr(record, "title", ""),
+                               getattr(record, "author", ""))
+        if key is not None:
+            self._drop(self._by_title_author, key, record_id)
         self._sequence.pop(record_id, None)
 
     @locked
@@ -705,6 +729,12 @@ class _RecordsByWork(LockedDict):
             old_curator = getattr(old, "curator", "")
             if old_curator != getattr(record, "curator", ""):
                 self._drop(self._by_curator, old_curator, record_id)
+            old_key = title_author_key(getattr(old, "title", ""),
+                                       getattr(old, "author", ""))
+            if old_key is not None and old_key != title_author_key(
+                    getattr(record, "title", ""),
+                    getattr(record, "author", "")):
+                self._drop(self._by_title_author, old_key, record_id)
         super().__setitem__(record_id, record)
         self.version += 1
         self._index(record_id, record)
@@ -740,6 +770,7 @@ class _RecordsByWork(LockedDict):
         self._by_work.clear()
         self._by_edition.clear()
         self._by_curator.clear()
+        self._by_title_author.clear()
         self._sequence.clear()
 
     @locked
@@ -804,6 +835,75 @@ class _RecordsByWork(LockedDict):
         for _position, records in sorted(events, key=lambda e: e[0]):
             linked.extend(records)
         return linked
+
+    def _signed_edition_family(self, work_id):
+        """Every work joined to ``work_id`` by signed
+        ``edition_of`` links, however many hops away (the work
+        itself included, and a named work with no record here
+        too, so two editions both naming a missing printing
+        still count as one family). Walked on the work/edition
+        indexes, so it costs the family's size, not the
+        catalog's."""
+        family = {work_id}
+        stack = [work_id]
+        while stack:
+            current = stack.pop()
+            neighbours = [
+                getattr(record, "edition_of", "")
+                for record in self._by_work.get(current, {}).values()
+            ] + [
+                record.work_id
+                for record in self._by_edition.get(current, {}).values()
+            ]
+            for neighbour in neighbours:
+                if neighbour and neighbour not in family:
+                    family.add(neighbour)
+                    stack.append(neighbour)
+        return family
+
+    @locked
+    def unlinked_twins(self, records, limit=None):
+        """``Node.unlinked_same_title_author`` from the indexes."""
+        keys = []
+        excluded = set()
+        for record in records:
+            excluded |= self._signed_edition_family(record.work_id)
+            key = title_author_key(getattr(record, "title", ""),
+                                   getattr(record, "author", ""))
+            if key is not None and key not in keys:
+                keys.append(key)
+        if not keys:
+            return []
+        if self._title_author_version != self.version:
+            self._title_author_order.clear()
+            self._title_author_version = self.version
+        groups = []
+        for key in keys:
+            ordered = self._title_author_order.get(key)
+            if ordered is None:
+                ordered = sorted(
+                    ((self._sequence[record_id], record)
+                     for record_id, record
+                     in self._by_title_author.get(key, {}).items()),
+                    key=lambda item: item[0])
+                self._title_author_order[key] = ordered
+            groups.append(ordered)
+        # One key is the card's case and is already in catalog
+        # order, so a small limit stops early even in a huge
+        # group; several keys (a work whose curators wrote the
+        # title differently) merge by catalog position first.
+        candidates = groups[0] if len(groups) == 1 else sorted(
+            (item for group in groups for item in group),
+            key=lambda item: item[0])
+        twins, seen = [], set()
+        for _position, record in candidates:
+            if record.work_id in excluded or record.work_id in seen:
+                continue
+            seen.add(record.work_id)
+            twins.append(record)
+            if limit is not None and len(twins) >= limit:
+                break
+        return twins
 
 
 class _CollectionsByCurator(LockedDict):
@@ -3882,6 +3982,64 @@ class Node:
             elif record.work_id == work_id and record.edition_of:
                 linked.extend(by_work.get(record.edition_of, []))
         return linked
+
+    def unlinked_same_title_author(
+            self, records: list[CatalogRecord],
+            limit: int | None = None) -> list[CatalogRecord]:
+        """Other works resembling ``records`` by title and author.
+
+        One record per work, in catalog order, for every work
+        this shelf knows whose folded title and author (see
+        ``title_author_key``: accents, case, punctuation, and
+        spacing aside, an author required on both sides) match
+        any of ``records`` -- the records of one work, or the
+        single record a list card shows. The work itself and
+        everything joined to it by signed ``edition_of`` links,
+        however many hops away, are left out: a signed family
+        already says what it is, and pointing at it again as a
+        mere resemblance would only confuse. What remains is a
+        hint, never a claim -- they may be other editions, or
+        different works sharing a name -- so callers must say
+        exactly that and merge nothing. ``limit`` stops early,
+        for a card that shows a few links and whether more wait.
+        """
+        if isinstance(self.records, _RecordsByWork):
+            return self.records.unlinked_twins(records, limit)
+        # A plain dict replaced the indexed one: one scan builds
+        # the signed edges and the matching groups together,
+        # rather than trusting a stale index.
+        keys = {key for key in (
+            title_author_key(getattr(record, "title", ""),
+                             getattr(record, "author", ""))
+            for record in records) if key is not None}
+        if not keys:
+            return []
+        edges: dict[str, set[str]] = {}
+        matching = []
+        for record in self.records.values():
+            edition_of = getattr(record, "edition_of", "")
+            if edition_of:
+                edges.setdefault(record.work_id, set()).add(edition_of)
+                edges.setdefault(edition_of, set()).add(record.work_id)
+            if title_author_key(getattr(record, "title", ""),
+                                getattr(record, "author", "")) in keys:
+                matching.append(record)
+        excluded = {record.work_id for record in records}
+        stack = list(excluded)
+        while stack:
+            for neighbour in edges.get(stack.pop(), ()):
+                if neighbour not in excluded:
+                    excluded.add(neighbour)
+                    stack.append(neighbour)
+        twins, seen = [], set()
+        for record in matching:
+            if record.work_id in excluded or record.work_id in seen:
+                continue
+            seen.add(record.work_id)
+            twins.append(record)
+            if limit is not None and len(twins) >= limit:
+                break
+        return twins
 
     def search(
         self, query: str, limit: int = 50,

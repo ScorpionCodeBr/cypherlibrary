@@ -181,13 +181,21 @@ def test_under_cap_pages_beyond_end_are_the_only_pages():
 
 def test_pages_past_the_end_clamp_to_the_last_pages():
     reader = Reader(_node())
-    assert reader.work_page(WID, page=999) == \
-        reader.work_page(WID, page=2)
-    assert reader.work_page(WID, editions_page=999) == \
-        reader.work_page(WID, editions_page=2)
-    assert reader.work_page(
-        WID, page=999, editions_page=999) == \
-        reader.work_page(WID, page=2, editions_page=2)
+
+    def stable(page):
+        # Every render mints fresh one-time form submission IDs
+        # (the note form), so two renders of one page differ in
+        # exactly those values and nothing else.
+        return re.sub(rb'(name="submission_id" value=")[0-9a-f]+',
+                      rb"\1x", page)
+
+    assert stable(reader.work_page(WID, page=999)) == \
+        stable(reader.work_page(WID, page=2))
+    assert stable(reader.work_page(WID, editions_page=999)) == \
+        stable(reader.work_page(WID, editions_page=2))
+    assert stable(reader.work_page(
+        WID, page=999, editions_page=999)) == \
+        stable(reader.work_page(WID, page=2, editions_page=2))
 
 
 def test_records_and_editions_pages_move_independently():

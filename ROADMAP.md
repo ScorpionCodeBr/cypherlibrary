@@ -4997,6 +4997,34 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.8.0 (2026-12-18): unlinked twins say so, and
+  A Escrava Isaura joins the shelf. When two books share title
+  and author but nobody signed a link between them, the card
+  carries a "pode haver outra edição aqui" seal — no signed
+  link, only the same title and author — with up to three links,
+  and the work page lists the others in a paged "Título e autor
+  iguais" section: they may be other editions or different
+  works, nothing is merged automatically, the reader decides.
+  A blank author never seals, the whole signed family is
+  excluded, and lookups go through a title-and-author index.
+  Under the standing public-domain rule, the shelf gains
+  *A Escrava Isaura* (1875) by Bernardo Guimarães, first edition
+  (B. L. Garnier), spelling of the period with the source
+  transcription's declared corrections said out loud on the book
+  page — not a letter-for-letter reproduction of the print — no
+  interior illustrations in the source copy, only the typographic
+  1875 title page (even as an anonymous ornament, the Brazilian
+  anonymous-work term expired at the end of 1945; no
+  identification was found, which is not proof none ever
+  existed), 280,373 bytes pinned by sha256 — 33 classics, 38
+  works, 25 Portuguese EPUBs bundled, re-signed catalog. Honest
+  limits: the CLI add still accepts a blank license — closing
+  that is its own slice, because it breaks most existing test
+  invocations and examples and conflicts with the documented
+  rights prefill from file metadata, a design question to settle
+  first; no live volunteer network exists, the network is
+  opt-in and off by default; the author's Windows 11 retest is
+  the final proof of the installer.
 - [x] Release 0.7.0 (2026-12-18): reading gets real shelves,
   and A Intrusa joins the shelf. A book marked "want to read"
   sits on a visible Quero ler shelf, finished books have their

@@ -119,6 +119,42 @@ def _visible(value: str) -> bool:
                for char in value)
 
 
+def title_author_key(title: object,
+                     author: object) -> tuple[str, str] | None:
+    """A resemblance key for one record, or ``None``.
+
+    Title and author are folded the way a reader eyeballs them:
+    accents dropped, case folded, and punctuation and spacing
+    collapsed to single spaces, so "DOM CASMURRO!" by "machado
+    de assis" resembles "Dom Casmurro" by "Machado de Assis".
+    Nothing cleverer is attempted -- an inverted author
+    ("Assis, Machado de"), a subtitle one curator kept and
+    another dropped, or a translated title do not match, because
+    guessing at those would claim a kinship the signed records
+    never stated. A blank (or punctuation-only) title or author
+    has no key at all: without an author on both sides a shared
+    title like "Poesias" says nothing, so such records are never
+    pointed at each other. The key only ever groups records for
+    an honest "same title and author" hint; it is not identity,
+    never merges works, and is no substitute for the signed
+    ``edition_of`` link.
+    """
+    def fold(value: object) -> str:
+        if not isinstance(value, str):
+            return ""
+        plain = "".join(
+            char for char in unicodedata.normalize("NFKD", value)
+            if not unicodedata.combining(char)).casefold()
+        return " ".join("".join(
+            char if char.isalnum() else " "
+            for char in plain).split())
+
+    folded_title, folded_author = fold(title), fold(author)
+    if not folded_title or not folded_author:
+        return None
+    return (folded_title, folded_author)
+
+
 def _canonical(payload: dict) -> bytes:
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 

@@ -452,6 +452,24 @@
       "size": 323037
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/74475/pg74475.epub",
+      "title": "A Escrava Isaura",
+      "author": "Bernardo Guimarães",
+      "year": 1875,
+      "language": "pt",
+      "edition": "Original Portuguese text, first edition, 1875 (B. L. Garnier, Rio de Janeiro, in the author's lifetime), spelling of the period -- the source transcription declares, in its own notes at the end of the copy, that punctuation, spelling and evident typographical errors were corrected and inconsistent spellings were unified to the most frequent form, so this is not a letter-for-letter reproduction of the print (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1875 title page), source eBook #74475",
+      "license": "Public domain: the author died in 1884, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #74475 (catalog page https://www.gutenberg.org/ebooks/74475); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "c25d379521577093bd3ec9957a0a97491b50fb7c397595587449b682f9decdf4",
+      "size": 280373
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

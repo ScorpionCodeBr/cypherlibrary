@@ -256,6 +256,16 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "spelling.",
     ),
     _entry(
+        "A Escrava Isaura", "Bernardo Guimarães", 1884, 1875, "pt",
+        "Brazil's best-known abolitionist novel: Isaura, enslaved "
+        "and raised as a daughter of the house, is hounded by her "
+        "master Leoncio, who will not let her go. Published in "
+        "1875, thirteen years before abolition, shelved here in "
+        "the first edition with the spelling of the period -- the "
+        "source transcription declares its corrections in its own "
+        "notes.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -541,6 +551,21 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "illustrations, only the typographic 1908 title page), "
         "source eBook #67594",
         _source_license(1934), 67594, "4a3e72e6e89a9c6bf13155dc75822e557fda11d59303c74f0c99b55de974aaea", 323037),
+    _epub_source(
+        "A Escrava Isaura", "A Escrava Isaura",
+        "Bernardo Guimarães",
+        1875, "pt",
+        "Original Portuguese text, first edition, 1875 (B. L. Garnier, "
+        "Rio de Janeiro, in the author's lifetime), spelling of the "
+        "period -- the source transcription declares, in its own notes "
+        "at the end of the copy, that punctuation, spelling and evident "
+        "typographical errors were corrected and inconsistent spellings "
+        "were unified to the most frequent form, so this is not a "
+        "letter-for-letter reproduction of the print (no translator "
+        "and no modern editorial apparatus; the copy carries no "
+        "interior illustrations, only the typographic 1875 title "
+        "page), source eBook #74475",
+        _source_license(1884), 74475, "c25d379521577093bd3ec9957a0a97491b50fb7c397595587449b682f9decdf4", 280373),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

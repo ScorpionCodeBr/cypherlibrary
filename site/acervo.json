@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797567052,
+  "published_at": 1797568783,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -328,6 +328,19 @@
       "file": "books/a-intrusa.epub"
     },
     {
+      "title": "A Escrava Isaura",
+      "author": "Bernardo Guimarães",
+      "year": 1875,
+      "language": "pt",
+      "format": "epub",
+      "size": 280373,
+      "sha256": "c25d379521577093bd3ec9957a0a97491b50fb7c397595587449b682f9decdf4",
+      "edition": "Original Portuguese text, first edition, 1875 (B. L. Garnier, Rio de Janeiro, in the author's lifetime), spelling of the period -- the source transcription declares, in its own notes at the end of the copy, that punctuation, spelling and evident typographical errors were corrected and inconsistent spellings were unified to the most frequent form, so this is not a letter-for-letter reproduction of the print (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1875 title page), source eBook #74475",
+      "license": "Public domain: the author died in 1884, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, first edition, 1875 (B. L. Garnier, Rio de Janeiro, in the author's lifetime), spelling of the period -- the source transcription declares, in its own notes at the end of the copy, that punctuation, spelling and evident typographical errors were corrected and inconsistent spellings were unified to the most frequent form, so this is not a letter-for-letter reproduction of the print (no translator and no modern editorial apparatus; the copy carries no interior illustrations, only the typographic 1875 title page), source eBook #74475. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/a-escrava-isaura.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -485,5 +498,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "2cfe13f28f59e7e258a792cd02b13529732b678fb15b952efa0446ba5b726ee8d529a348953e4d32d303c27a332e7dc985f85ec5be1ad889b139e4849307d30b"
+  "signature": "c6d9ccd9788a0c02af2d86f342796fb267232b134a14213ecfd8857234952c10aded5a6bd6a9e46da120913ed776d48684173ffff01533ea6da037c331155100"
 }
