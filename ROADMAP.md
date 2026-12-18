@@ -4997,6 +4997,49 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.28.0 (2026-12-18): the safety copy checks the
+  shelf, and search never swears about what it did not show.
+  Backup checks every block against the hash that names it at no
+  extra reading cost on the healthy path and names damaged or
+  incomplete works by title before the download; confirming
+  downloads the copy with the damage named. Restore quarantines
+  unverified bytes in a named folder with a plain-language note
+  instead of condemning the whole shelf, the final summary in
+  Portuguese; traversal, unlisted entries, and damaged state or
+  key files still refuse the whole archive. The backup page
+  prints the exact two PowerShell lines for the installed Windows
+  app, because the installer creates no cypherlibrary command;
+  restoring in the window is still not done. Occurrences are
+  walkable where you landed (sticky Previous/Next/Back bar, 201
+  of 345 for Capitu, the list fifty at a time, numbered), and a
+  book damaged on your own shelf says so on record, reading, and
+  download, never a false not-found. In a book shown only in
+  part -- skipped chapter, cut, unreadable PDF page, damage, the
+  search's own budget -- zero, count, and list speak only of the
+  text shown and name what stayed out; the shelf search counts
+  whole and in-part apart; a whole book keeps its full claim
+  (Capitu 345). Caches carry that truth (full-text index /4,
+  renderer/9) at a declared one-time cost: the first whole-shelf
+  search re-extracts, each book re-renders once. Junk inline
+  styles: a style block is parsed once and indexed, a hostile
+  chapter reproduced at 72.2 s of wall time down to about 1.4 s
+  of CPU, byte-identical output over 453 tricky blocks and eight
+  real books, so no renderer bump for that front. New book: Como
+  e porque sou romancista (Alencar, Rio 1893, no edition number
+  claimed, literary autobiography dated May 1873, Mario de
+  Alencar's presentation, transcription slips kept and declared)
+  -- 48 classics, 53 files, 49 cards, 40 Portuguese EPUBs
+  (10,697,705 B), starter 44; the signed catalog still carries
+  51, the curation key outside the repository and unavailable to
+  this release, so the two newest books travel in the program
+  and on the site only. Declared limits: no living volunteer
+  network (opt-in, off by default); whole-shelf full-text search
+  still slow without a sign of life (31.7 s cold, 15.1 s warm
+  under load this cycle -- named queue, not fixed here);
+  restoring still terminal-only; no Android path yet, said on
+  the site instead of promised; and the author's Windows 11
+  retest is the installer's final proof.
+
 - [x] Release 0.27.0 (2026-12-18): the book says when it ends,
   and today's spelling finds an old edition's words. The last
   part names the end, offers one finish click, says beforehand

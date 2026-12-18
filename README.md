@@ -234,10 +234,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 39 Portuguese-language
+The starter shelf carries real books: 40 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), readable offline with no network. The curated list is
-47 classics / 52 works; *Os Sertões* (16 MB scan) and the
+48 classics / 53 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -647,6 +647,66 @@ so one rotten block in the .zip refuses the whole shelf (found by
 this cycle's rigorous clients, not fixed here, named queue); and
 the author's Windows 11 retest is the final proof of the
 installer.
+
+The safety copy checks the shelf before you download it, and
+search never swears about what it did not show. Every block is
+checked against the hash that names it, at no extra reading cost
+on the healthy path; a work already damaged or incomplete on
+this disk is named by title before the file is handed over, and
+confirming downloads the copy with the damage named, never
+dressed as a healthy shelf. Restoring no longer condemns the
+whole shelf for one rotten block: everything that verifies comes
+back, unverified bytes move to a named quarantine folder with a
+plain-language note, never imported as a held work and never
+silently deleted, and the final summary is in Portuguese;
+traversal, unlisted entries, and damaged state or key files
+still refuse the whole archive. The backup page also names the
+real Windows command: the installer creates no cypherlibrary
+command, so the exact two PowerShell lines for the installed app
+are printed there. Restoring in the window is still not done --
+it remains a terminal step. A search inside a book now walks its
+occurrences where you landed: a sticky bar says which one this
+is (201 of 345, for Capitú in Dom Casmurro), with Previous,
+Next, and Back to the list, and the list itself pages fifty at a
+time, numbered. A book damaged on your own shelf says so on its
+record, its reading page, and its download -- never "connect to
+the network", never a false not-found. And in a book shown only
+in part -- a skipped chapter, a cut, a PDF page nobody could
+read, damage, the search's own budget -- the zero, the count,
+and the occurrence list speak only of the text LIV can show and
+name what stayed out; the shelf search counts works searched
+whole and only in part apart and names the in-part ones. A whole
+book keeps its full claim: Capitú stays 345. The caches carry
+that truth with them (full-text index /4, renderer/9), at a
+one-time cost said out loud: the first whole-shelf search
+re-extracts the books, and each book re-renders once. A book
+full of junk inline styles inside every cap no longer takes over
+a minute to open: a style block is parsed once and indexed
+instead of re-scanned for every question -- a hostile chapter
+reproduced at 72.2 seconds of wall time now costs about 1.4
+seconds of CPU, with byte-identical output over 453 tricky
+blocks and eight real books. New book: *Como e porque sou
+romancista*, José de Alencar, the Rio de Janeiro edition of 1893
+proved on its own title page (no edition number stated, none
+claimed) -- a literary autobiography in letter form, dated and
+signed May 1873, its final sentence left interrupted as the
+edition's own note declares, the presentation signed by his son
+Mário de Alencar (died 1925), period spelling as transcribed
+with transcription slips observed and kept exactly, no cleanup
+claimed -- 48 classics, 53 files, 49 cards, 40 Portuguese EPUBs
+inside the program, starter 44. The signed new-books catalog
+still carries 51: the curation key lives outside the repository
+and was not available to this release, so the two newest books
+travel in the program and on the site, not yet through that
+channel. Honest limits: there is no living volunteer network --
+the network is opt-in and off by default; whole-shelf full-text
+search is still slow without a sign of life (measured this cycle
+under load at 31.7 seconds cold and 15.1 seconds warm, and the
+first search after this release also pays the one-time
+re-extraction); restoring is still a terminal step; there is no
+Android path yet -- this site's books read in a phone browser,
+but the program and your shelf run on a computer; and the
+author's Windows 11 retest is the final proof of the installer.
 
 ## The honest limit
 

@@ -238,10 +238,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 39 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 40 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), para ler
-offline, sem rede. A lista curada tem 47 clássicos / 52 obras;
+offline, sem rede. A lista curada tem 48 clássicos / 53 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -674,6 +674,70 @@ livros já estão danificados, e a restauração é tudo-ou-nada,
 então um bloco podre no .zip recusa a prateleira inteira (achado
 pelos clientes rigorosos deste ciclo, não corrigido aqui, fila
 nomeada); e o reteste do autor no Windows 11 é a prova final do
+instalador.
+
+A cópia de segurança confere a prateleira antes de você baixar,
+e a busca nunca jura sobre o que não mostrou. Cada bloco é
+conferido contra o hash que dá nome a ele, sem leitura extra no
+caminho saudável; uma obra já danificada ou incompleta neste
+disco é nomeada pelo título antes de o arquivo chegar a você, e
+confirmar baixa a cópia com o dano nomeado, nunca vestida de
+prateleira saudável. Restaurar não condena mais a prateleira
+inteira por um bloco podre: tudo o que confere volta, os bytes
+sem conferência vão para uma pasta de quarentena nomeada, com um
+bilhete em linguagem simples, nunca importados como livro
+íntegro e nunca apagados em silêncio, e o resumo final é em
+português; caminho que escapa da pasta, entrada não listada e
+arquivo de estado ou de chave danificado ainda recusam o arquivo
+inteiro. A página da cópia também nomeia o comando de verdade no
+Windows: o instalador não cria um comando cypherlibrary, então as
+duas linhas exatas de PowerShell para o aplicativo instalado
+estão impressas lá. Restaurar na janela ainda não existe — continua
+um passo de terminal. A busca dentro de um livro agora anda pelas
+ocorrências onde você pousou: uma barra fixa diz qual é esta (201
+de 345, para a Capitú no Dom Casmurro), com Anterior, Próxima e
+Voltar à lista, e a lista em si vem de cinquenta em cinquenta,
+numerada. Um livro danificado na sua própria prateleira diz isso
+na ficha, na leitura e no download — nunca "conecte à rede",
+nunca um não-encontrado falso. E num livro mostrado só em parte —
+um capítulo pulado, um corte, uma página de PDF que ninguém
+conseguiu ler, dano, o limite da própria busca — o zero, a
+contagem e a lista de ocorrências falam só do texto que o LIV
+consegue mostrar e nomeiam o que ficou fora; a busca na
+prateleira conta separadas as obras buscadas inteiras e as só em
+parte, e nomeia as em parte. Livro inteiro mantém a afirmação
+inteira: Capitú continua 345. Os caches carregam essa verdade
+com eles (índice de texto inteiro /4, renderizador /9), com um
+custo único dito em voz alta: a primeira busca em todos os livros
+re-extrai os livros, e cada livro é refeito uma vez. Um livro
+cheio de estilos embutidos inúteis dentro de todos os limites não
+demora mais de um minuto para abrir: um bloco de estilo é lido uma
+vez e indexado, em vez de varrido de novo a cada pergunta — um
+capítulo hostil reproduzido em 72,2 segundos de relógio agora
+custa cerca de 1,4 segundo de processador, com saída idêntica byte
+a byte em 453 blocos difíceis e oito livros reais. Livro novo:
+*Como e porque sou romancista*, de José de Alencar, a edição do
+Rio de Janeiro de 1893 provada na própria folha de rosto (nenhum
+número de edição dito, nenhum afirmado) — uma autobiografia
+literária em forma de carta, datada e assinada em maio de 1873,
+com a frase final interrompida como a nota da própria edição
+declara, a apresentação assinada pelo filho Mário de Alencar
+(morto em 1925), ortografia da época como transcrita, com gralhas
+de transcrição observadas e mantidas exatamente, sem limpeza
+afirmada — 48 clássicos, 53 arquivos, 49 cartões, 40 EPUBs em
+português dentro do programa, 44 obras iniciais. O catálogo
+assinado de livros novos ainda carrega 51: a chave de curadoria
+mora fora do repositório e não estava disponível nesta versão,
+então os dois livros mais novos viajam no programa e no site,
+ainda não por esse canal. Limites honestos: ainda não existe rede
+viva de voluntários — a rede é opcional e vem desligada; a busca
+no texto inteiro da prateleira ainda é lenta sem sinal de vida
+(medida neste ciclo sob carga em 31,7 segundos fria e 15,1
+segundos quente, e a primeira busca depois desta versão ainda paga
+a re-extração única); restaurar ainda é um passo de terminal;
+ainda não existe caminho Android — os livros deste site leem no
+navegador do celular, mas o programa e a sua prateleira rodam num
+computador; e o reteste do autor no Windows 11 é a prova final do
 instalador.
 
 ## O limite honesto
