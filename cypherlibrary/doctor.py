@@ -75,11 +75,13 @@ _HASH_BLOCK = 1024 * 1024
 _FAIL_CLOSED = {
     "trust.json": "deleting it means nobody is blocked",
     "policy.json": "deleting it means pin everything offered",
-    "declined.json": "deleting it means sync may re-pin works you unpinned",
+    "declined.json": ("deleting it means a sync you choose to run "
+                      "may re-pin works you unpinned"),
     "pledges.json": "deleting it means no pledge binds this shelf",
     "key_statements.json": (
         "deleting it means no curator is treated as revoked or "
-        "rotated until statements gossip back"
+        "rotated until statements arrive again from a source you "
+        "choose"
     ),
 }
 # Derived or personal state: losing it loses speed, bookmarks, or
@@ -101,11 +103,221 @@ def _printable(text: object, limit: int = 120) -> str:
 
 
 @dataclass
+class KnownShelves:
+    """Other shelves this shelf can actually name, from its own
+    state: fresh (unexpired, signature-verified) peer announcements
+    -- its own announcement excluded -- and, per work, the fresh
+    announcements whose key also freshly claims to hold that work.
+
+    This is the whole license doctor and repair have to mention a
+    peer at all (hidden clients, 2026-12-18: a shelf with zero
+    peers, network off by default and no living volunteer network
+    in existence, was told to "sync from a peer that holds the
+    work" -- advice nobody could follow, in English, over a book
+    the window could have brought back from its own record page).
+    A fresh announcement still proves no shelf is online now, so
+    even a known peer is named as an announcement this shelf
+    holds, never as a network standing by.
+    """
+
+    peers: list = field(default_factory=list)  # PeerAnnouncement
+    holders: dict = field(default_factory=dict)  # work_id -> [peer]
+
+
+def _known_from(peers: list, statements: list) -> KnownShelves:
+    by_key = {peer.node_key: peer for peer in peers}
+    holders: dict[str, list] = {}
+    for statement in statements:
+        peer = by_key.get(statement.node_key)
+        if peer is None:
+            continue  # a claim with no announced address is no source
+        for work_id in statement.work_ids:
+            holders.setdefault(work_id, []).append(peer)
+    return KnownShelves(peers=list(peers), holders=holders)
+
+
+def _own_node_key(path: Path) -> str:
+    try:
+        identity = load_identity_file(path / "node.key",
+                                      tighten_permissions=False)
+    except (OSError, ValueError):
+        return ""
+    return identity.public_key_hex if identity is not None else ""
+
+
+def scan_known_shelves(path: str | Path, now: int) -> KnownShelves:
+    """Known shelves straight from disk, silently: unreadable or
+    unverified state names nobody (the audit that reports those
+    files is doctor's own checks; repair reuses this scan)."""
+    path = Path(path)
+    own = _own_node_key(path)
+
+    def entries(filename, build):
+        try:
+            data = read_state_json(path / filename)
+        except (OSError, ValueError):
+            return []
+        found = []
+        for item in data if isinstance(data, list) else []:
+            try:
+                entry = build(item)
+                if entry.verify() and entry.is_fresh(now):
+                    found.append(entry)
+            except (TypeError, ValueError, AttributeError):
+                continue
+        return found
+
+    peers = [peer for peer in entries("peers.json",
+                                      PeerAnnouncement.from_dict)
+             if peer.node_key != own]
+    statements = entries("holder_statements.json",
+                         HolderStatement.from_dict)
+    return _known_from(peers, statements)
+
+
+def _peer_label(peer) -> str:
+    return (f"{_printable(peer.name)!r} "
+            f"({_printable(peer.addresses[0]) if peer.addresses else '?'})")
+
+
+def known_sync_clause(known: KnownShelves,
+                      work_id: str | None = None) -> tuple[str, str]:
+    """(English, Portuguese) sync option, or ("", "") when this
+    shelf cannot name a source: for a work, only a fresh
+    announcement whose key freshly claims that work counts; for
+    the catalog in general, any fresh announcement. Syncing is
+    always the reader's explicit choice, and an unexpired
+    announcement never proves a shelf is online now."""
+    peers = known.holders.get(work_id, []) if work_id else known.peers
+    if not peers:
+        return "", ""
+    names = ", ".join(_peer_label(peer) for peer in peers[:3])
+    more = f" and {len(peers) - 3} more" if len(peers) > 3 else ""
+    mais = f" e mais {len(peers) - 3}" if len(peers) > 3 else ""
+    claim = (" whose fresh holder statement claims this work"
+             if work_id else "")
+    alega = (" cuja declaração recente diz guardar esta obra"
+             if work_id else "")
+    return (
+        f"this shelf does hold a fresh announcement from {names}"
+        f"{more}{claim}; an unexpired announcement does not prove "
+        f"that shelf is online now, but if you choose to turn the "
+        f"network on, `sync-known` is the command that tries it",
+        f"esta prateleira guarda um anúncio recente de {names}"
+        f"{mais}{alega}; um anúncio não vencido não prova que "
+        f"aquela prateleira esteja no ar agora, mas, se você "
+        f"escolher ligar a rede, o comando que tenta é o sync-known",
+    )
+
+
+def _ships_with_liv(work_id: str) -> bool:
+    # Local import, damaged works only: the bundled list is
+    # megabytes of encoded books no healthy audit should pay for.
+    try:
+        from .starter import is_bundled_starter_work
+        return is_bundled_starter_work(work_id)
+    except Exception:
+        return False
+
+
+def work_way_back(work_id: str, known: KnownShelves, *,
+                  has_record: bool = True, title: str = "",
+                  unpin: bool = False) -> tuple[str, str]:
+    """(English, Portuguese) real way back for one work, given
+    what this shelf and this software actually offer today: a
+    bundled book returns from its own record page with no
+    network; any other book needs the original file added again
+    (the same bytes are the same work, so adding repairs the
+    copy) or a safety copy from before the damage (restoring
+    brings that copy's shelf back into a new folder -- it does
+    not merge into this one, and the advice says so). A peer is
+    mentioned only when ``known`` can name one for this work."""
+    sync_en, sync_pt = known_sync_clause(known, work_id)
+    name_pt = f"“{title}”: " if title else ""
+    if _ships_with_liv(work_id):
+        if has_record:
+            en = ("this book ships with LIV itself, so open its "
+                  "record page in LIV and bring the whole copy back "
+                  "there -- no network, nothing to download")
+            pt = (f"{name_pt}este livro vem com o próprio LIV, então "
+                  f"abra a ficha dele no LIV e traga a cópia inteira "
+                  f"de volta por lá — sem rede e sem baixar nada")
+        else:
+            en = ("this book ships with LIV itself, but no catalog "
+                  "record names it here; stocking the starter shelf "
+                  "again (the window, or `commons seed`) brings its "
+                  "record and bytes back with no network")
+            pt = (f"{name_pt}este livro vem com o próprio LIV, mas "
+                  f"nenhuma ficha nomeia ele aqui; abastecer a "
+                  f"prateleira inicial de novo (pela janela, ou com "
+                  f"commons seed) traz a ficha e o livro de volta, "
+                  f"sem rede")
+    else:
+        en = ("if you still have the original file, add it again "
+              "in LIV -- the same bytes are the same work, and "
+              "adding them repairs this copy; a safety copy "
+              "(backup) from before the damage also holds the book "
+              "whole, and restoring one brings that copy's shelf "
+              "back into a new folder (it does not merge into this "
+              "shelf)")
+        pt = (f"{name_pt}se você ainda tem o arquivo original, "
+              f"adicione ele de novo no LIV — os mesmos bytes são a "
+              f"mesma obra, e adicionar conserta esta cópia; uma "
+              f"cópia de segurança de antes do dano também guarda "
+              f"o livro inteiro, e restaurar uma traz a prateleira "
+              f"daquela cópia numa pasta nova (ela não se mistura "
+              f"nesta prateleira)")
+        if not sync_en:
+            en += ("; this shelf knows no other shelf holding it, "
+                   "so without the file or a safety copy there is "
+                   "nowhere here to bring it back from -- the "
+                   "catalog record, your progress and your notes "
+                   "stay")
+            pt += ("; esta prateleira não conhece nenhuma outra "
+                   "que guarde ele, então, sem o arquivo ou uma "
+                   "cópia de segurança, não há de onde trazê-lo "
+                   "aqui — a ficha, o seu progresso e as suas notas "
+                   "ficam")
+    if sync_en:
+        en += f"; {sync_en}"
+        pt += f"; {sync_pt}"
+    if unpin:
+        en += "; or unpin it if you no longer mean to keep it"
+        pt += ("; ou tire ele dos guardados, se você não quer mais "
+               "ficar com ele")
+    return en, pt
+
+
+def catalog_way_back(known: KnownShelves) -> tuple[str, str]:
+    """(English, Portuguese) real way back for catalog material:
+    a safety copy, a catalog bundle file the reader actually has
+    (``import-catalog``), the starter shelf for bundled books --
+    and a peer only when one is known."""
+    sync_en, sync_pt = known_sync_clause(known)
+    en = ("clean copies can come from a safety copy (backup) from "
+          "before the damage, from a catalog bundle file you have "
+          "(`import-catalog`), or, for books that ship with LIV, "
+          "from stocking the starter shelf again")
+    pt = ("cópias limpas podem vir de uma cópia de segurança de "
+          "antes do dano, de um arquivo de catálogo que você tenha "
+          "(import-catalog) ou, para os livros que vêm com o LIV, "
+          "de abastecer a prateleira inicial de novo")
+    if sync_en:
+        return f"{en}; {sync_en}", f"{pt}; {sync_pt}"
+    return (en + "; this shelf knows no other shelf to sync from",
+            pt + "; esta prateleira não conhece nenhuma outra de "
+                 "onde sincronizar")
+
+@dataclass
 class Finding:
     severity: str  # PROBLEM or WARNING
     check: str
     message: str
     suggestion: str
+    # The same next step in plain Portuguese, for the summary a
+    # person reads first; empty only for technical detail the
+    # Portuguese summary covers as a group.
+    suggestion_pt: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -113,6 +325,7 @@ class Finding:
             "check": self.check,
             "message": self.message,
             "suggestion": self.suggestion,
+            "suggestion_pt": self.suggestion_pt,
         }
 
 
@@ -169,6 +382,7 @@ class _Audit:
         self.manifests: dict[str, Manifest] = {}
         self.pending: dict[str, Manifest] = {}
         self.pinned: set[str] = set()
+        self.known = KnownShelves()
         self.trust_list: TrustList | None = None
         self.key_statements: dict[str, KeyStatement] = {}
         # Chunk inventory: chunk ID -> file size on disk.
@@ -178,7 +392,8 @@ class _Audit:
 
     # -- findings ---------------------------------------------------
     def add(self, severity: str, check: str, message: str,
-            suggestion: str, *, example: bool = False) -> None:
+            suggestion: str, *, example: bool = False,
+            suggestion_pt: str = "") -> None:
         if example:
             shown = self._example_counts.get(check, 0)
             if shown >= MAX_EXAMPLES:
@@ -186,7 +401,8 @@ class _Audit:
                 return
             self._example_counts[check] = shown + 1
         self.report.findings.append(
-            Finding(severity, check, message, suggestion))
+            Finding(severity, check, message, suggestion,
+                    suggestion_pt))
 
     def flush_suppressed(self) -> None:
         for check, count in sorted(self._suppressed.items()):
@@ -197,6 +413,28 @@ class _Audit:
                 "fix the listed ones first, then run doctor again "
                 "to see the rest",
             ))
+
+    def _state_way_back(self, filename: str) -> tuple[str, str]:
+        """Real remedy for an unusable state file: a safety copy
+        first, moving it aside second (the shelf then starts
+        without what it held), a peer only when one is known."""
+        sync_en, sync_pt = known_sync_clause(self.known)
+        en = (f"restore {filename} from a safety copy (backup) "
+              f"from before the damage, or keep the damaged file "
+              f"moved aside and let the shelf start without what "
+              f"it held -- books whose chunks are still on disk are "
+              f"not lost by that")
+        pt = (f"o arquivo {filename} não pôde ser lido: restaure "
+              f"ele de uma cópia de segurança de antes do dano, ou "
+              f"guarde o arquivo danificado de lado e deixe a "
+              f"prateleira começar sem o que ele tinha — os livros "
+              f"com blocos ainda no disco não se perdem com isso")
+        if sync_en:
+            return f"{en}; {sync_en}", f"{pt}; {sync_pt}"
+        return (en + "; this shelf knows no other shelf to rebuild "
+                     "it from",
+                pt + "; esta prateleira não conhece nenhuma outra "
+                     "de onde reconstruir ele")
 
     # -- state files --------------------------------------------------
     def read_state(self, filename: str):
@@ -217,15 +455,16 @@ class _Audit:
                      "check the file's permissions and the disk's health")
             return None
         if size > MAX_STATE_FILE_BYTES:
+            way_en, way_pt = self._state_way_back(filename)
             self.add(severity, "state-file",
                      f"{filename} is {size} bytes, larger than any "
                      f"state file this shelf writes",
-                     "restore it from a backup, or move it aside and "
-                     "let the shelf rebuild it by syncing")
+                     way_en, suggestion_pt=way_pt)
             return None
         try:
             return read_state_json(file)
         except (OSError, ValueError) as error:
+            suggestion_pt = ""
             if filename in _FAIL_CLOSED:
                 suggestion = (
                     f"the shelf refuses to start while this file is "
@@ -239,6 +478,27 @@ class _Audit:
                     "if you have one, or keep a new draft to "
                     "replace it"
                 )
+            elif filename == "reading.json":
+                # Never "delete it": opening LIV keeps the damaged
+                # original aside and brings back the complete,
+                # validated records before anything is written.
+                suggestion = (
+                    "no book is lost, but reading progress in it is "
+                    "not being loaded; do not delete it -- open LIV "
+                    "and it keeps the damaged original aside under "
+                    "a dated reading.json.damaged- name, brings "
+                    "back the complete records that still check "
+                    "out, and says in the window what came back"
+                )
+                suggestion_pt = (
+                    "nenhum livro se perdeu, mas o progresso de "
+                    "leitura dele não está sendo carregado; não "
+                    "apague o arquivo — abra o LIV e ele guarda o "
+                    "original danificado de lado, com nome datado "
+                    "reading.json.damaged-, traz de volta os "
+                    "registros completos que ainda conferem e diz "
+                    "na janela o que voltou"
+                )
             elif filename in _DERIVED:
                 suggestion = (
                     "this file is derived/personal state, so no book "
@@ -246,15 +506,12 @@ class _Audit:
                     "rebuilt or restarted empty"
                 )
             else:
-                suggestion = (
-                    "restore it from a backup, or move it aside and "
-                    "sync from a peer to rebuild it; works whose "
-                    "chunks are still on disk are not lost"
-                )
+                suggestion, suggestion_pt = \
+                    self._state_way_back(filename)
             self.add(severity, "state-file",
                      f"{filename} is not readable JSON ({error}); "
                      f"whatever it held is not being loaded",
-                     suggestion)
+                     suggestion, suggestion_pt=suggestion_pt)
             return None
 
     def read_list(self, filename: str) -> list:
@@ -263,10 +520,10 @@ class _Audit:
             return []
         if not isinstance(data, list):
             severity = WARNING if filename in _DERIVED else PROBLEM
+            way_en, way_pt = self._state_way_back(filename)
             self.add(severity, "state-file",
                      f"{filename} should hold a JSON list but does not",
-                     "restore it from a backup, or move it aside and "
-                     "let the shelf rebuild it by syncing")
+                     way_en, suggestion_pt=way_pt)
             return []
         return data
 
@@ -298,7 +555,8 @@ class _Audit:
                          "declined.json should hold a JSON list but "
                          "does not; the shelf refuses to start",
                          "fix it, restore a backup, or delete it "
-                         "(deleting it means sync may re-pin works "
+                         "(deleting it means a sync you choose to run may "
+                         "re-pin works "
                          "you unpinned)")
             else:
                 bad = sum(1 for item in declined
@@ -311,7 +569,8 @@ class _Audit:
                              f"start rather than silently drop an "
                              f"unpin decision",
                              "fix it, restore a backup, or delete it "
-                             "(deleting it means sync may re-pin works "
+                             "(deleting it means a sync you choose "
+                             "to run may re-pin works "
                              "you unpinned)")
         pledges = self.read_list("pledges.json")
         expired_pledges = 0
@@ -355,7 +614,14 @@ class _Audit:
                      f"refuses to start",
                      "restore a backup; deleting the file means no "
                      "curator is treated as revoked or rotated until "
-                     "statements gossip back from peers")
+                     "statements arrive again from a source you "
+                     "choose (a catalog bundle you import, or a sync "
+                     "you run)",
+                     suggestion_pt="um arquivo de decisões de "
+                     "confiança (key_statements.json) não conferiu; "
+                     "restaure ele de uma cópia de segurança antes de "
+                     "apagar qualquer coisa — o detalhe técnico "
+                     "abaixo nomeia o arquivo e a consequência")
         self.report.summary["key_statements"] = len(self.key_statements)
 
     def check_derived_files(self) -> None:
@@ -434,17 +700,25 @@ class _Audit:
             self.add(PROBLEM, "catalog",
                      f"records.json holds {malformed} malformed "
                      f"record(s) that cannot be read at all",
-                     "sync from a peer to rebuild the catalog; the "
-                     "next save drops the malformed entries")
+                     f"the readable records stay and the next save "
+                     f"drops the malformed entries; "
+                     f"{catalog_way_back(self.known)[0]}",
+                     suggestion_pt="algumas fichas do catálogo não "
+                     "puderam ser lidas; as legíveis ficam, e "
+                     + catalog_way_back(self.known)[1])
         if invalid:
             shown = f" (e.g. {', '.join(examples)})" if examples else ""
             self.add(PROBLEM, "catalog",
                      f"{invalid} catalog record(s) no longer verify "
                      f"against their curator's signature{shown}; "
                      f"they are not loaded or served",
-                     "this means the file was edited or corrupted "
-                     "after signing; sync from a peer to fetch clean "
-                     "copies, and check the disk if it recurs")
+                     f"this means the file was edited or corrupted "
+                     f"after signing; {catalog_way_back(self.known)[0]}; "
+                     f"check the disk if it recurs",
+                     suggestion_pt="algumas fichas não conferem mais "
+                     "com a assinatura de quem publicou, então não são "
+                     "usadas; " + catalog_way_back(self.known)[1]
+                     + "; se acontecer de novo, confira o disco")
         self.report.summary["records"] = len(self.records)
         self.report.summary["records_invalid"] = malformed + invalid
 
@@ -470,15 +744,23 @@ class _Audit:
             self.add(PROBLEM, "catalog",
                      f"collections.json holds {malformed} malformed "
                      f"collection(s) that cannot be read at all",
-                     "sync from a peer to rebuild them; the next "
-                     "save drops the malformed entries")
+                     f"the readable collections stay and the next "
+                     f"save drops the malformed entries; "
+                     f"{catalog_way_back(self.known)[0]}",
+                     suggestion_pt="algumas coleções não puderam ser "
+                     "lidas; as legíveis ficam, e "
+                     + catalog_way_back(self.known)[1])
         if invalid:
             self.add(PROBLEM, "catalog",
                      f"{invalid} collection(s) no longer verify "
                      f"against their curator's signature; they are "
                      f"not loaded or served",
-                     "sync from a peer to fetch clean copies, and "
-                     "check the disk if it recurs")
+                     f"{catalog_way_back(self.known)[0]}; check the "
+                     f"disk if it recurs",
+                     suggestion_pt="algumas coleções não conferem mais "
+                     "com a assinatura de quem publicou, então não são "
+                     "usadas; " + catalog_way_back(self.known)[1]
+                     + "; se acontecer de novo, confira o disco")
         self.report.summary["collections"] = len(self.collections)
         self.report.summary["collections_invalid"] = malformed + invalid
 
@@ -521,8 +803,24 @@ class _Audit:
                          f"{filename} holds {malformed} malformed "
                          f"manifest(s); those works cannot be "
                          f"assembled or fetched by chunk",
-                         "sync from a peer that holds the works to "
-                         "fetch clean manifests")
+                         "restore the file from a safety copy "
+                         "(backup) from before the damage, or add the "
+                         "original files again in LIV, which rebuilds "
+                         "a work's manifest from its own bytes"
+                         + (f"; {known_sync_clause(self.known)[0]}"
+                            if known_sync_clause(self.known)[0] else
+                            "; this shelf knows no other shelf to "
+                            "fetch them from"),
+                         suggestion_pt="o mapa de blocos de alguma "
+                         "obra (manifests/pending) não pôde ser lido: "
+                         "restaure o arquivo de uma cópia de segurança "
+                         "de antes do dano, ou adicione os arquivos "
+                         "originais de novo no LIV, que refaz o mapa a "
+                         "partir do próprio livro"
+                         + (f"; {known_sync_clause(self.known)[1]}"
+                            if known_sync_clause(self.known)[1] else
+                            "; esta prateleira não conhece nenhuma "
+                            "outra de onde buscar isso"))
             if duplicates:
                 self.add(WARNING, "manifests",
                          f"{filename} lists {duplicates} work(s) more "
@@ -545,9 +843,9 @@ class _Audit:
                 self.add(PROBLEM, "state-file",
                          "pinned.json should hold a JSON list but "
                          "does not; no work counts as pinned",
-                         "restore it from a backup; until then sync "
-                         "may treat works you meant to keep as "
-                         "unpinned")
+                         "restore it from a backup; until then a sync "
+                         "you choose to run may treat works you meant "
+                         "to keep as unpinned")
             else:
                 bad = 0
                 for item in pinned:
@@ -565,6 +863,11 @@ class _Audit:
         self.report.summary["works_pinned"] = len(self.pinned)
 
     def check_announcements(self) -> None:
+        # Runs first: what this shelf can actually name decides
+        # whether any later next step may mention another shelf
+        # at all (see KnownShelves).
+        own = _own_node_key(self.path)
+        fresh_peers, fresh_statements = [], []
         expired = invalid = fresh = 0
         for item in self.read_list("peers.json"):
             try:
@@ -576,14 +879,17 @@ class _Audit:
                 continue
             if announcement.is_fresh(self.now):
                 fresh += 1
+                if announcement.node_key != own:
+                    fresh_peers.append(announcement)
             else:
                 expired += 1
         if invalid:
             self.add(WARNING, "peers",
                      f"peers.json holds {invalid} announcement(s) "
                      f"that do not verify; they are ignored",
-                     "no action needed; announcements re-gossip on "
-                     "sync and the next save drops these")
+                     "no action needed; the next save drops these, "
+                     "and no next step here treats an unverified "
+                     "announcement as a shelf you could sync from")
         self.report.summary["peers_fresh"] = fresh
         self.report.summary["peers_expired"] = expired
 
@@ -598,6 +904,7 @@ class _Audit:
                 continue
             if statement.is_fresh(self.now):
                 fresh += 1
+                fresh_statements.append(statement)
             else:
                 expired += 1
         if invalid:
@@ -605,10 +912,11 @@ class _Audit:
                      f"holder_statements.json holds {invalid} "
                      f"statement(s) that do not verify; they are "
                      f"ignored",
-                     "no action needed; statements re-gossip on "
-                     "sync and the next save drops these")
+                     "no action needed; the next save drops these")
         self.report.summary["holder_statements_fresh"] = fresh
         self.report.summary["holder_statements_expired"] = expired
+        self.known = _known_from(fresh_peers, fresh_statements)
+        self.report.summary["known_shelves_fresh"] = len(fresh_peers)
 
     # -- chunks and works ---------------------------------------------
     def inventory_chunks(self) -> None:
@@ -629,9 +937,15 @@ class _Audit:
                      "shelf; its contents were not counted as this "
                      "shelf's chunks",
                      "move it aside and restore the chunks "
-                     "directory from a backup, or let the shelf "
-                     "rebuild it by syncing; the shelf refuses to "
-                     "start until then")
+                     "directory from a safety copy (backup); the "
+                     "shelf refuses to start until then, and each "
+                     "work left incomplete then has its own way back "
+                     "below",
+                     suggestion_pt="a pasta dos blocos dos livros não "
+                     "é uma pasta comum desta prateleira: afaste ela "
+                     "e restaure a pasta de uma cópia de segurança; "
+                     "cada livro que ficar incompleto tem o caminho "
+                     "de volta dele nomeado aqui")
         elif chunk_dir.is_dir():
             try:
                 entries = list(chunk_dir.iterdir())
@@ -663,8 +977,15 @@ class _Audit:
             self.add(PROBLEM, "chunks",
                      "the chunks directory is missing, but manifests "
                      "say this shelf holds works",
-                     "restore the chunks directory from a backup, or "
-                     "sync from a peer to fetch the works again")
+                     "restore the chunks directory from a safety "
+                     "copy (backup) if you have one; each work below "
+                     "then names its own real way back (its record "
+                     "page for a book that ships with LIV, the "
+                     "original file added again for any other)",
+                     suggestion_pt="a pasta dos blocos dos livros está "
+                     "faltando: restaure ela de uma cópia de "
+                     "segurança, se você tiver uma; cada livro abaixo "
+                     "nomeia o caminho de volta real dele")
         if stray:
             self.add(WARNING, "chunks",
                      f"{stray} file(s) in the chunks directory are "
@@ -706,6 +1027,20 @@ class _Audit:
                     return f"{title!r} ({work_id})"
         return work_id
 
+    def _plain_title(self, work_id: str) -> str:
+        for record in self.records:
+            if record.work_id == work_id:
+                return _printable(record.title)
+        return ""
+
+    def _work_way(self, work_id: str, **kwargs) -> tuple[str, str]:
+        return work_way_back(
+            work_id, self.known,
+            has_record=bool(self._plain_title(work_id)
+                            or any(r.work_id == work_id
+                                   for r in self.records)),
+            title=self._plain_title(work_id), **kwargs)
+
     def check_works(self) -> None:
         held_complete = 0
         referenced: set[str] = set()
@@ -743,11 +1078,9 @@ class _Audit:
                     f"{self._title_for(work_id)} cannot be assembled: "
                     f"{', '.join(parts)} of {manifest.chunk_count}."
                     f"{pinned_note}",
-                    "sync from a peer that holds the work to fetch "
-                    "the missing or damaged chunks again; if no peer "
-                    "has it, this copy is lost — check 'health' for "
-                    "other known copies",
+                    self._work_way(work_id)[0],
                     example=True,
+                    suggestion_pt=self._work_way(work_id)[1],
                 )
                 continue
             if f"cl1-{work_hasher.hexdigest()}" != work_id:
@@ -757,9 +1090,13 @@ class _Audit:
                     f"present and intact, but together they do not "
                     f"hash to the work ID — the manifest does not "
                     f"describe this work.{pinned_note}",
-                    "sync from a peer that holds the work; a clean "
-                    "manifest and chunks replace the mismatched ones",
+                    "the map of blocks does not describe this "
+                    "book, so nothing here is served as it; "
+                    + self._work_way(work_id)[0],
                     example=True,
+                    suggestion_pt="o mapa de blocos não descreve "
+                    "este livro, então nada aqui é servido como se "
+                    "fosse ele; " + self._work_way(work_id)[1],
                 )
                 continue
             held_complete += 1
@@ -772,9 +1109,9 @@ class _Audit:
                 PROBLEM, "works",
                 f"{self._title_for(work_id)} is pinned here but has "
                 f"no manifest on this shelf, so nothing of it is held",
-                "sync from a peer that holds the work, or unpin it "
-                "if you no longer mean to keep it",
+                self._work_way(work_id, unpin=True)[0],
                 example=True,
+                suggestion_pt=self._work_way(work_id, unpin=True)[1],
             )
 
         # Records whose signed size/Merkle claims disagree with the
@@ -794,9 +1131,13 @@ class _Audit:
                      f"{mismatched} catalog record(s) describe a "
                      f"different size or chunk layout than the "
                      f"manifest held here for the same work ID",
-                     "sync from a peer to reconcile; the work bytes "
-                     "themselves are verified against the work ID "
-                     "either way")
+                     f"the work bytes themselves are verified "
+                     f"against the work ID either way; "
+                     f"{catalog_way_back(self.known)[0]}",
+                     suggestion_pt="alguma ficha descreve um tamanho "
+                     "diferente do livro guardado aqui; o livro em si "
+                     "continua conferido pela impressão digital dele, "
+                     "e " + catalog_way_back(self.known)[1])
 
         known = {record.work_id for record in self.records}
         manifest_only = [work_id for work_id in self.manifests
@@ -806,7 +1147,10 @@ class _Audit:
                      f"{len(manifest_only)} held work(s) have a "
                      f"manifest but no catalog record, so readers "
                      f"cannot find them by search",
-                     "sync from a peer to fetch the catalog records")
+                     catalog_way_back(self.known)[0],
+                     suggestion_pt="algum livro guardado aqui não tem "
+                     "ficha, então a busca não acha ele; "
+                     + catalog_way_back(self.known)[1])
         catalog_only = [work_id for work_id in known
                         if work_id not in self.manifests
                         and work_id not in self.pending]
@@ -840,8 +1184,35 @@ class _Audit:
             self.add(WARNING, "pending",
                      f"{corrupt_pending} chunk(s) kept for pending "
                      f"works are corrupt and will be fetched again",
-                     "no action needed beyond syncing from a peer "
-                     "that holds those works")
+                     "the damaged pieces are never served; each "
+                     "pending work still needs a real source -- the "
+                     "original file added again, a safety copy, or "
+                     "its record page when it ships with LIV"
+                     + ("; this shelf does hold a fresh "
+                        "announcement from a shelf claiming some of "
+                        "them, and `sync-known` is the command that "
+                        "tries it if you choose to turn the network "
+                        "on -- an unexpired announcement does not "
+                        "prove it is online now"
+                        if any(self.known.holders.get(row["work_id"])
+                               for row in pending_rows) else
+                        "; this shelf knows no other shelf holding "
+                        "them"),
+                     suggestion_pt="pedaços danificados de obras "
+                     "incompletas nunca são servidos; cada obra "
+                     "incompleta ainda precisa de uma fonte real — o "
+                     "arquivo original de novo, uma cópia de "
+                     "segurança, ou a ficha dela, quando ela vem com "
+                     "o LIV"
+                     + ("; esta prateleira guarda anúncio recente "
+                        "de uma prateleira que diz guardar alguma "
+                        "delas, e o sync-known tenta, se você escolher "
+                        "ligar a rede — sem provar que ela esteja no "
+                        "ar agora"
+                        if any(self.known.holders.get(row["work_id"])
+                                  for row in pending_rows) else
+                        "; esta prateleira não conhece nenhuma outra "
+                        "que guarde elas"))
         self.report.summary["works_pending"] = len(pending_rows)
         self.report.summary["pending"] = pending_rows
 
@@ -881,7 +1252,8 @@ class _Audit:
                 self.add(WARNING, "storage",
                          f"chunks on disk use {used} bytes, over the "
                          f"{self.max_storage_bytes}-byte budget; "
-                         f"sync will skip new works until space frees",
+                         f"a sync you choose to run will skip new "
+                         f"works until space frees",
                          "unpin works you no longer mean to keep, or "
                          "raise the budget (--max-storage-mb)")
 
@@ -890,15 +1262,19 @@ class _Audit:
             self.add(PROBLEM, "shelf",
                      f"no shelf directory at {self.path}",
                      "check --data; doctor audits an existing shelf "
-                     "and never creates one")
+                     "and never creates one",
+                     suggestion_pt="não há prateleira nesta pasta: "
+                     "confira o caminho (--data); esta conferência "
+                     "olha uma prateleira que existe e nunca cria "
+                     "uma")
             return self.report
         try:
+            self.check_announcements()
             self.check_fail_closed_files()
             self.check_derived_files()
             self.check_keys()
             self.check_catalog()
             self.check_manifests()
-            self.check_announcements()
             self.inventory_chunks()
             self.check_works()
         except Exception as error:  # audit must report, not crash
@@ -928,12 +1304,80 @@ def audit_shelf(path: str | Path,
                   int(time.time()) if now is None else now).run()
 
 
-def format_report(report: DoctorReport) -> str:
-    """Plain-language rendering for the terminal. All untrusted
-    strings were sanitized when findings were built."""
+def _portuguese_first(report: DoctorReport) -> list[str]:
+    """What a person reads first, in plain Portuguese -- the same
+    convention restoring adopted: the verdict, what the network
+    state really is, and every real next step, before any English
+    technical detail. A damaged book is named with the way back
+    this shelf actually offers; no step here can name a shelf
+    this one does not know (see KnownShelves)."""
     summary = report.summary
-    lines = [f"Doctor audit of {report.data_dir} (read-only; "
-             f"nothing was changed)"]
+    lines = [f"Conferência da prateleira em {report.data_dir} "
+             f"(só leitura; nada foi mudado)"]
+    if summary:
+        lines.append(
+            f"{summary.get('works_held_complete', 0)} de "
+            f"{summary.get('works_with_manifest', 0)} obra(s) "
+            f"guardadas aqui estão inteiras e conferidas bloco a "
+            f"bloco; {len(report.problems)} problema(s) e "
+            f"{len(report.warnings)} aviso(s) no total.")
+        known = summary.get("known_shelves_fresh", 0)
+        if known:
+            lines.append(
+                f"Rede: esta prateleira guarda anúncio recente de "
+                f"{known} outra(s) prateleira(s). Um anúncio não "
+                f"vencido não prova que estejam no ar agora, e "
+                f"sincronizar é sempre escolha sua — nada aqui "
+                f"ligou a rede.")
+        else:
+            lines.append(
+                "Rede: esta prateleira não conhece nenhuma outra "
+                "prateleira com anúncio recente, então nenhum "
+                "passo abaixo manda você sincronizar com quem não "
+                "existe. Os caminhos nomeados são os reais: a ficha "
+                "do livro que vem com o LIV, o arquivo original de "
+                "novo, ou uma cópia de segurança sua.")
+    if not report.findings:
+        lines.append("Tudo certo: nenhum problema, nenhum aviso. "
+                     "Cada livro guardado aqui monta inteiro e "
+                     "confere, e as assinaturas do catálogo também.")
+        return lines
+    steps: list[str] = []
+    for finding in report.findings:
+        if finding.suggestion_pt and \
+                finding.suggestion_pt not in steps:
+            steps.append(finding.suggestion_pt)
+    if steps:
+        lines.append("O que fazer:")
+        lines.extend(f"  - {step}" for step in steps)
+    rest = [f for f in report.findings if not f.suggestion_pt]
+    if rest:
+        lines.append(
+            f"Os outros {len(rest)} achado(s) estão no detalhe "
+            f"técnico abaixo, cada um com o arquivo e o próximo "
+            f"passo nomeados; antes de apagar qualquer coisa, faça "
+            f"uma cópia de segurança — esta conferência nunca apaga "
+            f"nada.")
+    if report.problems:
+        lines.append("Código de saída 1: há problema nomeado acima "
+                     "(0 seria prateleira sem problema; aviso "
+                     "sozinho não quer dizer prateleira quebrada).")
+    else:
+        lines.append("Código de saída 0: só avisos, e aviso sozinho "
+                     "não quer dizer prateleira quebrada.")
+    return lines
+
+
+def format_report(report: DoctorReport) -> str:
+    """Plain-language rendering for the terminal: Portuguese
+    first, English technical detail after. All untrusted strings
+    were sanitized when findings were built."""
+    summary = report.summary
+    lines = _portuguese_first(report)
+    lines += ["", "Detalhe técnico, em inglês, para quem for "
+                   "investigar:",
+              f"Doctor audit of {report.data_dir} (read-only; "
+              f"nothing was changed)"]
     if summary:
         lines.append(
             f"  records: {summary.get('records', 0)}"

@@ -11,7 +11,10 @@ rewrites only what is provably safe to delete or rewrite:
 - orphan chunk files no held or pending manifest references;
 - referenced chunk files whose bytes do not hash to their name
   (already unusable by anyone; the manifest, pin, and catalog
-  record stay, so a later sync re-fetches the missing chunks);
+  record stay, so the work's real way back -- its record page
+  for a book that ships with LIV, the original file added again,
+  a safety copy, or a shelf this one actually knows -- still
+  knows exactly what is missing);
 - entries in ``records.json`` / ``collections.json`` /
   ``peers.json`` / ``holder_statements.json`` that fail structural
   parsing or signature verification, plus expired peer
@@ -37,8 +40,10 @@ Dry run by default: the report says exactly what would change and
 changes nothing. Only ``--apply`` mutates, state files by
 write-then-replace in the same directory. Repair cannot recover
 lost bytes — deleting a corrupt chunk makes the work incomplete
-until a sync from a peer that holds it (or a backup restore)
-brings the chunk back — so the report says to run ``backup``
+until a real source brings the chunk back (the record page of a
+bundled book, the original file, a safety copy, or a shelf this
+one can actually name; never a peer invented for the occasion --
+see ``doctor.KnownShelves``) — so the report says to run ``backup``
 first and ``doctor`` after, and creates no backup itself.
 
 Exit code: 0 when there is nothing to repair or the repairs
@@ -61,6 +66,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .catalog import CatalogRecord, Collection
+from .doctor import (KnownShelves, catalog_way_back,
+                     known_sync_clause, scan_known_shelves,
+                     work_way_back)
 from .statefile import MAX_STATE_FILE_BYTES, read_state_json
 from .holders import HolderStatement
 from .identity import load_identity_file
@@ -86,11 +94,13 @@ _MANIFEST_FILES = ("manifests.json", "pending.json")
 _FAIL_CLOSED = {
     "trust.json": "deleting it means nobody is blocked",
     "policy.json": "deleting it means pin everything offered",
-    "declined.json": "deleting it means sync may re-pin works you unpinned",
+    "declined.json": ("deleting it means a sync you choose to run "
+                      "may re-pin works you unpinned"),
     "pledges.json": "deleting it means no pledge binds this shelf",
     "key_statements.json": (
         "deleting it means no curator is treated as revoked or "
-        "rotated until statements gossip back"
+        "rotated until statements arrive again from a source you "
+        "choose"
     ),
 }
 # Personal/derived state: never touched; a symlink here blocks
@@ -259,6 +269,10 @@ class _Repair:
         self._rewrites: dict[str, tuple[list, tuple[int, int]]] = {}
         # Chunk inventory: chunk ID -> (size, mtime_ns).
         self.chunk_files: dict[str, tuple[int, int]] = {}
+        # Shelves this one can actually name; the only license to
+        # mention a peer in any remedy below.
+        self.known = (scan_known_shelves(path, now)
+                      if path.is_dir() else KnownShelves())
 
     # -- report helpers ----------------------------------------------
     def issue(self, check: str, message: str, remedy: str) -> None:
@@ -297,17 +311,17 @@ class _Repair:
             self.issue("state-file",
                        f"{filename} is not a regular file",
                        "move it aside yourself and restore the file "
-                       "from a backup, or let the shelf rebuild it "
-                       "by syncing")
+                       "from a safety copy (backup), or let the "
+                       "shelf start without what it held")
             return None, None
         if info.st_size > MAX_STATE_FILE_BYTES:
             self.issue("state-file",
                        f"{filename} is {info.st_size} bytes, larger "
                        f"than any state file this shelf writes; "
                        f"repair will not parse or rewrite it",
-                       "restore it from a backup, or move it aside "
-                       "yourself (whatever it held is then rebuilt "
-                       "by syncing, where sync can rebuild it)")
+                       "restore it from a safety copy (backup), or "
+                       "move it aside yourself and let the shelf "
+                       "start without what it held")
             return None, None
         try:
             data = read_state_json(file)
@@ -322,16 +336,19 @@ class _Repair:
             elif filename in _MANIFEST_FILES:
                 remedy = (
                     "repair never edits manifests; restore the file "
-                    "from a backup, or move it aside yourself and "
-                    "sync from a peer to fetch clean manifests — "
-                    "until then orphan chunks cannot be proven "
-                    "orphan and are left alone"
+                    "from a safety copy (backup) from before the "
+                    "damage, or add the original files again in "
+                    "LIV, which rebuilds a work's manifest from its "
+                    "own bytes — until then orphan chunks cannot be "
+                    "proven orphan and are left alone"
                 )
             else:
                 remedy = (
                     "repair will not guess at an unreadable file; "
-                    "restore it from a backup, or move it aside "
-                    "yourself and sync from a peer to rebuild it"
+                    "restore it from a safety copy (backup), or "
+                    "move it aside yourself and let the shelf start "
+                    "without what it held; "
+                    + catalog_way_back(self.known)[0]
                 )
             self.issue("state-file",
                        f"{filename} is not readable JSON "
@@ -358,14 +375,18 @@ class _Repair:
             elif filename in _MANIFEST_FILES:
                 remedy = (
                     "repair never edits manifests; restore the file "
-                    "from a backup, or move it aside yourself and "
-                    "sync from a peer to fetch clean manifests"
+                    "from a safety copy (backup) from before the "
+                    "damage, or add the original files again in "
+                    "LIV, which rebuilds a work's manifest from its "
+                    "own bytes"
                 )
             else:
                 remedy = (
                     "repair will not guess at an unreadable file; "
-                    "restore it from a backup, or move it aside "
-                    "yourself and sync from a peer to rebuild it"
+                    "restore it from a safety copy (backup), or "
+                    "move it aside yourself and let the shelf start "
+                    "without what it held; "
+                    + catalog_way_back(self.known)[0]
                 )
             self.issue("state-file",
                        f"{filename} should hold a JSON list but "
@@ -449,7 +470,8 @@ class _Repair:
                            f"rewrites this file",
                            "fix the file, restore a backup, or "
                            "delete it yourself (deleting it means "
-                           "sync may re-pin works you unpinned)")
+                           "a sync you choose to run may re-pin works you "
+                           "unpinned)")
         pledges, _ = self.read_list("pledges.json")
         if pledges is not None:
             bad = 0
@@ -497,7 +519,9 @@ class _Repair:
                            "restore a backup; deleting the file "
                            "yourself means no curator is treated "
                            "as revoked or rotated until statements "
-                           "gossip back from peers")
+                           "arrive again from a source you choose "
+                           "(a catalog bundle you import, or a sync "
+                           "you run)")
 
     def note_derived_symlinks(self) -> None:
         for filename in _DERIVED:
@@ -657,9 +681,15 @@ class _Repair:
                            f"be proven orphan while a manifest is "
                            f"unreadable, so orphan cleanup is "
                            f"skipped",
-                           "sync from a peer that holds the works "
-                           "to fetch clean manifests, or restore "
-                           "the file from a backup")
+                           "restore the file from a safety copy "
+                           "(backup) from before the damage, or add "
+                           "the original files again in LIV, which "
+                           "rebuilds a work's manifest from its own "
+                           "bytes"
+                           + (f"; {known_sync_clause(self.known)[0]}"
+                              if known_sync_clause(self.known)[0]
+                              else "; this shelf knows no other "
+                                   "shelf to fetch them from"))
             if duplicates:
                 self.skip(filename,
                           f"lists {duplicates} work(s) more than "
@@ -688,8 +718,9 @@ class _Repair:
             self.issue("chunks",
                        "the chunks path exists but is not a directory",
                        "move it aside yourself and restore the "
-                       "chunks directory from a backup, or sync "
-                       "from a peer to fetch the works again")
+                       "chunks directory from a safety copy "
+                       "(backup); each work left incomplete names "
+                       "its own real way back in doctor")
             return
         try:
             entries = list(chunk_dir.iterdir())
@@ -760,6 +791,11 @@ class _Repair:
     def _work_label(self, work_id: str) -> str:
         title = self.titles.get(work_id)
         return f"{title!r} ({work_id})" if title else work_id
+
+    def _work_way(self, work_id: str, **kwargs) -> str:
+        return work_way_back(
+            work_id, self.known, has_record=work_id in self.titles,
+            title=self.titles.get(work_id, ""), **kwargs)[0]
 
     def check_chunks_and_works(self) -> None:
         # chunk ID -> {work_id: manifest} referencing it, and the
@@ -846,7 +882,7 @@ class _Repair:
                     parts.append(
                         f"{corrupt} corrupt chunk(s) (repair "
                         f"deletes them; they stay missing until a "
-                        f"sync)")
+                        f"real source brings them back)")
                 if unreadable:
                     parts.append(f"{unreadable} chunk(s) unreadable")
                 if wrong_size:
@@ -859,11 +895,9 @@ class _Repair:
                     f"assembled: {', '.join(parts)} of "
                     f"{manifest.chunk_count}.{pinned_note} Repair "
                     f"cannot recover lost bytes.",
-                    "sync from a peer that holds the work to fetch "
-                    "the missing chunks again (the manifest, pin, "
-                    "and catalog record stay, so the sync knows "
-                    "what to fetch); if no peer has it, restore a "
-                    "backup — check 'health' for other known copies",
+                    "the manifest, pin, and catalog record stay, so "
+                    "exactly what is missing stays known; "
+                    + self._work_way(work_id),
                 )
             elif wrong_size:
                 self.issue(
@@ -873,8 +907,8 @@ class _Repair:
                     f"name) but not the size this manifest implies, "
                     f"so the manifest does not describe this copy "
                     f"and the chunks were kept.{pinned_note}",
-                    "sync from a peer that holds the work; a clean "
-                    "manifest replaces the mismatched one",
+                    "the map of blocks does not describe this "
+                    "copy; " + self._work_way(work_id),
                 )
             elif assembled and \
                     f"cl1-{work_hasher.hexdigest()}" != work_id:
@@ -885,8 +919,8 @@ class _Repair:
                     f"hash to the work ID — the manifest does not "
                     f"describe this work, and repair never edits "
                     f"manifests.{pinned_note}",
-                    "sync from a peer that holds the work; a clean "
-                    "manifest and chunks replace the mismatched ones",
+                    "the map of blocks does not describe this "
+                    "book; " + self._work_way(work_id),
                 )
 
         for work_id in sorted(self.pinned - set(self.manifests)
@@ -897,8 +931,7 @@ class _Repair:
                 f"has no manifest on this shelf, so nothing of it "
                 f"is held; repair keeps the pin rather than "
                 f"silently unpinning",
-                "sync from a peer that holds the work, or unpin "
-                "it yourself if you no longer mean to keep it",
+                self._work_way(work_id, unpin=True),
             )
 
     # -- applying --------------------------------------------------------
@@ -1025,7 +1058,9 @@ def format_repair_report(report: RepairReport) -> str:
             "Run `backup` first and keep the archive somewhere "
             "safe — repair creates no backup of its own — then "
             "re-run with --apply, run `doctor` afterwards, and "
-            "sync any work repair leaves incomplete.")
+            "bring any work repair leaves incomplete back by the "
+            "real way doctor names for it (its record page, the "
+            "original file, or a safety copy).")
     if report.orphan_chunks:
         total = sum(c.size for c in report.orphan_chunks)
         verb = ("Deleted" if all(c.done for c in report.orphan_chunks)
@@ -1045,7 +1080,7 @@ def format_repair_report(report: RepairReport) -> str:
             f"{verb} {len(report.corrupt_chunks)} corrupt chunk(s) "
             f"whose bytes do not hash to their name (already "
             f"unusable; manifest, pin, and catalog record stay, so "
-            f"a later sync re-fetches them):")
+            f"the work's real way back knows what is missing):")
         for chunk in report.corrupt_chunks[:MAX_EXAMPLES]:
             works = ", ".join(
                 f"{work['title']!r} ({work['work_id']})"
@@ -1082,7 +1117,8 @@ def format_repair_report(report: RepairReport) -> str:
             f"Result: {done} of {report.actions} repair(s) applied, "
             f"{len(report.unrepairable)} problem(s) repair cannot "
             f"fix. Run `doctor` now to audit the shelf as it "
-            f"stands, and sync any work left incomplete.")
+            f"stands, and bring any work left incomplete back by "
+            f"the real way doctor names for it.")
     else:
         lines.append(
             f"Result: {report.actions} repair(s) planned, "

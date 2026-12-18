@@ -10990,6 +10990,81 @@ class Reader:
                 "works held here.", count)
             + " " + where + "</p>")
 
+    def _reading_recovery_strip(self) -> str:
+        """A damaged progress file, named where the reader looks.
+
+        The shelf used to open on a truncated ``reading.json``
+        with zero progress and no word said, and the next save
+        overwrote the records the present half still held
+        (hidden clients, 2026-12-18). The state now keeps the
+        original aside and brings back the complete, validated
+        records before anything is written (``reading.py``);
+        this line says what came back, what could not -- the
+        unread rest unknown, never counted -- and where the
+        original stands. Presence only: a healthy shelf renders
+        exactly what it rendered before.
+        """
+        recovery = self.reading.recovery
+        if recovery is None:
+            return ""
+        parts = [self._t(
+            "Your books are untouched — this is only where you "
+            "stopped in each one, with your bookmark notes.")]
+        if recovery.recovered:
+            parts.append(self._tf(
+                "{0} [[0:saved place came|saved places came]] "
+                "back complete and checked.",
+                self._num(recovery.recovered)))
+        else:
+            parts.append(self._t(
+                "No saved place could be brought back from it — "
+                "nothing was invented."))
+        if recovery.refused:
+            parts.append(self._tf(
+                "{0} complete [[0:record|records]] did not pass "
+                "the same checks a healthy file passes, so "
+                "[[0:it was|they were]] not brought back.",
+                self._num(recovery.refused)))
+        if recovery.unread:
+            parts.append(self._t(
+                "The rest of the file could not be read, so LIV "
+                "cannot know how many saved places were in it; "
+                "only complete, checked records came back, "
+                "never a guess."))
+        elif recovery.recovered and not recovery.refused:
+            parts.append(self._t(
+                "Everything complete in it came back."))
+        if recovery.quarantine:
+            parts.append(self._tf(
+                "The damaged original was kept aside, untouched, "
+                "as {0} in the shelf folder — saving new "
+                "progress never overwrites it.",
+                "<code>" + _esc(recovery.quarantine) + "</code>"))
+            if recovery.recovered and not recovery.persisted:
+                parts.append(self._t(
+                    "Writing the recovered places back failed "
+                    "this time, so they are here this session "
+                    "only; the kept original still holds them."))
+        elif recovery.blocked == "cap":
+            parts.append(self._tf(
+                "There are already {0} kept damaged copies in "
+                "the shelf folder, the most LIV keeps, so "
+                "nothing was deleted to make room: the damaged "
+                "file was left exactly where it is, and new "
+                "progress will not be saved over it. Move or "
+                "delete an old kept copy (its name starts with "
+                "reading.json.damaged-) and reopen LIV.",
+                self._num(recovery.kept)))
+        elif recovery.blocked:
+            parts.append(self._t(
+                "LIV could not move the damaged file aside, so "
+                "it was left exactly where it is and new "
+                "progress will not be saved over it. Check the "
+                "shelf folder can be written, then reopen LIV."))
+        return ("<p><strong>" + self._t(
+            "Your reading progress file could not be read whole.")
+            + "</strong> " + " ".join(parts) + "</p>")
+
     def _network_strip(self) -> str:
         status = self.network.status()
         if status["running"]:
@@ -14692,6 +14767,7 @@ class Reader:
                 self._num(stats["records"]))
             + "</p>"
             + self._damage_strip()
+            + self._reading_recovery_strip()
             + self._network_strip()
             + stocking
             + (self._first_run_guide()
@@ -15175,6 +15251,7 @@ class Reader:
             + "</p>"
             + self._damage_strip(on_shelf=not kind
                                  and sort == "author")
+            + self._reading_recovery_strip()
             + self._network_strip()
             + self._search_form_if_works()
             + (self._t(
