@@ -139,7 +139,7 @@ from .starter import (STARTER_COLLECTION_NAME,
                        starter_stocking_needed,
                        starter_work_id_for_title)
 from .search import (SearchFilters, _tokens,
-                     license_filter_phrases)
+                     license_filter_phrases, suggest_query)
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
                        portrait_bytes)
@@ -6959,16 +6959,24 @@ def _filters_from_params(params: dict,
         # reading, so an ancient shelf can be filtered in the
         # years its cards display.
         parsed = parse_typed_year(raw)
-        if parsed is not None:
+        if parsed is not None and -10000 <= parsed <= 10000:
             return parsed
+        # Out of the filter's range is refused here too, in the
+        # reader's language: left to SearchFilters it reached the
+        # page as programmer English ("year_from must be a year").
         else:
             # The parameter's own name is programmer English
             # ("year from"); the person is told which year, in
-            # their language.
+            # their language, with the same example the add form
+            # gives -- an ancient year is exactly where a person
+            # who typed "circa 44 a.C." needs to see the shape
+            # that works.
             label = ("the starting year" if name == "year_from"
                      else "the ending year")
-            raise ValueError(translate(language, "{0} must be a year")
-                             .format(translate(language, label)))
+            raise ValueError(translate(
+                language,
+                "{0} must be a year, like 1881 or 44 BC").format(
+                    translate(language, label)))
 
     try:
         return SearchFilters(
@@ -13151,26 +13159,29 @@ class Reader:
             header = self._tf(
                 "{0} [[0:work|works]] [[0:matches|match]] in the local catalog.",
                 self._num(total))
+        # The query and its filters as an address, built once:
+        # the pager and the "did you mean" link below carry
+        # exactly the same search, never two copies to split.
+        f = filters or SearchFilters()
+        params = {"q": query}
+        if f.languages:
+            params["lang"] = ", ".join(f.languages)
+        if f.formats:
+            params["format"] = ", ".join(f.formats)
+        if f.tags:
+            params["tag"] = ", ".join(f.tags)
+        if f.author:
+            params["author"] = f.author
+        if f.year_from is not None:
+            params["year_from"] = f.year_from
+        if f.year_to is not None:
+            params["year_to"] = f.year_to
+        if f.kinds:
+            params["kind"] = f.kinds[0]
+        if f.held_only:
+            params["held"] = "1"
         pager = ""
         if last_page > 1:
-            f = filters or SearchFilters()
-            params = {"q": query}
-            if f.languages:
-                params["lang"] = ", ".join(f.languages)
-            if f.formats:
-                params["format"] = ", ".join(f.formats)
-            if f.tags:
-                params["tag"] = ", ".join(f.tags)
-            if f.author:
-                params["author"] = f.author
-            if f.year_from is not None:
-                params["year_from"] = f.year_from
-            if f.year_to is not None:
-                params["year_to"] = f.year_to
-            if f.kinds:
-                params["kind"] = f.kinds[0]
-            if f.held_only:
-                params["held"] = "1"
             links = []
             if page > 1:
                 links.append(
@@ -13194,9 +13205,33 @@ class Reader:
         # until the reader clicks: the full-text scan can take
         # seconds, and stocking signs with this shelf's key.
         next_steps = ""
+        did_you_mean = ""
         if total == 0:
             held_any = any(self.node.has_work(work_id)
                            for work_id in self.node.manifests)
+            # One letter off is not an empty library. The nearest
+            # real words of this shelf, under these same filters,
+            # verified to find something before they are offered
+            # (search.suggest_query); nothing close, no offer, and
+            # nothing is searched until the reader clicks. Only on
+            # zero: a search that found works already answered
+            # every word typed, so there is no typo to correct.
+            suggestion = suggest_query(
+                list(self.node.records.values()), query,
+                filters=filters,
+                held_work_ids=frozenset(
+                    work_id for work_id in self.node.manifests
+                    if self.node.has_work(work_id))
+                if f.held_only else None)
+            if suggestion:
+                did_you_mean = (
+                    "<p><strong>" + self._tf(
+                        "Did you mean: {0}?",
+                        '<a href="/search?'
+                        + _esc(urlencode(
+                            {**params, "q": suggestion}))
+                        + '">' + _esc(suggestion) + "</a>")
+                    + "</strong></p>")
             if held_any and _tokens(query):
                 quoted = any(mark in query
                              for mark in ('"', "“", "”", "«", "»"))
@@ -13234,6 +13269,7 @@ class Reader:
             + _search_form(query, filters=filters,
                            language=self.lang, node=self.node)
             + f"<p class=\"meta\">{header}</p>"
+            + did_you_mean
             + next_steps
             + ("".join(_record_line(self.node, r, self.lang,
                              available_on_network=self.network.running,

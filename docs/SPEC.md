@@ -880,7 +880,13 @@ typing is met where it is: an apostrophe may be typed away ("davila"
 finds d'Ávila) and an ordinal answers its bare number ("3" for
 "O 3º Ato"), whole word only. Among records of equal field weight a
 whole-word match ranks before a prefix-only one. The author filter
-matches word starts the same way. There is no stemming and no typo correction, and the
+matches word starts the same way. There is no stemming and no typo
+correction inside the search itself; on an empty catalog result the
+reader may offer "did you mean" -- the nearest real title, author,
+or shown-tag word of this shelf by edit distance, accent-insensitive,
+hard-bounded (10,000 records, 20,000 candidate words, never a book's
+text), verified to find something under the same filters before it is
+shown, and absent when nothing sits close. The
 middle of an ISBN does not match — its start, or the whole number,
 does. There is no
 search server, so there is no one who can remove a work from

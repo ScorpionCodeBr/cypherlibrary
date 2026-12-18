@@ -25,7 +25,7 @@ import re
 import threading
 import unicodedata
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace as _replace
 from typing import NamedTuple
 
 from .catalog import ARTICLE_KINDS, CatalogRecord
@@ -597,8 +597,9 @@ def search_records(
     its bare number ("3" for ``3º``). Field weight ranks first;
     among records of equal weight, the one matching more tokens as
     whole words comes before a prefix-only match. There is no
-    stemming and no typo
-    correction, and the middle of an ISBN no longer matches: its
+    stemming and no typo correction inside the search itself
+    (:func:`suggest_query` only offers a corrected query on an
+    empty result), and the middle of an ISBN no longer matches: its
     start, or the whole number, does. With no query tokens, active
     filters browse their slice in title order; with neither, the
     result is empty rather than the whole catalog.
@@ -654,3 +655,196 @@ def search_records(
             scored.append((score, whole, record.title.lower(), record))
     scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
     return [record for _, _, _, record in scored[:limit]]
+
+
+# Bounds for the "did you mean" suggestion below. It runs only on a
+# catalog search that found nothing, but a synced catalog may hold
+# 100,000 hostile records, so every input to it is capped before
+# any distance is measured: records examined, distinct candidate
+# words kept, words taken from one record, query tokens, and the
+# length of a token or word that may be compared at all. Past a
+# bound the suggestion simply sees less of the shelf -- it never
+# scans a book's text, and it never keeps a page waiting.
+MAX_SUGGEST_RECORDS = 10_000
+MAX_SUGGEST_WORDS = 20_000
+MAX_SUGGEST_WORDS_PER_RECORD = 128
+MAX_SUGGEST_TOKENS = 8
+MIN_SUGGEST_LENGTH = 3
+MAX_SUGGEST_LENGTH = 32
+# Per record, the characters and tags a suggestion will read: a
+# hostile record may carry a 2,000-character title and 64 long
+# tags, and 10,000 of those must not become a scan of their own.
+MAX_SUGGEST_TITLE_CHARS = 400
+MAX_SUGGEST_AUTHOR_CHARS = 200
+MAX_SUGGEST_TAGS = 16
+MAX_SUGGEST_TAG_CHARS = 100
+
+
+def _suggest_cutoff(token: str) -> int:
+    """How far a word may sit from ``token`` and still be offered.
+
+    One edit for a short word, where two edits is a different word
+    as often as a typo; two for an ordinary word; three only for a
+    long one, which carries enough letters to stay recognisable."""
+    if len(token) <= 5:
+        return 1
+    if len(token) <= 9:
+        return 2
+    return 3
+
+
+def _edit_distance(a: str, b: str, cutoff: int) -> int | None:
+    """Edits between two folded words, or None past ``cutoff``.
+
+    Insertion, deletion, substitution, and one swapped pair of
+    neighbouring letters (``casmuror``) each cost one, the slips
+    typing actually makes. The table is abandoned as soon as a
+    whole row sits past the cutoff, so a distant candidate costs
+    a few cells, never its full rectangle."""
+    if abs(len(a) - len(b)) > cutoff:
+        return None
+    previous: list[int] | None = None
+    row = list(range(len(b) + 1))
+    for i, char_a in enumerate(a, 1):
+        before, row = row, [i] + [0] * len(b)
+        for j, char_b in enumerate(b, 1):
+            best = min(before[j] + 1, row[j - 1] + 1,
+                       before[j - 1] + (char_a != char_b))
+            if (previous is not None and i > 1 and j > 1
+                    and char_a == b[j - 2] and a[i - 2] == char_b):
+                best = min(best, previous[j - 2] + 1)
+            row[j] = best
+        previous = before
+        if min(row) > cutoff:
+            return None
+    return row[-1] if row[-1] <= cutoff else None
+
+
+def _token_answers(token: str, parts: _RecordParts) -> bool:
+    """Whether one record answers ``token`` exactly as the search
+    above would: a word start in a weighted field, or a whole
+    shelf-wide tag or license word. A token some record answers is
+    spelled as this shelf spells it, so it is never corrected."""
+    return (any(_match_kind(token, text) for _, text in parts.fields)
+            or f" {token} " in parts.whole_tag_words
+            or f" {token} " in parts.license_words)
+
+
+def suggest_query(
+    records: list[CatalogRecord],
+    query: str,
+    filters: SearchFilters | None = None,
+    held_work_ids: frozenset[str] | None = None,
+) -> str | None:
+    """The query this shelf's own words suggest, or None.
+
+    Measured by the hidden clients: ``casmuro`` found nothing and
+    said nothing, one letter from a book on the shelf. When a
+    catalog search finds nothing, each query token no examined
+    record answers may be replaced by the nearest real word of a
+    title, an author, or a tag as shown on this shelf -- accent-
+    insensitive, the same folding the search uses, shown in the
+    spelling the record carries (``Casmurro``, ``Póstumas``).
+    Nothing is invented: a token with no word within its cutoff,
+    a combination the corrected words still do not meet in one
+    record, or words that all exist but never together each mean
+    no suggestion at all, and the suggestion is run through
+    :func:`search_records` before it is returned, so the link a
+    reader clicks is never a second empty shelf. Filters narrow
+    the pool first, so a suggestion never points past them;
+    ``held_work_ids`` answers ``held_only`` the way the node does,
+    from chunks actually held. The search itself is untouched --
+    still no stemming, still exact word starts -- and this only
+    offers; nothing is searched until the reader clicks.
+
+    Deterministic: nearest first, then the longest shared start,
+    then the word more records carry, then the folded word itself.
+    Bounded as the constants above say; a catalog past the bounds
+    is suggested from the part examined, in the order given.
+    Full-text search gets no suggestion here: proving one inside
+    the books would mean scanning them again, and an unproved
+    suggestion is exactly what this refuses to make.
+    """
+    tokens = _tokens(query)
+    if not tokens or len(tokens) > MAX_SUGGEST_TOKENS:
+        return None
+    if filters is not None and filters.held_only \
+            and held_work_ids is not None:
+        filters = _replace(filters, held_work_ids=held_work_ids)
+    pool = []
+    for record in records:
+        if filters is not None and not filters.matches(record):
+            continue
+        pool.append(record)
+        if len(pool) >= MAX_SUGGEST_RECORDS:
+            break
+    if not pool:
+        return None
+    parts = [_record_parts(record) for record in pool]
+    missing = [token for token in dict.fromkeys(tokens)
+               if not any(_token_answers(token, part) for part in parts)]
+    if not missing:
+        # Every word exists here; they just never meet. Correcting
+        # a correctly spelled word would be inventing a typo.
+        return None
+    if any(not MIN_SUGGEST_LENGTH <= len(token) <= MAX_SUGGEST_LENGTH
+           or not any(c.isalpha() for c in token)
+           for token in missing):
+        return None
+    # Real words only, as the records state them: titles, authors,
+    # and tags in the words the reader shows (LIV's own tags in
+    # their Portuguese, never the hidden signed code). Counted by
+    # records carrying the word, so one hostile record repeating a
+    # word cannot outvote the shelf.
+    shown: dict[str, str] = {}
+    carried: dict[str, int] = {}
+    for record in pool:
+        here: dict[str, str] = {}
+        texts = [(record.title or "")[:MAX_SUGGEST_TITLE_CHARS],
+                 (record.author or "")[:MAX_SUGGEST_AUTHOR_CHARS]]
+        texts += [(own_tag_display(tag) or tag)[:MAX_SUGGEST_TAG_CHARS]
+                  for tag in record.tags[:MAX_SUGGEST_TAGS]]
+        for text in texts:
+            for word in _TOKEN.findall(text or ""):
+                folded = _fold(word)
+                if (MIN_SUGGEST_LENGTH <= len(folded)
+                        <= MAX_SUGGEST_LENGTH
+                        and any(c.isalpha() for c in folded)
+                        and folded not in here):
+                    here[folded] = word
+                if len(here) >= MAX_SUGGEST_WORDS_PER_RECORD:
+                    break
+            if len(here) >= MAX_SUGGEST_WORDS_PER_RECORD:
+                break
+        for folded, word in here.items():
+            if folded not in shown:
+                if len(shown) >= MAX_SUGGEST_WORDS:
+                    continue
+                shown[folded] = word
+            carried[folded] = carried.get(folded, 0) + 1
+        if len(shown) >= MAX_SUGGEST_WORDS:
+            break
+    corrected = {}
+    for token in missing:
+        cutoff = _suggest_cutoff(token)
+        best = None
+        for folded in shown:
+            distance = _edit_distance(token, folded, cutoff)
+            if distance is None or distance == 0:
+                continue
+            start = 0
+            for a, b in zip(token, folded):
+                if a != b:
+                    break
+                start += 1
+            rank = (distance, -start, -carried[folded], folded)
+            if best is None or rank < best[0]:
+                best = (rank, folded)
+        if best is None:
+            return None
+        corrected[token] = shown[best[1]]
+    suggestion = " ".join(corrected.get(token, token)
+                           for token in tokens)
+    if not search_records(pool, suggestion, limit=1):
+        return None
+    return suggestion
