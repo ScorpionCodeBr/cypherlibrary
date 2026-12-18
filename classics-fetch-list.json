@@ -596,6 +596,24 @@
       "size": 298541
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/68905/pg68905.epub",
+      "title": "A Brasileira de Prazins",
+      "author": "Camilo Castelo Branco",
+      "year": 1882,
+      "language": "pt",
+      "edition": "Original Portuguese text, the Livraria Lelo, Limitada (Porto) edition, Coleccao Lusitania, undated on its title page -- 'edicao conforme a 1.a, revista pelo Auctor'; the source catalogues it as 1890, a year the title page does not confirm, so only what the title page says is claimed here; old spelling ('A Brazileira', 'Camillo Castello Branco', 'scenas do Minho'), the printed index kept, and the introduction, the footnotes and the P.S. are the author's own (dated S. Miguel de Seide, December 1882); no preface or notes by anyone else, modern or not, nothing corrected here (no translator, no interior illustrations, only the bound cover and the title page), source eBook #68905",
+      "license": "Public domain: the author died in 1890, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #68905 (catalog page https://www.gutenberg.org/ebooks/68905); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "6f21d5dba2067ffea8e80cb97a46c36e1842b78ed94afe5e88ac66c99ca80a9e",
+      "size": 430515
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

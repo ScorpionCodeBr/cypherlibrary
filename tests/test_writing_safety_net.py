@@ -78,6 +78,14 @@ def hidden_draft_id(page):
     return match.group(1)
 
 
+def hidden_draft_stamp(page):
+    # The form also names the exact version it was opened from, so
+    # a stale tab cannot overwrite newer words (its own tests).
+    match = re.search(r'name="draft_stamp" value="([0-9a-f]{64})"', page)
+    assert match, "the open draft stamps its version in the form"
+    return match.group(1)
+
+
 def test_two_named_drafts_coexist_and_neither_is_silently_overwritten(shelf):
     _, base, path = shelf
     _, page = get(base, "/write")
@@ -104,6 +112,7 @@ def test_two_named_drafts_coexist_and_neither_is_silently_overwritten(shelf):
     first = next(p for p in pages if "As palavras do primeiro." in p)
     assert post(base, "/write/draft", fields(
         token, draft_id=hidden_draft_id(first),
+        draft_stamp=hidden_draft_stamp(first),
         text="Primeiro, revisto.\n"))[0] == 303
     texts = {d.values["text"] for d in DraftState(path).all()}
     assert texts == {"Primeiro, revisto.\n", "As palavras do segundo.\n"}
@@ -113,13 +122,16 @@ def test_two_named_drafts_coexist_and_neither_is_silently_overwritten(shelf):
         token, draft_id=hidden_draft_id(first), draft_mode="new",
         title="Terceiro", text="Um terceiro.\n"))[0] == 303
     assert len(DraftState(path).all()) == 3
-    # An invented draft id opens nothing and overwrites nothing.
+    # An invented draft id opens nothing, overwrites nothing, and
+    # is said plainly instead of quietly becoming a new draft.
     _, page = get(base, "/write?draft=" + "ab" * 16)
     assert "Primeiro, revisto." not in page
-    post(base, "/write/draft", fields(
+    assert "not on this machine" in page
+    status, _, body = post(base, "/write/draft", fields(
         token, draft_id="ab" * 16, title="Inventado",
         text="Nao pisa em ninguem.\n"))
-    assert len(DraftState(path).all()) == 4
+    assert status == 400 and "Nao pisa em ninguem." in body.decode()
+    assert len(DraftState(path).all()) == 3
 
 
 def test_publishing_another_text_keeps_the_draft(shelf):
@@ -142,7 +154,8 @@ def test_publishing_another_text_keeps_the_draft(shelf):
         if "Nao me apague." in get(base, f"/write?draft={i}")[1])
     status, _, _ = post(base, "/write", fields(
         token, title="Guardado", text="Nao me apague, publique.\n",
-        draft_id=hidden_draft_id(opened)))
+        draft_id=hidden_draft_id(opened),
+        draft_stamp=hidden_draft_stamp(opened)))
     assert status == 303
     remaining = DraftState(path).all()
     assert [d.values["title"] for d in remaining] == ["Primeiro texto"]

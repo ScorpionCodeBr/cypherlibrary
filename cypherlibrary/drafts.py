@@ -44,6 +44,7 @@ back to what is still on disk.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -84,6 +85,44 @@ def is_valid_draft_id(value: object) -> bool:
 DRAFT_FIELDS = ("title", "kind", "author", "language",
                 "license_choice", "license_custom", "tags",
                 "edition_of", "text")
+
+
+class DraftConflict(ValueError):
+    """The draft changed after the form was opened.
+
+    Carries the version actually kept, so the page can name it and
+    offer it one click away; nothing was overwritten.
+    """
+
+    def __init__(self, message: str, draft: "Draft") -> None:
+        super().__init__(message)
+        self.draft = draft
+
+
+class DraftUnknown(ValueError):
+    """An identity this machine does not keep: discarded,
+    published, or never here.  Said plainly, never silently
+    turned into a new draft or a blank form with no word."""
+
+
+def _whole(values: dict) -> dict:
+    """Every draft field, blank where absent, so two spellings of
+    the same form compare as the same words."""
+    return {name: values.get(name, "") for name in DRAFT_FIELDS}
+
+
+def draft_stamp(context: str, values: dict) -> str:
+    """The version a form was opened from, over the kept fields.
+
+    Content, not a clock: two saves in one second still differ,
+    a draft changed back to exactly what a tab saw is that tab's
+    version again, and files written before stamps existed need
+    no migration.  It rides only in this machine's own form,
+    beside the very words it stamps.
+    """
+    return hashlib.sha256(json.dumps(
+        [context, _whole(values)], ensure_ascii=False,
+        sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _context_of(values: dict) -> str:
@@ -133,6 +172,10 @@ class Draft:
     values: dict = field(default_factory=dict)
     saved_at: int = 0
     draft_id: str = ""
+
+    @property
+    def stamp(self) -> str:
+        return draft_stamp(self.context, self.values)
 
     def to_dict(self) -> dict:
         return {"context": self.context, "values": self.values,
@@ -253,14 +296,50 @@ class DraftState:
         return next((d for d in self.all() if d.context == context),
                     None)
 
-    def save(self, values: dict, draft_id: str = "") -> Draft:
+    def check_open(self, draft_id: str, expected_stamp: str = "",
+                   values: dict | None = None) -> Draft | None:
+        """The draft a form names, if it may still act on it.
+
+        Blank names no draft.  An identity not kept here raises
+        :class:`DraftUnknown`; a version that is no longer the
+        kept one raises :class:`DraftConflict` -- unless the
+        submitted fields are exactly what is kept, which is a
+        refresh of work already safe, not a rival version.  A
+        missing stamp is no free pass: a form that cannot name
+        the version it saw does not overwrite one.
+        """
+        if not draft_id:
+            return None
+        draft = self.by_id(draft_id)
+        if draft is None:
+            raise DraftUnknown("draft not on this machine")
+        if expected_stamp == draft.stamp:
+            return draft
+        if values is not None:
+            clean = _clean(values)
+            if clean is not None \
+                    and clean.get("edition_of", "").strip() \
+                    == draft.context \
+                    and _whole(clean) == _whole(draft.values):
+                return draft
+        raise DraftConflict("draft changed since it was opened", draft)
+
+    def save(self, values: dict, draft_id: str = "",
+             expected_stamp: str = "",
+             explicit_new: bool = False) -> Draft:
         """Keep one draft. Raises ValueError, keeping nothing, on
         anything past the form's caps -- never a silent cut.
 
         A ``draft_id`` this machine really keeps updates that
-        draft, and only it; anything else -- blank, invented,
-        already discarded -- is a new draft, so a stale or forged
-        identity can never overwrite someone's other text.
+        draft, and only it, and only from the version the form
+        was opened from: a stale tab raises
+        :class:`DraftConflict` with the newer draft untouched,
+        and an unknown identity raises :class:`DraftUnknown`
+        instead of quietly becoming a new draft.  Blank is a new
+        draft, except that re-sending exactly a kept draft (a
+        refresh) is that draft again, not a twin -- unless a new
+        draft was asked for by name, which is the writer's call
+        identical words included.
         """
         context = _context_of(values)
         text = values.get("text", "")
@@ -273,6 +352,22 @@ class DraftState:
         with self._lock:
             previous = (self.drafts.get(draft_id)
                         if is_valid_draft_id(draft_id) else None)
+            if draft_id and previous is None:
+                raise DraftUnknown("draft not on this machine")
+            if previous is not None:
+                if _whole(clean) == _whole(previous.values) \
+                        and context == previous.context:
+                    return previous  # a refresh; already safe
+                if expected_stamp != previous.stamp:
+                    raise DraftConflict(
+                        "draft changed since it was opened", previous)
+            elif not explicit_new:
+                same = next(
+                    (d for d in self.drafts.values()
+                     if d.context == context
+                     and _whole(d.values) == _whole(clean)), None)
+                if same is not None:
+                    return same
             if previous is None and len(self.drafts) >= MAX_DRAFTS:
                 raise ValueError("too many drafts")
             draft = Draft(context, clean, int(time.time()),
@@ -292,11 +387,23 @@ class DraftState:
                 raise
         return draft
 
-    def discard_id(self, draft_id: str) -> bool:
-        """Forget exactly one draft. True if there was one."""
+    def discard_id(self, draft_id: str,
+                   expected_stamp: str | None = None) -> bool:
+        """Forget exactly one draft. True if there was one.
+
+        With a stamp, only the version that was shown goes: a
+        draft changed after its discard confirmation raises
+        :class:`DraftConflict` and stays, so confirming an old
+        page never erases newer words unseen.
+        """
         if not is_valid_draft_id(draft_id):
             return False
         with self._lock:
+            kept = self.drafts.get(draft_id)
+            if kept is not None and expected_stamp is not None \
+                    and expected_stamp != kept.stamp:
+                raise DraftConflict(
+                    "draft changed since it was opened", kept)
             previous = self.drafts.pop(draft_id, None)
             if previous is None:
                 return False
@@ -315,15 +422,23 @@ class DraftState:
         return self.discard_id(draft.draft_id) if draft else False
 
     def discard_published(self, context: str, text: str,
-                          draft_id: str = "") -> bool:
+                          draft_id: str = "",
+                          expected_stamp: str = "") -> bool:
         """Clear the draft that was published, and no other.
 
-        The open draft names itself; without a name (a form from
-        before identities, a direct call), only a draft of the
-        same context holding exactly the published words goes --
+        The open draft names itself and the version it was opened
+        from; a draft changed since (even during the publication
+        itself) is newer work and stays, unless it holds exactly
+        the published words.  Without a name (a form from before
+        identities, a direct call), only a draft of the same
+        context holding exactly the published words goes --
         publishing one text never erases a different one.
         """
-        if self.by_id(draft_id) is not None:
+        kept = self.by_id(draft_id)
+        if kept is not None:
+            if expected_stamp and expected_stamp != kept.stamp \
+                    and kept.values.get("text", "") != text:
+                return False
             return self.discard_id(draft_id)
         match = next(
             (d for d in self.all() if d.context == context

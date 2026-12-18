@@ -230,10 +230,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 32 Portuguese-language
+The starter shelf carries real books: 33 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), readable offline with no network. The curated list is
-40 classics / 45 works; *Os Sertões* (16 MB scan) and the
+41 classics / 46 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -289,6 +289,18 @@ the page's 128 MiB, so a very large library comes in a few batches;
 there is no folder pick or preview screen yet, and no local archive
 for a mistaken collection — the report and the duplicate question are
 the rails that exist.
+
+A stale tab no longer eats your work: if a draft changed after you
+opened it, LIV keeps both versions safe and lets you choose, instead of
+letting the old tab overwrite the newer words. Extra-large text and the
+sans-serif font now reach the book itself — and the display sample shows
+the book, not a promise. And a batch learned whose files these are: one
+optional author and year for all of them, filling only blanks and never
+replacing what an EPUB or PDF declares; if the folder passes 50 files,
+your fields are still there when you come back to reselect. Honest
+limits: there is no autosave, because the page runs no script; a signed
+record without an author cannot be edited in place; and a large shelf
+still has no pagination.
 
 ## The honest limit
 

@@ -221,15 +221,27 @@ owner-only. Many named drafts coexist, each with its own identity:
 Write lists them by title and day (never a snippet), keeping the
 draft that is open updates that draft only, **Keep as a new draft**
 is the explicit other choice, and an invented identity opens a
-blank form and overwrites nothing. A draft file from before
+blank form, told plainly that the draft is not on this machine,
+and overwrites nothing. Every form that opens a draft names the
+exact version it was opened from (a stamp over the kept fields,
+no clock and no migration): a stale tab, a second window, or
+concurrent saves never overwrite newer words in silence -- the
+first save lands and the rest get a 409 naming the newer draft
+beside their own words whole, to keep as a new draft or not.
+Preview and publishing refuse the stale version the same way, a
+discard confirmation discards only the version it showed, a
+missing stamp is no free pass, and re-sending exactly what is
+kept (or a brand-new draft's refresh) is that draft again, never
+a conflict or a twin. A draft file from before
 identities existed loads whole. **Preview** keeps the draft first,
 then renders it through the identical closed Markdown renderer a
 reader will see -- no second rendering path -- beside a short
 folded formatting help. Publishing (including the "already on
 your shelf" answer) clears only the draft that was published,
 never a different text; a refused publication keeps everything,
-and even a stale form's 403 gives the typed title and text back,
-escaped, to copy, with no live token riding along. A draft is
+and even a stale form's 403 gives the typed title, metadata
+(kind, author, language, license, tags, edition link), and text
+back, escaped, to copy, with no live token riding along. A draft is
 personal and local only, like reading progress: never signed,
 catalogued, synced, bundled, gossiped, or searched; it rides only
 the owner's local backup, owner-only, so a restore does not lose
@@ -4733,13 +4745,19 @@ breaks, a fresh page's gap, a quotation's inset, headings'
 leading, emphasis, stated colors, and relative stated sizes; a
 `start` alignment under a left choice is kept (already ragged,
 and the correct side for a right-to-left passage), and
-preformatted text is never justified. Browser
+preformatted text is never justified. The book's size is
+relative to the chosen text size, never the root: the article
+is in `em` of the body (its plain text and headings in `em` of it) and the sans-serif choice names the
+article too, and the display sample is a real article, so it
+cannot promise a change the book ignores; a test resolves the
+served cascade as computed sizes. Long unbroken titles and IDs
+wrap, fields never outgrow a narrow screen, and keyboard focus
+in the masthead keeps its contrast. Browser
 zoom still works on top, a large or extra-large size prints
 larger (13pt/15pt against the default 11pt), and the chosen
 line spacing, alignment, and paragraph spacing apply when
 printing too. Alignment and paragraph spacing scope to the
-reading text (the article, plus the display page's two sample
-paragraphs), never the chrome around it, and preformatted text
+reading text, never the chrome around it, and preformatted text
 — a plain-text work — stays left-aligned and keeps its own
 spacing either way. The theme is an
 explicit choice over the system preference: `system` follows
@@ -4786,7 +4804,17 @@ come from the file's own metadata (no stated title is refused, never
 guessed from the filename), TXT/MD titles come from the filename and
 the per-file report discloses it, duplicates (held, or repeated in
 the batch) sign nothing, and every other format is refused per file so
-a program or archive cannot ride in inside a folder of books. No
+a program or archive cannot ride in inside a folder of books. One
+optional author and year may ride with the batch, for files that
+state none (every TXT/MD, an EPUB/PDF that leaves them blank);
+what a file declares always wins, never replaced in silence,
+each row says which was used, and the report counts who entered
+without an author. Shared fields the catalog cannot hold refuse
+once at the form, in the reader's language, and a refused batch
+-- a whole folder past the cap included -- comes back at the
+batch form with every typed field kept, saying the browser does
+not keep the selection and the rights box must be ticked again
+for the new one. No
 script is involved and nothing dials anyone. A forked collection of
 the shelf's own offers, on each version's page, a continuation: a new
 signed series copied whole from that version (works in order,

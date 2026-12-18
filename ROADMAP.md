@@ -4997,6 +4997,39 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.16.0 (2026-12-18): a stale tab no longer eats
+  your work, the reading size reaches the book, and a batch knows
+  whose files these are. A draft form carries a stamp of the version
+  it opened; if the draft changed since, saving, previewing,
+  publishing or discarding from the old tab answers with a plain
+  conflict that keeps both versions safe, returns the submitted
+  words intact, and offers saving them as a new draft (eight
+  concurrent saves: one succeeds, seven conflict, none overwrites).
+  An unknown draft is spoken aloud instead of silently created, a
+  refresh does not duplicate, and reading progress accepts the ways
+  a person writes it (42,5, 42.5, 42%). Extra-large text and the
+  sans-serif font now reach the article itself, preformatted text
+  grows too, and the display sample sits inside a real article, so
+  it shows the book, not a promise; long words wrap, focus stays
+  visible, and inputs fit their form. A batch takes an optional
+  author and year for all its files: TXT/MD receive them, what an
+  EPUB or PDF declares always wins, the batch only fills blanks,
+  and the report says which was used and how many entered without
+  an author; a batch error (more than 50 files included) preserves
+  every field, speaks at the form with the rights box deliberately
+  unchecked and said so, and validation speaks Portuguese on a
+  Portuguese form. Declared limits: no autosave, because the page
+  runs no script; a signed record without an author cannot be
+  edited in place; and a large shelf still has no pagination or
+  compression. And the shelf gains *A Brasileira de Prazins* (1882)
+  by Camilo Castelo Branco, his last great novel, in the undated
+  Livraria Lelo Coleccao Lusitania edition, old spelling; the
+  edition carries no year on its title page and the year the source
+  catalogues is not confirmed by it, declared on the book page;
+  introduction, footnotes and P.S. the author's own, no third-party
+  apparatus, no interior illustrations -- 41 classics, 46 works, 33
+  Portuguese EPUBs bundled.
+
 - [x] Release 0.15.0 (2026-12-18): a library arrives in
   one pass, a forked collection has a way out, and duplicates ask
   first. Add a book gains adding many files at once: up to 50

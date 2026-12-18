@@ -490,7 +490,9 @@ def test_reader_pages_carry_the_chosen_class(tmp_path):
     assert "body.text-small{font-size:.9rem}" in home
     assert "body.text-large{font-size:1.15rem}" in home
     assert "body.text-extra-large{font-size:1.35rem}" in home
-    assert "body.font-sans,body.font-sans pre{" in home
+    # The sans choice names the book article too; the
+    # computed cascade is held in its own tests.
+    assert "body.font-sans article" in home
     assert "font-size:1.02em" in home  # pre scales with the setting
     # Spacing is a fixed body class; the appearance rules that
     # make it win over a book's running-text inline styles are

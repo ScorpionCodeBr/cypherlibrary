@@ -339,6 +339,19 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "the book page.",
     ),
     _entry(
+        "A Brasileira de Prazins", "Camilo Castelo Branco", 1890,
+        1882, "pt",
+        "Camilo's last great novel: Marta de Prazins, the "
+        "'brasileira', loses her mind for love of Jose "
+        "Dias and spends decades awaiting the dead "
+        "beloved, amid the Maria da Fonte, priests, "
+        "fidalgos and the whole Minho -- with the "
+        "author's own introduction, footnotes and P.S. "
+        "Shelved here in the undated Livraria Lelo "
+        "edition, old spelling, the copy's limits "
+        "declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -781,6 +794,27 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "domain in the USA. The operator checks the "
         "edition in hand before signing.", 68986,
         "adb83ee9da8e25755652f4ccb2263672df13ed11d0707f1152f20fbb140ca4ca", 298541),
+    _epub_source(
+        "A Brasileira de Prazins",
+        "A Brasileira de Prazins",
+        "Camilo Castelo Branco",
+        1882, "pt",
+        "Original Portuguese text, the Livraria Lelo, "
+        "Limitada (Porto) edition, Coleccao Lusitania, "
+        "undated on its title page -- 'edicao conforme a "
+        "1.a, revista pelo Auctor'; the source catalogues "
+        "it as 1890, a year the title page does not confirm, "
+        "so only what the title page says is claimed here; "
+        "old spelling ('A Brazileira', 'Camillo Castello "
+        "Branco', 'scenas do Minho'), the printed index kept, "
+        "and the introduction, the footnotes and the P.S. "
+        "are the author's own (dated S. Miguel de Seide, "
+        "December 1882); no preface or notes by anyone else, "
+        "modern or not, nothing corrected here (no "
+        "translator, no interior illustrations, only the "
+        "bound cover and the title page), source eBook #68905",
+        _source_license(1890), 68905,
+        "6f21d5dba2067ffea8e80cb97a46c36e1842b78ed94afe5e88ac66c99ca80a9e", 430515),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

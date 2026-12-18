@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 45 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 40,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 46 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 41,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -398,6 +398,18 @@
       "edition": "Original Portuguese text, the 1903 Livraria Chardron (Lello & Irmão, Porto) edition, posthumous -- the young Eca's Gazeta de Portugal feuilletons and kin texts, with the long biographical introduction by Jayme Batalha Reis (1847-1935; the introduction is itself public domain in Brazil since 2006); period spelling ('Prosas Barbaras' unaccented on the title page, 'auctor', 'marginaes'), the publisher's catalogue and the Brazil property notice kept as printed; the source copy's two notes declared: the source corrected the printed errata's problems (the errata itself kept) and punctuation and spelling problems, nothing corrected here; the frontispiece monument did not come as an image, only its caption, and 'A Morte de Jesus' stayed unfinished, as the editors' printed note says (no translator, no interior illustrations, only the 1903 title page), source eBook #68986",
       "file": "books/prosas-barbaras.epub",
       "read": "read/prosas-barbaras.html"
+    },
+    {
+      "title": "A Brasileira de Prazins",
+      "author": "Camilo Castelo Branco",
+      "year": 1882,
+      "language": "pt",
+      "format": "epub",
+      "size": 430515,
+      "sha256": "6f21d5dba2067ffea8e80cb97a46c36e1842b78ed94afe5e88ac66c99ca80a9e",
+      "edition": "Original Portuguese text, the Livraria Lelo, Limitada (Porto) edition, Coleccao Lusitania, undated on its title page -- 'edicao conforme a 1.a, revista pelo Auctor'; the source catalogues it as 1890, a year the title page does not confirm, so only what the title page says is claimed here; old spelling ('A Brazileira', 'Camillo Castello Branco', 'scenas do Minho'), the printed index kept, and the introduction, the footnotes and the P.S. are the author's own (dated S. Miguel de Seide, December 1882); no preface or notes by anyone else, modern or not, nothing corrected here (no translator, no interior illustrations, only the bound cover and the title page), source eBook #68905",
+      "file": "books/a-brasileira-de-prazins.epub",
+      "read": "read/a-brasileira-de-prazins.html"
     },
     {
       "title": "Don Quijote de la Mancha",

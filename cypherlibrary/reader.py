@@ -62,7 +62,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from .catalog import (ARTICLE_KINDS, MAX_COLLECTION_DESCRIPTION,
-                      MAX_COLLECTION_NAME, CatalogRecord, Collection,
+                      MAX_COLLECTION_NAME, MAX_TAG_LENGTH, MAX_TAGS,
+                      MAX_TEXT_FIELD, CatalogRecord, Collection,
                       is_valid_collection_id)
 from .channel import (DEFAULT_CHANNEL_URL, ChannelError,
                       check_channel, download_book,
@@ -77,7 +78,8 @@ from .display import (
     TYPEFACES,
     DisplaySettings,
 )
-from .drafts import MAX_DRAFTS, DraftState
+from .drafts import (DRAFT_FIELDS, MAX_DRAFTS, DraftConflict,
+                     DraftState, DraftUnknown)
 from .i18n import (display_format, display_language, display_size,
                    display_tags, format_date, format_number,
                    format_template, known_edition, known_license,
@@ -563,6 +565,15 @@ _FAVICON_SVG = (
 # presentation is still there to inspect; only the cascade
 # changes, which is why the same cached book HTML serves every
 # appearance.
+#
+# The book's size is relative to the chosen text size, never the
+# root: ``article`` is in ``em`` of the body (its plain text and
+# headings in ``em`` of it), and the sans-serif choice names the
+# article too. In ``rem`` with its own face, the book stayed one
+# size in Georgia at every setting while the display sample --
+# now a real article itself -- promised otherwise. A test
+# resolves the served cascade, so the promise is checked as
+# computed sizes, not as strings.
 _STYLE = """
 body{--ink:#0c1a14;--paper:#f7f9f8;--link:#0d5c46;--rule:#dbe5df;
 --badge:#0d5c46;--muted:#4c5f55;--border:#c8d6ce;--quote-ink:#24382e;
@@ -572,7 +583,8 @@ body{--ink:#0c1a14;--paper:#f7f9f8;--link:#0d5c46;--rule:#dbe5df;
 --mast-muted:#a9c4b6;color-scheme:light;
 font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 max-width:46rem;margin:0 auto;padding:0 1.1rem 2.5rem;
-line-height:1.6;color:var(--ink);background:var(--paper)}
+line-height:1.6;color:var(--ink);background:var(--paper);
+overflow-wrap:break-word}
 body.theme-light{color-scheme:light}
 body.theme-dark{--ink:#eef5f0;--paper:#050f0b;--link:#e6cd8f;
 --rule:#27513c;--badge:#b8c9b4;--muted:#b8c9b4;--border:#27513c;
@@ -610,7 +622,8 @@ font-family:ui-sans-serif,system-ui,sans-serif}
 body.text-small{font-size:.9rem}
 body.text-large{font-size:1.15rem}
 body.text-extra-large{font-size:1.35rem}
-body.font-sans,body.font-sans pre{font-family:ui-sans-serif,system-ui,sans-serif}
+body.font-sans,body.font-sans pre,body.font-sans article{
+font-family:ui-sans-serif,system-ui,sans-serif}
 body.spacing-compact{line-height:1.35}
 body.spacing-relaxed{line-height:1.85}
 body.width-narrow{max-width:36rem}
@@ -749,10 +762,12 @@ font-size:1rem}
 button:hover{text-decoration:underline}
 input,select,textarea{background:var(--field);color:var(--ink);
 border:1px solid var(--border);border-radius:.55rem;
-padding:.5rem .65rem}
+padding:.5rem .65rem;max-width:100%;box-sizing:border-box}
 article{font-family:Georgia,"Times New Roman",serif;background:var(--shelf);border:1px solid var(--rule);
 border-radius:1rem;padding:1.8rem 1.9rem;margin:1.1rem 0;
-box-shadow:0 .2rem .8rem rgba(8,26,18,.12);font-size:1.06rem}
+box-shadow:0 .2rem .8rem rgba(8,26,18,.12);font-size:1.06em}
+article h1{font-size:2.03em} article h2{font-size:1.27em}
+article h3{font-size:1.06em}
 article>p:first-of-type::first-letter{font-size:2.7em;float:left;
 line-height:.88;padding:.05em .14em 0 0;color:var(--link)}
 blockquote{margin:1rem 0 1rem 1rem;padding-left:1rem;
@@ -816,6 +831,7 @@ button{font:inherit;width:auto}
 a:focus-visible,button:focus-visible,input:focus-visible,
 select:focus-visible,textarea:focus-visible,summary:focus-visible{
 outline:3px solid var(--link);outline-offset:2px}
+.masthead a:focus-visible{outline-color:var(--mast-ink)}
 .skip{position:absolute;left:-9999px;top:0;background:var(--paper);
 color:var(--link);padding:.6rem 1rem;z-index:1}
 .skip:focus{left:0}
@@ -7002,6 +7018,19 @@ _PARAGRAPH_SPACING_LABELS = {
 
 
 
+class _TooManyUploadFiles(ValueError):
+    """More files than the form takes, with the typed fields kept.
+
+    The natural gesture is selecting a whole folder; refusing it
+    must not throw away the license, author, and tags typed under
+    the file picker, which arrive after the files themselves.
+    """
+
+    def __init__(self, message: str, fields: dict) -> None:
+        super().__init__(message)
+        self.fields = fields
+
+
 def _parse_multipart_files(content_type: str, body: bytes,
                            max_files: int = 1):
     """``(fields, [(field, filename, data), ...])`` from one body.
@@ -7020,10 +7049,15 @@ def _parse_multipart_files(content_type: str, body: bytes,
         raise ValueError("that upload did not arrive as a form")
     boundary = (match.group(1) or match.group(2)).encode("utf-8", "replace")
     parts = body.split(b"--" + boundary)
-    if len(parts) < 3 or len(parts) > max_files + 24:
+    # Far past the file cap on purpose: a whole folder selected by
+    # mistake is refused by name below, fields kept, not as a
+    # malformed form.  The body itself is already size-capped and
+    # excess file payloads are never stored.
+    if len(parts) < 3 or len(parts) > 1026:
         raise ValueError("that upload did not arrive as a form")
     fields: dict[str, str] = {}
     files: list[tuple[str, str, bytes]] = []
+    excess = 0
     for part in parts[1:-1]:
         if part.startswith(b"\r\n"):
             part = part[2:]
@@ -7040,16 +7074,18 @@ def _parse_multipart_files(content_type: str, body: bytes,
         file_match = re.search(r'filename="([^"]*)"', disposition)
         if file_match is not None:
             if len(files) >= max_files:
-                raise ValueError(
-                    "too many files in one batch: at most 50 at a "
-                    "time, so nothing was added. Bring the rest in "
-                    "another batch"
-                    if max_files > 1 else "add one book at a time")
+                excess += 1  # counted, never stored; fields follow
+                continue
             files.append((name, file_match.group(1)[:512], payload))
         else:
             if len(payload) > MAX_FORM_BYTES:
                 raise ValueError("one of the fields is too long")
             fields[name] = payload.decode("utf-8", "replace")
+    if excess:
+        raise _TooManyUploadFiles(
+            "too many files in one batch: at most 50 at a time, "
+            "so nothing was added. Bring the rest in another batch"
+            if max_files > 1 else "add one book at a time", fields)
     if not files:
         raise ValueError("choose the book file first")
     return fields, files
@@ -7277,8 +7313,12 @@ class Reader:
             f"<input type=\"hidden\" name=\"token\" value=\"{self.form_token}\">"
             f"<input type=\"hidden\" name=\"return_to\" value=\"{_esc(return_to)}\">"
             f"<label>{self._t('Status')} <select name=\"status\">{options}</select></label> "
-            f"<label>{self._t('Percent')} <input type=\"number\" name=\"percent\" min=\"0\" "
-            f"max=\"100\" value=\"{_esc(str(percent))}\"></label> "
+            # Text, not number: a Brazilian types 42,5 or 42%,
+            # and a number field would swallow both before the
+            # form ever arrived.
+            f"<label>{self._t('Percent')} <input type=\"text\" "
+            f"inputmode=\"decimal\" name=\"percent\" size=\"6\" "
+            f"maxlength=\"10\" value=\"{_esc(str(percent))}\"></label> "
             f"<label>{self._t('Bookmark')} <input type=\"text\" name=\"note\" "
             f"maxlength=\"{MAX_NOTE_LENGTH}\" value=\"{_esc(note)}\" "
             f"placeholder=\"{self._t('chapter 12, page 340…')}\"></label> "
@@ -7349,14 +7389,21 @@ class Reader:
             else:
                 percent = 0
         else:
-            try:
-                percent = int(text) if len(text) <= 10 else -1
-            except ValueError:
-                percent = -1
+            # 42, 42,5, 42.5, and 42% are one person saying one
+            # thing; the stored percent is the nearest whole.
+            match = re.fullmatch(
+                r"(\d{1,3})(?:[.,](\d{1,2}))?\s*%?", text)
+            percent = -1
+            if match:
+                typed = int(match.group(1)) + (
+                    int((match.group(2) or "0").ljust(2, "0")) / 100)
+                if typed <= 100:
+                    percent = int(typed + 0.5)
             if not 0 <= percent <= 100:
                 raise ValueError(self._t(
-                    "that percent does not work: type a whole "
-                    "number from 0 to 100. Nothing was changed."))
+                    "that percent does not work: type a number "
+                    "from 0 to 100, like 42, 42,5, or 42%. "
+                    "Nothing was changed."))
         try:
             return self.reading.set(work_id, status, percent, note)
         except ValueError as error:
@@ -8886,6 +8933,11 @@ class Reader:
             "<input type=\"hidden\" name=\"action\" value=\"reset\">"
             + self._t("<button type=\"submit\">Reset to defaults"
                       "</button></form>")
+            # The sample is a real article, not loose paragraphs:
+            # the book's own rules (size relative to the chosen
+            # text size, the chosen typeface) are what it shows,
+            # so it can never promise a change the book ignores.
+            + "<article>"
             + self._t(
                 "<p class=\"sample\">The quick brown fox jumps over "
                 "the lazy dog and keeps running across the wide open "
@@ -8899,6 +8951,7 @@ class Reader:
                 "sits below the first, so the gap between "
                 "paragraphs — compact, default, or relaxed — shows "
                 "here too.</p>")
+            + "</article>"
             + self._t(
                 "<p class=\"meta\">These settings style the "
                 "reader's pages and the text extracted from books. "
@@ -8926,7 +8979,9 @@ class Reader:
         return self._render(self._t("Display"), body)
 
     def add_page(self, error: str = "",
-                 values: dict | None = None) -> bytes:
+                 values: dict | None = None,
+                 batch_error: str = "",
+                 batch_values: dict | None = None) -> bytes:
         """The Add a book form: pick a file, say what it is, done.
 
         The same signed catalog record the CLI ``add`` writes, made
@@ -8935,12 +8990,18 @@ class Reader:
         them; what the person types always wins.
         """
         v = values or {}
+        # The two forms keep their own words: a refused batch comes
+        # back in the batch form, never smeared over the single
+        # book above it (or the other way round).
+        bv = batch_values or {}
 
-        def field(name, label, size=40, kind="text", extra=""):
+        def field(name, label, size=40, kind="text", extra="",
+                  kept=None):
+            kept = v if kept is None else kept
             return (
                 f"<p><label>{label}<br>"
                 f"<input type=\"{kind}\" name=\"{name}\" size=\"{size}\" "
-                f"maxlength=\"500\" value=\"{_esc(v.get(name, ''))}\"{extra}>"
+                f"maxlength=\"500\" value=\"{_esc(kept.get(name, ''))}\"{extra}>"
                 "</label></p>")
 
         body = (
@@ -9011,7 +9072,19 @@ class Reader:
             "domain — the license field is your signed claim "
             "about the rights, and other shelves judge it for "
             "themselves.</p>")
-            + self._t("<h2>Add several files at once</h2>")
+            + '<h2 id="batch">'
+            + self._t("Add several files at once") + "</h2>"
+            + ((f"<p role=\"alert\"><strong>"
+                f"{self._t('That did not work:')}</strong> "
+                f"{_esc(batch_error)} "
+                + self._tf(
+                    "Your typed fields are still below. The "
+                    "browser does not keep your selection, so pick "
+                    "up to {0} files again — and tick the rights "
+                    "box again, because the next selection is a "
+                    "different selection from the one you declared.",
+                    self._num(MAX_BATCH_FILES))
+                + "</p>") if batch_error else "")
             + "<p>" + self._tf(
                 "Pick up to {0} EPUB, PDF, TXT, or MD files and "
                 "they enter in one pass, with a report file by "
@@ -9050,15 +9123,30 @@ class Reader:
             + self._t("<p><label>Book files (EPUB, PDF, TXT, or MD "
                       "— pick several)<br>")
             + '<input type="file" name="books" multiple required '
-            'accept=".epub,.pdf,.txt,.md"></label></p>'
-            + self._kind_select(v.get("kind", ""))
+            'accept=".epub,.pdf,.txt,.md"'
+            + (" autofocus" if batch_error else "") + "></label></p>"
+            + self._kind_select(bv.get("kind", ""))
+            + field("author", self._t(
+                "Author of all these files (optional)"), kept=bv)
+            + field("year", self._t(
+                "Year of all these files (optional)"), size=8,
+                kind="number", extra=' min="0" max="2100"', kept=bv)
+            + self._t(
+                "<p class=\"meta\">The author and year you type here "
+                "are for files that state none — every TXT or MD, "
+                "and an EPUB or PDF that leaves them blank. What "
+                "an EPUB or PDF declares about itself always "
+                "wins: the batch never replaces a declared author "
+                "or year, and the report says, file by file, "
+                "which one was used and how many entered without "
+                "an author.</p>")
             + field("license", self._t(
                 "License / rights (required — your signed claim)"),
-                extra=" required")
+                extra=" required", kept=bv)
             + field("language", self._t(
                 "Language for files that state none (pt, en, es, fr…)"),
-                size=12)
-            + field("tags", self._t("Tags, comma-separated"))
+                size=12, kept=bv)
+            + field("tags", self._t("Tags, comma-separated"), kept=bv)
             + '<p><label><input type="checkbox" '
             'name="confirm_shared_license" value="1" required> '
             + self._t(
@@ -9262,8 +9350,15 @@ class Reader:
         signed onto every file, never the rights a file states
         about itself -- the record is signed with the reader's key.
 
+        One optional author and year may ride with the batch --
+        the folder of one's own articles, or fifty texts by one
+        author -- for files that state none: every TXT/MD, and an
+        EPUB/PDF that leaves them blank.  What a file declares
+        always wins, never replaced in silence, and each row says
+        which was used; the report counts who entered unnamed.
         The batch-wide checks (count, the ticked shared claim, a
-        real language code, a known kind) all run before anything
+        real language code, a known kind, shared fields the
+        catalog can hold) all run before anything
         signs; after that one bad file is one refused row, never a
         failed batch and never signed junk. Nothing here dials
         anyone: the bytes arrived from this machine's browser.
@@ -9300,6 +9395,31 @@ class Reader:
         shared_tags = [tag.strip() for tag
                        in fields.get("tags", "").split(",")
                        if tag.strip()]
+        shared_author = fields.get("author", "").strip()
+        shared_year = None
+        year_text = fields.get("year", "").strip()
+        if year_text:
+            try:
+                shared_year = int(year_text)
+            except ValueError:
+                raise ValueError(self._t(
+                    "the year must be a whole number"))
+            if not 0 <= shared_year <= 2100:
+                raise ValueError(self._t(
+                    "the year must be between 0 and 2100"))
+        # The shared fields are judged once, at the form: a license
+        # or tag list the catalog cannot hold used to come back as
+        # the core's English, repeated on every refused file.
+        if (len(license_text) > MAX_TEXT_FIELD
+                or len(shared_author) > MAX_TEXT_FIELD
+                or len(shared_tags) > MAX_TAGS
+                or any(len(tag) > MAX_TAG_LENGTH
+                       for tag in shared_tags)):
+            raise ValueError(self._tf(
+                "one of the shared fields is too long — the "
+                "license, the author, or the tags (at most {0} "
+                "tags) — so nothing was added. Shorten it and "
+                "bring the batch again", self._num(MAX_TAGS)))
         report = []
         seen: set = set()
         for filename, data in picked:
@@ -9308,7 +9428,8 @@ class Reader:
                 .rsplit("/", 1)[-1][:200] if char.isprintable()) \
                 or self._t("the file you picked")
             row = {"filename": shown, "status": "refused",
-                   "reason": "", "work_id": "", "title": ""}
+                   "reason": "", "work_id": "", "title": "",
+                   "author": ""}
             report.append(row)
             suffix = ""
             if "." in shown:
@@ -9360,18 +9481,42 @@ class Reader:
                         "batch never guesses one; add it singly "
                         "with a title you type")
                     continue
+                # Declared wins, the batch only fills a blank --
+                # and the row says which, so a shared author typed
+                # for the TXT files never quietly re-authors a
+                # classic that named its own.
+                declared = (found.author or "").strip()
                 one["title"] = found.title
-                one["author"] = found.author
-                one["year"] = (str(found.year)
-                               if found.year is not None else "")
+                one["author"] = declared or shared_author
+                year = found.year if found.year is not None \
+                    else shared_year
+                one["year"] = str(year) if year is not None else ""
                 one["language"] = (
                     normalize_language(found.language)
                     or shared_language)
                 tags = list(dict.fromkeys(
                     [*found.tags, *shared_tags]))
                 one["tags"] = ", ".join(tags[:32])
-                source = self._t(
-                    "title and author from the file itself")
+                if declared and shared_author \
+                        and shared_author != declared:
+                    source = self._t(
+                        "title and author from the file itself — "
+                        "the batch author did not replace them")
+                elif declared:
+                    source = self._t(
+                        "title and author from the file itself")
+                elif shared_author:
+                    source = self._t(
+                        "title from the file itself; it stated no "
+                        "author, so the batch author you typed "
+                        "was used")
+                else:
+                    source = self._t(
+                        "title from the file itself; it stated no "
+                        "author")
+                if found.year is None and shared_year is not None:
+                    source += "; " + self._t(
+                        "the year you typed for the batch")
             else:
                 stem = shown.rsplit(".", 1)[0]
                 title = " ".join(
@@ -9382,8 +9527,21 @@ class Reader:
                         "singly with a title you type")
                     continue
                 one["title"] = title
-                source = self._t("title from the filename")
+                # Plain text states nothing, so the typed author
+                # and year are the whole record -- the folder of
+                # one's own articles no longer signs as unknown.
+                one["author"] = shared_author
+                one["year"] = (str(shared_year)
+                               if shared_year is not None else "")
+                source = self._t(
+                    "title from the filename; the batch author "
+                    "you typed" if shared_author
+                    else "title from the filename")
+                if shared_year is not None:
+                    source += "; " + self._t(
+                        "the year you typed for the batch")
             row["title"] = one["title"]
+            row["author"] = one.get("author", "")
             try:
                 added_id, already = self.add_upload(one, shown, data)
             except NonBookConfirmationNeeded:
@@ -9408,6 +9566,9 @@ class Reader:
         counts = {status: sum(1 for row in report
                               if row["status"] == status)
                   for status in ("added", "already", "refused")}
+        unnamed = sum(1 for row in report
+                      if row["status"] == "added"
+                      and not row.get("author", "").strip())
         words = {"added": self._t("added"),
                  "already": self._t("already here"),
                  "refused": self._t("refused")}
@@ -9434,6 +9595,17 @@ class Reader:
                 self._num(counts["added"]),
                 self._num(counts["already"]),
                 self._num(counts["refused"])) + "</p>"
+            + (("<p><strong>" + self._tf(
+                    "{0} [[0:file entered|files entered]] without "
+                    "an author, because neither the file nor the "
+                    "batch named one.",
+                    self._num(unnamed)) + "</strong> "
+                + self._t(
+                    "A signed record is not edited in place, so "
+                    "next time type the author of all the files in "
+                    "the batch form; for these, publishing a new "
+                    "edition from each work's page is the way to "
+                    "name one.") + "</p>") if unnamed else "")
             + "".join(rows)
             + '<p><a href="/shelf">' + self._t("Back to your shelf")
             + '</a> · <a href="/add">' + self._t("Add more files")
@@ -9643,7 +9815,8 @@ class Reader:
                    notice: str = "",
                    draft_saved_at: int = 0,
                    draft_corrupt: bool = False,
-                   preview_html: str = "") -> bytes:
+                   preview_html: str = "",
+                   conflict=None) -> bytes:
         """The Write form: publish your own text as a work.
 
         Stage 3 of the writing space the owner asked for: the text
@@ -9661,6 +9834,15 @@ class Reader:
         so instead of implying one.
         """
         v = dict(values or {})
+        if not v.get("draft_stamp") and v.get("draft_id"):
+            # A caller handing back exactly the kept draft (no
+            # stamp of its own) opens that version; anything else
+            # keeps its blank stamp and cannot overwrite unseen.
+            kept = self.drafts.by_id(str(v["draft_id"]))
+            if kept is not None and all(
+                    v.get(name, "") == kept.values.get(name, "")
+                    for name in DRAFT_FIELDS):
+                v["draft_stamp"] = kept.stamp
         # The field is named "author" in every language; looking
         # it up translated left the Portuguese form blank.
         if "author" not in v:
@@ -9698,6 +9880,19 @@ class Reader:
                 "shelf and its books are untouched; keeping a new "
                 "draft replaces the damaged file.</p>")
                if draft_corrupt else "")
+            + (("<p role=\"alert\"><strong>"
+                + self._t("Two versions, both safe.") + "</strong> "
+                + self._tf(
+                    "The newer version, kept on {0}, is untouched. "
+                    "The words you just sent are in the form below, "
+                    "whole. To keep both, choose Keep as a new "
+                    "draft below first; then open whichever you "
+                    "want. Opening the newer version before that "
+                    "leaves the words below unsaved.",
+                    self._datetime(conflict.saved_at))
+                + f' <a href="/write?draft={conflict.draft_id}">'
+                + self._t("Open the newer version") + "</a></p>")
+               if conflict is not None else "")
             + ((
                 "<p><strong>"
                 + self._tf(
@@ -9714,6 +9909,8 @@ class Reader:
                 f"value=\"{_esc(v.get('edition_of', ''))}\">"
                 f"<input type=\"hidden\" name=\"draft_id\" "
                 f"value=\"{_esc(v.get('draft_id', ''))}\">"
+                f"<input type=\"hidden\" name=\"draft_stamp\" "
+                f"value=\"{_esc(v.get('draft_stamp', ''))}\">"
                 "<p><button type=\"submit\">"
                 + self._t("Discard draft")
                 + "</button></p></form>")
@@ -9757,6 +9954,8 @@ class Reader:
             f"value=\"{self.form_token}\">"
             f"<input type=\"hidden\" name=\"draft_id\" "
             f"value=\"{_esc(v.get('draft_id', ''))}\">"
+            f"<input type=\"hidden\" name=\"draft_stamp\" "
+            f"value=\"{_esc(v.get('draft_stamp', ''))}\">"
             + field("title", self._t("Title"))
             + self._kind_select(v.get("kind", ""))
             + self._t(
@@ -9853,6 +10052,38 @@ class Reader:
             + '<p><a href="/write?new=1">'
             + self._t("Start another text") + "</a></p>")
 
+    def _conflict(self, error: DraftConflict) -> DraftConflict:
+        """One stale-tab refusal, in the reader's language."""
+        return DraftConflict(self._t(
+            "this draft changed after you opened it — a newer "
+            "version is kept on this machine, so nothing was "
+            "overwritten, published, or discarded"), error.draft)
+
+    def _unknown_draft(self) -> DraftUnknown:
+        return DraftUnknown(self._t(
+            "that draft is not on this machine — it may have been "
+            "discarded or published, or the link may be old. "
+            "Nothing was kept or published from it; your words "
+            "are still below, and the next click keeps or "
+            "publishes them as a new text"))
+
+    def write_refusal(self, error: ValueError,
+                      fields: dict) -> tuple[bytes, int]:
+        """A refused Write form, words whole, with its way on.
+
+        A conflict is a 409 naming the newer draft beside the
+        submitted words; an unknown identity comes back cleared,
+        so the next click is visibly a new text instead of the
+        same refusal forever.
+        """
+        if isinstance(error, DraftConflict):
+            return self.write_page(
+                error=str(error), values=fields,
+                conflict=error.draft), 409
+        if isinstance(error, DraftUnknown):
+            fields = dict(fields, draft_id="", draft_stamp="")
+        return self.write_page(error=str(error), values=fields), 400
+
     def save_draft(self, fields: dict):
         """Keep the Write form as a local draft (see drafts.py).
 
@@ -9889,7 +10120,13 @@ class Reader:
             return self.drafts.save(
                 values,
                 "" if fields.get("draft_mode") == "new"
-                else str(fields.get("draft_id", "")))
+                else str(fields.get("draft_id", "")),
+                expected_stamp=str(fields.get("draft_stamp", "")),
+                explicit_new=fields.get("draft_mode") == "new")
+        except DraftConflict as error:
+            raise self._conflict(error) from error
+        except DraftUnknown as error:
+            raise self._unknown_draft() from error
         except ValueError as error:
             if str(error) == "too many drafts":
                 raise ValueError(self._tf(
@@ -9905,7 +10142,8 @@ class Reader:
             raise ValueError(self._t(str(error))) from error
 
     def discard_draft_page(self, context: str,
-                           draft_id: str = "") -> bytes | None:
+                           draft_id: str = "",
+                           changed: bool = False) -> bytes | None:
         """Confirmation before a draft goes: it is the only copy.
 
         A published work can be brought back; unpublished words
@@ -9922,6 +10160,12 @@ class Reader:
         preview = draft.values.get("text", "")[:300]
         body = (
             self._t("<h1>Discard this draft?</h1>")
+            + (self._t(
+                "<p role=\"alert\"><strong>This draft changed after "
+                "that page was shown, so nothing was discarded."
+                "</strong> This is the version kept now — discard "
+                "it only if it is really the one you mean.</p>")
+               if changed else "")
             + "<p><strong>"
             + self._tf(
                 "Draft kept on this machine on {0} — not "
@@ -9942,6 +10186,8 @@ class Reader:
             f"value=\"{_esc(context)}\">"
             f"<input type=\"hidden\" name=\"draft_id\" "
             f"value=\"{draft.draft_id}\">"
+            f"<input type=\"hidden\" name=\"draft_stamp\" "
+            f"value=\"{draft.stamp}\">"
             "<input type=\"hidden\" name=\"confirm\" value=\"1\">"
             "<p><button type=\"submit\">"
             + self._t("Yes, discard the draft")
@@ -9953,14 +10199,16 @@ class Reader:
         return self._render(self._t("Discard draft"), body)
 
     def _clear_draft(self, context: str, text: str = "",
-                     draft_id: str = "") -> None:
+                     draft_id: str = "",
+                     draft_stamp: str = "") -> None:
         """Publishing clears the draft that was published, and no
         other, best-effort: the work is already on the shelf, so
         a disk refusing the tidy-up must not turn a publication
         into a failure -- the draft simply shows again, to
         discard by hand."""
         try:
-            self.drafts.discard_published(context, text, draft_id)
+            self.drafts.discard_published(context, text, draft_id,
+                                          draft_stamp)
         except OSError:
             pass
 
@@ -10018,6 +10266,19 @@ class Reader:
             raise ValueError(self._t(
                 "choose a license from the list, or state your own"))
         language = self._typed_language(fields.get("language", ""))
+        # The stale tab is refused here too: publishing its old
+        # words would sign the wrong text and clear the newer
+        # draft.  Exactly the kept words are a refresh and pass.
+        try:
+            self.drafts.check_open(
+                str(fields.get("draft_id", "")),
+                str(fields.get("draft_stamp", "")),
+                dict(fields, text=text, kind=kind,
+                     edition_of=edition_of))
+        except DraftConflict as error:
+            raise self._conflict(error) from error
+        except DraftUnknown as error:
+            raise self._unknown_draft() from error
         data = text.encode("utf-8")
         with self._add_lock:
             work_id = work_id_for(data)
@@ -10028,8 +10289,10 @@ class Reader:
                     "without the edition link"))
             if self.node.has_work(work_id) \
                     and self.node.records_for(work_id):
-                self._clear_draft(edition_of, text,
-                                  str(fields.get("draft_id", "")))
+                self._clear_draft(
+                    edition_of, text,
+                    str(fields.get("draft_id", "")),
+                    str(fields.get("draft_stamp", "")))
                 return work_id, True
             try:
                 record = self.node.add_work(
@@ -10046,7 +10309,8 @@ class Reader:
             except (OSError, ValueError) as error:
                 raise ValueError(self._friendly(error)) from error
         self._clear_draft(edition_of, text,
-                          str(fields.get("draft_id", "")))
+                          str(fields.get("draft_id", "")),
+                          str(fields.get("draft_stamp", "")))
         self.network.note_local_change()
         return record.work_id, False
 
@@ -15118,6 +15382,30 @@ def make_reader_server(
                     + reader._t("Add a book") + "</a></p>")
                 if typed and (typed.get("text", "").strip()
                               or typed.get("title", "").strip()):
+                    # The metadata comes back too, not only title
+                    # and text: pasting the words into a fresh form
+                    # must not quietly republish them under the
+                    # default kind, author, and license.
+                    kinds = dict(_KIND_CHOICES)
+                    typed_rows = (
+                        (reader._t("What are you publishing?"),
+                         reader._t(kinds[typed.get("kind", "")])
+                         if typed.get("kind", "") in kinds
+                         else typed.get("kind", "")),
+                        (reader._t("Author"), typed.get("author", "")),
+                        (reader._t("Language"),
+                         typed.get("language", "")),
+                        (reader._t("License / rights"),
+                         typed.get("license_custom", "").strip()
+                         or typed.get("license_choice", "")),
+                        (reader._t("Tags"), typed.get("tags", "")),
+                        (reader._t("New edition of (work ID, optional)"),
+                         typed.get("edition_of", "")))
+                    metadata = "".join(
+                        f"<li><strong>{_esc(label)}:</strong> "
+                        f"{_esc(value.strip())}</li>"
+                        for label, value in typed_rows
+                        if value and value.strip())
                     body = (
                         reader._t(
                             "<h1>This form no longer counts</h1>")
@@ -15135,6 +15423,7 @@ def make_reader_server(
                            "</strong></p>"
                            if typed.get("title", "").strip()
                            else "")
+                        + (f"<ul>{metadata}</ul>" if metadata else "")
                         + "<p><label>"
                         + reader._t("Your text, whole")
                         + "<br><textarea rows=\"24\" cols=\"72\" "
@@ -15272,6 +15561,24 @@ def make_reader_server(
                     fields, files = _parse_multipart_files(
                         self.headers.get("Content-Type", ""), body,
                         max_files=MAX_BATCH_FILES)
+                except _TooManyUploadFiles as error:
+                    # A whole folder by mistake: the typed fields
+                    # come back in the batch form, but only to the
+                    # form this shelf handed out.
+                    if not _token_matches(
+                            error.fields.get("token", ""),
+                            reader.form_token):
+                        self._forbidden()
+                        return
+                    if error.fields.get("batch") == "1":
+                        self._html(reader.add_page(
+                            batch_error=reader._friendly(error),
+                            batch_values=error.fields), status=400)
+                    else:
+                        self._html(reader.add_page(
+                            error=reader._friendly(error),
+                            values=error.fields), status=400)
+                    return
                 except ValueError as error:
                     self._html(reader.add_page(
                         error=reader._friendly(error)), status=400)
@@ -15293,7 +15600,8 @@ def make_reader_server(
                              for _field, name, data in files])
                     except ValueError as error:
                         self._html(reader.add_page(
-                            error=str(error), values=fields),
+                            batch_error=str(error),
+                            batch_values=fields),
                             status=400)
                         return
                     self._html(reader.batch_report_page(report))
@@ -15639,9 +15947,9 @@ def make_reader_server(
                     try:
                         draft = reader.save_draft(fields)
                     except ValueError as error:
-                        self._html(reader.write_page(
-                            error=str(error), values=fields),
-                            status=400)
+                        page, status = reader.write_refusal(
+                            error, fields)
+                        self._html(page, status=status)
                         return
                     except OSError:
                         self._html(reader.write_page(
@@ -15654,7 +15962,8 @@ def make_reader_server(
                         return
                     self._html(reader.write_page(
                         values=dict(draft.values,
-                                    draft_id=draft.draft_id),
+                                    draft_id=draft.draft_id,
+                                    draft_stamp=draft.stamp),
                         draft_saved_at=draft.saved_at,
                         preview_html=render_markdown(
                             draft.values.get("text", ""),
@@ -15668,9 +15977,9 @@ def make_reader_server(
                         try:
                             edition = reader.save_draft(fields).context
                         except ValueError as error:
-                            self._html(reader.write_page(
-                                error=str(error), values=fields),
-                                status=400)
+                            page, status = reader.write_refusal(
+                                error, fields)
+                            self._html(page, status=status)
                             return
                         except OSError:
                             self._html(reader.write_page(
@@ -15682,19 +15991,40 @@ def make_reader_server(
                                 values=fields), status=500)
                             return
                     elif fields.get("confirm") != "1":
+                        kept = reader.drafts.by_id(
+                            str(fields.get("draft_id", "")))
                         page = reader.discard_draft_page(
                             edition,
-                            str(fields.get("draft_id", "")))
+                            str(fields.get("draft_id", "")),
+                            changed=bool(
+                                kept is not None
+                                and fields.get("draft_stamp")
+                                and fields["draft_stamp"]
+                                != kept.stamp))
                         if page is not None:
                             self._html(page)
                             return
                     else:
                         try:
                             if fields.get("draft_id"):
+                                # Only the version the confirmation
+                                # showed goes; a draft changed since
+                                # is asked about again, unseen words
+                                # never discarded.
                                 reader.drafts.discard_id(
-                                    str(fields["draft_id"]))
+                                    str(fields["draft_id"]),
+                                    expected_stamp=str(fields.get(
+                                        "draft_stamp", "")))
                             else:
                                 reader.drafts.discard(edition)
+                        except DraftConflict:
+                            page = reader.discard_draft_page(
+                                edition,
+                                str(fields["draft_id"]),
+                                changed=True)
+                            if page is not None:
+                                self._html(page, status=409)
+                                return
                         except OSError:
                             pass  # it shows again; nothing was lost
                     target = "/write" + (
@@ -15709,8 +16039,8 @@ def make_reader_server(
                 except ValueError as error:
                     # The draft comes back with the refusal: the
                     # reader never eats someone's writing.
-                    self._html(reader.write_page(
-                        error=str(error), values=fields), status=400)
+                    page, status = reader.write_refusal(error, fields)
+                    self._html(page, status=status)
                     return
                 flag = "already=1" if already else "published=1"
                 self._send(b"", "text/plain; charset=utf-8", status=303,
@@ -16444,14 +16774,22 @@ def make_reader_server(
                 if wanted is not None:
                     draft = reader.drafts.by_id(wanted)
                     if draft is None:
-                        values, notice = {}, ""
+                        # An old link is told so, not met with a
+                        # blank form that reads as "all lost".
+                        values, notice = {}, reader._t(
+                            "That draft is not on this machine — it "
+                            "may have been discarded or published, "
+                            "or the link may be old. The form below "
+                            "is a new text; if this machine keeps "
+                            "other drafts, they are listed here.")
                 elif params.get("new", [""])[0] == "1":
                     draft = None
                 else:
                     draft = reader.drafts.get(context)
                 if draft is not None:
                     values = dict(draft.values,
-                                  draft_id=draft.draft_id)
+                                  draft_id=draft.draft_id,
+                                  draft_stamp=draft.stamp)
                     notice = ""
                 self._html(reader.write_page(
                     values=values, notice=notice,

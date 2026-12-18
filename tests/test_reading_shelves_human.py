@@ -216,15 +216,15 @@ def test_blank_percent_with_nothing_to_lose_and_finished(shelf):
 
 @pytest.mark.parametrize("fields,words", [
     ({"status": "reading", "percent": "101"},
-     "digite um número inteiro de 0 a 100"),
+     "digite um número de 0 a 100"),
     ({"status": "reading", "percent": "abc"},
-     "digite um número inteiro de 0 a 100"),
+     "digite um número de 0 a 100"),
     ({"status": "reading", "percent": "-5"},
-     "digite um número inteiro de 0 a 100"),
-    ({"status": "reading", "percent": "5.5"},
-     "digite um número inteiro de 0 a 100"),
+     "digite um número de 0 a 100"),
+    ({"status": "reading", "percent": "5,5,5"},
+     "digite um número de 0 a 100"),
     ({"status": "reading", "percent": "9" * 5000},
-     "digite um número inteiro de 0 a 100"),
+     "digite um número de 0 a 100"),
     ({"status": "voando", "percent": "10"},
      "escolha quero ler, lendo ou terminado"),
 ])

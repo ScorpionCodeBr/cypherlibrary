@@ -234,10 +234,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 32 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 33 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 40 clássicos / 45 obras;
+offline, sem rede. A lista curada tem 41 clássicos / 46 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -297,6 +297,18 @@ uma biblioteca muito grande vem em alguns lotes; ainda não há escolha
 de pasta nem tela de prévia, nem arquivo local para uma coleção
 errada — o relatório e a pergunta do duplicado são os trilhos que
 existem.
+
+A aba velha não come mais o seu trabalho: se um rascunho mudou depois
+que você abriu ele, o LIV guarda as duas versões e deixa você escolher,
+em vez de a aba antiga sobrescrever as palavras mais novas. O texto
+extragrande e a fonte sem serifa agora chegam ao livro de verdade — e a
+amostra mostra o livro, não uma promessa. E o lote aprendeu de quem são
+os arquivos: um autor e um ano opcionais para todos, só preenchendo
+brancos e sem nunca substituir o que um EPUB ou PDF declara; se a pasta
+passar de 50, os seus campos continuam lá quando você volta a
+selecionar. Limites honestos: sem salvamento automático, porque a página
+não roda script; um registro assinado sem autor não se edita no lugar; e
+uma prateleira grande ainda não tem paginação.
 
 ## O limite honesto
 
