@@ -457,6 +457,26 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "limits declared on the book page.",
     ),
     _entry(
+        "A Morgadinha de Val-D'Amores / Entre a Flauta e a Viola",
+        "Camilo Castelo Branco",
+        # 1871 is the year of this Porto edition, in the
+        # author's lifetime; its title page states no edition
+        # number -- never a first-edition claim; see below.
+        1890, 1871, "pt",
+        "Camilo's comic theatre, two plays in one volume, not a "
+        "novel: a three-act comedy -- the morgadinha D. Joanna, "
+        "the clerk Frederico, a popular revolt, the songs of "
+        "the Minho and the village Auto of the Three Wise Men "
+        "staged inside the play -- and a one-act farce, José "
+        "Pimenta's flute against Guterres' viola. Shelved here "
+        "in the Porto edition of 1871, in the author's "
+        "lifetime, with his own ADVERTENCIA -- the title page "
+        "states no edition number, so no first-edition claim is "
+        "made -- period spelling, transcription slips kept "
+        "exactly, and the copy's limits declared on the book "
+        "page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1271,6 +1291,79 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "this copy is public domain in the USA. The operator "
         "checks the edition in hand before signing.",
         29040, "bdea5ed796db87b91445963d149105c7be18cc6996b593582d4b94e696a65703", 103218),
+    _epub_source(
+        "A Morgadinha de Val-D'Amores / Entre a Flauta e a Viola",
+        "A Morgadinha de Val-D'Amores / Entre a Flauta e a Viola",
+        "Camilo Castelo Branco",
+        1871, "pt",
+        "Original Portuguese text, the Porto edition of 1871 "
+        "proved on its own title page ('CAMILLO CASTELLO BRANCO "
+        "/ THEATRO COMICO / A MORGADINHA DE VAL D'AMORES / "
+        "ENTRE A FLAUTA E A VIOLA', Porto, 1871), in the "
+        "author's lifetime; the title page states no edition "
+        "number, so 1871 is this edition's year, not a first "
+        "edition and none claimed from outside the copy; comic "
+        "theatre, two plays, not a novel -- a three-act comedy "
+        "and a one-act farce -- with the author's own "
+        "ADVERTENCIA and his signed performance-rights notice "
+        "of 3 February 1871 kept exactly at the end, a "
+        "historical reservation long expired with the author's "
+        "term, not a modern license; the composer named in the "
+        "ADVERTENCIA, Francisco de Sá Noronha (died 1881), did "
+        "not in the end collaborate, and no music or score is "
+        "in the copy, only tune titles as stage directions; the "
+        "sung verses are, by the author's own declaration, made "
+        "or copied from popular songs, the village Auto of the "
+        "Minho included, no author named anywhere in the copy "
+        "and printed in 1871; declared limit: that enumeration "
+        "comes from directed sweeps (the guillemets "
+        "exhaustively, likely author names, attribution verbs) "
+        "plus sampling, not a line-by-line reading, and no "
+        "verse-by-verse proof is claimed that every copied folk "
+        "verse was anonymous -- the basis is the author's own "
+        "declaration, no author named and printing in 1871; "
+        "period spelling as transcribed ('theatro', 'comedia', "
+        "'scena', 'noute'), no cleanup claimed, and "
+        "transcription slips observed and kept exactly ('Vigor "
+        "Hugo' for Victor, 'rewolver', 'cicumstantes' in a "
+        "stage direction; the rustic speeches of the Auto may "
+        "be comic on purpose); the farce's scene numbering "
+        "jumps from SCENA X to SCENA XII with no visible gap in "
+        "the action -- a likely numbering slip of the edition "
+        "or of the transcription, which of the two not proved "
+        "-- kept as found, never renumbered; no translator, no "
+        "illustrations and no modern editorial apparatus; both "
+        "plays whole, acts, scenes and both printed endings; "
+        "only the source-generated cover, not a period cover; "
+        "completeness by the title page, the act and scene "
+        "sequence and the printed endings, not page by page "
+        "against a facsimile; source eBook #30461",
+        "Public domain, piece by piece (source eBook #30461): "
+        "the author died in 1890, so under Brazilian Law "
+        "9.610/1998, article 41 (life plus 70 years), both "
+        "plays, the ADVERTENCIA and the signed 1871 notice have "
+        "been public domain since 1961, and that notice's "
+        "historical reservation of performance rights expired "
+        "with the author's term; the composer named in the "
+        "ADVERTENCIA, Francisco de Sá Noronha (died 1881), did "
+        "not collaborate and no music or score of his is in the "
+        "copy, only tune titles as stage directions; the folk "
+        "verses and the Minho village auto are, by the author's "
+        "own declaration, made or copied from popular songs, no "
+        "author named, printed in 1871, and even as anonymous "
+        "work their term (article 43, 70 years from "
+        "publication) long expired; declared limit, here rather "
+        "than hidden: no verse-by-verse proof is claimed that "
+        "every copied folk verse was anonymous, and the "
+        "enumeration of quotations is by directed sweeps plus "
+        "sampling, not a line-by-line reading -- any unnoticed "
+        "short quotation was in any case printed in 1871; no "
+        "modern edition, translation, notes or apparatus; the "
+        "source transcription credits and license in the exact "
+        "bytes are the source's own, and the source catalog "
+        "states this copy is public domain in the USA. The "
+        "operator checks the edition in hand before signing.",
+        30461, "cc297e687a3d0053ee87e19b06f39b5c86e9cd1851eb747c300224b329466e5b", 134508),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

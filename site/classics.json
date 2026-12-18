@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 53 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 48,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 54 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 49,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -494,6 +494,18 @@
       "edition": "Original Portuguese text, the Rio de Janeiro edition of 1893 proved on its own title page ('JOSÉ DE ALENCAR / Como e porque sou romancista', Rio de Janeiro, Typ. de G. Leuzinger & Filhos, Rua d'Ouvidor 31, 1893), the title standing twice at the front, kept twice; the title page states no edition number, so 1893 is this edition's year, not a first edition and none claimed from outside the copy; a literary autobiography in letter form, not a novel, dated and signed May 1873, its final sentence left interrupted as the edition's own note [3] declares, kept interrupted; the short presentation is signed Mario Alencar, Rio, April 1893 (Mário de Alencar, the author's son, died 1925); period spelling as transcribed ('litteraria', 'author', 'edictor', 'Guarany', 'Luciola'), no cleanup claimed, and transcription slips observed and kept exactly ('trimphante', 'tom a rota asperrima' in chapter VIII); the only quotations in guillemets are two sentences by José da Silva Mendes Leal (died 1886), from the introduction to Calabar, and a one-sentence anonymous newspaper notice, all printed in 1893; declared limit: that enumeration comes from directed sweeps (the guillemets exhaustively, likely author names, attribution verbs) plus sampling, not a line-by-line reading -- an unnoticed short quotation would still be text printed in this 1893 edition; no translator, no illustrations and no modern editorial apparatus; chapters I to VIII whole and in order and the edition's three footnotes; only the source-generated cover, not a period cover; completeness by the title page, the chapter sequence and the signature, not page by page against a facsimile; source eBook #29040",
       "file": "books/como-e-porque-sou-romancista.epub",
       "read": "read/como-e-porque-sou-romancista.html"
+    },
+    {
+      "title": "A Morgadinha de Val-D'Amores / Entre a Flauta e a Viola",
+      "author": "Camilo Castelo Branco",
+      "year": 1871,
+      "language": "pt",
+      "format": "epub",
+      "size": 134508,
+      "sha256": "cc297e687a3d0053ee87e19b06f39b5c86e9cd1851eb747c300224b329466e5b",
+      "edition": "Original Portuguese text, the Porto edition of 1871 proved on its own title page ('CAMILLO CASTELLO BRANCO / THEATRO COMICO / A MORGADINHA DE VAL D'AMORES / ENTRE A FLAUTA E A VIOLA', Porto, 1871), in the author's lifetime; the title page states no edition number, so 1871 is this edition's year, not a first edition and none claimed from outside the copy; comic theatre, two plays, not a novel -- a three-act comedy and a one-act farce -- with the author's own ADVERTENCIA and his signed performance-rights notice of 3 February 1871 kept exactly at the end, a historical reservation long expired with the author's term, not a modern license; the composer named in the ADVERTENCIA, Francisco de Sá Noronha (died 1881), did not in the end collaborate, and no music or score is in the copy, only tune titles as stage directions; the sung verses are, by the author's own declaration, made or copied from popular songs, the village Auto of the Minho included, no author named anywhere in the copy and printed in 1871; declared limit: that enumeration comes from directed sweeps (the guillemets exhaustively, likely author names, attribution verbs) plus sampling, not a line-by-line reading, and no verse-by-verse proof is claimed that every copied folk verse was anonymous -- the basis is the author's own declaration, no author named and printing in 1871; period spelling as transcribed ('theatro', 'comedia', 'scena', 'noute'), no cleanup claimed, and transcription slips observed and kept exactly ('Vigor Hugo' for Victor, 'rewolver', 'cicumstantes' in a stage direction; the rustic speeches of the Auto may be comic on purpose); the farce's scene numbering jumps from SCENA X to SCENA XII with no visible gap in the action -- a likely numbering slip of the edition or of the transcription, which of the two not proved -- kept as found, never renumbered; no translator, no illustrations and no modern editorial apparatus; both plays whole, acts, scenes and both printed endings; only the source-generated cover, not a period cover; completeness by the title page, the act and scene sequence and the printed endings, not page by page against a facsimile; source eBook #30461",
+      "file": "books/a-morgadinha-de-val-d-amores-entre-a-flauta-e-a-viola.epub",
+      "read": "read/a-morgadinha-de-val-d-amores-entre-a-flauta-e-a-viola.html"
     },
     {
       "title": "Don Quijote de la Mancha",
