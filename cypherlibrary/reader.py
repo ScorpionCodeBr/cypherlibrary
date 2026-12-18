@@ -85,10 +85,11 @@ from .display import (
 from .drafts import (DRAFT_FIELDS, MAX_DRAFTS, DraftConflict,
                      DraftState, DraftUnknown)
 from .i18n import (display_format, display_language, display_size,
-                   display_tags, format_date, format_number,
+                   display_tag, display_tags, format_date,
+                   format_number,
                    format_template, known_edition, known_license,
                    known_provenance, normalize_language,
-                   own_tag_display, translate)
+                   translate)
 from .markdown import MAX_MARKDOWN_CHARS, render_markdown
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
@@ -6833,8 +6834,10 @@ def _tag_suggestions(node, language: str) -> list[str]:
         for tag in getattr(record, "tags", ()) or ():
             if not isinstance(tag, str):
                 continue
-            display = (own_tag_display(tag)
-                       if language == "pt-BR" else None) or tag.strip()
+            # display_tag, not the raw code: the starter
+            # collection's two signed spellings suggest one tag,
+            # and a curator's own tag is still as written.
+            display = display_tag(language, tag.strip())
             shown.add(display)
         for phrase in license_filter_phrases(
                 getattr(record, "license", "") or ""):
@@ -10861,6 +10864,25 @@ class Reader:
             # itself are not the reader's declaration, and the
             # record is signed with the reader's key.
             tags = tags or found.tags
+        if not confirmed_non_book:
+            kind = non_book_kind(suffix, data)
+            if kind:
+                # Named before anything is demanded of the person:
+                # measured, a photo or a program sent with no title
+                # first heard "give the work a title", and only
+                # after inventing one (and a license) was it told
+                # the file is not a book at all.  The file is what
+                # is wrong here, so the file is named first; the
+                # confirmation page asks for whatever is still
+                # missing only from whoever decides to keep it.
+                # An exact duplicate signs nothing new, so it still
+                # needs no confirmation and no title.
+                with self._add_lock:
+                    held_id = work_id_for(data)
+                    if self.node.has_work(held_id) \
+                            and self.node.records_for(held_id):
+                        return held_id, True
+                raise NonBookConfirmationNeeded(kind, suffix)
         if not title:
             if found is not None and found.junk_title:
                 # "untitled" is a program's blank, not a title --
@@ -10896,14 +10918,6 @@ class Reader:
                     "why. The license you type is your signed "
                     "claim, so it cannot be left blank; nothing "
                     "was added."))
-            kind = non_book_kind(suffix, data)
-            if kind and not confirmed_non_book:
-                # Every other check passed and nothing is signed
-                # yet: a program or an archive may be what the
-                # owner means, but it never enters as a "book" in
-                # silence. The handler keeps the file and the
-                # typed fields and asks separately.
-                raise NonBookConfirmationNeeded(kind, suffix)
             try:
                 record = self.node.add_work(
                     data, self._curator_identity(), title=title,
@@ -11295,6 +11309,29 @@ class Reader:
                 ("license", "License / rights"),
                 ("tags", "Tags"))
             if fields.get(field, "").strip())
+        # The file was named before a title was demanded, so
+        # whoever still wants it may arrive here without one --
+        # or without the license.  What is missing is asked on
+        # this page, beside the file already kept, never by
+        # sending the person back to pick the same file again.
+        # What was typed is shown above and never re-asked.
+        missing = "".join(
+            f'<p><label>{_esc(self._t(label))}<br>'
+            f'<input type="text" name="{field}" '
+            f'maxlength="{MAX_TEXT_FIELD}" required></label></p>'
+            for field, label in (
+                ("title", "Title"),
+                ("license", "License / rights"))
+            if not fields.get(field, "").strip())
+        if missing:
+            missing = (
+                self._t(
+                    "<p>Only if you keep it: a file signed onto "
+                    "your shelf still needs the words below, "
+                    "because the record is your signed claim "
+                    "about it. If you picked the wrong file, you "
+                    "owe this page nothing — just go back.</p>")
+                + missing)
         chosen_kind = dict(_KIND_CHOICES).get(
             fields.get("kind", "").strip(), "")
         if chosen_kind and fields.get("kind", "").strip():
@@ -11332,6 +11369,7 @@ class Reader:
               f'value="{self.form_token}">'
             + f'<input type="hidden" name="pending" '
               f'value="{_esc(name)}">'
+            + missing
             + '<p><label><input type="checkbox" '
               'name="confirm_non_book" value="1" required> '
             + self._t(
@@ -13117,6 +13155,15 @@ class Reader:
                 "are free to mint, so counts can be inflated "
                 "elsewhere — this order is your shelf's "
                 "view, not a verdict.</p>")
+               if sort == "relevance" else "")
+            + (self._t(
+                "<p class=\"meta\">A comment signed by the key "
+                "that signed the article still shows and still "
+                "counts as a comment, but it does not lift the "
+                "article here — answering your own readers is "
+                "not evidence readers came. Only signer keys this "
+                "shelf knows from the signed records can be "
+                "recognised; a second key is a stranger to it.</p>")
                if sort == "relevance" else "")
             + self._t(
                 "<p class=\"meta\">Articles travel like books: "
@@ -18230,6 +18277,32 @@ def make_reader_server(
                         name, error=reader._t(
                             "tick the box if you really want to "
                             "keep this file — nothing was added"))
+                    self._html(page if page is not None else
+                               reader.pending_upload_gone_page(),
+                               status=400)
+                    return
+                waiting = reader._pending_upload(name)
+                if waiting is None:
+                    self._html(reader.pending_upload_gone_page(),
+                               status=400)
+                    return
+                # The words the confirmation page asked for fill
+                # only the blanks -- what was typed on the Add form
+                # is never overwritten from here -- and a still-
+                # incomplete answer refuses on this page with the
+                # file still kept, instead of claiming the one-time
+                # name and losing the file to an error.
+                for field in ("title", "license"):
+                    if not waiting[0].get(field, "").strip() \
+                            and fields.get(field, "").strip():
+                        waiting[0][field] = fields[field].strip()
+                if not waiting[0].get("title", "").strip() \
+                        or not waiting[0].get("license", "").strip():
+                    page = reader.non_book_confirmation_page(
+                        name, error=reader._t(
+                            "to keep this file, fill in the words "
+                            "below first — nothing was added, and "
+                            "the file is still kept here"))
                     self._html(page if page is not None else
                                reader.pending_upload_gone_page(),
                                status=400)

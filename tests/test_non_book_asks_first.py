@@ -153,13 +153,19 @@ def test_known_formats_keep_no_friction_and_gates_come_first(shelf):
         base, {"token": token, **FIELDS, "title": "Documento"},
         "documento.docx", ZIP)
     assert status == 303  # a document format, no extra question
-    # A blank license is still its own error, before any question.
+    # The file is named before anything is demanded (hidden
+    # clients, 2026-12-18: a program with no title first heard
+    # "give the work a title"): a blank license no longer hides
+    # what the file is -- the confirmation names it, and asks for
+    # the missing words only from whoever decides to keep it.
     fields = {**FIELDS, "license": ""}
     status, _, body = post_add(
         base, {"token": token, **fields}, "livro.exe", EXE)
     page = body.decode()
-    assert status == 400 and "licença" in page
-    assert "guardar mesmo assim" not in page
+    assert status == 200 and "parece um programa" in page
+    assert "guardar mesmo assim" in page
+    assert 'name="license"' in page and 'name="title"' not in page
+    assert not node.records_for(work_id_for(EXE))
     # A false readable claim is still refused, never confirmable.
     status, _, body = post_add(
         base, {"token": token, **FIELDS}, "livro.epub", EXE)
