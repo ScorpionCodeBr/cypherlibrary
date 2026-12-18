@@ -234,10 +234,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 36 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 37 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
-Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay), para ler
-offline, sem rede. A lista curada tem 44 clássicos / 49 obras;
+Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias), para ler
+offline, sem rede. A lista curada tem 45 clássicos / 50 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -386,7 +386,7 @@ do que você digita é filtrado; a janela ainda recusa um ano a.C.
 digitado — limite declarado. A prateleira ganha *Inocência* (1872),
 do Visconde de Taunay, na edição ilustrada de 1906: a gralha famosa
 do XXXVII mantida e declarada, 123 notas de glossário, a licença da
-fonte nunca a meio do romance — 44 clássicos, 49 arquivos, 36 EPUBs
+fonte nunca a meio do romance — 45 clássicos, 50 arquivos, 37 EPUBs
 em português dentro do programa. Limites honestos: a cópia de
 segurança ainda é só pelo terminal, as primeiras esperas longas
 ainda não mostram progresso, a maioria das notas desse livro ainda

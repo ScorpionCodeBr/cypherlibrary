@@ -189,6 +189,16 @@ _BLOCK_TAGS = {
     "pre", "dt", "dd", "figcaption", "caption", "tr", "address",
 }
 _HEADING_TAGS = {"h1", "h2"}
+# Block containers: a ``div`` is a block in a browser whether
+# or not a paragraph sits inside it, so its words are their
+# own block, never glued to the words around it. The HTML
+# path always flushed at these tags; the XML path read a
+# container with no block descendant inline, which glued a
+# whole poem set as ``div.verse`` lines inside ``div.stanza``
+# into one unreadable paragraph. Collecting the container
+# also lets its stated spacing land (a stanza's margin on
+# its first and last verse), so stanzas stay separated.
+_CONTAINER_TAGS = {"div", "section", "article", "dl"}
 # A ``<br>`` in a run, before the paragraph is built: the
 # author's own line break (verse, an address, a signature),
 # which must survive as a break in the extracted text while a
@@ -30793,6 +30803,47 @@ def _has_block_descendant(element: ElementTree.Element) -> bool:
     )
 
 
+def _line_group_children(element: ElementTree.Element) -> list:
+    """The leaf containers of a container that holds only
+    lines, or ``[]``.
+
+    A stanza set as ``div.verse`` lines inside ``div.stanza``
+    (and a title block or address set the same way) is one
+    block whose lines a browser shows tight, a line each,
+    the group set apart from its neighbours. Read as a
+    paragraph per line it would gain a paragraph gap after
+    every verse and lose the stanza; read inline it was one
+    glued wall. So a container whose words sit only in two
+    or more leaf containers -- no loose words of its own, no
+    paragraph, picture, rule, or deeper container inside,
+    textless anchors aside -- is one block, its lines joined
+    by the same line break a ``<br>`` states. Anything richer
+    keeps the ordinary container walk, untouched."""
+    if (element.text or "").strip():
+        return []
+    lines = []
+    for child in element:
+        if (child.tail or "").strip():
+            return []
+        child_tag = _local_name(child.tag)
+        if child_tag in _CONTAINER_TAGS:
+            if any(_local_name(inner.tag) in _BLOCK_TAGS
+                   or _local_name(inner.tag) in _CONTAINER_TAGS
+                   or _local_name(inner.tag) in (
+                       "img", "image", "svg", "table", "hr",
+                       "details", "figure", "ul", "ol")
+                   for inner in child.iter()
+                   if inner is not child):
+                return []
+            lines.append(child)
+        elif "".join(child.itertext()).strip() or any(
+                _local_name(inner.tag) in ("img", "image", "svg")
+                for inner in child.iter()):
+            return []
+        # else: a textless anchor between the lines (a page
+        # marker), which states no line of its own
+    return lines if len(lines) >= 2 else []
+
 def _raw_image(element: ElementTree.Element) -> EpubImage | None:
     """The unvetted image reference an ``img``/SVG ``image`` element
     carries, or None when it names nothing. An SVG ``image`` pointing
@@ -34309,6 +34360,7 @@ def _blocks_from_xml(root: ElementTree.Element,
                       or child_tag in ("table", "td", "th",
                                        "details", "summary",
                                        "figure", "figcaption")
+                      or child_tag in _CONTAINER_TAGS
                       or _has_block_descendant(child)):
                     _flush_flow(
                         buffer, blocks, content_context, align,
@@ -34617,6 +34669,36 @@ def _blocks_from_xml(root: ElementTree.Element,
         context = ("p" if tag in ("summary", "details",
                                   "figure", "figcaption")
                    else _resolve_kind(tag, context))
+        if tag in _CONTAINER_TAGS:
+            lines = _line_group_children(element)
+            if lines:
+                # One block of tight lines (see
+                # ``_line_group_children``): each leaf
+                # container's words under their own emphasis,
+                # the author's line break between them.
+                buffer = []
+                for line in lines:
+                    if buffer:
+                        _append_text(buffer, _LINE_BREAK,
+                                     emphasis=emphasis)
+                    _inline_flow(line, buffer,
+                                 emphasis=emphasis, rules=rules,
+                                 visible=visible)
+                blocks = []
+                _flush_flow(buffer, blocks, context, align,
+                            pending if context == "li" else None,
+                            _stated_direction(emphasis),
+                            _stated_writing_mode(emphasis),
+                            indent, white_space, line_height,
+                            inset, shaded, bordered,
+                            clear_holder=clear_holder,
+                            page_break_holder=page_break_holder,
+                            text_orientation=_stated_text_orientation(emphasis),
+                            text_combine=_stated_text_combine(emphasis),
+                            break_inside=break_inside,
+                            orphans_widows=orphans_widows,
+                            align_last=align_last)
+                return blocks
         blocks = []
         buffer = []
         if visible:
@@ -34671,6 +34753,7 @@ def _blocks_from_xml(root: ElementTree.Element,
                   or child_tag in ("table", "td", "th",
                                    "details", "summary",
                                    "figure", "figcaption")
+                  or child_tag in _CONTAINER_TAGS
                   or _has_block_descendant(child)):
                 _flush_flow(buffer, blocks, context, align,
                             pending if context == "li" else None,
