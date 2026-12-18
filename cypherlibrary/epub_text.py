@@ -75,6 +75,7 @@ import unicodedata
 import zipfile
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, localcontext
+from functools import lru_cache as _lru_cache
 from html.parser import HTMLParser
 from itertools import permutations as _permutations
 from math import gcd
@@ -3901,6 +3902,86 @@ def _text_emphasis_shorthand_pair(value: str) -> tuple:
     return (style, color or "currentcolor")
 
 
+# One declaration block, parsed once. Every property reader
+# below used to re-split the block and re-scan every
+# declaration in it for its own few names, and one element is
+# asked some two hundred and fifty such questions, so the cost
+# of a style was its bytes times the questions: measured
+# 2026-12-18, 2,000 paragraphs each carrying an 800-byte style
+# of unknown declarations -- inside every chapter, element,
+# and byte cap -- took 72-88 seconds to extract where the same
+# paragraphs plain took about three. Now the first question
+# about a block splits it once and indexes its declarations by
+# the name each states; every reader then visits only the
+# declarations naming what it reads, in declaration order and
+# with their original positions, so shorthand/longhand order,
+# ``!important``, and last-valid-wins read exactly as the plain
+# scan did -- a declaration a reader would have skipped is
+# simply never handed to it. The index is memoised on the
+# block itself (the first 8,192 characters, the bound every
+# reader always applied), bounded to a few hundred blocks, so
+# identical styles share one parse and distinct junk styles
+# each pay one parse, never one per question. What this does
+# not bound: a block that states a read property thousands of
+# times still has that property's readers reduce every
+# statement of it, and the element walk itself is unchanged.
+@_lru_cache(maxsize=256)
+def _declaration_index(block: str, quoted: bool) -> dict:
+    """One declaration block as {name: ((position,
+    declaration), ...)} -- names stripped and lowercased
+    as every reader compared them, declarations stating
+    no colon left out, as every reader skipped them. With
+    ``quoted`` the block is split around quoted strings,
+    as the case-preserving reading requires."""
+    index: dict = {}
+    pieces = (_split_css_declarations(block)
+              if quoted else block.split(";"))
+    for position, declaration in enumerate(pieces):
+        name, sep, _value = declaration.partition(":")
+        if sep:
+            index.setdefault(name.strip().lower(),
+                             []).append((position, declaration))
+    return {name: tuple(found)
+            for name, found in index.items()}
+
+
+def _in_declaration_order(groups: list) -> tuple:
+    if len(groups) <= 1:
+        return groups[0] if groups else ()
+    # Positions are unique across groups, so this is the
+    # order the block stated them in.
+    return tuple(sorted(
+        found for group in groups for found in group))
+
+
+def _declarations_named(declarations: str, names,
+                        quoted: bool = False) -> tuple:
+    """The ((position, declaration), ...) of one block
+    naming any of ``names``, in declaration order."""
+    if not declarations:
+        # The ordinary element states no style at all; it
+        # must not pay for an index to learn that.
+        return ()
+    index = _declaration_index(declarations[:8192], quoted)
+    return _in_declaration_order(
+        [index[name] for name in dict.fromkeys(names)
+         if name in index])
+
+
+def _declarations_matching(declarations: str, wanted) -> tuple:
+    """As ``_declarations_named``, for a reader whose names
+    are a family rather than a list (every ``border...``
+    name, the ``margin``/``padding`` families): the test
+    runs over the distinct names the block states, never
+    over its declarations."""
+    if not declarations:
+        return ()
+    index = _declaration_index(declarations[:8192], False)
+    return _in_declaration_order(
+        [found for name, found in index.items()
+         if wanted(name)])
+
+
 def _emphasis_declarations(declarations: str) -> list:
     """The emphasis-mark declarations one declaration
     block states, as [(longhand, value, important)]
@@ -3920,8 +4001,11 @@ def _emphasis_declarations(declarations: str) -> list:
     shorthand and longhands is the browser's in
     both."""
     winners: dict = {}
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations,
+            ("text-emphasis", "text-emphasis-style",
+             "text-emphasis-color",
+             "text-emphasis-position")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -5851,7 +5935,7 @@ def _css_declaration(declarations: str, prop: str,
     properties this reader honours are read from a book's CSS,
     and only as allowlisted words."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, (prop,)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != prop:
             continue
@@ -6027,10 +6111,8 @@ def _decoration_declaration(declarations: str, prop,
     in a browser."""
     names = (prop,) if isinstance(prop, str) else prop
     found = ("", False)
-    block = declarations[:8192]
-    pieces = (_split_css_declarations(block)
-              if preserve_case else block.split(";"))
-    for declaration in pieces:
+    for _position, declaration in _declarations_named(
+            declarations, names, quoted=preserve_case):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() not in names:
             continue
@@ -13513,8 +13595,10 @@ def _radius_declarations(declarations: str) -> list:
         if held is None or important or not held[1]:
             winners[prop] = (value, important, position)
 
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations,
+            ("border-radius", *_BORDER_RADIUS_CORNERS,
+             *_BORDER_RADIUS_LOGICAL_CORNERS)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -15306,8 +15390,8 @@ def _text_box_declarations(declarations: str) -> list:
         if held is None or important or not held[1]:
             winners[prop] = (value, important, position)
 
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("text-box", "text-box-trim", "text-box-edge")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -15471,8 +15555,8 @@ def _overflow_declarations(declarations: str) -> list:
         if held is None or important or not held[1]:
             winners[prop] = (value, important, position)
 
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("overflow", *_OVERFLOW_AXES)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -15680,8 +15764,8 @@ def _overscroll_behavior_declarations(
         if held is None or important or not held[1]:
             winners[prop] = (value, important, position)
 
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("overscroll-behavior", *_OVERSCROLL_BEHAVIOR_AXES)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -16054,8 +16138,8 @@ def _scroll_margin_declarations(
         if held is None or important or not held[1]:
             winners[prop] = (value, important, position)
 
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("scroll-margin", *_SCROLL_MARGIN_SIDES)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -16283,8 +16367,8 @@ def _scroll_padding_declarations(
         if held is None or important or not held[1]:
             winners[prop] = (value, important, position)
 
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("scroll-padding", *_SCROLL_PADDING_SIDES)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -17216,8 +17300,8 @@ def _outline_declarations(declarations: str) -> list:
         if held is None or important or not held[1]:
             winners[prop] = (value, important, position)
 
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("outline", *_OUTLINE_COMPONENTS)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -17287,8 +17371,7 @@ def _size_declarations(declarations: str) -> list:
     one property the last valid declaration wins unless
     an ``!important`` one stands, as everywhere here."""
     found: dict = {}
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(declarations, _SIZE_REDUCERS):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -17456,8 +17539,8 @@ def _list_style_declarations(declarations: str) -> list:
     shorthand and longhands is the browser's
     in both."""
     winners: dict = {}
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("list-style", "list-style-type", "list-style-position")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -17539,8 +17622,8 @@ def _text_wrap_declarations(declarations: str) -> list:
     between shorthand and longhands is the
     browser's in both."""
     winners: dict = {}
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("text-wrap", "text-wrap-mode", "text-wrap-style")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -17633,8 +17716,8 @@ def _font_synthesis_declarations(
     between shorthand and longhands is the
     browser's in both."""
     winners: dict = {}
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations, ("font-synthesis", *_FONT_SYNTHESIS_LONGHANDS)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -17774,8 +17857,14 @@ def _font_variant_declarations(declarations: str) -> list:
     between shorthand and longhands is the browser's
     in both."""
     winners: dict = {}
-    for position, declaration in enumerate(
-            declarations[:8192].split(";")):
+    for position, declaration in _declarations_named(
+            declarations,
+            ("font-variant", "font-variant-caps",
+             "font-variant-numeric",
+             "font-variant-ligatures",
+             "font-variant-position",
+             "font-variant-east-asian",
+             "font-variant-alternates")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -20145,7 +20234,7 @@ def _spacing_declaration(
     properties whose values are lengths rather than allowlisted
     words."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, (prop,)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != prop:
             continue
@@ -20212,7 +20301,7 @@ def _font_size_declaration(
     ``!important``/last-valid-wins reading as
     ``_spacing_declaration``."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("font-size",)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != "font-size":
             continue
@@ -20289,7 +20378,7 @@ def _font_family_declaration(
     ``!important``/last-valid-wins reading as
     ``_spacing_declaration``."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("font-family",)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != "font-family":
             continue
@@ -20349,7 +20438,7 @@ def _line_height_declaration(
     ``!important``/last-valid-wins reading as
     ``_font_size_declaration``."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("line-height",)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != "line-height":
             continue
@@ -20400,7 +20489,7 @@ def _indent_declaration(
     ``!important``/last-valid-wins reading as
     ``_spacing_declaration``."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("text-indent",)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != "text-indent":
             continue
@@ -20543,7 +20632,10 @@ def _inset_declarations(declarations: str) -> dict:
         if current is None or important or not current[1]:
             found[prop] = (value, important)
 
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_matching(
+            declarations,
+            lambda name: name.split("-", 1)[0]
+            in ("margin", "padding")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -24548,7 +24640,8 @@ def _background_declaration(declarations: str) -> tuple[str, bool]:
     statement beats a normal one wherever it sits, as in a
     browser."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(
+            declarations, ("background", "background-color")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -25692,7 +25785,8 @@ class _CssRuleIndex:
         bucket = self._props.get(prop)
         if bucket is None:
             return ("", False, None)
-        classes = frozenset((class_attr or "").split()[:64])
+        classes = frozenset(
+            (class_attr or "").split(None, 64)[:64])
         relevant = classes & bucket["classes"]
         seen_id = element_id if element_id in bucket["by_id"] \
             else None
@@ -26079,7 +26173,7 @@ def _page_break_declaration(
     in a browser; only allowlisted values are kept."""
     names = (f"break-{side}", f"page-break-{side}")
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, names):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() not in names:
             continue
@@ -26130,7 +26224,8 @@ def _break_inside_declaration(
     ``avoid-page``/``avoid-column``. Only allowlisted
     values are kept."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(
+            declarations, ("break-inside", "page-break-inside")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -26188,7 +26283,7 @@ def _orphans_widows_declaration(
     declaration does in a browser. The last valid
     declaration wins within one importance."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, (prop,)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != prop:
             continue
@@ -26311,7 +26406,8 @@ def _columns_declaration(declarations: str) -> dict:
     expression, two counts in the shorthand — states
     nothing and resets nothing."""
     found: dict = {}
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(
+            declarations, ("column-count", "column-width", "columns")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -26451,7 +26547,10 @@ def _column_rule_declaration(declarations: str) -> dict:
     shorthand, a vendor-prefixed spelling — states
     nothing and resets nothing."""
     found: dict = {}
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(
+            declarations,
+            ("column-rule", "column-rule-width",
+             "column-rule-style", "column-rule-color")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -26586,7 +26685,8 @@ def _column_gap_declaration(declarations: str) -> dict:
     length, an invalid row component in the
     shorthand — states nothing and resets nothing."""
     found: dict = {}
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(
+            declarations, ("column-gap", "gap")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -26627,7 +26727,7 @@ def _column_span_declaration(declarations: str) -> dict:
     an expression, a vendor-prefixed spelling —
     states nothing and resets nothing."""
     found: dict = {}
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("column-span",)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -26654,7 +26754,7 @@ def _column_fill_declaration(declarations: str) -> dict:
     Any other value — an expression, a vendor-prefixed
     spelling — states nothing and resets nothing."""
     found: dict = {}
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("column-fill",)):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -28133,7 +28233,7 @@ def _font_stretch_declaration(
     the same ``!important``/last-valid-wins reading as
     ``_font_size_declaration``."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("font-stretch",)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != "font-stretch":
             continue
@@ -28181,7 +28281,7 @@ def _hyphens_declaration(
     vendor-prefixed spellings are not read, as no prefixed
     property is."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("hyphens",)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != "hyphens":
             continue
@@ -28235,7 +28335,8 @@ def _word_breaking_declaration(declarations: str) -> dict:
     an expression, a vendor-prefixed spelling — states
     nothing and resets nothing."""
     found: dict = {}
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(
+            declarations, ("overflow-wrap", "word-wrap", "word-break")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -28779,7 +28880,9 @@ def _border_declaration(declarations: str) -> tuple[str, bool]:
         if held is None or important or not held[1]:
             sides[side][component] = (value, important)
 
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_matching(
+            declarations,
+            lambda name: name.startswith("border")):
         name, sep, value = declaration.partition(":")
         if not sep:
             continue
@@ -29029,7 +29132,7 @@ def _opacity_declaration(
     ``!important``/last-valid-wins reading as
     ``_spacing_declaration``."""
     found = ("", False)
-    for declaration in declarations[:8192].split(";"):
+    for _position, declaration in _declarations_named(declarations, ("opacity",)):
         name, sep, value = declaration.partition(":")
         if not sep or name.strip().lower() != "opacity":
             continue
