@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797588272,
+  "published_at": 1797591575,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -471,6 +471,19 @@
       "file": "books/a-queda-dum-anjo.epub"
     },
     {
+      "title": "Inocência",
+      "author": "Visconde de Taunay",
+      "year": 1872,
+      "language": "pt",
+      "format": "epub",
+      "size": 737915,
+      "sha256": "aae8733f55017efc1234d0846bbc6e91aadad2d0be812d65c9c2cf5b3b9590ed",
+      "edition": "Original Portuguese text, the 1906 N. Falcone & Cia. (S. Paulo) edition, 'Decimo Primeiro Milheiro' on the title page, posthumous (the author died in 1899) -- not a first edition, and only what the title page says is claimed here; the card's 1872 is the conventional year (the author's dedication is dated 8 July 1872) and this copy's own preface says the novel 'appareceu em 1873'; period spelling ('INNOCENCIA', 'Matto-Grosso', 'hospedes', 'morphetico', 'IDYLLIO'); the apparatus is all of the period, nothing modern: an unsigned preface dated S. Paulo, December 1905, which declares slight editorial touches ('ligeiros retoques') to the first chapters from originals the author left, a quotation from Francisco Octaviano (1825-1889), the chapter epigraphs and their unnamed translations as printed in the work and this edition, and 123 sertao-glossary notes with paired anchors and no modern signature; six period illustrations by Alfredo Norfini (1867-1944) with their captions (captions repeat a body sentence, as printed) and the scanned 1906 title page as cover, a real title page, not a generated or colour period cover; chapter I carries its own subsections II and III before chapter II, so a generated index shows them between chapters I and II, as the edition sets them; where the printed index asks XXVII the copy heads the chapter 'CAPITULO XXXVII SCENAS INTIMAS' -- kept exactly in the EPUB and on the site page, never silently renumbered, declared there; the site page's only cleanup is declared there; no page markers, completeness checked by the printed index (dedication, preface, chapters I-XXX with that one slip, epilogue), the FIM and the 123 paired notes, not by pagination; transcription slips beyond the XXXVII may exist and were not audited page by page against the printed edition; source eBook #68635",
+      "license": "Public domain: the author died in 1899 and the illustrator Alfredo Norfini in 1944, so life-plus-70-years terms have expired; the unsigned 1905 preface, published in 1906, is anonymous on the face of the copy, so under article 43 of Brazilian Law 9.610/1998 (70 years from 1 January of the year after first publication) its term ended in 1977 -- residual risk declared: if its author were ever shown to have made himself known and to have died after 1955, that article's sole paragraph would reopen the preface alone, and nothing in the copy or the catalog points that way. The source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the 1906 N. Falcone & Cia. (S. Paulo) edition, 'Decimo Primeiro Milheiro' on the title page, posthumous (the author died in 1899) -- not a first edition, and only what the title page says is claimed here; the card's 1872 is the conventional year (the author's dedication is dated 8 July 1872) and this copy's own preface says the novel 'appareceu em 1873'; period spelling ('INNOCENCIA', 'Matto-Grosso', 'hospedes', 'morphetico', 'IDYLLIO'); the apparatus is all of the period, nothing modern: an unsigned preface dated S. Paulo, December 1905, which declares slight editorial touches ('ligeiros retoques') to the first chapters from originals the author left, a quotation from Francisco Octaviano (1825-1889), the chapter epigraphs and their unnamed translations as printed in the work and this edition, and 123 sertao-glossary notes with paired anchors and no modern signature; six period illustrations by Alfredo Norfini (1867-1944) with their captions (captions repeat a body sentence, as printed) and the scanned 1906 title page as cover, a real title page, not a generated or colour period cover; chapter I carries its own subsections II and III before chapter II, so a generated index shows them between chapters I and II, as the edition sets them; where the printed index asks XXVII the copy heads the chapter 'CAPITULO XXXVII SCENAS INTIMAS' -- kept exactly in the EPUB and on the site page, never silently renumbered, declared there; the site page's only cleanup is declared there; no page markers, completeness checked by the printed index (dedication, preface, chapters I-XXX with that one slip, epilogue), the FIM and the 123 paired notes, not by pagination; transcription slips beyond the XXXVII may exist and were not audited page by page against the printed edition; source eBook #68635. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/inocencia.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -628,5 +641,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "17c9ec42ae68392ff43eebfb20a94ad71468dea7cf32abf4d1e0524a7754a3e1029c059f45d83a5a6543dd437575d58f4ccfcaff91890b3f7abe2dde458ba00f"
+  "signature": "c713ed37d9258bd17a5e755434fde3716495b3b0fdb951589db57a9717cb91b3eea604cd3951c607b7b7f7464d977a97ba00e552d0563fa1f9854e070e90070e"
 }
