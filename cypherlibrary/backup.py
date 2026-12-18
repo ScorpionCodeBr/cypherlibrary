@@ -102,6 +102,25 @@ manifest, catalog, keys, the rest of the state, then chunks —
 copies written before that order kept the catalog last, and one
 of those cut in the middle genuinely cannot give its books back,
 which the refusal says instead of pretending otherwise.
+Every entry also answers to the real size of its kind before its
+bytes are touched: a chunk no larger than the largest chunk the
+protocol writes (``MAX_CHUNK_SIZE``), a state file no larger than
+the shelf's own state cap, a key no larger than a key file, the
+backup manifest under its own cap already. The manifest's
+allotment used to be the only per-entry bound, so a truncated copy
+that fit in an e-mail could allot one chunk 256 MiB of deflated
+zeros and have the quarantine write every byte (measured
+2026-12-18). An oversized chunk is now quarantined by name
+without its content being decompressed or written — the books
+that prove themselves still come back, and the bytes stay in the
+copy the person holds, which nothing here touches; oversized
+state refuses a whole archive (and a salvage's catalog) in plain
+Portuguese, or is named as lost in a salvage, exactly where
+unverified state already went. Creating a backup mirrors it: a
+state or key file past its real size refuses up front, instead of
+writing an archive no restore would take, and an oversized chunk
+on disk is named as damage even when it hashes to its name,
+because the shelf itself refuses to read it.
 Remaining limits: a writer racing the final
 rename itself can still win that last instant, file modes other
 than the private files are not preserved (state returns at the
@@ -125,8 +144,9 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .statefile import loads_bounded_json
-from .work import is_hex, is_valid_work_id
+from .identity import MAX_KEY_FILE_BYTES
+from .statefile import MAX_STATE_FILE_BYTES, loads_bounded_json
+from .work import MAX_CHUNK_SIZE, is_hex, is_valid_work_id
 
 BACKUP_FORMAT = "cypherlibrary-backup/1"
 MANIFEST_NAME = "cypherlibrary-backup.json"
@@ -187,7 +207,15 @@ LOCAL_FILES = ("pcp-mapping.json", "relay.json", "stocking.json")
 # extracted and against actual bytes while streaming. Generous —
 # a real shelf is the point — but bounded, so a hostile archive
 # cannot fill the disk before anyone looks at it. Module constants
-# so tests can shrink them.
+# so tests can shrink them. The total alone never bounded one
+# entry, though: a manifest could allot a single chunk hundreds of
+# mebibytes of deflated zeros and the quarantine would faithfully
+# write them all (measured 2026-12-18: a 264 KB truncated copy
+# landed 256 MiB). Each entry therefore also answers to the real
+# size of its kind — see _entry_size_cap — and an entry past that
+# is never decompressed or written at all. What the total still
+# allows is declared plainly: many entries each of a real size, up
+# to a genuinely large shelf.
 MAX_BACKUP_ENTRIES = 200_000
 MAX_BACKUP_TOTAL_BYTES = 256 * 1024**3
 MAX_MANIFEST_BYTES = 64 * 1024**2
@@ -295,9 +323,11 @@ class QuarantinedChunk:
     archive entry itself cannot be read whole — bad CRC, broken
     compression), or ``not_its_name`` (the manifest agrees, so the
     damage predates the backup, but the bytes do not hash to the
-    chunk name), or ``truncated`` (the copy was cut short inside
-    this chunk). ``kept`` says whether the bytes that could be read
-    are preserved under ``quarantine/``.
+    chunk name), ``truncated`` (the copy was cut short inside
+    this chunk), or ``oversize`` (the manifest allotted it more
+    than any chunk the protocol writes, so its content was never
+    decompressed or written). ``kept`` says whether the bytes that
+    could be read are preserved under ``quarantine/``.
     """
 
     chunk_id: str
@@ -327,9 +357,10 @@ class RestoreReport:
     # verified exactly as in a whole archive.
     salvaged: bool = False
     # Salvage only: state or key files the manifest lists that
-    # were missing, cut, or did not verify, so they did not come
-    # back. Unverified state is never imported and never kept
-    # aside either — drafts, reading progress, and keys are
+    # were missing, cut, oversized for their kind, or did not
+    # verify, so they did not come back. Unverified state is
+    # never imported and never kept aside either — drafts,
+    # reading progress, and keys are
     # private, and the copy the person holds still has the bytes;
     # they are named here and in the quarantine note instead.
     lost_state_files: list[str] = field(default_factory=list)
@@ -337,6 +368,29 @@ class RestoreReport:
 
 def _is_chunk_path(path: str) -> bool:
     return path.startswith("chunks/") and is_hex(path[len("chunks/"):], 64)
+
+
+def _entry_size_cap(path: str) -> int:
+    """The largest a real file of this kind can be.
+
+    Derived, never invented here: a work manifest's chunk size
+    validates at most ``MAX_CHUNK_SIZE`` and the node refuses a
+    larger chunk file unread, so no chunk a shelf holds is bigger;
+    every state file is read under ``MAX_STATE_FILE_BYTES`` (some
+    readers are stricter still, but that is the shelf-wide cap
+    doctor and repair already agree on, and a backup stricter than
+    the shelf would refuse shelves the shelf itself loads); a key
+    file past ``MAX_KEY_FILE_BYTES`` is refused unread by the
+    identity loader. The backup manifest has its own
+    ``MAX_MANIFEST_BYTES`` where it is read. Read as module globals
+    at call time, so tests can shrink a cap instead of writing
+    hundreds of mebibytes to cross it.
+    """
+    if _is_chunk_path(path):
+        return MAX_CHUNK_SIZE
+    if path in KEY_FILES:
+        return MAX_KEY_FILE_BYTES
+    return MAX_STATE_FILE_BYTES
 
 
 def _hash_stream(handle) -> tuple[int, str]:
@@ -768,6 +822,23 @@ def create_backup(data_dir: str | Path, dest_path: str | Path, *,
             os.close(descriptor)
             identities.append(
                 (info.st_dev, info.st_ino, info.st_size))
+            if not item.in_chunks \
+                    and info.st_size > _entry_size_cap(item.relative):
+                # A restore refuses state or a key past the real
+                # size of its kind, so archiving one would write a
+                # copy that cannot come back — refused here, from
+                # the size alone, before anything is hashed. An
+                # oversized chunk is the opposite case: one rotten
+                # block must not hold the shelf hostage, so it rides
+                # the copy named as damage below and a restore
+                # quarantines it without writing its content.
+                raise BackupError(
+                    f"{item.relative} is {info.st_size} bytes, more "
+                    f"than the {_entry_size_cap(item.relative)} a "
+                    f"file of its kind can be on a shelf; refusing "
+                    f"to write an archive that cannot be restored "
+                    f"— the shelf itself will not read that file, "
+                    f"so move it aside or repair the shelf first")
             total_bytes += info.st_size
             if total_bytes > MAX_BACKUP_TOTAL_BYTES:
                 raise BackupError(
@@ -813,7 +884,11 @@ def create_backup(data_dir: str | Path, dest_path: str | Path, *,
             entry["path"][len("chunks/"):]
             for entry in manifest_files
             if _is_chunk_path(entry["path"])
-            and entry["sha256"] != entry["path"][len("chunks/"):]}
+            and (entry["sha256"] != entry["path"][len("chunks/"):]
+                 # Larger than any chunk the protocol writes: the
+                 # node refuses it unread even when it hashes to
+                 # its name, so it is damage, not a held book.
+                 or entry["size"] > MAX_CHUNK_SIZE)}
         present_ids = {
             entry["path"][len("chunks/"):]
             for entry in manifest_files
@@ -1226,6 +1301,11 @@ _REASON_PT = {
     "unreadable": "o trecho do arquivo não pôde ser lido inteiro",
     "not_its_name": "o dano já existia antes da cópia",
     "truncated": "a cópia foi cortada no meio deste bloco",
+    "oversize": "a cópia diz que este bloco é maior do que "
+                "qualquer bloco que o LIV escreve, então o "
+                "conteúdo dele não foi descompactado nem escrito "
+                "— os bytes continuam no arquivo da cópia, que "
+                "não foi tocado",
 }
 _REASON_EN = {
     "missing": "the chunk was not in the archive",
@@ -1233,6 +1313,9 @@ _REASON_EN = {
     "unreadable": "the archive entry could not be read whole",
     "not_its_name": "the damage predates the backup",
     "truncated": "the copy was cut short inside this chunk",
+    "oversize": "the manifest allotted this chunk more than any "
+                "chunk the protocol writes, so its content was "
+                "never decompressed or written",
 }
 
 
@@ -1273,7 +1356,9 @@ def _quarantine_note(quarantined: list[QuarantinedChunk],
     if lost_state:
         lines += [
             "Estes arquivos da prateleira não voltaram, porque "
-            "faltavam na parte que sobrou ou não conferiram — "
+            "faltavam na parte que sobrou, não conferiram ou a "
+            "cópia dizia que eram maiores do que um arquivo "
+            "desses pode ser — "
             "nada sem conferência entra, e chave, rascunho e "
             "progresso sem prova também não ficam guardados aqui: "
             + ", ".join(sorted(lost_state)) + ".",
@@ -1842,6 +1927,34 @@ def _land_restore(files: list[dict], manifest: dict,
     unverified is named as lost instead of condemning every book
     that did prove itself. The catalog itself is never optional.
     """
+    # The real size of each kind, before the filesystem is touched
+    # at all. The manifest's allotment used to be the only
+    # per-entry bound, so a copy that fit in an e-mail could allot
+    # one chunk 256 MiB of deflated zeros and the quarantine wrote
+    # every byte. State or a key past its kind refuses here where
+    # unverified state already refused the whole thing — a whole
+    # archive, and a salvage's catalog; the loop below quarantines
+    # an oversized chunk by name and names a salvage's other
+    # oversized state as lost, in both cases without opening the
+    # entry's stream, so the content is never decompressed, let
+    # alone written. A zip entry declaring more than the manifest
+    # allotted still stops at the allotment while streaming, and
+    # the allotment is what is capped here.
+    for entry in files:
+        relative = entry["path"]
+        if _is_chunk_path(relative) \
+                or entry["size"] <= _entry_size_cap(relative) \
+                or (salvaged and relative not in CATALOG_FILES):
+            continue
+        raise BackupError(
+            f"a cópia diz que {relative} tem {entry['size']} "
+            f"bytes, mais do que os {_entry_size_cap(relative)} "
+            f"que um arquivo desses pode ter numa prateleira do "
+            f"LIV — uma cópia feita pelo LIV nunca é assim, e "
+            f"escrever esses bytes só encheria o disco sem provar "
+            f"livro nenhum. Nada foi restaurado e o arquivo da "
+            f"cópia não foi tocado; tente outra cópia, se você "
+            f"tiver.")
     # Everything structural checks out; only now touch the
     # filesystem, and only a staging directory beside the
     # target until every byte verifies.
@@ -1870,6 +1983,21 @@ def _land_restore(files: list[dict], manifest: dict,
             relative = entry["path"]
             is_chunk = _is_chunk_path(relative)
             chunk_id = relative[len("chunks/"):] if is_chunk else ""
+            if entry["size"] > _entry_size_cap(relative):
+                # Never opened, so never decompressed or written:
+                # a chunk larger than any chunk the protocol writes
+                # is quarantined by name while the books that prove
+                # themselves come back (its bytes stay in the copy
+                # the person holds, untouched), and a salvage's
+                # oversized state or key is lost by name, like the
+                # unverified kind. Fatal oversize was refused
+                # before the staging directory existed.
+                if is_chunk:
+                    quarantined.append(QuarantinedChunk(
+                        chunk_id, "oversize", kept=False))
+                else:
+                    lost_state.append(relative)
+                continue
             source = sources.get(relative)
             if source is None:
                 if is_chunk:
