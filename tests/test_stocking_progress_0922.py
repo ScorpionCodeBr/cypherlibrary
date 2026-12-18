@@ -219,7 +219,11 @@ def test_the_state_page_counts_lets_you_live_and_lands(tmp_path,
         assert "Agora: Dom Casmurro" in page
         assert '<progress value="12" max="41">' in page
         seconds, again = _refresh(page)
-        assert 1 <= seconds <= 5 and again == step
+        # Slow enough to read and act between reloads, never the
+        # two seconds that restarted a screen reader (hidden
+        # clients, 2026-12-18); the manual page is pinned in
+        # test_reading_headings_and_waiting_1032.
+        assert seconds == 15 and again == step
         assert "você pode usar o resto do liv" in page.lower()
         assert "Nenhuma estimativa" in page
         assert "<script" not in page

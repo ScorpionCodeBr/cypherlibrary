@@ -894,8 +894,14 @@ _PT_BR: dict[str, str] = {
     "Each work is kept as soon as it is ready, so closing LIV now loses none of the works already ready; if any are still missing when you reopen, LIV says so and offers to continue from where it stopped.":
         "Cada obra fica guardada assim que fica pronta, então fechar o LIV agora não perde nenhuma das obras já prontas; se alguma ainda faltar quando você reabrir, o LIV diz isso e oferece continuar de onde parou.",
     "Starting -- checking what is already on your shelf.": "Começando — conferindo o que já está na sua prateleira.",
-    "This page updates itself every few seconds. You can use the rest of LIV while this runs -- the work continues here, and your shelf shows the way back to this page.":
-        "Esta página se atualiza sozinha a cada poucos segundos. Você pode usar o resto do LIV enquanto isso — o trabalho continua aqui, e a sua prateleira mostra o caminho de volta para esta página.",
+    "This page reloads itself every {0} seconds -- the whole page, so a screen reader starts over and keyboard focus is lost, and the count can be that old. If that gets in your way, stop the automatic updating and update when you want; the work continues either way. You can use the rest of LIV while this runs -- your shelf shows the way back to this page.":
+        "Esta página recarrega sozinha a cada {0} segundos — a página inteira, então um leitor de tela recomeça, o foco do teclado se perde e a contagem pode estar atrasada até isso. Se isso atrapalhar você, pare a atualização automática e atualize quando quiser; o trabalho continua de qualquer jeito. Você pode usar o resto do LIV enquanto isso — a sua prateleira mostra o caminho de volta para esta página.",
+    "This page will not reload by itself: update when you want to see the count, and when the work is done, updating takes you on to your shelf or your book. The work continues here meanwhile, and you can use the rest of LIV -- your shelf shows the way back to this page.":
+        "Esta página não vai recarregar sozinha: atualize quando você quiser ver a contagem e, quando o trabalho terminar, atualizar leva você à sua prateleira ou ao seu livro. O trabalho continua aqui enquanto isso, e você pode usar o resto do LIV — a sua prateleira mostra o caminho de volta para esta página.",
+    "Update now": "Atualizar agora",
+    "Stop updating by itself": "Parar de atualizar sozinha",
+    "Go back to updating by itself": "Voltar a atualizar sozinha",
+    "How this reading was made": "Como esta leitura foi feita",
     "The starter works are being put on your shelf: {0} of {1} [[1:work ready|works ready]].": "As obras iniciais estão sendo colocadas na sua prateleira: {0} de {1} [[1:obra pronta|obras prontas]].",
     "The starter works are being put on your shelf.": "As obras iniciais estão sendo colocadas na sua prateleira.",
     "See how it is going": "Ver como está andando",
