@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797570577,
+  "published_at": 1797574262,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -354,6 +354,19 @@
       "file": "books/helena.epub"
     },
     {
+      "title": "Iaiá Garcia",
+      "author": "Machado de Assis",
+      "year": 1878,
+      "language": "pt",
+      "format": "epub",
+      "size": 290271,
+      "sha256": "e0d483e3e64cbe715e842898428b5c629d4a2ea5b94df003db6f6e55375c2a52",
+      "edition": "Original Portuguese text, the posthumous 1919 'nova edição' (Livraria Garnier, Rio de Janeiro--Paris, Collecção dos Autores Celebres da Litteratura Brasileira), not the first edition of 1878, period spelling -- the copy spells the title 'Yayá Garcia', shelved here under today's 'Iaiá Garcia' so readers find it, with the 1919 spelling declared on the book page and kept exactly in the text; the source copy carries no transcription notes (no translator and no modern editorial apparatus; no interior illustrations, only the typographic 1919 title page), source eBook #67780",
+      "license": "Public domain: the author died in 1908, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the posthumous 1919 'nova edição' (Livraria Garnier, Rio de Janeiro--Paris, Collecção dos Autores Celebres da Litteratura Brasileira), not the first edition of 1878, period spelling -- the copy spells the title 'Yayá Garcia', shelved here under today's 'Iaiá Garcia' so readers find it, with the 1919 spelling declared on the book page and kept exactly in the text; the source copy carries no transcription notes (no translator and no modern editorial apparatus; no interior illustrations, only the typographic 1919 title page), source eBook #67780. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/iaia-garcia.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -511,5 +524,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "bbd6b02ca3bf2c71f76c997c62284478167d73b964c56b7a012106c3f16bfe1334eaa2299d14202e63e5107a48513f74c3c61e5a2ddc43436b5519002e633101"
+  "signature": "bda0b257795a7e6c9a0c521f417b930edfa2e3b9be4704d6e22150b1f4734a1993cd68de93ac3af003330a9df573f99c777cfa9159d6e68c7f7cb3592d7a2c03"
 }

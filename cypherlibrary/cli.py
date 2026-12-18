@@ -1220,13 +1220,16 @@ def main(argv: list[str] | None = None) -> int:
         parser_class=_Parser, dest="commons_command", required=True)
     commons_sub.add_parser(
         "seed",
-        help="pin the bundled starter commons on this shelf: a few "
-        "short works written for CypherLibrary and dedicated to "
-        "the public domain (CC0, stated in each work), published "
-        "as a signed collection under your curator key so a fresh "
-        "shelf is not empty and the commons handoff can be "
-        "rehearsed. Idempotent: re-running signs nothing new. "
-        "Seed works, not a great library yet; nothing is dialed")
+        help="pin the bundled starter commons on this shelf: "
+        "complete Portuguese-language public-domain classics "
+        "bundled with the software, plus a few short works "
+        "written for CypherLibrary and dedicated to the public "
+        "domain (CC0), each stating its rights and provenance, "
+        "published as a signed collection under your curator key "
+        "so a fresh shelf is not empty and the commons handoff "
+        "can be rehearsed. Idempotent: re-running signs nothing "
+        "new. A starter shelf, not a whole library; nothing is "
+        "dialed")
     commons_build = commons_sub.add_parser(
         "build",
         help="package a collection on this shelf (follow ID, series "

@@ -276,6 +276,16 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "exactly as in the copy and declared on the book page.",
     ),
     _entry(
+        "Iaiá Garcia", "Machado de Assis", 1908, 1878, "pt",
+        "Machado de Assis's last romantic-phase novel: Luiz "
+        "Garcia, a withdrawn widower living for his daughter "
+        "Iaia, is steered by Valeria into marrying Estela, the "
+        "young woman she raised, to keep her from her own son "
+        "Jorge. Shelved here in the posthumous 1919 Garnier "
+        "edition, period spelling, which spells the title "
+        "'Yaya Garcia' -- declared on the book page, text exact.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -591,6 +601,21 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "illustrations, only the typographic 1876 title page), source "
         "eBook #67162",
         _source_license(1908), 67162, "b6265299a1d2c7de9186f4a3867509307cc06b4e0bc7d96a28d29512993fda6b", 214606),
+    _epub_source(
+        "Iaiá Garcia", "Iaiá Garcia",
+        "Machado de Assis",
+        1878, "pt",
+        "Original Portuguese text, the posthumous 1919 'nova edição' "
+        "(Livraria Garnier, Rio de Janeiro--Paris, Collecção dos "
+        "Autores Celebres da Litteratura Brasileira), not the first "
+        "edition of 1878, period spelling -- the copy spells the "
+        "title 'Yayá Garcia', shelved here under today's 'Iaiá "
+        "Garcia' so readers find it, with the 1919 spelling declared "
+        "on the book page and kept exactly in the text; the source "
+        "copy carries no transcription notes (no translator and no "
+        "modern editorial apparatus; no interior illustrations, only "
+        "the typographic 1919 title page), source eBook #67780",
+        _source_license(1908), 67780, "e0d483e3e64cbe715e842898428b5c629d4a2ea5b94df003db6f6e55375c2a52", 290271),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

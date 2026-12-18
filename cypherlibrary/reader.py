@@ -489,6 +489,30 @@ _FAVICON_SVG = (
 # every rule that uses them appears once. ``color-scheme`` follows
 # the chosen theme so form controls and scrollbars match; the
 # forced-colours and print blocks come last and win over any theme.
+#
+# The reader's display choices win over a book's own running-text
+# presentation. Extraction states a block's alignment, leading,
+# and margins as inline styles (fixed allowlisted declarations,
+# never book CSS text), and an inline style beats an ordinary
+# stylesheet rule -- so a classic whose edition justifies every
+# paragraph and insets it on both sides used to ignore the
+# alignment, spacing, and reading width the reader chose. The
+# ``!important`` rules below are scoped to exactly what the
+# display page controls and match on those fixed declarations:
+# a running alignment (justified, left, start) follows the
+# reader, and a running paragraph takes the reader's paragraph
+# gap, leading, and column (no side inset or stated measure of
+# its own). What a book sets apart is not running text and stays
+# the book's: centred or right/end-aligned passages, verse and
+# other preserved line breaks (``white-space:pre...``), a fresh
+# page's gap, a quotation's inset, headings' leading, emphasis,
+# and stated colours. ``start`` under a left choice is kept: it
+# is already ragged, and it is the correct side for a
+# right-to-left passage. Preformatted text is never justified.
+# The inline declarations stay in the page, so the book's stated
+# presentation is still there to inspect; only the cascade
+# changes, which is why the same cached book HTML serves every
+# appearance.
 _STYLE = """
 body{--ink:#0c1a14;--paper:#f7f9f8;--link:#0d5c46;--rule:#dbe5df;
 --badge:#0d5c46;--muted:#4c5f55;--border:#c8d6ce;--quote-ink:#24382e;
@@ -551,6 +575,29 @@ body.para-default article p,body.para-default .sample{
 margin-top:1em;margin-bottom:1em}
 body.para-relaxed article p,body.para-relaxed .sample{
 margin-top:1.7em;margin-bottom:1.7em}
+body.para-compact{--para-gap:.35em}
+body.para-default{--para-gap:1em}
+body.para-relaxed{--para-gap:1.7em}
+body.align-left article :is(p,li,dt,dd,blockquote,pre,
+h2,h3,h4,h5,h6)[style*="text-align:justify"]{
+text-align:left!important}
+body.align-left article :is(p,li,dt,dd,blockquote,
+h2,h3,h4,h5,h6)[style*="text-align-last:justify"]{
+text-align-last:auto!important}
+body.align-justified article :is(p,li,dt,dd,blockquote,
+h2,h3,h4,h5,h6):is([style*="text-align:left"],
+[style*="text-align:start"]):not([style*="white-space:pre"]){
+text-align:justify!important}
+article p:not([style*="text-align:center"],
+[style*="text-align:right"],[style*="text-align:end"],
+[style*="white-space:pre"],[style*="break-before:page"]){
+margin-top:var(--para-gap,1em)!important;
+margin-bottom:var(--para-gap,1em)!important;
+margin-left:0!important;margin-right:0!important;
+width:auto!important;max-width:none!important;
+min-width:0!important;line-height:inherit!important}
+article :is(li,dt,dd,blockquote):not([style*="white-space:pre"]){
+line-height:inherit!important}
 .work{background:var(--shelf);border:1px solid var(--rule);
 border-radius:.9rem;padding:1rem 1.1rem;margin:.85rem 0;
 box-shadow:0 .18rem .7rem rgba(8,26,18,.10)}
@@ -6339,9 +6386,12 @@ def _kind_tabs(node, active: str = "",
             continue
         seen.add(record.work_id)
         kind = getattr(record, "kind", "") or ""
-        if kind == "" and declared_non_book_kind(record.format):
+        if declared_non_book_kind(record.format):
             # Shown under its own labelled group on the shelf, but
-            # a program is not a book and never swells this count.
+            # a program is not a book and never swells this count
+            # -- nor an article tab's, whatever kind its record
+            # claims: a declared .exe catalogued as a legal
+            # article is still a file, not an article.
             continue
         if kind in counts:
             counts[kind] += 1
@@ -6617,6 +6667,26 @@ def _shelf_group(node: Node, record: CatalogRecord) -> str:
     return "network"
 
 
+def _bundled_copy_incomplete(node: Node, work_id: str) -> bool:
+    """True only when this shelf can prove a bundled copy is partial.
+
+    A held manifest is written only for a copy that was assembled
+    or added here, and a chunk in hand is a piece of a copy; either
+    one, with the work not held whole, is a genuinely incomplete
+    copy. A record that merely arrived in a catalog -- no held
+    manifest, no chunk -- proves nothing about the past: the book
+    may never have been placed here, so the page must say only
+    that it is not on this shelf yet, never "incomplete" or
+    "bring it back".
+    """
+    manifest = node.manifests.get(work_id)
+    if manifest is not None:
+        return True
+    pending = node.pending.get(work_id)
+    return pending is not None and any(
+        chunk_id in node.chunks for chunk_id in pending.chunk_ids)
+
+
 def _record_line(node: Node, record: CatalogRecord,
                  language: str = "pt-BR",
                  available_on_network: bool = False,
@@ -6637,6 +6707,8 @@ def _record_line(node: Node, record: CatalogRecord,
     removed = not held and record.work_id in node.declined
     bundled = (not held and not removed
                and is_bundled_starter_work(record.work_id))
+    bundled_incomplete = bundled and _bundled_copy_incomplete(
+        node, record.work_id)
     badges = []
     if record.work_id in node.pinned and held:
         badges.append(t("on your shelf"))
@@ -6648,7 +6720,9 @@ def _record_line(node: Node, record: CatalogRecord,
             else "you removed this book"))
     elif bundled:
         badges.append(t(
-            "ships with the LIV — the copy here is incomplete"))
+            "ships with the LIV — the copy here is incomplete"
+            if bundled_incomplete else
+            "ships with the LIV — not on your shelf yet"))
     elif available_on_network:
         badges.append(t(
             "available on the network — not a book; "
@@ -6680,7 +6754,9 @@ def _record_line(node: Node, record: CatalogRecord,
         # reader asks, and a bundled book needs no download at
         # all. Both buttons live on the record page.
         label = ("Bring it back" if removed
-                 else "Bring it back from the LIV itself")
+                 else "Bring it back from the LIV itself"
+                 if bundled_incomplete
+                 else "Put it on my shelf")
         action = (f"<a class=\"work-action\" "
                   f"href=\"/work/{quote(record.work_id)}\">"
                   f"{t(label)}</a>")
@@ -6735,8 +6811,24 @@ def _record_line(node: Node, record: CatalogRecord,
                + t("more on this work's page") + "</a>"
                if len(twins) > 3 else "")
             + "</div>")
+    # A work declared in another language says so on its card:
+    # starter works in English used to sit beside the Portuguese
+    # ones with no label at all. It is the cataloguer's declared
+    # language, spelled out, never a guess from the title.
+    declared_language = (getattr(record, "language", "") or "").strip()
+    language_badge = ""
+    if declared_language and declared_language.lower().replace(
+            "_", "-").split("-")[0] != language.lower().split("-")[0]:
+        spelled = display_language(language, declared_language)
+        if spelled == declared_language:
+            # "en-US" is still English to a person.
+            spelled = display_language(
+                language, declared_language.lower().replace(
+                    "_", "-").split("-")[0])
+        language_badge = format_template(
+            language, "in {0}", spelled)
     counters = ""
-    if kind in KIND_SINGULAR:
+    if kind in KIND_SINGULAR and not declared_non_book_kind(record.format):
         likes = len(node.likers_for(record.work_id))
         comments = node.comment_count(record.work_id)
         when = ""
@@ -6762,13 +6854,16 @@ def _record_line(node: Node, record: CatalogRecord,
         + counters
         + (f"<span class=\"kind-badge\">"
            f"{_esc(translate(language, KIND_SINGULAR[kind]))}</span> "
-           if kind in KIND_SINGULAR else "")
+           if kind in KIND_SINGULAR
+           and not declared_non_book_kind(record.format) else "")
         + f"<span class=\"badge\">{_esc(badges[0])}</span>"
         + (f" <span class=\"badge\">{_esc(edition_badge)}</span>"
            if edition_badge else "")
         + (f" <span class=\"badge\">"
            f"{_esc(t('there may be another edition here'))}</span>"
            if twins else "")
+        + (f" <span class=\"badge\">{_esc(language_badge)}</span>"
+           if language_badge else "")
         + f"<div class=\"meta\">{t('catalogued by ')}"
         f"<a href=\"/curator/{quote(record.curator)}\">{_esc(record.curator_pseudonym)}</a>"
         "</div>"
@@ -7922,12 +8017,16 @@ class Reader:
                 "back.</p>")
             + self._t(
                 "<p><strong>Start with the starter works that come "
-                "with the LIV</strong> — a few short works written "
-                "for CypherLibrary and dedicated to the public "
-                "domain (CC0, stated in each work). Nothing is "
-                "accessed on the network; one click and they are "
-                "here, ready to read. Seed works, not a great "
-                "library yet.</p>")
+                "with the LIV</strong> — complete public-domain "
+                "classics in Portuguese, such as Machado de Assis, "
+                "Eça de Queirós, and José de Alencar, plus a few "
+                "short texts written for CypherLibrary and "
+                "dedicated to the public domain (CC0). Each work "
+                "states its rights and where its copy came from. "
+                "Nothing is accessed on the network; one click "
+                "and they are here, ready to read offline. It is a "
+                "starter shelf: it grows with the books you bring "
+                "and the shelves you connect to.</p>")
             + self._starter_form()
             + self._t(
                 "<p><strong>Or bring your own — public-domain "
@@ -8271,11 +8370,25 @@ class Reader:
             "address when it has one, so hand it to people you "
             "choose. Importing an invite learns addresses only; "
             "it downloads nothing by itself.</p>"))
-        if status["running"]:
-            parts.append(
-                "<p><a href=\"/network/invite\">"
-                + self._t("Download an invite for my shelf")
-                + "</a></p>")
+        parts.append(
+            "<p><a href=\"/network/invite\">"
+            + self._t("Download an invite for my shelf")
+            + "</a></p>")
+        if not status["running"]:
+            # Inviting someone must not require switching the
+            # network on first -- but an invite made while off is
+            # worth less, and the page says exactly how much.
+            parts.append(self._t(
+                "<p class=\"meta\">You can download the invite now, "
+                "with the network off: it dials nobody and serves "
+                "nothing. It only finds your shelf after you switch "
+                "the network on, it carries your local-network "
+                "address when you have one — not an internet "
+                "address, which is only known while the network "
+                "runs — and like every invite it stops counting "
+                "after a day, or sooner if your address or shelf "
+                "port changes. For someone far away, connect "
+                "first and download a fresh invite then.</p>"))
         parts.append(
             "<form action=\"/network/import\" method=\"post\" "
             "enctype=\"multipart/form-data\">"
@@ -8287,17 +8400,34 @@ class Reader:
             f"{self._t('Import invite')}</button></form>")
         # Options and limits.
         cap_gb = status["download_cap_bytes"] / 1024**3
-        downloaded_gb = status["downloaded_bytes"] / 1024**3
         parts.append(self._t("<h2>Options and limits</h2>"))
+        # A size a person reads ("0 bytes", "1,9 MB"), never an
+        # English decimal of a unit nobody says out loud; a cap
+        # of 0 is no cumulative limit, not a limit of nothing.
         parts.append(
             "<p class=\"meta\">"
-            + self._tf(
-                "Downloaded from the network so far: {0} GiB of "
-                "the {1} GiB limit. Each round also has its own "
+            + (self._tf(
+                "Downloaded from the network so far: {0}, of a "
+                "{1} limit. Each round also has its own limits "
+                "— how many new curators, catalog items, and bytes "
+                "one round may bring — so spam cannot flood your "
+                "catalog or your disk.",
+                display_size(self.lang, status["downloaded_bytes"]),
+                # The field below counts whole GB; a smaller cap
+                # set some other way is named by its real size,
+                # never rounded down to a limit of nothing.
+                f"{self._num(round(cap_gb))} GB"
+                if status["download_cap_bytes"] >= 1024**3
+                else display_size(
+                    self.lang, status["download_cap_bytes"]))
+               if status["download_cap_bytes"] else self._tf(
+                "Downloaded from the network so far: {0}, with no "
+                "cumulative limit. Each round still has its own "
                 "limits — how many new curators, catalog items, "
                 "and bytes one round may bring — so spam cannot "
                 "flood your catalog or your disk.",
-                f"{downloaded_gb:.2f}", f"{cap_gb:.0f}")
+                display_size(self.lang,
+                             status["downloaded_bytes"])))
             + "</p>")
         parts.append(
             "<form action=\"/network/options\" method=\"post\">"
@@ -8321,7 +8451,7 @@ class Reader:
             + " <input type=\"number\" name=\"serve_port\" "
             f"min=\"1024\" max=\"65535\" "
             f"value=\"{status['serve_port']}\"></label> "
-            "<label>" + self._t("Network download limit (GiB; 0 means no "
+            "<label>" + self._t("Network download limit (GB; 0 means no "
                     "cumulative limit)")
             + " <input type=\"number\" name=\"download_cap_gb\" "
             f"min=\"0\" step=\"1\" value=\"{cap_gb:.0f}\"></label> "
@@ -8594,11 +8724,15 @@ class Reader:
             + self._t(
                 "<p class=\"meta\">These settings style the "
                 "reader's pages and the text extracted from books. "
-                "Sizes, colors, line spacing, alignment, and "
-                "paragraph margins a book states for itself remain "
-                "the book's where they are stated on the block "
-                "itself, and your browser's zoom still works on "
-                "top. Alignment and paragraph spacing apply to the "
+                "Your alignment, line spacing, paragraph spacing, "
+                "and reading width win over the ones a book states "
+                "for its running text, even when the book states "
+                "them on every paragraph; what the book sets apart "
+                "stays the book's — centered or right-aligned "
+                "passages, verse and other preserved line breaks, "
+                "a fresh page's gap, a quotation's inset, "
+                "emphasis, and stated colors. Your browser's zoom "
+                "still works on top. Alignment and paragraph spacing apply to the "
                 "reading text, not the pages around it, and "
                 "plain-text works stay left-aligned with their own "
                 "spacing. Paragraph spacing is three fixed steps; "
@@ -10220,8 +10354,12 @@ class Reader:
         # looks like an empty shelf.
         catalog = _dedupe_by_work(list(
             r for r in self.node.records.values()
-            if (getattr(r, "kind", "") or "") == kind
-            and r.work_id not in self.node.declined))
+            if r.work_id not in self.node.declined
+            and (not kind if declared_non_book_kind(r.format)
+                 else (getattr(r, "kind", "") or "") == kind)))
+        # A declared non-book lists only under its own labelled
+        # group on the books shelf, whatever article kind its
+        # record claims -- findable, never dressed as an article.
         if sort == "relevance":
             catalog.sort(key=lambda r: (
                 -self.node.article_relevance(r), -r.created_at,
@@ -10822,22 +10960,36 @@ class Reader:
                     "against the work ID before they are handed "
                     "over.</p>"))
         elif records and is_bundled_starter_work(work_id):
-            # A book that ships with the software, left incomplete
-            # here (a chunk deleted, a disk that filled during a
-            # save): the exact bytes are already on this computer,
-            # so the way back is one click -- never a terminal
-            # command, never the network. A book the reader removed
-            # never reaches this branch; removal stays the reader's
-            # decision, undone only by the reader's own explicit
-            # Bring it back.
-            parts.append(self._t(
-                "<p><span class=\"badge\">catalog only</span> This "
-                "shelf knows this book, but its copy is not complete "
-                "here. This book ships with the LIV itself, so you "
-                "can bring the whole copy back right now, with no "
-                "network and nothing to download.</p>"))
-            parts.append(self._restore_form(
-                work_id, "Bring it back from the LIV itself"))
+            # A book that ships with the software: the exact bytes
+            # are already on this computer, so placing it is one
+            # click -- never a terminal command, never the
+            # network. The words follow what this shelf can prove:
+            # "not complete / bring it back" only for a copy
+            # proven partial here (a chunk deleted, a disk that
+            # filled during a save); a record that only arrived in
+            # a catalog may never have been placed, so it is
+            # simply not on this shelf yet. A book the reader
+            # removed never reaches this branch; removal stays
+            # the reader's decision, undone only by the reader's
+            # own explicit Bring it back.
+            if _bundled_copy_incomplete(self.node, work_id):
+                parts.append(self._t(
+                    "<p><span class=\"badge\">catalog only</span> This "
+                    "shelf knows this book, but its copy is not complete "
+                    "here. This book ships with the LIV itself, so you "
+                    "can bring the whole copy back right now, with no "
+                    "network and nothing to download.</p>"))
+                parts.append(self._restore_form(
+                    work_id, "Bring it back from the LIV itself"))
+            else:
+                parts.append(self._t(
+                    "<p><span class=\"badge\">catalog only</span> This "
+                    "book ships with the LIV itself and is not on your "
+                    "shelf yet. You can put the whole copy on your "
+                    "shelf right now, with no network and nothing to "
+                    "download.</p>"))
+                parts.append(self._restore_form(
+                    work_id, "Put it on my shelf"))
         elif self.network.running:
             parts.append(self._t(
                 "<p><span class=\"badge\">available on the "
@@ -12413,10 +12565,11 @@ class Reader:
         heading_ids = {id(entry[0]): f"titulo-{number}"
                        for number, entry in enumerate(entries, 1)}
         parts = [self._t(
-            "<p class=\"meta\">Read here as plain text extracted "
-            "from the EPUB: chapters in reading order, with the "
-            "images each chapter embeds shown where the chapter "
-            "places them. Links inside the book jump to the "
+            "<p class=\"meta\">Read here as text and structure "
+            "extracted from the EPUB: chapters in reading order, "
+            "with the book's headings, emphasis, and quotations, "
+            "and the images each chapter embeds shown where the "
+            "chapter places them, in the appearance you chose. Links inside the book jump to the "
             "place they point at; a link whose place this showing "
             "does not carry, or that points outside the book, is "
             "shown as text only. Download the verified copy for "
@@ -13283,8 +13436,15 @@ def make_reader_server(
             if body is None:
                 body = _page(
                     reader._t("Not found"),
-                    reader._t("<h1>Not found</h1>"
-                              "<p>That is not on this shelf.</p>"),
+                    reader._t(
+                        "<h1>Not found</h1>"
+                        "<p>That is not on this shelf. It may have "
+                        "been removed, or the address may be wrong "
+                        "— nothing was changed.</p>"
+                        "<p><a href=\"/shelf\">Back to your "
+                        "shelf</a> · <a href=\"/\">Showcase</a> · "
+                        "<a href=\"/search\">Search this "
+                        "shelf</a></p>"),
                     reader.display.body_class(), reader.lang)
                 self._send(body, "text/html; charset=utf-8", status=404,
                            extra={"Content-Security-Policy": _PAGE_CSP})

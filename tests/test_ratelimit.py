@@ -173,21 +173,23 @@ def test_concurrency_cap_answers_503_instead_of_new_threads():
     node, _ = seeded_node()
     entered = threading.Event()
     release = threading.Event()
-    real_stats = node.stats
+    # /info answers name+protocol without touching node state, so
+    # the blocking hook lives on /peers, an endpoint that works.
+    real_peers = node.known_peers
 
-    def blocking_stats():
+    def blocking_peers():
         entered.set()
         release.wait(timeout=5)
-        return real_stats()
+        return real_peers()
 
-    node.stats = blocking_stats
+    node.known_peers = blocking_peers
     server, url = serve_in_thread(
         node, rate_limiter=False, max_concurrent_requests=1)
-    first = threading.Thread(target=lambda: get(url + "/info"), daemon=True)
+    first = threading.Thread(target=lambda: get(url + "/peers"), daemon=True)
     try:
         first.start()
         assert entered.wait(timeout=5)
-        status, payload, _ = get(url + "/info")
+        status, payload, _ = get(url + "/peers")
         assert status == 503
         assert payload["error"] == "shelf busy"
     finally:

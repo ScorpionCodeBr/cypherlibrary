@@ -1750,14 +1750,53 @@ class NetworkService:
     # -- reader-facing settings actions ----------------------------------
     def _checked_new_address(self, address: str) -> str:
         address = (address or "").strip().rstrip("/")
+        if address and "://" not in address:
+            # Exactly as a person pastes it ("192.168.0.10:8788"):
+            # the missing scheme is the one shelf traffic uses.
+            # This widens nothing -- the result must still pass the
+            # same validation (no credentials, no fragment, a real
+            # host and port), a hand-typed address was always tried
+            # as typed, private ones included, and learned
+            # addresses never pass through here.
+            address = "http://" + address
         if not is_valid_peer_address(address):
             raise NetworkError(
                 "that is not a shelf address; it should look like "
                 "http://192.168.0.10:8788 or https://shelf.example")
         return address
 
+    def _is_own_address(self, address: str) -> bool:
+        """Whether a typed address names this shelf itself.
+
+        Exact own addresses count (the public one may carry a
+        different external port), and so does this machine under
+        any of its everyday names on this shelf's port -- the
+        round silently skipped all of these, which read as a
+        peer that never answers.
+        """
+        if address.rstrip("/") in {
+                own.rstrip("/") for own in self._own_url_set()}:
+            return True
+        try:
+            parsed = urlparse(address)
+            port = parsed.port
+        except ValueError:
+            return False
+        if port != (self.actual_port or self.settings.serve_port):
+            return False
+        host = (parsed.hostname or "").lower()
+        lan = _lan_ipv4()
+        return host in {"127.0.0.1", "localhost", "::1", "0.0.0.0"} \
+            or bool(lan and host == lan.lower())
+
     def add_manual_peer(self, address: str) -> str:
         address = self._checked_new_address(address)
+        if self._is_own_address(address):
+            raise NetworkError(
+                "that is your own shelf's address, so nothing was "
+                "saved — a shelf cannot sync from itself. Add the "
+                "address of someone else's shelf; two shelves on "
+                "this machine need different shelf ports")
         if address not in self.settings.manual_peers:
             if len(self.settings.manual_peers) >= MAX_MANUAL_PEERS:
                 raise NetworkError(
@@ -1811,11 +1850,15 @@ class NetworkService:
 
     def invite_bytes(self) -> bytes:
         """A signed directory file to hand to another person: this
-        shelf's announcement plus the shelves it knows."""
-        if not self.settings.enabled or not self.running:
-            raise NetworkError(
-                "connect to the network first, then download an "
-                "invite to hand to someone")
+        shelf's announcement plus the shelves it knows.
+
+        Allowed while the network is off, at the reader's own
+        click: dialing nobody and serving nothing, it names the
+        addresses this shelf will serve on (its local-network
+        address when it has one; no internet address is known
+        until the network runs, and the page says so). The
+        announcement still expires in a day, like any other.
+        """
         identity = self._node_identity()
         announcements = []
         own = self._refresh_announcement(for_invite=True)

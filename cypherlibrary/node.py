@@ -5139,7 +5139,15 @@ class Node:
     def _handle_get(self, path: str):
         node = self
         if path == "/info":
-            return 200, {"name": node.name, "protocol": "cypherlibrary/0.1", **node.stats()}
+            # Only what a peer needs to know a shelf answers here:
+            # its name and the protocol. The operator's statistics
+            # -- blocked and declined counts, pin policy,
+            # reputation, disk use -- are nobody else's business
+            # and no consumer of /info ever read them (the address
+            # probe checks name and protocol alone); stats() stays
+            # a local answer, for this machine's own pages and CLI.
+            return 200, {"name": node.name,
+                         "protocol": "cypherlibrary/0.1"}
         if path == "/peers":
             return 200, {
                 "peers": [p.to_dict() for p in node.known_peers() if p.validate()],

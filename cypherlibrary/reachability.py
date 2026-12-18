@@ -50,7 +50,8 @@ from .peers import (
 from .socks import make_proxy_opener, parse_proxy
 from .statefile import loads_bounded_json
 
-# /info is a name, a protocol string, and small counters. Anything
+# /info is a name and a protocol string (older shelves added
+# small counters). Anything
 # larger is not a shelf answering; do not read it whole.
 MAX_INFO_BYTES = 64 * 1024
 PROTOCOL_PREFIX = "cypherlibrary/"

@@ -364,7 +364,9 @@ script nonce on the Write page alone.
   works left incomplete).
 - Sync runs in-process between node objects and over HTTP between
   machines:
-  - `GET /info` — node name, protocol version, statistics.
+  - `GET /info` — node name and protocol version only; the
+    operator's statistics (blocked/declined counts, pin policy,
+    reputation, disk use) are never served to peers.
   - `GET /catalog` — records, collections, manifests, key
     statements, and per-manifest chunk-availability bitmaps as JSON.
   - `GET /chunk/<chunk-id>` — one chunk, base64-encoded.
@@ -4678,11 +4680,21 @@ the reader always had), chosen on the `/display` page — are the same kind of
 personal state, in `display.json` beside the node: local only,
 never signed, synced, gossiped, or bundled, per shelf rather than
 per person (there are no accounts). They style the reader's own
-chrome and the text it extracts; sizes, colors, line spacing,
-alignment, and paragraph margins a book states for itself
-remain the book's where they reach the page as an inline style
-on that block, which wins over the stylesheet (a stated
-leading, alignment, or block margin is such a style), browser
+chrome and the text it extracts. The reader's alignment, line
+spacing, paragraph spacing, and reading width win over the ones
+a book states for its running text: extraction states a block's
+alignment, leading, and margins as fixed inline declarations,
+and the stylesheet answers those exact declarations with
+`!important` rules scoped to what the display page controls, so
+a classic whose edition justifies and insets every paragraph
+still reads the way the reader chose, from the same cached book
+HTML. What a book sets apart stays the book's — centred or
+right/end-aligned passages, verse and other preserved line
+breaks, a fresh page's gap, a quotation's inset, headings'
+leading, emphasis, stated colors, and relative stated sizes; a
+`start` alignment under a left choice is kept (already ragged,
+and the correct side for a right-to-left passage), and
+preformatted text is never justified. Browser
 zoom still works on top, a large or extra-large size prints
 larger (13pt/15pt against the default 11pt), and the chosen
 line spacing, alignment, and paragraph spacing apply when

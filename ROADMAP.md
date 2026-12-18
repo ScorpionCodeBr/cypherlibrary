@@ -4997,6 +4997,32 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.10.0 (2026-12-18): honest words, the reader's
+  appearance wins, and Iaia Garcia joins the shelf. A bundled
+  classic never placed on the shelf is no longer called an
+  incomplete copy (the states are proven, not guessed); /info
+  answers only name and protocol; a peer address may be pasted
+  without its scheme, and one's own address is refused with an
+  explanation; an invite while the network is off says so; sizes
+  read as people read them, language carries a badge, a missing
+  page offers the way back, and a non-book stays out of the
+  article tabs. In reading, the reader's Appearance now wins
+  over a book's inline style in running text (surgical
+  !important), while the book's own emphases are preserved; the
+  starter-works text no longer pins a number that ages. The shelf
+  gains *Iaiá Garcia* (1878) by Machado de Assis, his last
+  romantic-phase novel, in the posthumous 1919 Garnier edition --
+  not the first edition, period spelling, the copy's 'Yayá
+  Garcia' declared on the book page and kept exactly in the text,
+  shelved under today's title so readers find it; no transcription
+  notes and no interior illustrations in the source copy, only the
+  typographic 1919 title page (even as an anonymous ornament, the
+  Brazilian anonymous-work term expired long ago; no
+  identification was found, which is not proof none ever existed)
+  -- 35 classics, 40 works, 27 Portuguese EPUBs bundled. Honest
+  limits: no live volunteer network exists, the network is opt-in
+  and off by default; the installer is unsigned, and the author's
+  Windows 11 retest is the final proof of the installer.
 - [x] Release 0.9.1 (2026-12-18): the non-book question now also
   guards the receiving side. A work declared in a non-book format
   replicates as catalog only: no automatic sync downloads its

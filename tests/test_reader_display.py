@@ -463,7 +463,10 @@ def test_hostile_value_never_reaches_the_page(tmp_path):
     assert "background:red" not in page
     assert "line-height:99" not in page
     assert "x}body" not in page
-    assert "text-align:right" not in page
+    # The stylesheet itself names text-align:right (the reader's
+    # appearance rules exempt right-aligned passages); the planted
+    # value is what must never reach the page.
+    assert "x}body{text-align:right" not in page
     assert "margin-top:99em" not in page
 
 
@@ -489,18 +492,18 @@ def test_reader_pages_carry_the_chosen_class(tmp_path):
     assert "body.text-extra-large{font-size:1.35rem}" in home
     assert "body.font-sans,body.font-sans pre{" in home
     assert "font-size:1.02em" in home  # pre scales with the setting
-    # Spacing is a fixed body class only: no element rule, so a
-    # book's own stated leading (an inline style on its block)
-    # still wins over the value inherited from the page.
+    # Spacing is a fixed body class; the appearance rules that
+    # make it win over a book's running-text inline styles are
+    # proven in tests/test_appearance_wins_epub.py.
     assert "body.spacing-compact{line-height:1.35}" in home
     assert "body.spacing-relaxed{line-height:1.85}" in home
     assert "body.width-narrow{max-width:36rem}" in home
     assert "body.width-wide{max-width:60rem}" in home
     # Alignment is a fixed body class scoped to the reading text
     # (and the display page's sample), never the chrome: no rule
-    # justifies the body itself, preformatted text stays left,
-    # and a book's own stated alignment (an inline style on its
-    # block) still wins over the value inherited from the article.
+    # justifies the body itself, and preformatted text stays
+    # left. A book's stated running alignment no longer wins
+    # over the reader's choice (see the appearance-wins tests).
     assert "body.align-left article,body.align-left .sample" \
         "{text-align:left}" in home
     assert "body.align-justified article,body.align-justified " \
@@ -514,9 +517,9 @@ def test_reader_pages_carry_the_chosen_class(tmp_path):
     # sample), never the chrome: no rule sets margins on the
     # body itself or on preformatted text, the default step is
     # the one-em paragraph margin the browser always gave these
-    # paragraphs (so the default appearance is unchanged), and
-    # a book's own stated paragraph margin (an inline style on
-    # its block) still wins over the stylesheet.
+    # paragraphs. A book's stated running-paragraph margin no
+    # longer wins over the chosen step (see the appearance-wins
+    # tests); what the book sets apart keeps its own.
     assert "body.para-compact article p,body.para-compact " \
         ".sample{\nmargin-top:.35em;margin-bottom:.35em}" in home
     assert "body.para-default article p,body.para-default " \

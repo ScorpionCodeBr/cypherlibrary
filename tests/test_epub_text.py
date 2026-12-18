@@ -199,7 +199,7 @@ def test_reader_opens_epub_in_place_escaped():
     assert "Texto &lt;img src=x onerror=alert(1)&gt; inerte." in page
     assert "<script>" not in page and "<img" not in page
     assert "example.invalid" not in page  # no external resource is loaded
-    assert "plain text extracted from the EPUB" in page
+    assert "text and structure extracted from the EPUB" in page
     assert "Download verified copy" in page
     assert "Your reading" in page  # progress form rides along
 

@@ -42,11 +42,22 @@ they cannot read their way out of has one way back that touches
 nothing else — not their books, not their reading progress.
 
 Honest limits: the setting styles the reader's own chrome and the
-text it extracts; sizes, colors, line spacing, alignment, and
-paragraph margins a book states for itself remain the book's
-where they reach the page as an inline style on that block,
-which wins over the stylesheet (a stated leading or alignment
-is such a style, and so is a stated block margin). Alignment
+text it extracts. The reader's alignment, line spacing,
+paragraph spacing, and reading width win over the ones a book
+states for its running text: extraction states a block's
+alignment, leading, and margins as fixed inline declarations,
+and the reader's stylesheet answers those exact declarations
+with ``!important`` rules scoped to what the display page
+controls, so a classic whose edition justifies and insets every
+paragraph still reads the way the reader chose. What a book
+sets apart stays the book's -- centred or right/end-aligned
+passages, verse and other preserved line breaks, a fresh
+page's gap, a quotation's inset, headings' leading, emphasis,
+stated colors, and relative stated sizes -- and a stated
+padding around a panel is kept too. A ``start`` alignment under
+a left choice is kept (already ragged, and the correct side for
+a right-to-left passage), and preformatted text is never
+justified. Alignment
 and paragraph spacing apply to the reading text only, not the
 chrome around it, and preformatted text (a plain-text work)
 stays left-aligned and keeps its own spacing either way.
