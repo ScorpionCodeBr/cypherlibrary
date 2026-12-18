@@ -4996,13 +4996,42 @@ the current list does not say is still refused.
   stored, and a manifest whose only vouching record was deferred
   is not kept either (counted in `deferred_manifests`); importing
   the same file again admits the next slice. Key statements, peer
-  announcements, and holder statements are not budgeted — they
-  carry their own caps, and a revocation must never wait behind a
-  flood. This is a per-import rate limit, not a cumulative cap or
+  announcements, and holder statements carry no intake budget —
+  they carry their own caps, and a revocation must never wait
+  behind a flood of records. This is a per-import rate limit, not a cumulative cap or
   a ban: blindly re-importing admits a flood in slices, so the
   deferral counts are the operator's decision point. The same
   budget binds the bundle embedded in a starter-commons package
   on `commons adopt`; adopting again admits the next slice.
+- The work is budgeted as well as the admission. Every budget above
+  is consulted only about material that already verified, so none
+  of them bounded how long a file at the caps could keep an import
+  busy: measured 2026-12-18, one signature check costs roughly
+  6-7 ms of CPU on the standard-library Ed25519 path, valid or
+  forged, and a 725-byte forged record fills 64 MiB with about
+  92,000 of them — roughly ten minutes of CPU admitting nothing.
+  One import therefore checks at most 2,000 signatures of material
+  not already held (`import-catalog --max-signature-verifications`;
+  0 verifies nothing new, -1 disables it), one shared budget across
+  key statements, records, collections, notes, announcements, and
+  holder statements, in section order. Statements spend first, so a
+  flood that exhausts the budget defers the records behind it too:
+  a revocation is never deferred while the revoked key's material
+  is admitted. Cheap refusals (structure, blocked or dead key,
+  stale, over a storage cap) and exact duplicates spend nothing.
+  Excess is deferred unverified — counted in
+  `deferred_verification_items`, beside `signature_verifications`
+  for what was spent, never stored, its manifests not kept, and not
+  counted rejected, because its signature was never judged — and
+  importing the same file again checks the next slice. 2,000 is
+  sized against the real signed shelf of about fifty works, not the
+  caps, and is a count rather than a clock, so the same file defers
+  the same entries on every machine. The starter-commons second
+  pass is the one exception: that package was verified whole first,
+  its sections capped by the one collection it describes, so a
+  budget there would only defer the collection behind its own
+  records; a package listing the full 10,000 works is minutes of
+  checking on the slow path, an explicit act with its size stated.
 - Imported works are **catalog-only**: their manifests are kept
   *pending*, so a later sync fetches and verifies the chunks (even
   from a peer with chunks but no manifest). Importing pins, fetches,
@@ -5284,7 +5313,27 @@ only pays for its missing chunks, bytes fetched for a manifest
 that proves to be poisoning still count (the bandwidth was spent),
 and a single work larger than the budget needs the operator to
 raise it. This too is a per-sync rate limit: the disk budget
-(`--max-storage-mb`) remains the cumulative bound.
+(`--max-storage-mb`) remains the cumulative bound. None of those
+budgets bounded the work itself, because each is consulted only
+about material that already verified, so a fourth budget caps
+signature verifications: one sync round checks at most 2,000
+signatures of not-already-held material
+(`--max-signature-verifications-per-sync`; 0 verifies nothing new,
+-1 disables it), shared across key statements, collections,
+records, notes, and announcement/holder gossip, statements first
+(section 9 gives the measurement and the reasoning). Excess is
+deferred unverified — counted in `deferred_verification_items`
+beside `signature_verifications`, never stored and never wanted
+for fetching — and the next sync checks the next slice, because
+what landed costs nothing to recognise. Unlike the item and fetch
+budgets, this one is spent down across a whole `sync-known` call
+and across an automatic network round's batches: it bounds this
+shelf's CPU, not what any one peer may admit, so a long peer list
+must not multiply it. Forgeries placed first can spend it every
+round and starve what stands behind them; the deferred and
+rejected counts are the operator's decision point — block the key,
+which is refused before the budget is asked, or raise the budget
+for a source that is trusted.
 
 ## 14. Serving rate limits (local protection, not protocol)
 

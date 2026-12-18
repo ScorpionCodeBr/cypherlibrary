@@ -60,6 +60,7 @@ _LAZY_NAMES = {
     'apply_fetch_list': 'fetchlist',
     'parse_fetch_list': 'fetchlist',
     'DEFAULT_MAX_ITEMS_PER_CURATOR_PER_IMPORT': 'bundle',
+    'DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT': 'bundle',
     'DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_IMPORT': 'bundle',
     'DEFAULT_MAX_NEW_CURATORS_PER_IMPORT': 'bundle',
     'MAX_BUNDLE_BYTES': 'bundle',
@@ -103,6 +104,7 @@ _LAZY_NAMES = {
     'parse_typed_year': 'catalog',
     'DEFAULT_MAX_FETCH_BYTES_PER_SYNC': 'node',
     'DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC': 'node',
+    'DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC': 'node',
     'DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_SYNC': 'node',
     'DEFAULT_MAX_NEW_CURATORS_PER_SYNC': 'node',
     'Node': 'node',
@@ -590,6 +592,20 @@ def _print_deferred_hint(report: dict) -> None:
             "kept, nothing fetched for them). Sync again to fetch "
             "the next slice of a catalog you trust, or raise "
             "--max-fetch-mb-per-sync (-1 = no limit).")
+    deferred = report.get("deferred_verification_items", 0)
+    if deferred:
+        print(
+            f"{deferred} signed entr(ies) were deferred by the "
+            "signature-verification budget: one sync checks only so "
+            "many new signatures, so a peer offering a huge or "
+            "forged catalog cannot keep this shelf busy for minutes "
+            "(nothing deferred was stored or fetched, and its "
+            "signature was not judged). Sync again to check the next "
+            "slice of a catalog you trust -- what already landed "
+            "costs nothing to recognise -- raise "
+            "--max-signature-verifications-per-sync, or block a "
+            "curator whose forgeries are spending the budget with "
+            "'trust block'.")
 
 
 def _print_import_deferred_hint(report: dict) -> None:
@@ -615,6 +631,20 @@ def _print_import_deferred_hint(report: dict) -> None:
             "next slice of a catalog you trust, raise "
             "--max-items-per-curator on import-catalog, or block "
             "a curator you do not want with 'trust block'.")
+    deferred = report.get("deferred_verification_items", 0)
+    if deferred:
+        print(
+            f"{deferred} signed entr(ies) in this file were deferred "
+            "by the signature-verification budget: one import checks "
+            "only so many new signatures, so a huge or forged bundle "
+            "cannot keep this shelf busy for minutes (nothing "
+            "deferred was stored, its manifests were not kept, and "
+            "its signature was not judged). Import the same file "
+            "again to check the next slice of a catalog you trust -- "
+            "what already landed costs nothing to recognise -- raise "
+            "--max-signature-verifications on import-catalog, or "
+            "block a curator whose forgeries are spending the budget "
+            "with 'trust block'.")
 
 
 class _Parser(argparse.ArgumentParser):
@@ -695,6 +725,18 @@ def main(argv: list[str] | None = None) -> int:
         "deferred whole and counted in the sync report, so a "
         "large shelf continues over successive syncs instead of "
         "filling the disk and the link in one round",
+    )
+    parser.add_argument(
+        "--max-signature-verifications-per-sync", type=int,
+        default=None, metavar="N",
+        help="verification budget: most signatures of not-already-"
+             "held material one sync checks, across key statements, "
+             "collections, records, notes, and gossip together "
+             "(default 2000; 0 = verify nothing new; -1 = no limit). "
+             "Excess is deferred unverified and counted in the sync "
+             "report, so a huge or forged catalog cannot keep this "
+             "shelf busy for minutes and a legitimate one continues "
+             "over successive syncs",
     )
     sub = parser.add_subparsers(parser_class=_Parser, dest="command", required=True)
 
@@ -859,6 +901,16 @@ def main(argv: list[str] | None = None) -> int:
         "a larger catalog continues over successive imports of "
         "the same file")
 
+    import_catalog.add_argument(
+        "--max-signature-verifications", type=int, default=None,
+        metavar="N",
+        help="verification budget for this import: most signatures "
+             "of not-already-held entries one bundle may make this "
+             "shelf check, across every signed section together "
+             "(default 2000; 0 = verify nothing new; -1 = no limit). "
+             "Excess is deferred unverified and counted in the "
+             "import report, its manifests not kept, and importing "
+             "the same file again checks the next slice")
     policy_cmd = sub.add_parser(
         "policy", help="show or set what this shelf pins on sync "
         "(languages/tags/formats/curators/collections/size); "
@@ -2013,6 +2065,8 @@ def main(argv: list[str] | None = None) -> int:
          args.max_new_curator_items_per_sync),
         ("--max-items-per-curator-per-sync",
          args.max_items_per_curator_per_sync),
+        ("--max-signature-verifications-per-sync",
+         args.max_signature_verifications_per_sync),
     ):
         if value is not None and value < -1:
             print(f"{flag} must be 0 or more, or -1 for no limit",
@@ -2565,6 +2619,9 @@ def main(argv: list[str] | None = None) -> int:
                 if args.max_fetch_mb_per_sync is None
                 else None if args.max_fetch_mb_per_sync == -1
                 else int(args.max_fetch_mb_per_sync * 1024**2)),
+            max_signature_verifications_per_sync=_budget(
+                args.max_signature_verifications_per_sync,
+                DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC),
         )
     except ValueError as error:
         print(str(error), file=sys.stderr)
@@ -3014,6 +3071,8 @@ def main(argv: list[str] | None = None) -> int:
             ("--max-new-curators", args.max_new_curators),
             ("--max-new-curator-items", args.max_new_curator_items),
             ("--max-items-per-curator", args.max_items_per_curator),
+            ("--max-signature-verifications",
+             args.max_signature_verifications),
         ):
             if value is not None and value < -1:
                 print(f"{flag} must be 0 or more, or -1 for no limit",
@@ -3039,6 +3098,9 @@ def main(argv: list[str] | None = None) -> int:
                 max_items_per_curator=_budget(
                     args.max_items_per_curator,
                     DEFAULT_MAX_ITEMS_PER_CURATOR_PER_IMPORT),
+                max_signature_verifications=_budget(
+                    args.max_signature_verifications,
+                    DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT),
             )
         except BundleError as error:
             print(f"Refused bundle: {error}", file=sys.stderr)

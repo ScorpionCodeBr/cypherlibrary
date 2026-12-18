@@ -296,3 +296,62 @@ def verify_signature(public_key_hex: str, message: bytes, signature: bytes) -> b
         except (BadSignatureError, ValueError, TypeError):
             return False
     return _ed25519.verify(public_key, message, signature)
+
+
+class SignatureVerificationBudget:
+    """One operation's allowance of signature verifications.
+
+    The intake budgets (fresh keys, per curator, fetch bytes) bound
+    what a sync or a bundle import *admits*, but they are consulted
+    only about material that already verified -- so they bound
+    storage, not work. Verification is the expensive step a stranger
+    controls: on the standard-library Ed25519 path (the single-file
+    archive and the installed app) one verification, valid or
+    forged, costs roughly 6-7 ms of CPU, and a catalog or bundle at
+    its declared caps carries tens of thousands of well-formed
+    signed entries. Measured 2026-12-18: a 725-byte forged record
+    fills a 64 MiB bundle with about 92,000 of them, projecting to
+    roughly ten minutes of CPU in one import that admits nothing.
+
+    So one sync round or one import spends from a single shared
+    budget like this one, asked just before each verification and
+    after every cheap refusal (structure, blocked or dead key, exact
+    duplicate, stale, over a storage cap) -- an entry refused either
+    way never spends it, and anything already held is recognised
+    without it. When it is exhausted the entry is *deferred*, never
+    admitted unverified and never counted rejected: its signature
+    was not judged. Repeating the operation admits the next slice of
+    an honest catalog, because what landed is now an exact duplicate
+    and costs nothing. The honest limit is the same shape as the
+    intake budgets': a flood of forgeries placed first can spend the
+    budget every time and starve what stands behind it, so the
+    deferred and rejected counts are the operator's decision point
+    (block the key -- blocked material is refused before the budget
+    is asked -- or raise the budget for a source they trust).
+
+    ``limit`` is a non-negative integer (``0`` verifies nothing new)
+    or ``None`` for no budget. ``spent`` and ``refused`` count the
+    verifications made and the entries deferred, so a caller whose
+    intake helper returns only accepted-or-not can still tell a
+    deferral from a refusal by watching ``refused``.
+    """
+
+    def __init__(self, limit: int | None) -> None:
+        if limit is not None and (
+            not isinstance(limit, int)
+            or isinstance(limit, bool) or limit < 0
+        ):
+            raise ValueError(
+                "signature verification budget must be a "
+                "non-negative integer or None")
+        self.limit = limit
+        self.spent = 0
+        self.refused = 0
+
+    def spend(self) -> bool:
+        """True when one more verification may run; counts either way."""
+        if self.limit is not None and self.spent >= self.limit:
+            self.refused += 1
+            return False
+        self.spent += 1
+        return True

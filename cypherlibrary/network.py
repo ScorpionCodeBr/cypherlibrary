@@ -132,6 +132,13 @@ MAX_ENTRY_POINTS = 16
 ROUND_MAX_NEW_CURATORS = 64
 ROUND_MAX_NEW_CURATOR_ITEMS = 2_000
 ROUND_MAX_ITEMS_PER_CURATOR = 2_000
+# The round's signature-verification budget, spent down across its
+# batches like the rest: the item budgets bound what a round admits,
+# never the CPU a hostile peer can make it spend on forgeries first.
+# The same 2,000 as an explicit sync -- a round that has checked
+# 2,000 new signatures has done a full round's work either way, and
+# the next round continues where the counts say it stopped.
+ROUND_MAX_SIGNATURE_VERIFICATIONS = 2_000
 ROUND_MAX_FETCH_BYTES = 256 * 1024**2
 # Cumulative cap on bytes the network may make this shelf download
 # (automatic rounds and on-demand fetches together), until the
@@ -1410,6 +1417,8 @@ class NetworkService:
             "max_new_curators": ROUND_MAX_NEW_CURATORS,
             "max_new_curator_items": ROUND_MAX_NEW_CURATOR_ITEMS,
             "max_items_per_curator": ROUND_MAX_ITEMS_PER_CURATOR,
+            "max_signature_verifications": (
+                ROUND_MAX_SIGNATURE_VERIFICATIONS),
             "max_fetch_bytes": fetch_bytes,
         }
 
@@ -1461,7 +1470,8 @@ class NetworkService:
         totals = {"records": 0, "works": 0, "fetched_bytes": 0,
                   "peers_tried": 0, "peers_reached": 0,
                   "deferred_new_curator_items": 0,
-                  "deferred_curator_items": 0}
+                  "deferred_curator_items": 0,
+                  "deferred_verification_items": 0}
         for start in range(0, len(candidates), SYNC_BATCH_PEERS):
             if self._stop_event.is_set() or not self.running:
                 break
@@ -1483,9 +1493,15 @@ class NetworkService:
                 0, len(batch) - report.get("peers_failed", 0))
             for key in ("records", "works", "fetched_bytes",
                         "deferred_new_curator_items",
-                        "deferred_curator_items"):
+                        "deferred_curator_items",
+                        "deferred_verification_items"):
                 totals[key] += report.get(key, 0)
             if budgets:
+                if budgets.get("max_signature_verifications") \
+                        is not None:
+                    budgets["max_signature_verifications"] = max(
+                        0, budgets["max_signature_verifications"]
+                        - report.get("signature_verifications", 0))
                 if budgets.get("max_fetch_bytes") is not None:
                     budgets["max_fetch_bytes"] = max(
                         0, budgets["max_fetch_bytes"]

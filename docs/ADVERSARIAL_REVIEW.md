@@ -1091,7 +1091,9 @@ independent review itself; v1.0 is complete software).
   rejected, and the held record is untouched. Tests count
   verifications (`tests/test_duplicate_verify_hardening.py`).
   Remaining: forged *new* material still costs one verification
-  each, bounded by the per-sync ingest caps; loading a shelf from
+  each, bounded by the per-sync ingest caps (since 2026-12-18 also
+  by a declared verification budget per import and sync round --
+  see SPEC sections 9 and 13); loading a shelf from
   disk still verifies its catalog, since the disk copy is not
   trusted the way an in-memory accepted copy is.
 

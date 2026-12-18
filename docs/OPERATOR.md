@@ -349,7 +349,18 @@ the file whole). Excess is deferred — counted in the import
 report, not stored, its manifests not kept — so read the
 deferred counts before importing the same file again to admit
 the next slice of a catalog you trust, or block keys you do not
-want first.
+want first. The checking itself is budgeted too: one import
+verifies at most 2,000 signatures of entries your shelf does not
+already hold, across every signed section together
+(`--max-signature-verifications`; 0 verifies nothing new, -1 =
+no limit), so a huge or forged file cannot keep the import busy
+for minutes. Entries past the budget are deferred unverified —
+counted as `deferred_verification_items`, not stored, their
+manifests not kept, their signatures never judged — and importing
+the same file again checks the next slice, because what already
+landed costs nothing to recognise. If forgeries are spending the
+budget, block that curator first; blocked material is refused
+before any signature is checked.
 
 ## Check the shelf itself: doctor
 
@@ -993,8 +1004,9 @@ pledges), a pledge's lines never split across pages.
   large catalog you trust), sync again to admit the next slice or
   raise the budget; if it defers material you did not expect, do
   not just re-sync — each sync admits another slice, so block or
-  lower the budget first. Importing a catalog bundle is not
-  budgeted: that is your explicit act, not a peer answering.
+  lower the budget first. Importing a catalog bundle carries the
+  same budgets per import (above): the act is yours, but the file
+  may have been handed over by anyone.
   Download size is budgeted separately: one sync fetches at most
   2 GiB of new chunk bytes by default
   (`--max-fetch-mb-per-sync` before the command; 0 = catalog
@@ -1004,7 +1016,15 @@ pledges), a pledge's lines never split across pages.
   `deferred_fetch_works` — while smaller works still arrive, and
   the next sync fetches the next slice. A single work larger
   than the budget waits until you raise it; to bound total disk
-  use over time, set `--max-storage-mb` as well.
+  use over time, set `--max-storage-mb` as well. The checking is
+  budgeted too: one sync round verifies at most 2,000 signatures
+  of material your shelf does not already hold, catalog and gossip
+  together (`--max-signature-verifications-per-sync`; 0 = verify
+  nothing new, -1 = no limit), spent down across a whole
+  `sync-known` call and an automatic round, so a peer offering a
+  huge or forged catalog cannot keep your shelf busy for minutes.
+  Excess is deferred unverified (`deferred_verification_items` in
+  the report) and the next sync checks the next slice.
 - `sync-known` orders peers by local reputation: what this shelf
   itself observed at each address (catalog ok/failed, verified
   and corrupt chunks). Better peers are dialed first, each peer

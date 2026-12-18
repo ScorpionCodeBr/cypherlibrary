@@ -184,8 +184,28 @@ says plainly which is which.
   different signature is still verified and rejected), stale
   replays are refused before verification, and new material is
   verified once per sync, not twice. Forged *new* material still
-  costs one verification each, bounded by the per-sync ingest
-  caps.
+  costs one verification each — and the ingest caps alone let that
+  add up to minutes of CPU a round (measured 2026-12-18: roughly
+  6-7 ms a check on the standard-library Ed25519 path, about
+  92,000 well-formed forged records in one 64 MiB bundle), because
+  every admission budget is consulted only about material that
+  already verified. So the work has its own budget: one import,
+  one sync round, and one automatic network round each check at
+  most 2,000 signatures of not-already-held material, every signed
+  section and gossip together, statements first so a revocation is
+  never deferred while the revoked key's records are admitted
+  (`--max-signature-verifications` on `import-catalog`,
+  `--max-signature-verifications-per-sync`; 0 = nothing new,
+  -1 = no limit). Excess is deferred unverified and counted, never
+  stored or fetched for, and repeating the operation checks the
+  next slice. What remains: forgeries placed first can spend the
+  budget every time and starve what stands behind them until the
+  operator blocks the key or raises the budget; parsing a file at
+  the caps and walking its entries is still seconds, not nothing;
+  a peer directory (at most 1,000 entries, publisher-signed) and a
+  starter-commons package (capped by the one collection it
+  describes, up to 10,000 works) are checked whole, as explicit
+  acts whose size is stated.
 - **Collection rollback and fork.** Updates are signed versions in
   a series; the highest version a shelf has seen is current, so a
   peer replaying an old version cannot roll a followed list back,

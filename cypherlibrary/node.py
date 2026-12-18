@@ -70,7 +70,7 @@ from .httpserver import (
     CleanFailure,
     display_url,
 )
-from .identity import Identity
+from .identity import Identity, SignatureVerificationBudget
 from .keystatements import KIND_REVOKE, KeyStatement, supersedes
 from .notes import MAX_NOTE_TEXT, NOTE_KINDS, SignedNote
 from .peers import PeerAnnouncement, PeerDirectory, is_public_address
@@ -186,6 +186,36 @@ DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC = 10_000
 # limit, not a cumulative cap; the disk budget
 # (``max_storage_bytes``) remains the cumulative bound.
 DEFAULT_MAX_FETCH_BYTES_PER_SYNC = 2 * 1024**3
+# Per-sync signature-verification budget: the budgets above bound
+# what one round admits and downloads, but every one of them is
+# consulted only about material that already verified, so none of
+# them bounds the work a stranger can make this shelf do. A peer at
+# the declared caps (100,000 records, 10,000 collections, 10,000
+# notes, 10,000 key statements, plus announcement and holder
+# gossip) could spend minutes of CPU on well-formed forgeries in a
+# single round that admits nothing -- measured 2026-12-18 at
+# roughly 6-7 ms per verification, valid or forged, on the
+# standard-library Ed25519 path the installed app runs. One round
+# therefore shares a single verification budget across key
+# statements, collections, records, notes, and gossip, in that
+# order: statements first, so a flood that exhausts the budget
+# defers the records behind it too and a revocation can never be
+# deferred while the revoked key's records are admitted. Cheap
+# refusals and exact duplicates spend nothing; excess is deferred
+# unverified (counted in the report, never stored, never wanted
+# for fetching), and the next sync admits the next slice because
+# what landed costs nothing to recognise. The default is sized
+# against the real shelf, not the caps: the signed collection this
+# library ships beside is about fifty works, so 2,000 new
+# verifications -- records, collections, notes, statements, and
+# announcements together -- is roughly forty such shelves in one
+# round, and about thirteen seconds of CPU at worst on the slow
+# path instead of minutes. A genuinely larger catalog continues in
+# slices, or the operator raises it (0 = verify nothing new this
+# sync, already-held material still completes; None = no budget).
+# A count, not a clock: the same round defers the same entries on
+# every machine, and a fast native library simply spends it sooner.
+DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC = 2_000
 MAX_PEERS_PER_SYNC = 1_000
 MAX_KNOWN_PEERS = 1_000
 # Holder statements are cheap to mint for fresh keys and each lists
@@ -1330,6 +1360,15 @@ class Node:
     ``fetched_bytes`` says what the round actually downloaded.
     ``0`` fetches no new chunk bytes (catalog only); ``None``
     disables the budget.
+    ``max_signature_verifications_per_sync``: the verification
+    budget (see ``DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC``).
+    Per sync round, at most this many signatures of not-already-held
+    material are checked, across key statements, collections,
+    records, notes, and gossip together; excess is deferred
+    unverified -- counted as ``deferred_verification_items`` in the
+    report, beside ``signature_verifications`` for what the round
+    actually spent -- never stored and never fetched for. ``0``
+    verifies nothing new; ``None`` disables the budget.
 
     The node also keeps the operator's preservation pledges
     (pledges.py), persisted as ``pledges.json``: an active pledge to
@@ -1363,6 +1402,8 @@ class Node:
             DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC),
         max_fetch_bytes_per_sync: int | None = (
             DEFAULT_MAX_FETCH_BYTES_PER_SYNC),
+        max_signature_verifications_per_sync: int | None = (
+            DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC),
     ) -> None:
         for label, budget in (
             ("max_new_curators_per_sync", max_new_curators_per_sync),
@@ -1371,6 +1412,8 @@ class Node:
             ("max_items_per_curator_per_sync",
              max_items_per_curator_per_sync),
             ("max_fetch_bytes_per_sync", max_fetch_bytes_per_sync),
+            ("max_signature_verifications_per_sync",
+             max_signature_verifications_per_sync),
         ):
             if budget is not None and (
                 not isinstance(budget, int)
@@ -1392,6 +1435,8 @@ class Node:
         self.max_items_per_curator_per_sync = (
             max_items_per_curator_per_sync)
         self.max_fetch_bytes_per_sync = max_fetch_bytes_per_sync
+        self.max_signature_verifications_per_sync = (
+            max_signature_verifications_per_sync)
         # One reentrant lock for every container below (see
         # sharedstate.py): background sync mutates them while the
         # reader and the peer server list them, and a plain dict
@@ -3662,9 +3707,26 @@ class Node:
         statement = self.key_statement_for(curator)
         return statement is None or statement.accepts_material(created_at)
 
+    def _verification_budget_for(self, budgets) -> (
+            SignatureVerificationBudget):
+        """The one verification budget a sync round shares.
+
+        ``budgets`` may override it for the round
+        (``max_signature_verifications``; ``None`` there means no
+        budget, an absent key means this node's standing one). The
+        caller that also learns gossip after the ingest creates it
+        here and passes the same object through, so announcements
+        and holder claims spend what the catalog left, never a
+        second allowance.
+        """
+        budgets = budgets or {}
+        return SignatureVerificationBudget(budgets.get(
+            "max_signature_verifications",
+            self.max_signature_verifications_per_sync))
+
     def add_key_statement(
         self, statement: KeyStatement, now: int | None = None,
-        save: bool = True,
+        save: bool = True, _verification_budget=None,
     ) -> dict:
         """Learn a signed revocation/rotation and apply it at once.
 
@@ -3675,7 +3737,12 @@ class Node:
         this shelf holds nothing from that curator. On acceptance a
         revocation purges everything the key signed here; a rotation
         purges only its later-dated material. Pinned works stay
-        pinned either way. Returns what was purged."""
+        pinned either way. Returns what was purged.
+        ``_verification_budget`` is the calling round's shared
+        verification budget, asked only once every cheap refusal
+        has passed; exhausted, the statement is deferred unverified
+        (``accepted`` False, and the budget's ``refused`` count is
+        how the caller tells that from a refusal)."""
         report = {"accepted": False, "records_purged": 0,
                   "collections_purged": 0, "notes_purged": 0,
                   "pending_dropped": 0,
@@ -3718,6 +3785,9 @@ class Node:
                         for collection in self.collections.values())
             if not known_here:
                 return report
+        if _verification_budget is not None \
+                and not _verification_budget.spend():
+            return report  # deferred unverified, not refused
         if not statement.verify():
             return report
         self.key_statements[statement.curator] = statement
@@ -3736,6 +3806,7 @@ class Node:
     def add_peer_announcement(
         self, announcement: PeerAnnouncement, now: int | None = None,
         save: bool = True, _preverified: bool = False,
+        _verification_budget=None,
     ) -> bool:
         """Learn a peer from its signed announcement. Returns True if
         stored. Refused: unverifiable, expired or future-dated, older
@@ -3760,8 +3831,12 @@ class Node:
         if held is None and len(self.peers) >= MAX_KNOWN_PEERS:
             # Over the cap: refused either way, unverified.
             return False
-        if not _preverified and not announcement.verify():
-            return False
+        if not _preverified:
+            if _verification_budget is not None \
+                    and not _verification_budget.spend():
+                return False  # deferred unverified, not refused
+            if not announcement.verify():
+                return False
         self.peers[announcement.node_key] = announcement
         if save:
             self._save()
@@ -3794,7 +3869,7 @@ class Node:
     # -- holder statements ------------------------------------------------
     def add_holder_statement(
         self, statement: HolderStatement, now: int | None = None,
-        save: bool = True,
+        save: bool = True, _verification_budget=None,
     ) -> bool:
         """Learn a shelf's signed claim about what it holds. Returns
         True if stored. Refused: unverifiable, expired or
@@ -3820,6 +3895,9 @@ class Node:
             self.known_holder_statements(now=now)
             if len(self.holder_statements) >= MAX_KNOWN_HOLDER_STATEMENTS:
                 return False
+        if _verification_budget is not None \
+                and not _verification_budget.spend():
+            return False  # deferred unverified, not refused
         if not statement.verify():
             return False
         self.holder_statements[statement.node_key] = statement
@@ -3918,7 +3996,19 @@ class Node:
                   "deferred_new_curator_items": 0,
                   "deferred_curator_items": 0,
                   "fetched_bytes": 0, "deferred_fetch_works": 0,
-                  "deferred_fetch_bytes": 0}
+                  "deferred_fetch_bytes": 0,
+                  "signature_verifications": 0,
+                  "deferred_verification_items": 0}
+        # The item and fetch budgets stay per peer here, as they
+        # always were; the verification budget does not. It bounds
+        # this shelf's CPU, not what any one peer may admit, so one
+        # allowance is spent down across the whole call -- otherwise
+        # a long peer list would multiply it by the list. Best-known
+        # peers go first, so what is trusted most spends it first.
+        budgets = dict(budgets or {})
+        budgets.setdefault(
+            "max_signature_verifications",
+            self.max_signature_verifications_per_sync)
         now = int(time.time())
         candidates = []
         for peer in self.known_peers():
@@ -3970,6 +4060,13 @@ class Node:
                 "deferred_fetch_works", 0)
             report["deferred_fetch_bytes"] += result.get(
                 "deferred_fetch_bytes", 0)
+            spent = result.get("signature_verifications", 0)
+            report["signature_verifications"] += spent
+            report["deferred_verification_items"] += result.get(
+                "deferred_verification_items", 0)
+            if budgets["max_signature_verifications"] is not None:
+                budgets["max_signature_verifications"] = max(
+                    0, budgets["max_signature_verifications"] - spent)
         return report
 
     # -- reading ---------------------------------------------------------
@@ -4643,7 +4740,8 @@ class Node:
                 served_holders=None, key_statements=(),
                 chunk_availability=None, notes=(),
                 fetch_accept=None, budgets=None,
-                confirmed_non_book_works=()) -> dict:
+                confirmed_non_book_works=(),
+                _verification_budget=None) -> dict:
         """Shared ingest path for in-process and HTTP sync.
 
         ``chunk_source`` is one callable ``(chunk_id) -> bytes | None``
@@ -4675,9 +4773,12 @@ class Node:
         pledge still binds either way. ``budgets`` optionally
         overrides the per-sync budgets for this round (keys:
         ``max_new_curators``, ``max_new_curator_items``,
-        ``max_items_per_curator``, ``max_fetch_bytes``); the
-        automatic sync runs tighter budgets than an operator's
-        explicit round.
+        ``max_items_per_curator``, ``max_fetch_bytes``,
+        ``max_signature_verifications``); the automatic sync runs
+        tighter budgets than an operator's explicit round.
+        ``_verification_budget`` is that last budget already built,
+        for a caller that keeps spending the same allowance on
+        gossip after the ingest.
 
         A record whose declared format is not a known book format
         (a program, an archive, another file) replicates as
@@ -4721,13 +4822,27 @@ class Node:
                   "deferred_curator_items": 0,
                   "deferred_curators": 0,
                   "fetched_bytes": 0, "deferred_fetch_works": 0,
-                  "deferred_fetch_bytes": 0}
+                  "deferred_fetch_bytes": 0,
+                  "signature_verifications": 0,
+                  "deferred_verification_items": 0}
+        # One verification budget for the whole round (see
+        # DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC), asked after
+        # every cheap refusal and before each signature check below.
+        # Statements spend first on purpose: a statement flood that
+        # exhausts it defers the collections, records, and notes
+        # behind it as well, so a revocation is never deferred while
+        # the revoked key's material walks in verified.
+        verifications = _verification_budget \
+            if _verification_budget is not None \
+            else self._verification_budget_for(budgets)
         # Key statements first: a sync carrying both a revocation and
         # the revoked key's records must refuse the records, not
         # ingest them and purge a moment later (the purge would also
         # drop pending state the same sync just fetched for).
         for statement in list(key_statements)[:MAX_KEY_STATEMENTS_PER_SYNC]:
-            if self.add_key_statement(statement, save=False)["accepted"]:
+            if self.add_key_statement(
+                    statement, save=False,
+                    _verification_budget=verifications)["accepted"]:
                 report["key_statements"] += 1
         # Sync budgets (see the DEFAULT_MAX_NEW_CURATOR_* and
         # DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC constants): the
@@ -4806,11 +4921,15 @@ class Node:
                 continue  # duplicate: no budget, nothing changes
             if self.trust_list.is_blocked(collection.curator) \
                     or not self._statement_accepts(
-                        collection.curator, collection.created_at) \
-                    or not collection.verify():
+                        collection.curator, collection.created_at):
                 # Blocked and dead-key collections are refused
                 # before verification, as in bundle import: a flood
                 # signed with a revoked key costs no verifications.
+                report["rejected"] += 1
+                continue
+            if not verifications.spend():
+                continue  # deferred unverified: counted by the budget
+            if not collection.verify():
                 report["rejected"] += 1
                 continue
             if not admit(collection.curator):
@@ -4845,9 +4964,15 @@ class Node:
                 continue
             exact_duplicate = record.validate() and \
                 self.records.get(record.record_id) == record
-            if not exact_duplicate and not record.verify():
-                report["rejected"] += 1
-                continue
+            if not exact_duplicate:
+                if not verifications.spend():
+                    # Deferred unverified, and never wanted below:
+                    # a record whose signature was not judged must
+                    # not drive fetching or pinning either.
+                    continue
+                if not record.verify():
+                    report["rejected"] += 1
+                    continue
             if record.record_id not in self.records \
                     and not admit(record.curator):
                 # Deferred by a sync budget: not stored and
@@ -4886,8 +5011,12 @@ class Node:
                 continue  # duplicate: no budget, nothing changes
             if self.trust_list.is_blocked(note.curator) \
                     or not self._statement_accepts(
-                        note.curator, note.created_at) \
-                    or not note.verify():
+                        note.curator, note.created_at):
+                report["rejected"] += 1
+                continue
+            if not verifications.spend():
+                continue  # deferred unverified: counted by the budget
+            if not note.verify():
                 report["rejected"] += 1
                 continue
             if not admit(note.curator):
@@ -5214,6 +5343,10 @@ class Node:
             self._record_holdings(served_holders, served=True)
         if served_sightings:
             self._record_holdings(served_sightings, served=True)
+        # A caller that goes on to learn gossip from the same budget
+        # refreshes both counts afterwards.
+        report["signature_verifications"] = verifications.spent
+        report["deferred_verification_items"] = verifications.refused
         self._save()
         return report
 
@@ -5256,6 +5389,7 @@ class Node:
                 if other.has_work(work_id):
                     observed.setdefault(work_id, []).append(
                         f"node:{other.name}")
+        verifications = self._verification_budget_for(budgets)
         report = self._ingest(
             records,
             collections,
@@ -5272,6 +5406,7 @@ class Node:
             notes=notes,
             fetch_accept=fetch_accept, budgets=budgets,
             confirmed_non_book_works=confirmed_non_book_works,
+            _verification_budget=verifications,
         )
         announcements = [
             announcement
@@ -5280,7 +5415,9 @@ class Node:
         ][:MAX_PEERS_PER_SYNC]
         report["peers"] = sum(
             1 for announcement in announcements
-            if self.add_peer_announcement(announcement, save=False)
+            if self.add_peer_announcement(
+                announcement, save=False,
+                _verification_budget=verifications)
         )
         # Holder-statement gossip, same terms as announcements:
         # each shelf you sync with can relay claims from shelves
@@ -5293,8 +5430,12 @@ class Node:
         ][:MAX_HOLDERS_PER_SYNC]
         report["holders"] = sum(
             1 for statement in statements
-            if self.add_holder_statement(statement, save=False)
+            if self.add_holder_statement(
+                statement, save=False,
+                _verification_budget=verifications)
         )
+        report["signature_verifications"] = verifications.spent
+        report["deferred_verification_items"] = verifications.refused
         if report["peers"] or report["holders"]:
             self._save()
         return report
@@ -5762,6 +5903,7 @@ class Node:
         ordered_bases = sorted(
             bases, key=lambda b: -self.reputation.score(
                 label_by_base[b]))
+        verifications = self._verification_budget_for(budgets)
         report = self._ingest(
             records, collections, manifests,
             [make_chunk_source(base) for base in ordered_bases],
@@ -5774,13 +5916,17 @@ class Node:
             notes=notes,
             fetch_accept=fetch_accept, budgets=budgets,
             confirmed_non_book_works=confirmed_non_book_works,
+            _verification_budget=verifications,
         )
         report["peers_failed"] = peers_failed
         # Discovery gossip, best-effort: an older peer without /peers,
         # or a hostile one serving garbage there, must not fail a sync
         # that already succeeded. Learned announcements are verified
         # and capped like any other ingest, and learning one never
-        # dials it (see sync_from_known_peers).
+        # dials it (see sync_from_known_peers). Gossip spends what
+        # the catalog left of the round's verification budget: a
+        # thousand forged announcements per peer, peer after peer,
+        # was its own unbounded round of CPU behind a bounded one.
         report["peers"] = 0
         for base in bases:
             try:
@@ -5789,7 +5935,8 @@ class Node:
                 if isinstance(entries, list):
                     for data in entries[:MAX_PEERS_PER_SYNC]:
                         if isinstance(data, dict) and self.add_peer_announcement(
-                            PeerAnnouncement.from_dict(data), save=False
+                            PeerAnnouncement.from_dict(data), save=False,
+                            _verification_budget=verifications,
                         ):
                             report["peers"] += 1
             except Exception:
@@ -5806,11 +5953,14 @@ class Node:
                 if isinstance(entries, list):
                     for data in entries[:MAX_HOLDERS_PER_SYNC]:
                         if isinstance(data, dict) and self.add_holder_statement(
-                            HolderStatement.from_dict(data), save=False
+                            HolderStatement.from_dict(data), save=False,
+                            _verification_budget=verifications,
                         ):
                             report["holders"] += 1
             except Exception:
                 pass
+        report["signature_verifications"] = verifications.spent
+        report["deferred_verification_items"] = verifications.refused
         if report["peers"] or report["holders"]:
             self._save()
         return report
