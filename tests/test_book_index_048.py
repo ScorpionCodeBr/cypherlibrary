@@ -69,6 +69,13 @@ def index_labels(page):
 
 
 def at_anchor(page, anchor, span=400):
+    # The "Mark here" control assembled under a chapter title is
+    # the reader's, not the book's; the span still measures how
+    # close the book's own words stand to their anchor.
+    page = re.sub(r'<form class="mark-here".*?</form>', "", page,
+                  flags=re.S)
+    page = re.sub(r'<p class="mark-here">.*?</p>', "", page,
+                  flags=re.S)
     at = page.index(f'id="{anchor}"')
     return page[at:at + span]
 

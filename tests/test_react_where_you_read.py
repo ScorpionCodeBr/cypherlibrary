@@ -89,7 +89,7 @@ def test_short_article_progress_folds_but_the_bookmark_stays():
     page = reader.read_page(record.work_id).decode()
     assert '<details class="reading-progress">' in page
     assert "Sua leitura" in page
-    assert ".comments,.like-row,.reading-progress{display:none!important}" in page
+    assert ".comments,.like-row,.reading-progress,.mark-here{display:none!important}" in page
     assert f'action="/progress/{record.work_id}"' in page
     assert 'name="note"' in page  # the bookmark is folded, never lost
     # A long article keeps its progress open, not folded away.
