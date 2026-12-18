@@ -4798,7 +4798,20 @@ temporary file (mode 0600) in the shelf directory and renames it
 over `reading.json`, so a symlink planted at a predictable
 temporary name is never followed and the saved file is never a
 symlink; a failed save rolls the in-memory state back to match
-disk.
+disk. A file that is there but cannot be read whole — truncated,
+rotten, not the written list, oversized, a symlink or FIFO at the
+name — is never quietly started over: the original is moved aside
+untouched under a dated `reading.json.damaged-...` name before
+anything is written, the complete records before the damage come
+back only through the same per-entry validation (nothing guessed;
+the unread rest is unknown, not counted; records after the damage
+stay in the kept original rather than being resynchronised out of
+rotten bytes), and the window says what came back, what could not,
+and where the original stands. At most five damaged originals are
+kept; at the cap, or when the file cannot be moved, nothing is
+deleted and saving new progress refuses rather than overwrite it.
+The notice is the opening session's, and a safety copy carries the
+healthy `reading.json`, not the damaged originals beside it.
 
 Display settings — text size (`small`/`default`/`large`/
 `extra-large`), typeface (`serif`/`sans`), line spacing

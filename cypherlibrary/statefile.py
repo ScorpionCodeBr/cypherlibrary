@@ -127,21 +127,22 @@ def read_state_json(
     return read_state_json_with_digest(file, max_bytes)[0]
 
 
-def read_state_json_with_digest(
+def read_state_bytes(
     file: str | Path, max_bytes: int = MAX_STATE_FILE_BYTES
-) -> tuple[object, str]:
-    """Parse a state file's JSON under a size cap, returning the
-    value and the SHA-256 hex digest of the exact bytes read.
+) -> bytes:
+    """One state file's exact bytes, under the same guard as
+    :func:`read_state_json_with_digest` but unparsed: a regular
+    file in this directory only, never a symlink followed or a
+    FIFO hung on, size-capped before and during the read.
 
-    Raises ``OSError`` when the file cannot be read and
-    ``ValueError`` when it is a symlink, is not a regular file,
-    is larger than
-    ``max_bytes``, is not UTF-8 JSON, or is nested past
-    ``MAX_JSON_DEPTH``. Callers decide whether that is fatal (the
-    fail-closed operator-choice files) or a skip (derived state).
-    The digest lets the node prove at save time that the file on
-    disk already holds exactly the bytes it would write, without
-    retaining the file's text (see Node._load).
+    For the caller that must look at a damaged file itself --
+    reading progress salvaging the complete records a truncated
+    file still holds -- without growing a second, drifting copy
+    of the guard. Raises ``OSError`` when the file cannot be
+    read (``FileNotFoundError`` included, so absence stays
+    tellable from damage) and ``ValueError`` when it is a
+    symlink, is not a regular file, or is larger than
+    ``max_bytes``.
     """
     path = Path(file)
     # lstat, never stat: a state file is a regular file in this
@@ -189,6 +190,27 @@ def read_state_json_with_digest(
             f"{path.name} grew past the {max_bytes}-byte state-file "
             f"limit while being read; refusing to parse it"
         )
+    return raw
+
+
+def read_state_json_with_digest(
+    file: str | Path, max_bytes: int = MAX_STATE_FILE_BYTES
+) -> tuple[object, str]:
+    """Parse a state file's JSON under a size cap, returning the
+    value and the SHA-256 hex digest of the exact bytes read.
+
+    Raises ``OSError`` when the file cannot be read and
+    ``ValueError`` when it is a symlink, is not a regular file,
+    is larger than
+    ``max_bytes``, is not UTF-8 JSON, or is nested past
+    ``MAX_JSON_DEPTH``. Callers decide whether that is fatal (the
+    fail-closed operator-choice files) or a skip (derived state).
+    The digest lets the node prove at save time that the file on
+    disk already holds exactly the bytes it would write, without
+    retaining the file's text (see Node._load).
+    """
+    path = Path(file)
+    raw = read_state_bytes(path, max_bytes)
     try:
         return loads_bounded_json(raw), hashlib.sha256(raw).hexdigest()
     except JsonNestingError as error:

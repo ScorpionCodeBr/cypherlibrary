@@ -478,6 +478,27 @@ class _Audit:
                     "if you have one, or keep a new draft to "
                     "replace it"
                 )
+            elif filename == "reading.json":
+                # Never "delete it": opening LIV keeps the damaged
+                # original aside and brings back the complete,
+                # validated records before anything is written.
+                suggestion = (
+                    "no book is lost, but reading progress in it is "
+                    "not being loaded; do not delete it -- open LIV "
+                    "and it keeps the damaged original aside under "
+                    "a dated reading.json.damaged- name, brings "
+                    "back the complete records that still check "
+                    "out, and says in the window what came back"
+                )
+                suggestion_pt = (
+                    "nenhum livro se perdeu, mas o progresso de "
+                    "leitura dele não está sendo carregado; não "
+                    "apague o arquivo — abra o LIV e ele guarda o "
+                    "original danificado de lado, com nome datado "
+                    "reading.json.damaged-, traz de volta os "
+                    "registros completos que ainda conferem e diz "
+                    "na janela o que voltou"
+                )
             elif filename in _DERIVED:
                 suggestion = (
                     "this file is derived/personal state, so no book "
