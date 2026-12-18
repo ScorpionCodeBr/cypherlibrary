@@ -4997,6 +4997,36 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.30.0 (2026-12-18): a slow search shows it is
+  alive, Continue really continues, and nothing damaged or
+  hostile is invented, lost, or written whole. Whole-shelf
+  full-text search past a one-second grace becomes a job with a
+  real per-work count across both passes (result kept 600 s,
+  honestly invalidated when the shelf changes; at most four jobs
+  remembered, one running at a time). Reading places in a
+  person's own TXT/MD/PDF, "Mark here", an old percentage shown
+  as approximate and declared. Doctor never invents a peer --
+  real ways back, Portuguese first. A damaged reading-progress
+  file announced, quarantined (cap five), provable places
+  restored. Text index format /5: compressed authenticated
+  blobs, 80M-character cap, eviction by use (100/100 synthetic
+  works indexed vs 33, zero re-extraction); the 20M scan budget
+  stays, partials named. Combining marks are a class in the
+  search pattern, never their length (19.9 s/423 MB -> 0.074 s/
+  41 MB, snippet under cap, equivalence across 597 lines). A
+  chunk larger than any chunk quarantined unwritten (268 MB ->
+  23 KB). Book: Os Sonetos Completos (Antero de Quental, Porto
+  1886, Oliveira Martins's preface) -- 50 classics, 55 files, 51
+  cards, 42 Portuguese EPUBs (10,968,241 B), starter 46; signed
+  catalog still 51, four newest books in the program and on the
+  site only. Declared limits: no living volunteer network
+  (opt-in, off by default); restoring still terminal-only and
+  the restored shelf is not yet what the everyday icon opens;
+  several common words can still take about two seconds warm; a
+  work above the index caps is scanned per search; A Morgadinha
+  still 688 speech-chapters; no Android path yet; the author's
+  Windows 11 retest is the installer's final proof.
+
 - [x] Release 0.29.0 (2026-12-18): the shelf remembers its
   words for the session, a damaged book stands labelled, and a
   copy cut in the middle gives back what it can prove.

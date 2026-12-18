@@ -234,10 +234,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 41 Portuguese-language
+The starter shelf carries real books: 42 Portuguese-language
 public-domain EPUB classics are bundled inside the software
-(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), readable offline with no network. The curated list is
-49 classics / 54 works; *Os Sertões* (16 MB scan) and the
+(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental), readable offline with no network. The curated list is
+50 classics / 55 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -774,6 +774,56 @@ icon opens; damage done on disk with the app open is still
 detected on reopening or by the copy check, not by a disk sweep
 on every page; there is no Android path yet; and the author's
 Windows 11 retest is the final proof of the installer.
+
+A slow search inside the books now shows it is alive, Continue
+really continues in a book of your own, and nothing damaged or
+hostile is quietly invented, lost, or written whole. A whole-shelf
+full-text search that does not finish within a one-second grace
+becomes a job with a screen of its own: the count on it is real,
+work by work, across both passes of the search, never a bar
+guessing at time. The finished result is kept for 600 seconds and
+thrown away honestly the moment the shelf changes under it; at
+most four such jobs are remembered and only one runs at a time, so
+a slow search cannot pile up behind itself. Continue reading
+really continues in a TXT, MD, or PDF you brought yourself: LIV
+remembers reading places in those files, "Mark here" saves the
+place you are, and an old percentage saved by an earlier version
+is shown as what it is -- approximate, declared, never dressed
+up as an exact place. The doctor never invents a peer: where it
+once pointed at a volunteer network that does not exist, it now
+names the real ways back for the damage it actually found, in
+Portuguese first. A damaged reading-progress file is announced
+instead of silently starting you from zero: the damaged file is
+kept aside in quarantine (at most five kept), and the places that
+can be proved sound come back. The text index grew to format /5:
+compressed, authenticated blobs under an 80-million-character
+cap, evicted by use rather than by age -- measured, 100 of 100
+synthetic works stay indexed where 33 did before, with zero
+re-extraction on later searches. The scan budget stays 20 million
+characters, said plainly: works past it are still named as partial
+in the answer, and a work above the index caps is still scanned
+per search. A book stuffed with combining marks no longer makes
+the search pattern grow with their length: the measured hostile
+pattern went from 19.9 seconds and 423 MB to 0.074 seconds and
+41 MB, snippets stay under their cap, and results were proved
+equivalent across 597 lines. A hostile safety copy carrying a
+chunk larger than any real chunk is quarantined without writing
+it -- the measured case went from 268 MB to 23 KB. New book:
+*Os Sonetos Completos*, Antero de Quental's complete sonnets, the
+Porto edition of 1886 with Oliveira Martins's preface. Now 50
+classics, 55 files, 51 cards, 42 Portuguese EPUBs inside the
+program, starter 46. The signed new-books catalog still carries
+51: the curation key lives outside the repository and was not
+available to this release, so the four newest books travel in the
+program and on the site, not yet through that channel. Honest
+limits: there is no living volunteer network -- the network is
+opt-in and off by default; restoring is still a terminal step, and
+a restored shelf does not yet become the shelf the everyday icon
+opens; a search for several common words can still take about two
+seconds even warm; a work above the index caps is scanned on
+every search; *A Morgadinha* still reads as 688 speech-chapters;
+there is no Android path yet; and the author's Windows 11 retest
+is the final proof of the installer.
 
 ## The honest limit
 

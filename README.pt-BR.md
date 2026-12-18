@@ -238,10 +238,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 41 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 42 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
-Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), para ler
-offline, sem rede. A lista curada tem 49 clássicos / 54 obras;
+Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental), para ler
+offline, sem rede. A lista curada tem 50 clássicos / 55 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -811,6 +811,60 @@ disco com o aplicativo aberto ainda é detectado ao reabrir ou
 pela conferência da cópia, não por varredura de disco a cada
 página; ainda não existe caminho Android; e o reteste do autor
 no Windows 11 é a prova final do instalador.
+
+Uma busca demorada dentro dos livros agora mostra sinal de vida,
+o Continuar realmente continua num livro seu, e nada danificado
+ou hostil é inventado, perdido ou escrito inteiro em silêncio. A
+busca no texto de todos os livros que não termina numa carência
+de um segundo vira um trabalho com tela própria: a contagem nela
+é real, obra a obra, nas duas passagens da busca, nunca uma barra
+chutando tempo. O resultado pronto fica guardado por 600 segundos
+e é jogado fora com honestidade no instante em que a prateleira
+muda debaixo dele; no máximo quatro trabalhos desses são
+lembrados e só um roda por vez, então uma busca lenta não empilha
+atrás de si mesma. O Continuar lendo realmente continua num TXT,
+MD ou PDF que você mesmo trouxe: o LIV guarda lugares de leitura
+nesses arquivos, o "Marcar aqui" salva o lugar onde você está, e
+um percentual antigo, salvo por uma versão anterior, aparece
+como o que é — aproximado, declarado, nunca vestido de lugar
+exato. O doctor nunca inventa um par: onde ele apontava para uma
+rede de voluntários que não existe, agora nomeia os caminhos de
+volta de verdade para o dano que ele realmente achou, em
+português primeiro. Um arquivo de progresso de leitura
+danificado é anunciado, em vez de recomeçar você do zero em
+silêncio: o arquivo danificado fica de lado, em quarentena (no
+máximo cinco guardados), e os lugares que dá para provar sãos
+voltam. O índice de texto cresceu para o formato /5: blocos
+comprimidos e autenticados sob um teto de 80 milhões de
+caracteres, com despejo por uso, não por idade — medido, 100 de
+100 obras sintéticas continuam indexadas onde antes eram 33, com
+zero reextração nas buscas seguintes. O orçamento de varredura
+continua 20 milhões de caracteres, dito sem rodeio: obra além
+dele continua nomeada como parcial na resposta, e obra acima dos
+tetos do índice continua varrida a cada busca. Um livro entupido
+de marcas combinantes não faz mais o padrão da busca crescer com
+o comprimento delas: o padrão hostil medido foi de 19,9 segundos
+e 423 MB para 0,074 segundo e 41 MB, os trechos ficam sob o teto
+deles, e os resultados foram provados equivalentes em 597
+linhas. Uma cópia de segurança hostil carregando um bloco maior
+do que qualquer bloco de verdade vai para a quarentena sem ser
+escrita — o caso medido foi de 268 MB para 23 KB. Livro novo:
+*Os Sonetos Completos*, os sonetos completos de Antero de
+Quental, edição do Porto de 1886, com o prefácio de Oliveira
+Martins. Agora são 50 clássicos, 55 arquivos, 51 cartões, 42
+EPUBs em português no programa, 46 obras iniciais. O catálogo
+assinado de livros novos ainda carrega 51: a chave de curadoria
+mora fora do repositório e não estava disponível nesta versão,
+então os quatro livros mais novos viajam no programa e no site,
+ainda não por esse canal. Limites honestos: ainda não existe rede
+viva de voluntários — a rede é opcional e vem desligada;
+restaurar ainda é pelo terminal, e a prateleira restaurada ainda
+não vira a que o ícone de todo dia abre; uma busca por várias
+palavras comuns ainda pode levar cerca de dois segundos mesmo
+quente; obra acima dos tetos do índice é varrida a cada busca;
+*A Morgadinha* ainda lê como 688 capítulos-fala; ainda não existe
+caminho Android; e o reteste do autor no Windows 11 é a prova
+final do instalador.
 
 ## O limite honesto
 
