@@ -50,10 +50,15 @@ def _request(base, method, path, fields=None):
     return result
 
 
-def test_portuguese_form_prefills_the_shelf_pseudonym():
+def test_portuguese_form_asks_a_pen_name_in_portuguese():
+    # The field is found in Portuguese (the old bug) -- and what a
+    # fresh form carries is no longer the raw curator hash, which
+    # whoever just clicked Publish used to be signed as.  The pen
+    # name is asked once and remembered from published works.
     reader = Reader(Node(name="writer"))
     page = reader.write_page().decode()
-    assert re.search(r'name="author"[^>]*value="curator-[0-9a-f]+"', page)
+    assert re.search(r'name="author"[^>]*value=""', page)
+    assert "nome de pena" in page and "curator-" not in page
 
 
 def test_blank_author_is_asked_for_and_nothing_is_signed():

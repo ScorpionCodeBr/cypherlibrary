@@ -75,8 +75,10 @@ def test_write_button_and_form_are_visible(shelf):
     assert "cannot be edited in place" in page
     assert "no feed, no subscription" in page
     assert "<script" not in page.lower()
-    # Author is prefilled with the shelf pseudonym.
-    assert re.search(r'name="author"[^>]*value="curator-[0-9a-f]+"', page)
+    # A fresh form asks a pen name; the raw curator hash is never
+    # prefilled as a byline (see the pen-name tests).
+    assert re.search(r'name="author"[^>]*value=""', page)
+    assert "curator-" not in page
 
 
 def test_publish_lands_on_work_page_searchable_and_readable(shelf):

@@ -169,7 +169,9 @@ works, notes, and collections you encounter; there is no directory.
 
 **Writing your own text** (reader `/write`, linked from every
 page's navigation) publishes a work into the library: title,
-author (prefilled with the shelf pseudonym, editable), language,
+author (a pen name, asked once and then remembered from works
+this shelf itself wrote — never the raw curator hash, never a
+catalogued classic's author), language,
 license/rights (a short list or the writer's own words), tags,
 and plain text/Markdown up to 1,000,000 characters, stored as
 `.md` through the identical `node.add_work` path an uploaded
@@ -4860,7 +4862,22 @@ or the like is no stated title, refused in a batch and asked for
 singly, never guessed. "Anonymous"/"Anônimo" is not a placeholder
 but a real bibliographic claim, and stands; fields a person types
 are never filtered at all. There is no year 0: a file dated 0000
-states no year, and the forms refuse 0 aloud. Shared fields the catalog cannot hold refuse
+states no year, and the forms refuse 0 aloud. A year a person
+types is one reading in the window, its filters, and the terminal
+(`catalog.parse_typed_year`, the record's own -5000 to 2200): "44
+a.C.", "44 BC", and -44 are the same signed -44, a range or a
+circa is refused rather than signed as exact, and every card,
+record page, and filter shows the era (44 a.C.), with the exact
+signed integer kept under the record details. Methods the reader
+window does not speak (HEAD, PUT, DELETE, PATCH, OPTIONS, TRACE)
+are answered 405 by LIV itself, `Allow: GET, POST`, no library or
+interpreter banner; HEAD never runs the GET, whose routes claim
+one-time consented steps and prepare books. A zero inside the
+held books' text carries the same next steps as a catalog zero
+(the catalog with the same words, the words without their quotes,
+New books, adding one's own, the starter works on an empty
+shelf), and searches, stocks, or downloads nothing until a
+click. Shared fields the catalog cannot hold refuse
 once at the form, in the reader's language, and a refused batch
 -- a whole folder past the cap included -- comes back at the
 batch form with every typed field kept, saying the browser does
