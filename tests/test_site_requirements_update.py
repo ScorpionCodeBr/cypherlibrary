@@ -18,7 +18,7 @@ def test_button_comes_before_the_changelog_wall():
 
 def test_requirements_update_and_blue_warning_above_the_button():
     before = SECTION[:SECTION.index("Baixar o LIV para Windows")]
-    for phrase in ("64 bits", "34 MB", "Python 3.10",
+    for phrase in ("64 bits", "35 MB", "Python 3.10",
                    "por cima", "prateleira mora fora",
                    "rodapé de cada página", "Cópia de segurança",
                    "aviso azul", "Mais informações"):

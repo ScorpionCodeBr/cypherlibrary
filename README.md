@@ -234,10 +234,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 42 Portuguese-language
+The starter shelf carries real books: 43 Portuguese-language
 public-domain EPUB classics are bundled inside the software
-(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental), readable offline with no network. The curated list is
-50 classics / 55 works; *Os Sertões* (16 MB scan) and the
+(Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental, Júlio Dinis), readable offline with no network. The curated list is
+51 classics / 56 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -824,6 +824,56 @@ seconds even warm; a work above the index caps is scanned on
 every search; *A Morgadinha* still reads as 688 speech-chapters;
 there is no Android path yet; and the author's Windows 11 retest
 is the final proof of the installer.
+
+Restoring a safety copy now happens in the window, a play is
+indexed by its acts and scenes, and common words searched together
+stop walking every character. The safety-copy page -- on an empty
+shelf too, which is exactly the new-computer moment -- takes the
+copy file, checks it whole before anything is applied (every hash,
+traversal, zip-bomb, cut-copy and quarantine rule of the restore
+engine, then the staged shelf is really opened: node, reading
+places, drafts, display, key), and shows honestly what is inside.
+Only an explicit confirmation makes it the shelf the everyday icon
+opens, by swapping whole folders, never overwriting or merging:
+the shelf that was open stays on disk beside it, whole and named on
+screen, until the person deletes it themselves, and any failure on
+the way puts the current shelf back. The upload streams to disk
+under a declared 16 GiB cap with the form token checked before one
+byte is written; a restored shelf always starts with the network
+off. Declared limits: the copy is still not encrypted and not
+signed -- the preview proves internal consistency and that the
+shelf opens, never whose shelf it was -- a restore needs room for
+the copy again on that disk, and a larger copy still restores by
+the terminal commands the page keeps. A book that itself declares
+at least six scenes over a repeating heading level now indexes its
+acts, scenes, casts and endings instead of a chapter per speech:
+the bundled comedy that read as 688 speech-chapters now has 119
+divisions, a repeated scene named by its act, the reading's blocks
+and every kept anchor unchanged, a place saved at a speech falling
+back to the saved percent, and a novel of many short chapters
+losing nothing. A warm search for three common words went from
+1.95 seconds of CPU to 0.23 on the bundled shelf: literal
+spellings are found by literal search and a phrase is asked about
+only where it can start, with the old pattern kept for deleted
+marks, dropped spellings, one letter, dense texts and many words,
+and every answer proved identical on the real shelf and a synthetic
+corpus held against the old road itself. New book: *Uma Família
+Inglesa*, Júlio Dinis's Porto novel, the third edition, Porto,
+1875, four years after the author's death -- not a printing he
+revised, never a first-edition claim; period spelling, slips and
+the duplicated VI kept and declared. Now 51 classics, 56 files, 52
+cards, 43 Portuguese EPUBs inside the program, starter 47. The
+signed new-books catalog still carries 51: the curation key lives
+outside the repository and was not available to this release, so
+the five newest books travel in the program and on the site, not
+yet through that channel. Honest limits: there is no living
+volunteer network -- the network is opt-in and off by default; a
+search made only of stopwords can still be expensive, and a work
+above the index caps is scanned on every search; signature
+verification when importing a large hostile catalog bundle has no
+declared budget yet, a named defect in the queue; there is no
+Android path yet; and the author's Windows 11 retest is the final
+proof of the installer.
 
 ## The honest limit
 

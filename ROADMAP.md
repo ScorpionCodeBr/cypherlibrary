@@ -4997,6 +4997,40 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.31.0 (2026-12-18): restoring in the window, a
+  play indexed by its acts and scenes, common words searched
+  together without walking every character. The safety-copy page
+  -- on an empty shelf too, the new-computer moment the hidden
+  clients found hidden -- takes the copy, checks it whole before
+  anything is applied (the restore engine's every rule, then the
+  staged shelf really opened), shows honestly what is inside, and
+  only an explicit confirmation swaps whole folders so the
+  restored shelf is the one the icon opens, the previous shelf
+  kept aside whole and named; upload streamed under a declared
+  16 GiB cap, token checked before one byte, network always off
+  after a restore. Declared: the copy is not encrypted or signed,
+  a restore needs room for the copy again, a larger copy keeps
+  the terminal path. A book declaring at least six scenes indexes
+  acts/scenes/casts/endings (the bundled comedy 688 speech-
+  chapters -> 119 divisions, anchors and blocks unchanged, a
+  speech place falling back to the saved percent, many-short-
+  chapter novels losing nothing). Three common words warm
+  1.95 s CPU -> 0.23 s, every answer identical on the real shelf
+  and a synthetic corpus against the old road; the long-book
+  search test no longer depends on an idle computer. Book: Uma
+  Família Inglesa (Júlio Dinis, third edition, Porto 1875, four
+  years after the author's death, never a first-edition claim;
+  slips and the duplicated VI kept and declared) -- 51 classics,
+  56 files, 52 cards, 43 Portuguese EPUBs (11,389,629 B), starter
+  47; signed catalog still 51, five newest books in the program
+  and on the site only. Declared limits: no living volunteer
+  network (opt-in, off by default); stopwords-only search can
+  still be expensive; a work above the index caps is scanned per
+  search; signature verification on a large hostile catalog
+  bundle has no declared budget yet (named defect, queued); no
+  Android path yet; the author's Windows 11 retest is the
+  installer's final proof.
+
 - [x] Release 0.30.0 (2026-12-18): a slow search shows it is
   alive, Continue really continues, and nothing damaged or
   hostile is invented, lost, or written whole. Whole-shelf

@@ -103,7 +103,19 @@ owner-only, each entry HMAC-authenticated under a key that never
 travels with it, keyed by content hash, language, record context,
 and software version, consulted only after the bytes re-verify,
 dropped with the book; `test_fast_open_044.py`), `relay.py`, `release.py`, `rendezvous.py`, `repair.py`,
-`reputation.py`, `search.py`, `socks.py`, `starter.py`, `channel.py`, `showcase.py`,
+`reputation.py`,
+`restorewindow.py` (restoring a safety copy in the window: the
+upload streams to disk under a declared cap with the form token
+checked before one byte is written; the preview really restores
+the copy through `backup.py`'s hostile-input checks into a staging
+folder and really opens the staged shelf before any count is
+shown, applying nothing; only an explicit confirmation swaps
+whole folders, the previous shelf kept aside whole and named, any
+failure putting it back; the archive is not encrypted or signed,
+so the preview proves consistency and that the shelf opens, never
+whose it was; `network.json` is in neither the backup inventory
+nor restore's allowed paths, so a restored shelf starts with the
+network off; `test_restore_in_window.py`), `search.py`, `socks.py`, `starter.py`, `channel.py`, `showcase.py`,
 `classics_bundled.py`,
 `sharedstate.py` (the node's locked containers: one reentrant lock
 per node, every listing a snapshot taken under it, no network or

@@ -420,6 +420,36 @@ def known_license(language: str, value: str) -> str | None:
             "nos bytes exatos, são da própria fonte, e o "
             "catálogo de origem declara esta cópia em domínio "
             "público nos Estados Unidos.")
+    # LIV's own piece-by-piece license for the 1875 Porto novel
+    # (source eBook #16443), keyed to that one signed text as
+    # above; the declared limits travel into Portuguese with
+    # it, never dropped in translation.
+    if (value.startswith("Public domain, piece by piece "
+                         "(source eBook #16443):")):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1871, então, pela Lei 9.610/1998, art. 41 "
+            "(vida + 70 anos), o romance está em domínio "
+            "público desde 1942; esta terceira edição de 1875 "
+            "não traz prefácio, introdução, nota de editor "
+            "nem ilustrador — nada editorial a datar além da "
+            "própria impressão de 1875, e a única nota é do "
+            "próprio autor; as canções e a lenda que ele "
+            "traduz dentro do romance são de Mackay (m. "
+            "1889), Morris (m. 1864) e Féval (m. 1887), todos "
+            "em domínio público pelo mesmo artigo, nas "
+            "versões portuguesas do próprio autor, sem música "
+            "nem partitura na cópia. Limite declarado, aqui e "
+            "não escondido: alguns fragmentos curtos citados, "
+            "da época, não têm autor identificado, e a "
+            "enumeração veio de blocos em verso e varredura "
+            "de citações, não de leitura linha a linha — "
+            "tudo, de todo modo, impresso em 1875. Sem edição "
+            "moderna, tradução, notas nem aparelho moderno; "
+            "os créditos de transcrição e a licença da fonte, "
+            "nos bytes exatos, são da própria fonte, e o "
+            "catálogo de origem declara esta cópia em domínio "
+            "público nos Estados Unidos.")
     if value in ("Public domain", "Public domain."):
         return "Domínio público"
     return None

@@ -238,10 +238,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 42 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 43 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
-Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental), para ler
-offline, sem rede. A lista curada tem 50 clássicos / 55 obras;
+Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental, Júlio Dinis), para ler
+offline, sem rede. A lista curada tem 51 clássicos / 56 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -865,6 +865,60 @@ quente; obra acima dos tetos do índice é varrida a cada busca;
 *A Morgadinha* ainda lê como 688 capítulos-fala; ainda não existe
 caminho Android; e o reteste do autor no Windows 11 é a prova
 final do instalador.
+
+Restaurar uma cópia de segurança agora acontece na janela, uma
+peça de teatro é indexada pelos atos e cenas dela, e palavras
+comuns buscadas juntas param de andar caractere por caractere. A
+página da cópia de segurança — também numa prateleira vazia, que é
+exatamente o momento do computador novo — recebe o arquivo da
+cópia, confere ele inteiro antes de aplicar qualquer coisa (cada
+impressão digital, as regras contra caminho que escapa, arquivo
+que incha, cópia cortada e quarentena do motor de restauração, e
+depois a prateleira preparada é aberta de verdade: nó, lugares de
+leitura, rascunhos, aparência, chave) e mostra com honestidade o
+que tem dentro. Só uma confirmação explícita faz dela a prateleira
+que o ícone de todo dia abre, trocando pastas inteiras, nunca
+sobrescrevendo nem misturando: a prateleira que estava aberta fica
+no disco ao lado, inteira e nomeada na tela, até você mesmo apagar,
+e qualquer falha no caminho põe a prateleira atual de volta. O
+envio vai para o disco em pedaços, sob um teto declarado de 16 GiB,
+com o código do formulário conferido antes de um byte ser escrito;
+prateleira restaurada sempre começa com a rede desligada. Limites
+declarados: a cópia continua sem criptografia e sem assinatura — a
+prévia prova consistência interna e que a prateleira abre, nunca de
+quem ela era —, restaurar precisa de espaço para a cópia outra vez
+naquele disco, e uma cópia maior continua restaurando pelos
+comandos de terminal que a página mantém. Um livro que ele mesmo
+declara pelo menos seis cenas sobre um nível de título que se
+repete agora indexa os atos, as cenas, os elencos e os fechos, em
+vez de um capítulo por fala: a comédia do programa que lia como 688
+capítulos-fala agora tem 119 divisões, cena repetida nomeada pelo
+ato, os blocos da leitura e cada âncora guardada sem mudança, lugar
+salvo numa fala voltando pelo percentual salvo, e romance de muitos
+capítulos curtos sem perder nada. Uma busca quente por três
+palavras comuns foi de 1,95 segundo de processador para 0,23 na
+prateleira do programa: grafias literais são achadas por busca
+literal e a frase só é perguntada onde ela pode começar, com o
+padrão antigo mantido para marcas apagadas, grafias caídas, uma
+letra, textos densos e muitas palavras, e cada resposta provada
+idêntica na prateleira real e num corpus sintético conferido contra
+o caminho antigo. Livro novo: *Uma Família Inglesa*, o romance do
+Porto de Júlio Dinis, terceira edição, Porto, 1875, quatro anos
+depois da morte do autor — não é impressão revista por ele, e
+nenhuma primeira edição é afirmada; ortografia da época, gralhas e
+o VI duplicado mantidos e declarados. Agora são 51 clássicos, 56
+arquivos, 52 cartões, 43 EPUBs em português no programa, 47 obras
+iniciais. O catálogo assinado de livros novos ainda carrega 51: a
+chave de curadoria mora fora do repositório e não estava disponível
+nesta versão, então os cinco livros mais novos viajam no programa e
+no site, ainda não por esse canal. Limites honestos: ainda não
+existe rede viva de voluntários — a rede é opcional e vem
+desligada; uma busca feita só de palavras vazias ainda pode ser
+cara, e obra acima dos tetos do índice é varrida a cada busca; a
+verificação de assinaturas ao importar um pacote de catálogo
+hostil grande ainda não tem orçamento declarado, defeito nomeado na
+fila; ainda não existe caminho Android; e o reteste do autor no
+Windows 11 é a prova final do instalador.
 
 ## O limite honesto
 

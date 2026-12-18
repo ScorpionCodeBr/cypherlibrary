@@ -496,6 +496,27 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "limits declared on the book page.",
     ),
     _entry(
+        "Uma Família Inglesa",
+        "Júlio Dinis",
+        # 1875 is the third edition, Porto, four years after
+        # the author's death -- not a printing he revised,
+        # never a first-edition claim; see below.
+        1871, 1875, "pt",
+        "The Porto novel of Júlio Dinis: the English "
+        "commercial house of the Whitestones -- Mr. Richard, "
+        "Jenny, Carlos -- against the Porto life of Manoel "
+        "Quentino and Cecilia, in the middle of the Crimean "
+        "War, 39 titled chapters and the printed index. "
+        "Shelved here in the third edition, Porto, 1875, four "
+        "years after the author's death, so not a printing he "
+        "revised and never a first-edition claim; no preface "
+        "or apparatus, period spelling ('INGLEZA' on the "
+        "title page), transcription slips kept exactly, the "
+        "body numbering 'Revista da noite' VI a second time "
+        "declared and never renumbered, and the copy's limits "
+        "declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1448,6 +1469,65 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "this copy is public domain in the USA. The operator "
         "checks the edition in hand before signing.",
         20142, "61d1e5d32760f5369587d4a0e341c4e56947248f8aed1999f89cd117d1bf622f", 136028),
+    _epub_source(
+        "Uma Família Inglesa",
+        "Uma Família Inglesa",
+        "Júlio Dinis",
+        1875, "pt",
+        "Original Portuguese text, the third edition, Porto, "
+        "1875, proved on its own title page ('UMA FAMILIA "
+        "INGLEZA / SCENAS DA VIDA DO PORTO / POR / JULIO "
+        "DINIZ / Terceira Edição'), four years after the "
+        "author's death, so not a printing he revised and "
+        "never a first-edition claim; the card's title uses "
+        "today's spelling, the copy's own is INGLEZA; no "
+        "preface, introduction, illustrator or modern "
+        "editorial apparatus -- the title page goes straight "
+        "to chapter I, and the only note is the author's own "
+        "('[1] Paul Feval.'); the English songs and the "
+        "Breton legend quoted inside the novel appear in the "
+        "author's own Portuguese versions, their named "
+        "authors long in the public domain (Mackay died 1889, "
+        "Morris 1864, Féval 1887), no music or score in the "
+        "copy, and a few short unattributed fragments of the "
+        "period remain unattributed; declared limit: that "
+        "enumeration is by verse blocks, quotation marks and "
+        "likely names, not a line-by-line reading, and three "
+        "fragments have no identified author -- period "
+        "inference, not name-by-name dating; period spelling "
+        "as transcribed, no cleanup claimed, transcription "
+        "slips observed and kept exactly; the body numbers "
+        "'Revista da noite' VI a second time where the "
+        "printed index says VII, kept as found and never "
+        "renumbered; only the source-generated cover, not a "
+        "period cover; completeness by title page, the 39 "
+        "titled chapters against the printed index and the "
+        "printed ending, not page by page against a "
+        "facsimile; source eBook #16443",
+        "Public domain, piece by piece (source eBook #16443): "
+        "the author died in 1871, so under Brazilian Law "
+        "9.610/1998, article 41 (life plus 70 years), the "
+        "novel has been public domain since 1942; this third "
+        "edition of 1875 carries no preface, introduction, "
+        "editor's note or illustrator -- nothing editorial to "
+        "date beyond the 1875 printing itself, and the only "
+        "note is the author's own; the songs and legend he "
+        "translates inside the novel are by Mackay (died "
+        "1889), Morris (died 1864) and Féval (died 1887), all "
+        "public domain under the same article, in the "
+        "author's own Portuguese versions, with no music or "
+        "score in the copy; declared limit, here rather than "
+        "hidden: a few short quoted fragments of the period "
+        "have no identified author, and the enumeration is by "
+        "verse blocks and quotation sweeps, not a "
+        "line-by-line reading -- everything in any case "
+        "printed in 1875; no modern edition, translation, "
+        "notes or apparatus; the source transcription credits "
+        "and license in the exact bytes are the source's own, "
+        "and the source catalog states this copy is public "
+        "domain in the USA. The operator checks the edition "
+        "in hand before signing.",
+        16443, "ad809ea02aaf903effd26e665da927328168c326af68c2aa461b4e0e8e53408d", 421388),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",
