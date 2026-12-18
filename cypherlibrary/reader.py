@@ -1029,7 +1029,7 @@ vertical-align:top}
 th{background:var(--wash)}
 dt{font-weight:bold;margin-top:.6rem} dd{margin-left:1.5rem}
 mark{background:var(--mark-bg);color:var(--mark-ink);padding:0 .1rem}
-mark.trecho{outline:1px solid var(--gold);border-radius:.2rem;scroll-margin-top:1.2rem}
+mark.trecho{outline:1px solid var(--gold);border-radius:.2rem;scroll-margin-top:4.5rem}
 details{margin:1rem 0} summary{cursor:pointer}
 details.record-details{margin:.7rem 0 0}
 details.record-details summary{color:var(--link);font-weight:600}
@@ -1058,6 +1058,14 @@ details.occurrences ol{margin:.4rem 0;padding-left:2.2rem}
 details.occurrences li{margin:.55rem 0}
 details.occurrences li a{text-decoration:none}
 details.occurrences li a:hover{text-decoration:underline}
+nav.occurrence-nav{position:sticky;top:0;z-index:5;display:flex;
+flex-wrap:wrap;gap:.4rem 1rem;align-items:center;
+background:var(--paper);border:1px solid var(--rule);
+border-top:3px solid var(--gold);border-radius:.9rem;
+padding:.55rem .9rem;margin:1rem 0}
+nav.occurrence-nav strong{color:var(--link)}
+form.list-jump{display:inline}
+form.list-jump input[type=number]{width:5rem}
 p.mark-here{color:var(--muted);font-size:.92rem;
 border-left:3px solid var(--gold);padding-left:.7rem}
 nav.help-contents{display:block;background:var(--wash);
@@ -7357,6 +7365,29 @@ def _bundled_copy_incomplete(node: Node, work_id: str) -> bool:
         chunk_id in node.chunks for chunk_id in pending.chunk_ids)
 
 
+def _copy_damage(node: Node, work_id: str):
+    """(pieces missing, pieces in all) for a copy proven damaged.
+
+    A held manifest is written only for a copy assembled or added
+    here whole, so a held manifest with a piece missing since --
+    a chunk the disk lost, or one tampered with there, which the
+    load drops because its bytes fail their own name -- is damage
+    to a book that was here, never a book that has not arrived.
+    Presence only, so a record page never hashes a whole large
+    book to render; a piece present but wrong in hand is caught
+    where the bytes are actually asked for, by the same
+    verification that has always refused to serve them.  A
+    pending partial (a download interrupted) and a work the
+    reader removed are not damage and keep their own words.
+    """
+    manifest = node.manifests.get(work_id)
+    if manifest is None or work_id in node.declined:
+        return None
+    pieces = set(manifest.chunk_ids)
+    missing = sum(1 for cid in pieces if cid not in node.chunks)
+    return (missing, len(pieces)) if missing else None
+
+
 def _curator_link_html(curator, pseudonym: str, own_key: str,
                        language: str) -> str:
     """One curator, named as a person can use it.
@@ -8649,8 +8680,19 @@ class Reader:
                 + "</a></li>")
         paging = ""
         if pages > 1:
+            # Fifty a page stays, by measurement: on a real
+            # classic one list page is some 18 KB of a 754 KB
+            # reading page, so a common word whole would add
+            # close to a megabyte of list to every click.  What
+            # the reader lacked was never a longer list -- it
+            # was the middle: first and last in one click, and
+            # any page by its number, a plain GET form, so 54
+            # pages (or 520) are never walked one at a time.
             steps = []
             if page > 1:
+                steps.append(
+                    f'<a href="{link({"parte": chosen, "achar": find, "lista": 1}, "#ocorrencias")}">'
+                    + self._t("First") + "</a>")
                 steps.append(
                     f'<a href="{link({"parte": chosen, "achar": find, "lista": page - 1}, "#ocorrencias")}">'
                     + self._t("Previous occurrences") + "</a>")
@@ -8660,7 +8702,22 @@ class Reader:
                 steps.append(
                     f'<a href="{link({"parte": chosen, "achar": find, "lista": page + 1}, "#ocorrencias")}">'
                     + self._t("Further occurrences") + "</a>")
-            paging = '<p class="meta">' + " · ".join(steps) + "</p>"
+                steps.append(
+                    f'<a href="{link({"parte": chosen, "achar": find, "lista": pages}, "#ocorrencias")}">'
+                    + self._t("Last") + "</a>")
+            paging = (
+                '<p class="meta">' + " · ".join(steps) + " "
+                f'<form class="list-jump" '
+                f'action="/read/{quote(work_id)}#ocorrencias" '
+                'method="get">'
+                f'<input type="hidden" name="parte" value="{chosen}">'
+                '<input type="hidden" name="achar" '
+                f'value="{_esc(find)}">'
+                f"<label>{self._t('Go to page')} "
+                f'<input type="number" name="lista" min="1" '
+                f'max="{pages}" value="{page}"></label> '
+                f"<button type=\"submit\">{self._t('Go')}"
+                "</button></form></p>")
         listing = (
             '<details class="occurrences" id="ocorrencias"'
             + ("" if target else " open") + "><summary>"
@@ -8679,6 +8736,45 @@ class Reader:
         strip = (f'<p class="reading-strip">{searched} {counted} '
                  f"{here}"
                  f"{elsewhere}{notes}</p>" + listing)
+        if target:
+            # Walking the occurrences from the passage itself:
+            # landing on 201 of 345 used to offer no next, no
+            # previous, and no way back to the list, with the
+            # only search box at the top of the whole book.  One
+            # quiet bar stays with the reading (sticky, server
+            # links, no script), says the place plainly, and
+            # each step is the same plain link the list carries
+            # -- across parts too, since the numbers are the
+            # book's.  The ends simply have no link that way,
+            # never a link to an occurrence that is not there;
+            # a capped list says "of the first N listed", never
+            # a total it did not count.  Back to the list opens
+            # the page that carries this one.
+            place_words = (
+                "Place {0} of the first {1} listed" if capped
+                and loose else
+                "Occurrence {0} of the first {1} listed"
+                if capped else
+                "Place {0} of {1}" if loose else
+                "Occurrence {0} of {1}")
+            steps = ["<strong>" + self._tf(
+                place_words, self._num(target),
+                self._num(len(found))) + "</strong>"]
+            if target > 1:
+                steps.append(
+                    f'<a href="{link({"parte": found[target - 2][0], "achar": find, "trecho": target - 1}, f"#trecho-{target - 1}")}">'
+                    + self._t("Previous") + "</a>")
+            if target < len(found):
+                steps.append(
+                    f'<a href="{link({"parte": found[target][0], "achar": find, "trecho": target + 1}, f"#trecho-{target + 1}")}">'
+                    + self._t("Next occurrence" if not loose
+                              else "Next place") + "</a>")
+            steps.append(
+                f'<a href="{link({"parte": chosen, "achar": find, "lista": (target - 1) // OCCURRENCES_PER_LIST_PAGE + 1}, "#ocorrencias")}">'
+                + self._t("Back to the list") + "</a>")
+            strip += ('<nav class="occurrence-nav" aria-label="'
+                      + _esc(self._t("Occurrences of your search"))
+                      + '">' + " · ".join(steps) + "</nav>")
         return chosen, shown, strip
 
     @staticmethod
@@ -14684,6 +14780,8 @@ class Reader:
                 "" if removed else
                 self._t("available now — held on this shelf")
                 if held else
+                self._t("damaged here")
+                if _copy_damage(self.node, work_id) else
                 self._t("in the catalog — download tries the "
                         "sources online now")
                 if self.network.running else
@@ -14847,6 +14945,15 @@ class Reader:
                     "download.</p>"))
                 parts.append(self._restore_form(
                     work_id, "Put it on my shelf"))
+        elif _copy_damage(self.node, work_id):
+            # Before the network, running or not: this copy was
+            # here whole and the disk hurt it, so "not here yet"
+            # and a network door would both be false.  A book
+            # that ships with LIV kept its own better branch
+            # above, where the exact bytes are already here.
+            parts.append(self._damaged_copy_html(
+                work_id, _copy_damage(self.node, work_id)))
+            parts.append(non_book_notice)
         elif self.network.running:
             parts.append(self._t(
                 "<p><span class=\"badge\">available on the "
@@ -15696,6 +15803,75 @@ class Reader:
                 _esc(known[0].upper()), _esc(known[0]))
         return ""
 
+    def _damaged_copy_html(self, work_id: str, damage) -> str:
+        """The truth about a damaged copy, and the ways back.
+
+        Hidden clients damaged a book of the reader's own on
+        disk and were told the copy had not arrived yet, with a
+        network that does not exist as the only door.  The book
+        was here whole; a piece of it is gone or no longer
+        checks out, so LIV will not hand over bytes it cannot
+        verify -- and the repairs that exist today are named:
+        the safety copy, or the original file added again,
+        which really does repair it, because the same bytes
+        are the same work.  ``damage`` is the counted pieces
+        when they can be counted cheaply, else ``None`` for a
+        copy whose pieces are present but failed verification
+        when asked for."""
+        counted = (" " + self._tf(
+            "{0} of its {1} [[1:piece|pieces]] "
+            "[[0:is|are]] missing or no longer "
+            "[[0:checks|check]] out.",
+            self._num(damage[0]), self._num(damage[1]))
+            if damage else " " + self._t(
+                "At least one piece of it no longer checks out."))
+        return (
+            self._t(
+                "<p><span class=\"badge\">damaged here</span> "
+                "<strong>This book is on your shelf, but its copy "
+                "here is damaged.</strong> It was here whole -- "
+                "this is not a book that never arrived.")
+            + counted + " " + self._t(
+                "A disk can do this quietly, and LIV only found "
+                "it because every piece is checked against its "
+                "fingerprint: it will not show or hand over bytes "
+                "it cannot verify, so the damaged copy is not "
+                "served as if it were the book. Nothing else on "
+                "your shelf is touched by this.</p>")
+            + self._t(
+                "<p>What you can do, with no network: if you "
+                "still have the original file, "
+                "<a href=\"/add\">add it again</a> -- the same "
+                "bytes are the same work, and adding them repairs "
+                "this copy. If you made a "
+                "<a href=\"/backup\">safety copy</a> before the "
+                "damage, the whole book is in there, and that "
+                "page says how a shelf comes back from one. The "
+                "catalog record, your progress, and your notes "
+                "stay exactly as they are either way.</p>"))
+
+    def damaged_page(self, work_id: str,
+                     failed: bool = False) -> bytes | None:
+        """The damaged-copy page, or ``None`` when that is not
+        what happened.  ``failed`` says the bytes were asked for
+        and verification refused them, which with a held
+        manifest is damage even when every piece is present.
+        A work that truly is not here stays ``None``, and keeps
+        its honest 404."""
+        damage = _copy_damage(self.node, work_id)
+        if damage is None and not (
+                failed and work_id in self.node.manifests
+                and work_id not in self.node.declined):
+            return None
+        records = self.node.records_for(work_id)
+        title = records[0].title if records else work_id
+        return self._render(
+            title,
+            f"<h1{_lang_attr(records)}>{_esc(title)}</h1>"
+            + self._damaged_copy_html(work_id, damage)
+            + f"<p><a href=\"/work/{quote(work_id)}\">"
+            + self._t("About this work") + "</a></p>")
+
     def read_page(self, work_id: str, part: int | None = None,
                   destination: str = "", find: str = "",
                   passage: int = 0,
@@ -15724,8 +15900,10 @@ class Reader:
             # on this shelf": a MOBI followed to its reading
             # address used to meet that false 404. Only a work
             # this shelf does not hold (or cannot verify) is None.
-            if not records or not self.node.has_work(work_id):
+            if not records:
                 return None
+            if not self.node.has_work(work_id):
+                return self.damaged_page(work_id)
             notice = self._does_not_open_here(records) or self._t(
                 "<p><strong>Kept, but it does not open here "
                 "inside.</strong> LIV cannot read this file in "
@@ -15746,8 +15924,12 @@ class Reader:
                 + self._t("Download verified copy") + "</a></p>")
         try:
             data = self.node.get_work(work_id)
-        except (KeyError, IntegrityError):
+        except KeyError:
             return None
+        except IntegrityError:
+            # Here once, damaged since: the truth, never the
+            # false 404 of a book that is not on this shelf.
+            return self.damaged_page(work_id, failed=True)
         title = records[0].title
         lang = _lang_attr(records)
         header = (
@@ -20576,7 +20758,10 @@ def make_reader_server(
                 work_id = path.removeprefix("/download/")
                 result = reader.download(work_id) if is_valid_work_id(work_id) else None
                 if result is None:
-                    self._html(None)
+                    # A copy damaged here is not a missing book:
+                    # say so, still serving no unverified byte.
+                    self._html(reader.damaged_page(work_id, failed=True)
+                               if is_valid_work_id(work_id) else None)
                 else:
                     data, content_type, filename = result
                     self._send(data, content_type, extra={

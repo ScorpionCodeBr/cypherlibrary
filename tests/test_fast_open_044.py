@@ -138,7 +138,11 @@ def test_tampered_bytes_are_refused_before_the_cache():
     assert reader.read_page(record.work_id)
     chunk = next(iter(reader.node.chunks))
     reader.node.chunks[chunk] = b"tampered" + reader.node.chunks[chunk]
-    assert reader.read_page(record.work_id) is None
+    # Refused before the cache, and named: damaged here, never
+    # the kept showing and never a false 404.
+    page = reader.read_page(record.work_id).decode()
+    assert "danificada" in page or "damaged" in page
+    assert "<article" not in page
 
 
 def test_removed_book_leaves_no_shadow_copy(tmp_path):

@@ -186,7 +186,11 @@ def test_tampered_chunk_is_never_served(shelf):
     node.chunks[chunk_id] = b"tampered bytes, same shelf"
     reader = Reader(node)
     assert reader.download(record.work_id) is None
-    assert reader.read_page(record.work_id) is None
+    # Not a false 404 any more: the book was here and is damaged,
+    # said plainly, with no unverified byte on the page.
+    page = reader.read_page(record.work_id).decode()
+    assert "damaged" in page
+    assert "biblioteca não tem dono" not in page
 
 
 def test_cli_read_command_is_wired():
