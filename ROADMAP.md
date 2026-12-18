@@ -4997,6 +4997,35 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.22.0 (2026-12-18): the first stocking shows its real
+  count, an ancient year enters the window, Enter never publishes,
+  and Marilia de Dirceo joins the shelf. Stocking runs in the
+  background behind a self-updating state page (real count of the
+  planned total, the work now, a proportional bar, elapsed time, no
+  estimate), the shelf and showcase carry the count and the way
+  back, each work is saved when ready, and a local stocking.json
+  marker cleared only by a finished stocking makes an interruption
+  admitted and resumable on reopening, never a pretend first run
+  (SIGKILL proved). One strict typed-year reading for window forms,
+  filters and terminal ("44 a.C."/"44 BC"/-44 the same signed year,
+  ranges and circa refused, era shown on cards); HEAD/PUT/DELETE/
+  PATCH/OPTIONS/TRACE answered 405 by LIV with no banner, HEAD
+  deliberately never running the GET; a full-text zero carries next
+  steps; Write asks a pen name remembered only from this shelf's own
+  works, minting no key on a visit. Hidden clients' ALTA2 closed:
+  the Write form and its first button keep a draft, so Enter never
+  publishes a signed, unerasable work; peer addresses stay out of
+  new safety copies (older copies still restore). Marilia de Dirceo
+  (Tomas Antonio Gonzaga) enters in the Lisbon copy, first two parts
+  1824, third 1812 -- 1824 this copy's year, never the first edition;
+  third-part authenticity not asserted -- exact EPUB, a verse per
+  line, catalog re-signed: 46 classics, 51 files, 47 cards, 38
+  Portuguese EPUBs inside the program, starter 42. Declared limits:
+  the first opening of a big book and the full-text search still wait
+  without a count, restoring terminal-only, no pagination or
+  compression, no living volunteer network, independent attestation
+  of the starter works still the author's decision.
+
 - [x] Release 0.21.0 (2026-12-18): the safety copy reaches the
   window, a shelf-wide tag answers whole words, and a poem is never
   a wall again. A safety copy page (from Help and Display) names the

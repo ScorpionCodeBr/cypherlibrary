@@ -428,6 +428,44 @@ compressão, nenhuma rede viva de voluntários — a rede é opcional e
 vem desligada — e atestação independente das obras iniciais não
 existe; essa decisão continua sendo do autor.
 
+A primeira espera mostra o trabalho de verdade: colocar as obras
+iniciais roda em segundo plano atrás de uma página de estado que se
+atualiza sozinha, com a contagem real de obras prontas do total
+planejado, a obra da vez, uma barra proporcional e o tempo decorrido
+— sem porcentagem inventada, sem estimativa — enquanto a prateleira e
+a vitrine carregam a contagem e o caminho de volta, então usar o resto
+do LIV enquanto isso é dito em voz alta. Cada obra é guardada assim
+que fica pronta, e um marcador local que só um abastecimento terminado
+apaga faz fechar o programa no meio guardar toda obra terminada e
+reabrir admitir a interrupção com a contagem real e oferecer continuar,
+nunca fingir primeira vez. Um ano antigo entra na janela: uma leitura
+estrita de ano digitado, a mesma nos formulários, nos filtros e no
+terminal, então "44 a.C.", "44 BC" e -44 assinam o mesmo ano, faixa ou
+cerca-de é recusado em vez de assinado exato, e os cartões mostram a
+era, nunca (-44). HEAD e os outros verbos que a janela não serve são
+respondidos 405 pelo próprio LIV, sem banner do interpretador; HEAD de
+propósito nunca roda o GET, cujas rotas reclamam passos consentidos de
+uma vez só. Um zero dentro do texto das obras guardadas carrega
+próximos passos em vez de beco, e nada roda até um clique. Escrever
+pede um nome de pena, lembrado só de obras que esta prateleira escreveu,
+e olhar o formulário não cunha chave; apertar Enter num campo guarda um
+rascunho e nunca publica — publicar é só o botão Publicar, porque obra
+publicada não se edita nem se apaga. Os endereços de pares desta máquina
+ficam fora das cópias de segurança novas, como a página já dizia; cópias
+antigas ainda restauram. A prateleira ganha *Marilia de Dirceo*, de
+Tomás António Gonzaga, na cópia de Lisboa cujas duas primeiras partes
+são de 1824 e a terceira de 1812 — 1824 é o ano desta cópia, nunca
+primeira edição; a autenticidade da terceira parte não é afirmada, a
+atribuição é a da edição de 1812 — ortografia da época, marcas de
+transcrição visíveis, um verso por linha: 46 clássicos, 51 arquivos, 38
+EPUBs em português dentro do programa, obras iniciais 42. Limites
+honestos: a primeira abertura de um livro grande e a busca no texto
+inteiro ainda esperam sem contagem, restaurar ainda é um passo de
+terminal, ainda sem paginação nem compressão, nenhuma rede viva de
+voluntários — a rede é opcional e vem desligada — e atestação
+independente das obras iniciais não existe; essa decisão continua sendo
+do autor.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar

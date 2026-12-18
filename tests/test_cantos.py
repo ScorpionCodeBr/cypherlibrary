@@ -65,7 +65,7 @@ def test_cantos_is_declared_pinned_and_shelved():
         encoding="utf-8"))
     assert any(b["title"] == "Cantos" and b["sha256"] == SHA
                for b in acervo["books"])
-    assert len(acervo["books"]) == 50
+    assert len(acervo["books"]) == 51
 
 
 def test_a_poem_of_div_lines_is_never_a_wall():

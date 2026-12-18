@@ -413,6 +413,42 @@ network is opt-in and off by default -- and independent attestation
 of the starter works does not exist; that decision is still the
 author's.
 
+The first wait shows the real work: stocking the starter works runs
+in the background behind a self-updating state page with the real
+count ready out of the planned total, the work being done now, a
+proportional bar and the elapsed time -- no percent, no estimate --
+while the shelf and showcase carry the count and the way back, so
+using the rest of LIV meanwhile is said out loud. Each work is saved
+as soon as it is ready, and a local marker cleared only by a finished
+stocking means closing the program mid-stocking keeps every finished
+work and reopening admits the interruption with the real held count
+and offers to continue, never a pretend first run. An ancient year
+enters the window: one strict typed-year reading shared by the forms,
+the filters and the terminal, so "44 a.C.", "44 BC" and -44 sign the
+same year, a range or a circa is refused rather than signed exact, and
+cards show the era, never (-44). HEAD and the other verbs the window
+does not serve are answered 405 by LIV itself, with no interpreter
+banner; HEAD deliberately never runs the GET, whose routes claim
+one-time consented steps. A zero inside the held books' text carries
+next steps instead of a dead end, and nothing runs until a click.
+Write asks a pen name, remembered only from works this shelf itself
+wrote, and looking at the form mints no key; pressing Enter in a field
+keeps a draft and never publishes -- publishing is only the Publish
+button, because a published work cannot be edited or erased. This
+machine's peer addresses stay out of new safety copies, as the page
+already said; older copies still restore. The shelf gains *Marilia de
+Dirceo*, by Tomas Antonio Gonzaga, in the Lisbon copy whose first two
+parts are dated 1824 and third 1812 -- 1824 is this copy's year, never
+a first-edition claim; the third part's authenticity is not asserted,
+its attribution is the 1812 edition's -- period spelling, transcription
+marks visible, a verse per line: 46 classics, 51 files, 38 Portuguese
+EPUBs inside the program, starter 42. Honest limits: the first opening
+of a big book and the full-text search still wait without a count,
+restoring is still a terminal step, no pagination or compression yet,
+no living volunteer network -- the network is opt-in and off by
+default -- and independent attestation of the starter works does not
+exist; that decision is still the author's.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,
