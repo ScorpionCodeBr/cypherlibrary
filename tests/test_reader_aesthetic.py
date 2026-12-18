@@ -16,7 +16,8 @@ and forced colours still win over both.
 import http.client
 import re
 
-from cypherlibrary import Identity, Node, serve_reader_in_thread
+from cypherlibrary import (Identity, Node, __version__,
+                           serve_reader_in_thread)
 from cypherlibrary.reader import Reader
 
 
@@ -65,8 +66,12 @@ def test_every_page_wears_the_masthead_and_footer():
                 '<span class="liv">(LIV)</span></a></p>') in page, name
         assert ("<p class=\"tagline\">A library no one can burn.</p>"
                 in page), name
+        # The footer also names the version now: the download
+        # page sells the number as how to know you are current,
+        # and the installed program said it nowhere.
         assert ("<footer>LIV keeps, VOX speaks — copies live on "
-                "volunteers' shelves.</footer>") in page, name
+                f"volunteers' shelves. · LIV {__version__}</footer>"
+                ) in page, name
         # The masthead frames the page; it never replaces the
         # landmarks: skip link first, then navigation, then main.
         assert page.index('class="skip"') < page.index("<header"), name

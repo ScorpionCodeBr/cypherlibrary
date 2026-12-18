@@ -565,6 +565,39 @@ _PT_BR: dict[str, str] = {
     "LIV keeps, VOX speaks — copies live on volunteers' shelves.":
         "LIV guarda, VOX fala — as cópias vivem nas prateleiras "
         "dos voluntários.",
+    # Safety copy (backup and the data folder, in the window)
+    '<h2>Your folder and your safety copy</h2><p>Your shelf lives in one folder on this computer — no central server keeps it for you. The <a href="/backup">safety copy page</a> names that folder and downloads one complete backup file, identity included, for changing computers or surviving a dead disk; keep that file like a password.</p>':
+        '<h2>A sua pasta e a sua cópia de segurança</h2><p>A sua prateleira mora numa pasta deste computador — nenhum servidor central a guarda por você. A <a href="/backup">página da cópia de segurança</a> mostra onde essa pasta fica e baixa um arquivo completo de cópia, com a sua identidade junto, para trocar de computador ou sobreviver a um disco que morreu; guarde esse arquivo como uma senha.</p>',
+    '<h1>Safety copy</h1>':
+        '<h1>Cópia de segurança</h1>',
+    'Safety copy':
+        'Cópia de segurança',
+    '<p>Your shelf — your books and articles, your drafts, your reading progress, and the key that signs what you publish — lives in one folder on this computer. No central server keeps it for you, so that folder, or a safety copy of it, is what you take with you when you change computers or a disk dies.</p>':
+        '<p>A sua prateleira — os seus livros e artigos, os seus rascunhos, o seu progresso de leitura e a chave que assina o que você publica — mora numa única pasta deste computador. Nenhum servidor central a guarda por você, então essa pasta, ou uma cópia de segurança dela, é o que você leva junto ao trocar de computador ou quando um disco morre.</p>',
+    '<p>This shelf is running only in memory, so there is no folder and nothing to copy.</p>':
+        '<p>Esta prateleira está rodando só na memória, então não há pasta nem o que copiar.</p>',
+    '<h2>Where your shelf lives</h2>':
+        '<h2>Onde a sua prateleira mora</h2>',
+    '<p>With LIV closed, copying that whole folder copies the whole shelf. The safety copy below is easier to carry: one file, with every file inside checked by hash when it is restored.</p>':
+        '<p>Com o LIV fechado, copiar essa pasta inteira copia a prateleira inteira. A cópia de segurança abaixo é mais fácil de carregar: um arquivo só, com cada arquivo de dentro conferido por hash na hora de voltar.</p>',
+    '<p>There is nothing on this shelf yet, so there is no safety copy to make. Add a book or write something first; the button appears here.</p>':
+        '<p>Ainda não há nada nesta prateleira, então não há cópia de segurança para fazer. Adicione um livro ou escreva alguma coisa primeiro; o botão aparece aqui.</p>',
+    '<h2>Download a safety copy</h2>':
+        '<h2>Baixar uma cópia de segurança</h2>',
+    "<p>One .zip file with the books and articles held here, the catalog, your drafts and reading progress, and your identity. Derived caches and this machine's network settings stay out, so a restored shelf starts with the network off. Making the copy changes nothing on the shelf and dials nobody; a large shelf can take a while, and the download starts when the file is ready.</p>":
+        '<p>Um arquivo .zip com os livros e artigos guardados aqui, o catálogo, os seus rascunhos e o seu progresso de leitura, e a sua identidade. Caches derivados e as configurações de rede desta máquina ficam de fora, então uma prateleira restaurada começa com a rede desligada. Fazer a cópia não muda nada na prateleira e não liga para ninguém; uma prateleira grande pode demorar um pouco, e o download começa quando o arquivo fica pronto.</p>',
+    '<p><strong>Keep this file like a password.</strong> It contains your private key — the identity of this shelf — and it is not encrypted: anyone holding the file can read your drafts and sign as you, so never share it and never send it to anyone. Keep it somewhere other than this disk, an external drive for example, because a copy on the same disk protects against neither disk failure nor theft.</p>':
+        '<p><strong>Guarde este arquivo como uma senha.</strong> Ele contém a sua chave privada — a identidade desta prateleira — e não é criptografado: quem tiver o arquivo pode ler os seus rascunhos e assinar como você, então nunca compartilhe e nunca mande para ninguém. Guarde em outro lugar que não este disco, um disco externo por exemplo, porque uma cópia no mesmo disco não protege nem contra o disco quebrar nem contra roubo.</p>',
+    '<p><button class="primary" type="submit">Download the safety copy</button></p></form>':
+        '<p><button class="primary" type="submit">Baixar a cópia de segurança</button></p></form>',
+    '<h2>Coming back from a safety copy</h2>':
+        '<h2>Voltar a partir de uma cópia de segurança</h2>',
+    '<p>Honest limit: this version of LIV does not restore from the window yet. Restoring is still a terminal step, and it never overwrites or merges into an existing shelf — it writes only into a new, empty folder, checking every file against its hash first, so the old shelf is never touched. From a terminal, with the file you downloaded:</p>':
+        '<p>Limite honesto: esta versão do LIV ainda não restaura pela janela. Restaurar continua sendo um passo pelo terminal, e nunca sobrescreve nem mistura com uma prateleira existente — escreve só numa pasta nova e vazia, conferindo cada arquivo contra o seu hash antes, então a prateleira antiga nunca é tocada. Num terminal, com o arquivo que você baixou:</p>',
+    '<p>Until restoring reaches the window, the file is still worth keeping: it is the whole shelf, checked, and anyone helping you can bring it back with that one command.</p>':
+        '<p>Até a restauração chegar à janela, o arquivo continua valendo a pena guardar: é a prateleira inteira, conferida, e qualquer pessoa que ajude você consegue trazê-la de volta com esse único comando.</p>',
+    'The safety copy was not made, and nothing on the shelf was changed. The disk may be full, or the shelf changed while it was being copied — wait a moment and try again; if the network is on and syncing, disconnecting first helps.':
+        'A cópia de segurança não foi feita, e nada na prateleira foi mudado. O disco pode estar cheio, ou a prateleira mudou enquanto era copiada — espere um momento e tente de novo; se a rede estiver ligada e sincronizando, desconectar antes ajuda.',
     # Search form
     "Search title, author, tags": "Buscar título, autor, etiquetas",
     "Search title, author, tags…": "Buscar título, autor, etiquetas…",

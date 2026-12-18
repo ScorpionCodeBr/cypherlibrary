@@ -61,6 +61,7 @@ import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
+from . import __version__
 from .catalog import (ARTICLE_KINDS, MAX_COLLECTION_DESCRIPTION,
                       MAX_COLLECTION_NAME, MAX_TAG_LENGTH, MAX_TAGS,
                       MAX_TEXT_FIELD, CatalogRecord, Collection,
@@ -6523,6 +6524,10 @@ def _page(title: str, body: str, body_class: str = "",
         f"<a href=\"/help\">{t('Help')}</a></nav></header>"
         f"<main id=\"main\" tabindex=\"-1\">{body}</main>"
         f"<footer>{t(FOOTER_LINE)}"
+        # Which LIV this is, on every page: the download page
+        # names the newest version, and a person who installed
+        # the program could not say what they were running.
+        f" · LIV {__version__}"
         "</footer></body></html>"
     ).encode("utf-8")
 
@@ -9058,6 +9063,15 @@ class Reader:
                 "points, and there is no account and no "
                 "personal data. Disconnecting on the same page "
                 "stops announcing, serving, and syncing.</p>")
+            + self._t(
+                "<h2>Your folder and your safety copy</h2>"
+                "<p>Your shelf lives in one folder on this computer "
+                "— no central server keeps it for you. The "
+                "<a href=\"/backup\">safety copy page</a> names "
+                "that folder and downloads one complete backup "
+                "file, identity included, for changing computers "
+                "or surviving a dead disk; keep that file like a "
+                "password.</p>")
             + self._operator_guide()
             + self._t(
                 "<h2>Your reading progress</h2>"
@@ -9227,7 +9241,148 @@ class Reader:
                 "paper's own width. On a phone every width is "
                 "the screen.</p>")
         )
+        body += (
+             self._t(
+                "<h2>Your folder and your safety copy</h2>"
+                "<p>Your shelf lives in one folder on this computer "
+                "— no central server keeps it for you. The "
+                "<a href=\"/backup\">safety copy page</a> names "
+                "that folder and downloads one complete backup "
+                "file, identity included, for changing computers "
+                "or surviving a dead disk; keep that file like a "
+                "password.</p>"))
         return self._render(self._t("Display"), body)
+
+    def _shelf_has_state(self) -> bool:
+        """Whether this shelf's folder holds anything to copy.
+
+        A folder LIV created but never stocked has no state files,
+        and the backup engine rightly refuses it; the page says so
+        instead of offering a button that can only fail."""
+        from .backup import STATE_FILES
+        path = self.node.path
+        return bool(path is not None and path.is_dir() and any(
+            (path / name).is_file() for name in STATE_FILES))
+
+    def backup_page(self, error: str = "") -> bytes:
+        """Where the shelf lives, and one complete safety copy.
+
+        The engine was terminal-only, which left the person who
+        installed LIV as software -- no terminal, by design --
+        with no way to protect their own books, articles, and key
+        and no page naming the folder the uninstaller promises to
+        keep. The archive itself is never this GET: it takes the
+        form token on a POST, so a link, a prefetcher, or another
+        site can never pull a file that carries the private key.
+        Restoring stays a terminal step in this version, said here
+        plainly rather than dressed up as a button."""
+        body = (
+            self._t("<h1>Safety copy</h1>")
+            + self._t(
+                "<p>Your shelf — your books and articles, your "
+                "drafts, your reading progress, and the key that "
+                "signs what you publish — lives in one folder on "
+                "this computer. No central server keeps it for "
+                "you, so that folder, or a safety copy of it, is "
+                "what you take with you when you change computers "
+                "or a disk dies.</p>"))
+        if error:
+            body += (f'<p role="alert"><strong>{_esc(error)}'
+                     "</strong></p>")
+        if self.node.path is None:
+            body += self._t(
+                "<p>This shelf is running only in memory, so "
+                "there is no folder and nothing to copy.</p>")
+            return self._render(self._t("Safety copy"), body)
+        body += (
+            self._t("<h2>Where your shelf lives</h2>")
+            + f"<p><code>{_esc(str(self.node.path))}</code></p>"
+            + self._t(
+                "<p>With LIV closed, copying that whole folder "
+                "copies the whole shelf. The safety copy below is "
+                "easier to carry: one file, with every file inside "
+                "checked by hash when it is restored.</p>"))
+        if not self._shelf_has_state():
+            body += self._t(
+                "<p>There is nothing on this shelf yet, so there "
+                "is no safety copy to make. Add a book or write "
+                "something first; the button appears here.</p>")
+            return self._render(self._t("Safety copy"), body)
+        body += (
+            self._t("<h2>Download a safety copy</h2>")
+            + self._t(
+                "<p>One .zip file with the books and articles "
+                "held here, the catalog, your drafts and reading "
+                "progress, and your identity. Derived caches and "
+                "this machine's network settings stay out, so a "
+                "restored shelf starts with the network off. "
+                "Making the copy changes nothing on the shelf and "
+                "dials nobody; a large shelf can take a while, and "
+                "the download starts when the file is ready.</p>")
+            + self._t(
+                "<p><strong>Keep this file like a password."
+                "</strong> It contains your private key — the "
+                "identity of this shelf — and it is not encrypted: "
+                "anyone holding the file can read your drafts and "
+                "sign as you, so never share it and never send it "
+                "to anyone. Keep it somewhere other than this "
+                "disk, an external drive for example, because a "
+                "copy on the same disk protects against neither "
+                "disk failure nor theft.</p>")
+            + '<form action="/backup" method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            + self._t(
+                '<p><button class="primary" type="submit">'
+                "Download the safety copy</button></p></form>")
+            + self._t("<h2>Coming back from a safety copy</h2>")
+            + self._t(
+                "<p>Honest limit: this version of LIV does not "
+                "restore from the window yet. Restoring is still "
+                "a terminal step, and it never overwrites or "
+                "merges into an existing shelf — it writes only "
+                "into a new, empty folder, checking every file "
+                "against its hash first, so the old shelf is "
+                "never touched. From a terminal, with the file "
+                "you downloaded:</p>")
+            + "<p><code>cypherlibrary --data restored-shelf "
+              "restore liv-backup-....zip</code></p>"
+            + self._t(
+                "<p>Until restoring reaches the window, the file "
+                "is still worth keeping: it is the whole shelf, "
+                "checked, and anyone helping you can bring it "
+                "back with that one command.</p>"))
+        return self._render(self._t("Safety copy"), body)
+
+    def make_backup_archive(self):
+        """One complete archive in a private temporary folder.
+
+        Returns ``(temporary_directory, path, filename)``; the
+        caller streams the file and cleans the directory up. The
+        identity rides along on purpose -- a copy that quietly
+        dropped the key would restore a stranger who cannot sign
+        as this shelf again -- which is why the page warns before
+        the button and the route demands the form token. The add
+        lock serializes the copy against this window's own writes;
+        a file changed under the engine anyway (a sync landing
+        mid-copy) refuses the archive whole, never half of it."""
+        import datetime
+        import tempfile
+        from pathlib import Path
+
+        from .backup import create_backup
+        filename = ("liv-backup-"
+                    + datetime.date.today().isoformat() + ".zip")
+        folder = tempfile.TemporaryDirectory(prefix="liv-backup-")
+        try:
+            with self._add_lock:
+                create_backup(self.node.path,
+                              Path(folder.name) / filename,
+                              include_keys=True)
+        except BaseException:
+            folder.cleanup()
+            raise
+        return folder, Path(folder.name) / filename, filename
 
     def add_page(self, error: str = "",
                  values: dict | None = None,
@@ -16028,6 +16183,28 @@ def make_reader_server(
             self.end_headers()
             self.wfile.write(body)
 
+        def _send_file(self, path, content_type: str,
+                       extra: dict | None = None):
+            """One file, streamed: a shelf can be gigabytes, and
+            its safety copy must not need that much memory. The
+            same headers _send states, length from the file."""
+            size = path.stat().st_size
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(size))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cache-Control", "no-store")
+            for key, value in (extra or {}).items():
+                self.send_header(key, value)
+            self.end_headers()
+            with open(path, "rb") as handle:
+                while True:
+                    chunk = handle.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+
         def _html(self, body: bytes | None, status: int = 200):
             if body is None:
                 body = _page(
@@ -16238,6 +16415,55 @@ def make_reader_server(
             if not self._host_ok():
                 return
             path = urlparse(self.path).path
+            if path == "/backup":
+                # The one file that carries the private key, so it
+                # takes the same per-process form token as every
+                # state-changing door: another website can post a
+                # form at 127.0.0.1 but cannot read the token off
+                # our pages, so it cannot download the shelf.
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_FORM_BYTES:
+                    self._send(reader._t("form too large").encode("utf-8"),
+                               "text/plain; charset=utf-8", status=413)
+                    return
+                fields = parse_qs(
+                    self.rfile.read(length).decode("utf-8", "replace"))
+                if not _token_matches(fields.get("token", [""])[0],
+                                      reader.form_token):
+                    self._forbidden()
+                    return
+                if not reader._shelf_has_state():
+                    self._html(reader.backup_page())
+                    return
+                from .backup import BackupError
+                try:
+                    folder, archive, filename = \
+                        reader.make_backup_archive()
+                except (BackupError, OSError) as error:
+                    # Nothing was changed and no half file exists;
+                    # the plain sentence first, the engine's own
+                    # reason after it for whoever can use it.
+                    self._html(reader.backup_page(error=reader._t(
+                        "The safety copy was not made, and nothing "
+                        "on the shelf was changed. The disk may be "
+                        "full, or the shelf changed while it was "
+                        "being copied — wait a moment and try "
+                        "again; if the network is on and syncing, "
+                        "disconnecting first helps.") + f" ({error})"),
+                        status=400)
+                    return
+                try:
+                    self._send_file(archive, "application/zip", extra={
+                        "Content-Disposition":
+                            f'attachment; filename="{filename}"',
+                        "Content-Security-Policy": "sandbox",
+                    })
+                finally:
+                    folder.cleanup()
+                return
             if path == "/add":
                 # Adding a book changes the shelf, so it carries the
                 # same per-process form token as progress/display:
@@ -17545,6 +17771,12 @@ def make_reader_server(
                 self._html(reader.help_page())
             elif path == "/display":
                 self._html(reader.display_page())
+            elif path == "/backup":
+                # The page a person reads. The archive itself is
+                # only ever the token-guarded POST below: a GET
+                # carrying the private key could be pulled by a
+                # link, a prefetcher, or another site.
+                self._html(reader.backup_page())
             elif path.startswith("/stocking/"):
                 # Not an open door: this claims a step a
                 # token-guarded POST already consented to, under a
