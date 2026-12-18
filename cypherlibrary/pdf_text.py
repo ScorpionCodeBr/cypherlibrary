@@ -2862,6 +2862,22 @@ def _page_order(objects: dict[int, _PdfObject],
     return ordered
 
 
+def _encrypt_refs(objects: dict[int, _PdfObject],
+                  data: bytes) -> set[int]:
+    """Encryption dictionaries the file points to: an ``/Encrypt``
+    entry in a trailer or cross-reference stream dictionary."""
+    found = []
+    for obj in objects.values():
+        found.extend(re.findall(
+            rb"/Encrypt\s+(\d+)\s+\d+\s+R\b", obj.body))
+    found.extend(re.findall(
+        rb"trailer\s*<<[^>]*?/Encrypt\s+(\d+)\s+\d+\s+R\b",
+        data, re.DOTALL))
+    # More digits than an object number can use still states an
+    # encryption dictionary; it just cannot name one that is here.
+    return {_bounded_int(number) or -1 for number in found}
+
+
 def _open_pdf(data: bytes) -> tuple[dict[int, _PdfObject],
                                       list[tuple[int, bytes | None]]]:
     if b"%PDF-" not in data[:1024]:
@@ -2869,16 +2885,61 @@ def _open_pdf(data: bytes) -> tuple[dict[int, _PdfObject],
     objects = _parse_objects(data)
     if not objects:
         raise PdfTextError("no readable objects in this PDF")
-    for obj in objects.values():
-        if re.search(rb"/Encrypt\s+\d+\s+\d+\s+R\b", obj.body):
-            raise PdfTextError("this PDF is encrypted")
-    if re.search(rb"trailer\s*<<[^>]*?/Encrypt\s+\d+\s+\d+\s+R\b",
-                 data, re.DOTALL):
+    if _encrypt_refs(objects, data):
         raise PdfTextError("this PDF is encrypted")
     ordered = _page_order(objects, data)
     if not ordered:
         raise PdfTextError("no readable pages in this PDF")
     return objects, ordered
+
+
+def pdf_structure_problem(data: bytes) -> str:
+    """Why these bytes are provably not a whole PDF, or ``""``.
+
+    The door check behind ``formatcheck``, built from the reader's
+    own opening -- the same object scan and page-tree walk
+    :func:`_open_pdf` starts from -- without extracting a page of
+    text or an image: a header with garbage after it, a download
+    cut before its first whole object, and an information
+    dictionary with no document around it are refused while the
+    person is still at the form, instead of being signed and only
+    found broken at reading time. A scanned PDF is pages without
+    text and passes; no text is ever asked for here.
+
+    Only the provable is refused, because "this parser found no
+    pages" is not the same as "there are no pages". An encrypted
+    PDF passes on its objects alone -- its page dictionaries may
+    sit inside encrypted object streams no honest door can read,
+    and the encryption dictionary itself must be present, so a
+    stray ``/Encrypt`` mention excuses nothing. So does a file
+    the scan could not see whole: past the object or retained-byte
+    caps, or carrying an object stream that would not expand,
+    the pages may be exactly what was not seen. What that leaves,
+    honestly: a truncated file whose early pages survive, an
+    empty page tree the walk counts as its own node, and a fake
+    built to look like a document still enter and meet the
+    reader's honest page. This ends the accident, not every
+    corruption there is.
+    """
+    if b"%PDF-" not in data[:1024]:
+        return "no %PDF- header"
+    objects = _parse_objects(data)
+    if not objects:
+        return "no readable objects after its header"
+    if _encrypt_refs(objects, data) & set(objects):
+        return ""
+    if _page_order(objects, data):
+        return ""
+    if len(objects) >= MAX_OBJECTS \
+            or len(data) > MAX_TOTAL_OBJECT_BYTES:
+        return ""
+    budget = [MAX_TOTAL_STREAM_BYTES]
+    for obj in objects.values():
+        if obj.stream is not None and re.search(
+                rb"/Type\s*/ObjStm\b", obj.body) \
+                and not _expand_object_stream(obj, budget):
+            return ""
+    return "no readable pages"
 
 
 def _assign_page_images(

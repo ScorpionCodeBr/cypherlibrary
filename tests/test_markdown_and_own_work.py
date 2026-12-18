@@ -16,8 +16,10 @@ remote image, bounded against pathological input), the same kind
 vocabulary in Add as in Write, and the small human words.
 """
 
+import io
 import re
 import time
+import zipfile
 
 import pytest
 
@@ -284,9 +286,14 @@ def test_a_long_article_reads_in_parts_with_its_anchors(monkeypatch):
     assert "A última frase" in whole and "<h3" in whole
 
 
-OWN_PDF = (b"%PDF-1.7\n5 0 obj\n<< /Title (Meu artigo juridico) "
+OWN_PDF = (b"%PDF-1.7\n"
+           b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+           b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n"
+           b"endobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R "
+           b"/MediaBox [0 0 612 792] >>\nendobj\n"
+           b"5 0 obj\n<< /Title (Meu artigo juridico) "
            b"/Author (Autora) >>\nendobj\n"
-           b"trailer\n<< /Size 6 /Info 5 0 R >>\n%%EOF\n")
+           b"trailer\n<< /Size 6 /Root 1 0 R /Info 5 0 R >>\n%%EOF\n")
 
 
 def test_an_imported_pdf_can_be_a_legal_article():
@@ -366,13 +373,30 @@ def test_the_oversized_error_and_the_add_page_agree():
     assert "Obra sua, ou de domínio público" in reader.add_page().decode()
 
 
+def _own_docx():
+    """The package a word processor writes, not a ZIP signature:
+    the door checks the document is whole before signing it."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0"?><Types xmlns="http://schemas.'
+            'openxmlformats.org/package/2006/content-types"/>')
+        archive.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?><w:document xmlns:w="http://'
+            'schemas.openxmlformats.org/wordprocessingml/2006/'
+            'main"><w:body/></w:document>')
+    return buffer.getvalue()
+
+
 def test_a_docx_is_kept_with_its_limits_said():
     reader = _reader()
     assert "ainda não abre aqui dentro" in reader.add_page().decode()
     work_id, _ = reader.add_upload(
         {"title": "Meu artigo no Word", "kind": "legal",
          "language": "pt", "license": "Obra própria"},
-        "meu-artigo.docx", b"PK\x03\x04" + b"\x00" * 64)
+        "meu-artigo.docx", _own_docx())
     work = reader.work_page(work_id).decode()
     assert "Guardado, mas ainda não abre aqui dentro." in work
     assert "exporte em PDF ou EPUB" in work

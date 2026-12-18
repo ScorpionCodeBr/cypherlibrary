@@ -646,6 +646,15 @@ _FAVICON_SVG = (
 # now a real article itself -- promised otherwise. A test
 # resolves the served cascade, so the promise is checked as
 # computed sizes, not as strings.
+#
+# A button is not a field. The dark field rules below named
+# ``button`` beside ``input``, and ``body.theme-dark button``
+# outranks ``button{background:var(--btn-bg)}`` -- so every real
+# button took the near-black field ground while keeping the
+# near-black ink meant for gold, 1.07:1, in the dark theme and in
+# the default system theme on a dark machine. Links dressed as
+# buttons escaped, which is how a glance missed it. The test
+# resolves the cascade and measures the contrast it computes.
 _STYLE = """
 body{--ink:#0c1a14;--paper:#f7f9f8;--link:#0d5c46;--rule:#dbe5df;
 --badge:#0d5c46;--muted:#4c5f55;--border:#c8d6ce;--quote-ink:#24382e;
@@ -664,7 +673,7 @@ body.theme-dark{--ink:#eef5f0;--paper:#050f0b;--link:#e6cd8f;
 --mark-ink:#ffffff;--caption:#b8c9b4;--gold:#c9a959;--shelf:#0a1a12;
 --field:#0c2117;--btn-bg:#c9a959;--btn-ink:#081a12;--mast:#030a07;
 --mast-ink:#ffffff;--mast-muted:#b8c9b4;color-scheme:dark}
-body.theme-dark input,body.theme-dark button,body.theme-dark select,
+body.theme-dark input,body.theme-dark select,
 body.theme-dark textarea{background:#0c2117;border:1px solid #27513c}
 a{color:var(--link)}
 .masthead{background:var(--mast);color:var(--mast-ink);
@@ -929,7 +938,7 @@ body.theme-system{--ink:#eef5f0;--paper:#050f0b;--link:#e6cd8f;
 --mark-ink:#ffffff;--caption:#b8c9b4;--gold:#c9a959;--shelf:#0a1a12;
 --field:#0c2117;--btn-bg:#c9a959;--btn-ink:#081a12;--mast:#030a07;
 --mast-ink:#ffffff;--mast-muted:#b8c9b4;color-scheme:dark}
-body.theme-system input,body.theme-system button,
+body.theme-system input,
 body.theme-system select,body.theme-system textarea{
 background:#0c2117;border:1px solid #27513c}
 }
@@ -10409,10 +10418,21 @@ class Reader:
                    key=lambda r: (r.created_at, r.work_id)
                    ).author.strip()
 
-    def _wrong_file_words(self, error: ClaimedFormatError) -> str:
+    def _wrong_file_words(self, error: ClaimedFormatError,
+                          filename: str = "") -> str:
         """A refused file, in the reader's language and plain words:
-        what happened, that nothing was added, and what to do. The
-        gate's English operator detail stays out of the page."""
+        which file, what happened, that nothing was added, and what
+        to do. The gate's English operator detail stays out of the
+        page.  A batch row already names its file, so only the
+        single form -- whose file picker comes back empty -- passes
+        the name in."""
+        words = self._wrong_file_sentence(error)
+        shown = "".join(
+            char for char in filename.replace("\\", "/")
+            .rsplit("/", 1)[-1][:200] if char.isprintable())
+        return f"“{shown}”: {words}" if shown else words
+
+    def _wrong_file_sentence(self, error: ClaimedFormatError) -> str:
         if error.claim == "epub":
             return self._t(
                 "that file is named like an EPUB, but it is not an "
@@ -10420,12 +10440,30 @@ class Reader:
                 "you picked the right file; if it is a photo or "
                 "another kind of file, add it under its real name "
                 "instead")
+        if error.claim == "pdf" and error.broken:
+            # Not another kind of file under a changed name: it
+            # starts as a PDF and is not whole, so the way back is
+            # another copy, never these bytes under a real name.
+            return self._t(
+                "that PDF is broken or incomplete — LIV could not "
+                "open its pages, so nothing was added. Check that "
+                "the file opens where you got it; if it does not, "
+                "bring another copy of the same work instead of "
+                "this one")
         if error.claim == "pdf":
             return self._t(
                 "that file is named like a PDF, but it is not a PDF "
                 "LIV can open — nothing was added. Check that you "
                 "picked the right file; if it is a photo or another "
                 "kind of file, add it under its real name instead")
+        if error.claim == "docx":
+            return self._t(
+                "that file is named like a DOCX, but it is not a "
+                "DOCX document LIV can check — nothing was added. "
+                "It may be broken or incomplete, or another kind "
+                "of file with its name changed. Check that it opens "
+                "where you got it, and bring another copy, or add "
+                "it under its real name instead")
         return self._tf(
             "that file is named {0}, but inside it is not plain "
             "text — it looks like another kind of file with its "
@@ -10478,14 +10516,17 @@ class Reader:
         year = self._typed_year(fields.get("year", ""))
         # The name is a claim, checked before anything is signed,
         # title typed or not: a photo renamed .epub used to enter
-        # whenever a title was typed, and never open again. Only a
-        # false EPUB/PDF/TXT/MD claim is refused -- any other file
+        # whenever a title was typed, and never open again, and so
+        # did a PDF header with garbage after it and a DOCX that
+        # was not even a package. Only a false or provably broken
+        # EPUB/PDF/TXT/MD/DOCX claim is refused -- any other file
         # still enters under its real name -- and the metadata read
         # on the way through is the prefill, never a second read.
         try:
             found = check_claimed_format(suffix, data)
         except ClaimedFormatError as error:
-            raise ValueError(self._wrong_file_words(error)) from error
+            raise ValueError(
+                self._wrong_file_words(error, filename)) from error
         if found is not None and not (title and author):
             title = title or found.title
             author = author or found.author
@@ -10658,6 +10699,15 @@ class Reader:
                     "only EPUB, PDF, TXT, or MD files enter in a "
                     "batch; add this one singly, where you can say "
                     "what it is")
+                if suffix == ".docx" and data:
+                    # Unless it is not a DOCX at all: sending the
+                    # person to the single form for a file that
+                    # form refuses is how a broken PDF used to be
+                    # signed, and the row can say so here.
+                    try:
+                        check_claimed_format(suffix, data)
+                    except ClaimedFormatError as error:
+                        row["reason"] = self._wrong_file_words(error)
                 continue
             if not data:
                 row["reason"] = self._t("that file is empty")

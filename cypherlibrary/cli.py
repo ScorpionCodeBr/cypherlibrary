@@ -2448,8 +2448,9 @@ def main(argv: list[str] | None = None) -> int:
         tags = [t.strip() for t in args.tags.split(",") if t.strip()]
         # The name is a claim, checked before anything is signed,
         # --title or not: a photo renamed .epub used to be signed
-        # and never open. Only a false EPUB/PDF/TXT/MD claim is
-        # refused; any other file enters under its real name. The
+        # and never open. Only a false or provably broken
+        # EPUB/PDF/TXT/MD/DOCX claim is refused; any other file
+        # enters under its real name. The
         # metadata read on the way through is reused below when it
         # is the metadata the operator asked for.
         try:

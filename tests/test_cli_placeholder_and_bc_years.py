@@ -138,8 +138,13 @@ def test_single_pdf_add_names_the_discarded_placeholder_too(
         tmp_path, capsys):
     path = tmp_path / "paper.pdf"
     path.write_bytes(
-        b"%PDF-1.7\n5 0 obj\n<< /Title (Obra PDF) /Author (Unknown) >>\n"
-        b"endobj\ntrailer\n<< /Size 6 /Info 5 0 R >>\n%%EOF\n")
+        b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\n"
+        b"endobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n"
+        b"endobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R "
+        b"/MediaBox [0 0 612 792] >>\nendobj\n"
+        b"5 0 obj\n<< /Title (Obra PDF) /Author (Unknown) >>\n"
+        b"endobj\ntrailer\n<< /Size 6 /Root 1 0 R /Info 5 0 R >>\n"
+        b"%%EOF\n")
     assert main(["--data", str(tmp_path / "shelf"), "add", str(path),
                  "--use-pdf-metadata"]) == 0
     out = capsys.readouterr().out

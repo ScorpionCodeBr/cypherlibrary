@@ -11,10 +11,15 @@ reader's Add a book, the CLI ``add``, and bulk ``add-many``), so the
 refusal happens while the person is still looking at the form and
 can pick the right file.
 
-Only a false claim is refused outright. The catalog is for
-documents in general, so a ``.docx`` still enters exactly as
-before; what may not enter is a file whose name promises one of
-the four readable formats while its bytes are something else.
+Only a false or provably broken claim is refused outright. The
+catalog is for documents in general, so a real ``.docx`` still
+enters exactly as before; what may not enter is a file whose name
+promises one of the four readable formats, or a DOCX, while its
+bytes are something else -- or, for a PDF, a header with no whole
+document after it. A ``%PDF-`` line followed by garbage and a
+DOCX that is not even a ZIP used to be signed as successes
+whenever a title was typed, which is exactly where the batch
+report sent the person whose broken PDF stated no title.
 
 A file that is not a known book or document format at all -- a
 program, an archive, a photo, a name with no extension -- is a
@@ -36,12 +41,24 @@ The gates are the reader's own, never a second opinion:
   documents are read; validating a big book never renders it, and
   the metadata read on the way through is handed back so no caller
   extracts twice.
-- PDF needs the ``%PDF-`` header in its first 1024 bytes, the
-  exact check ``pdf_text`` makes. Metadata is best-effort on top:
-  a PDF whose XMP packet is broken or hostile is still a PDF the
+- PDF needs the ``%PDF-`` header in its first 1024 bytes, then a
+  whole document behind it, by ``pdf_text``'s own object scan and
+  page-tree walk -- no page of text is extracted at the door. A
+  scanned PDF (pages, no text) passes, an encrypted one passes
+  on its objects and its encryption dictionary, and so does one
+  the scan could not see whole; only the provably broken is
+  refused (see ``pdf_structure_problem`` for the exact frontier
+  and what still slips it). Metadata is best-effort on top: a PDF
+  whose XMP packet is broken or hostile is still a PDF the
   reader can open, so it enters with empty prefill rather than
-  being turned away for its metadata. An encrypted PDF has a
-  valid header and is not this gate's business.
+  being turned away for its metadata.
+- DOCX must be the package its name claims: a ZIP whose central
+  directory reads, carrying ``[Content_Types].xml`` and a main
+  document part (``word/document.xml``, or the part its own
+  relationships name), both of which begin to inflate as XML.
+  A password-protected DOCX is not a ZIP at all -- it is an
+  encrypted compound file -- and passes as what it is, while an
+  old binary document renamed ``.docx`` does not.
 - TXT/MD must be text. Binary is detected by what binary is —
   a known file signature, NUL bytes, a density of control bytes
   no prose carries — never by failing UTF-8: a Portuguese text
@@ -53,27 +70,36 @@ The gates are the reader's own, never a second opinion:
 
 Honest limits: this is a structural gate, not a promise the book
 is good. An EPUB with a sound package document but an empty spine,
-or a PDF with a header and nothing readable after it, still
-enters and meets the reader's honest page; rendering every book
-at the door would make adding a big classic cost what opening it
-costs. A binary file with no signature, no NUL, and few controls
-(base64, say) is text as far as any honest check can tell, and
+a PDF truncated after its early pages, and a DOCX whose document
+part breaks past its first bytes still enter and meet the
+reader's honest page; rendering every book at the door would make
+adding a big classic cost what opening it costs, and refusing
+whatever this parser cannot see whole would turn away real
+encrypted and oversized books. A binary file with no signature,
+no NUL, and few controls (base64, say) is text as far as
+any honest check can tell, and
 UTF-16 without a byte-order mark reads as NUL-riddled binary and
 is refused.
 """
 
 from __future__ import annotations
 
+import io
 import re
+import zipfile
+import zlib
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 from .metadata import (
+    MAX_ZIP_MEMBERS,
     ExtractedMetadata,
     MetadataError,
     extract_epub_metadata,
     extract_pdf_metadata,
 )
 
-CLAIMED_FORMATS = ("epub", "pdf", "txt", "md")
+CLAIMED_FORMATS = ("epub", "pdf", "txt", "md", "docx")
 
 # Formats a person plausibly means by "a book or a document": the
 # four the reader opens, the ebook and office formats the record
@@ -101,9 +127,10 @@ _ARCHIVE_FORMATS = frozenset({
 # A program by its insides, whatever its name claims: a Windows
 # program (``MZ`` with the NUL bytes a real header carries, so
 # prose that happens to start with those two letters is not one),
-# an ELF program, or a Mach-O one. The four readable formats are
-# held to their own gates before this is asked, so a program
-# renamed ``.docx`` is the case this catches.
+# an ELF program, or a Mach-O one. The claimed formats are held
+# to their own gates before this is asked, so a program renamed
+# to a known format this module does not open (``.mobi``, say)
+# is the case this catches.
 _MACH_O_MARKS = (b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
                  b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe",
                  b"\xca\xfe\xba\xbe")
@@ -122,8 +149,10 @@ def non_book_kind(claimed: str, data: bytes = b"") -> str:
     ``"other"`` -- a photo, an unknown suffix, no suffix at all.
     The judgement is by the name's claim plus the program
     signatures: it is a question asked before signing, not a
-    security gate, and a determined rename to ``.docx`` of
-    something that is not a program still enters as a document.
+    security gate.  A claimed format is judged first, so a
+    rename to ``.docx`` of something that is not one is refused
+    there, program or not; a known format nobody here opens is
+    still taken at its name's word, program insides aside.
     What it ends is the accident: the wrong file picked in a
     hurry, signed in silence.
     """
@@ -173,17 +202,23 @@ class NonBookConfirmationNeeded(ValueError):
 
 
 class ClaimedFormatError(ValueError):
-    """The bytes do not match the readable format the name claims.
+    """The bytes do not match the format the name claims.
 
     ``claim`` is the claimed format (``epub``/``pdf``/``txt``/
-    ``md``), so a surface that speaks another language can say the
-    refusal in its own words; the message itself is the English
-    operator wording.
+    ``md``/``docx``), so a surface that speaks another language
+    can say the refusal in its own words; the message itself is
+    the English operator wording.  ``broken`` tells a file that
+    starts as what it claims and then is not whole -- a PDF header
+    with no document after it -- from another kind of file under
+    a changed name, because the useful next step differs: another
+    copy of the same work, not the same bytes under a real name.
     """
 
-    def __init__(self, claim: str, message: str):
+    def __init__(self, claim: str, message: str,
+                 broken: bool = False):
         super().__init__(message)
         self.claim = claim
+        self.broken = broken
 
 
 # Signatures of common binary files a person might pick by mistake
@@ -309,18 +344,134 @@ def decode_plain_text(data: bytes) -> str:
     return data.decode("cp1252", errors="replace")
 
 
+def pdf_problem(data: bytes) -> str:
+    """Why these bytes are provably not a whole PDF, or ``""``.
+
+    The judgement itself lives with the reader's own parser
+    (``pdf_text.pdf_structure_problem``); it is asked for here so
+    every door shares one frontier, and imported late so a door
+    that never meets a PDF never loads the image codecs behind it.
+    """
+    from .pdf_text import pdf_structure_problem
+
+    return pdf_structure_problem(data)
+
+
+# A password-protected DOCX is an OLE compound file holding an
+# encrypted package, never a ZIP; the stream names sit in its
+# directory as UTF-16.  An old binary document is a compound file
+# too, but it carries neither name, so the names -- not the
+# signature alone -- are what excuses the protected document.
+_COMPOUND_FILE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_ENCRYPTED_OFFICE_STREAMS = (
+    "EncryptionInfo".encode("utf-16-le"),
+    "EncryptedPackage".encode("utf-16-le"),
+)
+# Enough of a part to see it inflate and begin as XML, never the
+# part whole: a book's document part runs to tens of megabytes,
+# and a hostile one claims far more than it carries.
+_DOCX_HEAD_BYTES = 64 * 1024
+_DOCX_RELS_BYTES = 1024 * 1024
+
+
+def _docx_main_part(archive: zipfile.ZipFile,
+                    names: list[str]) -> str:
+    """The main document part the package's own relationships name.
+
+    Every producer in the wild writes ``word/document.xml``, but
+    the format lets the relationships say otherwise, and a book
+    should not be refused for taking the format at its word.
+    DTDs are refused as everywhere else here, and the target may
+    not escape the package.
+    """
+    if "_rels/.rels" not in names:
+        return ""
+    try:
+        with archive.open("_rels/.rels") as handle:
+            raw = handle.read(_DOCX_RELS_BYTES + 1)
+    except (KeyError, zipfile.BadZipFile, zipfile.LargeZipFile,
+            RuntimeError, OSError, EOFError, NotImplementedError,
+            zlib.error):
+        return ""
+    if len(raw) > _DOCX_RELS_BYTES or b"<!DOCTYPE" in raw \
+            or b"<!ENTITY" in raw:
+        return ""
+    try:
+        root = ElementTree.fromstring(raw)
+    except ElementTree.ParseError:
+        return ""
+    for element in root.iter():
+        if not element.get("Type", "").endswith("/officeDocument"):
+            continue
+        target = unquote(element.get("Target", "")).lstrip("/")
+        if target in names and ".." not in target.split("/"):
+            return target
+    return ""
+
+
+def docx_problem(data: bytes) -> str:
+    """Why these bytes are not a DOCX package, or ``""`` when they are.
+
+    The central directory must read, ``[Content_Types].xml`` and a
+    main document part must be in it, and both must begin to
+    inflate as XML -- so text with a changed name, a ZIP of
+    something else, a spreadsheet package, and a download cut
+    before its directory are all caught, while a
+    password-protected document passes as what it is.  Only the
+    head of each part is inflated, under a cap; a part that breaks
+    further in still enters, as the module note says.
+    """
+    if data.startswith(_COMPOUND_FILE) and all(
+            name in data for name in _ENCRYPTED_OFFICE_STREAMS):
+        return ""
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError,
+            EOFError):
+        return "it is not a ZIP package at all"
+    with archive:
+        names = archive.namelist()
+        if len(names) > MAX_ZIP_MEMBERS:
+            return f"its package has more than {MAX_ZIP_MEMBERS} members"
+        if "[Content_Types].xml" not in names:
+            return "its package carries no [Content_Types].xml"
+        main = ("word/document.xml" if "word/document.xml" in names
+                else _docx_main_part(archive, names))
+        if not main:
+            return "its package carries no main document part"
+        for name in ("[Content_Types].xml", main):
+            try:
+                with archive.open(name) as handle:
+                    head = handle.read(_DOCX_HEAD_BYTES)
+            except (KeyError, zipfile.BadZipFile,
+                    zipfile.LargeZipFile, RuntimeError, OSError,
+                    EOFError, NotImplementedError,
+                    zlib.error) as error:
+                return f"{name} in it cannot be read ({error})"
+            # XML in UTF-8, or in the UTF-16 a producer may
+            # still write, byte-order mark first either way.
+            if not (head.lstrip(b" \t\r\n").removeprefix(
+                        b"\xef\xbb\xbf").lstrip(b" \t\r\n")
+                    .startswith(b"<")
+                    or head.startswith((b"\xff\xfe<\x00",
+                                        b"\xfe\xff\x00<"))):
+                return f"{name} in it does not begin as XML"
+    return ""
+
+
 def check_claimed_format(
         claimed: str, data: bytes) -> ExtractedMetadata | None:
-    """Hold bytes to the readable format their name claims.
+    """Hold bytes to the format their name claims.
 
     ``claimed`` is a suffix or format in any of the shapes the
     doors carry (``".epub"``, ``"EPUB"``). Raises
     :class:`ClaimedFormatError` when one of the four readable
-    formats is claimed falsely; any other name claims nothing and
-    passes untouched. Returns the metadata read on the way through
-    for EPUB/PDF (``None`` for a PDF whose metadata would not
-    read, and for everything else), so the caller prefills from
-    the same extraction that validated.
+    formats or a DOCX is claimed falsely or is provably broken;
+    any other name claims nothing and passes untouched. Returns
+    the metadata read on the way through for EPUB/PDF (``None``
+    for a PDF whose metadata would not read, and for everything
+    else), so the caller prefills from the same extraction that
+    validated.
     """
     claim = claimed.strip().lower().lstrip(".")
     if claim == "epub":
@@ -341,6 +492,14 @@ def check_claimed_format(
                 "header, so it is not a PDF LIV can open; nothing "
                 "was added. Check that you picked the right file, "
                 "or add it under its real name")
+        problem = pdf_problem(data)
+        if problem:
+            raise ClaimedFormatError(
+                claim,
+                "the file starts as a PDF, but it is broken or "
+                f"incomplete: {problem}; nothing was added. "
+                "Check that it opens where you got it, and bring "
+                "another copy of the same work", broken=True)
         try:
             return extract_pdf_metadata(data)
         except MetadataError:
@@ -357,4 +516,15 @@ def check_claimed_format(
                 f"text: {problem}; nothing was added. Check that "
                 "you picked the right file, or add it under its "
                 "real name")
+    if claim == "docx":
+        problem = docx_problem(data)
+        if problem:
+            raise ClaimedFormatError(
+                claim,
+                "the file is named .docx, but it is not a DOCX "
+                f"document LIV can check: {problem}; nothing was "
+                "added. It may be broken or incomplete, or "
+                "another kind of file with its name changed -- "
+                "check that it opens where you got it, and bring "
+                "another copy, or add it under its real name")
     return None

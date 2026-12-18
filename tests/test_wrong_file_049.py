@@ -47,9 +47,19 @@ TYPED = {"title": "Título Digitado", "author": "Alguém",
 
 
 def _zip_bytes():
+    # A whole DOCX package: the door now checks the document is
+    # there, so a lone part in a ZIP is a broken one.
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("word/document.xml", "<x/>" * 100)
+        archive.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0"?><Types xmlns="http://schemas.'
+            'openxmlformats.org/package/2006/content-types"/>')
+        archive.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?><w:document xmlns:w="http://'
+            'schemas.openxmlformats.org/wordprocessingml/2006/'
+            'main"><w:body/></w:document>')
     return buffer.getvalue()
 
 
@@ -171,17 +181,21 @@ def test_valid_epub_and_pdf_enter_typed_or_prefilled():
     assert node.has_work(work_id)
     work_id, _ = reader.add_upload(dict(TYPED), "paper.pdf", make_pdf())
     assert node.records_for(work_id)[0].format == "pdf"
-    # A header and little else, and an encrypted-looking one: the
-    # gate is the reader's header check, not a rendering.
+    # A header and little else used to enter here, and the hidden
+    # clients signed one as a success: the frontier and its
+    # exemptions (scanned, encrypted, unseen whole) live in
+    # test_broken_pdf_docx_and_dark_buttons.py.
     for data in (b"%PDF-1.4\n%%EOF\n",
                  b"%PDF-1.7\ntrailer\n<< /Encrypt 9 0 R >>\n%%EOF\n"):
-        work_id, _ = reader.add_upload(dict(TYPED), "x.pdf", data)
-        assert node.has_work(work_id)
+        with pytest.raises(ValueError, match="nothing was added"):
+            reader.add_upload(dict(TYPED), "x.pdf", data)
+        assert not node.has_work(work_id_for(data))
     # Broken/hostile XMP does not turn a real PDF away; it only
     # loses the prefill.
-    hostile_xmp = (
-        b"%PDF-1.7\n<x:xmpmeta><!DOCTYPE x [<!ENTITY b \"b\">]>"
-        b"</x:xmpmeta>\n%%EOF\n")
+    hostile_xmp = make_pdf().replace(
+        b"%%EOF",
+        b"<x:xmpmeta><!DOCTYPE x [<!ENTITY b \"b\">]>"
+        b"</x:xmpmeta>\n%%EOF", 1)
     work_id, _ = reader.add_upload(dict(TYPED), "xmp.pdf", hostile_xmp)
     assert node.has_work(work_id)
 
@@ -259,7 +273,10 @@ def test_text_detection_judges_binary_not_encoding():
         check_claimed_format(".txt", JPEG)
     assert caught.value.claim == "txt"
     assert "JPEG" in str(caught.value)
-    assert check_claimed_format(".docx", JPEG) is None
+    with pytest.raises(ClaimedFormatError) as caught:
+        check_claimed_format(".docx", JPEG)
+    assert caught.value.claim == "docx"
+    assert check_claimed_format(".docx", DOCX) is None
     assert check_claimed_format("", JPEG) is None
 
 
