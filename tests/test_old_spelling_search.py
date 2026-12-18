@@ -265,13 +265,15 @@ def test_the_persisted_index_still_holds_the_original_text(tmp_path):
     # search existed is searched correctly by it. (/4 moved for
     # another truth entirely: an entry carries whether its book
     # was read only in part, so a cached cut never searches as
-    # whole -- the words kept are still the edition's own.)
-    assert INDEX_FORMAT == "cypherlibrary-fulltext-index/4"
+    # whole -- the words kept are still the edition's own. /5
+    # stores each work as a compressed authenticated blob, so
+    # the plain words no longer sit in the file; what must hold
+    # is that reopening gives the original text back exactly.)
+    assert INDEX_FORMAT == "cypherlibrary-fulltext-index/5"
     work_id = "cl1-" + "0" * 63 + "1"
     segments = [("I", "A theoria e a janella da pharmacia.")]
     index = FullTextIndex(tmp_path)
     index.put(work_id, "txt", segments)
     index.save_if_dirty()
-    assert "theoria" in (tmp_path / "fulltext_index.json").read_text()
     assert FullTextIndex(tmp_path).get(work_id, "txt") == segments
     assert count(segments[0][1], "teoria") == 1
