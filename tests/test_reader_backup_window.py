@@ -139,8 +139,10 @@ def test_page_names_the_folder_the_key_warning_and_the_restore_limit(
     assert "terminal" in page
     assert "restore" in page
     assert "<script" not in page
-    # Reachable from the pages a person already opens, without a
-    # twelfth navigation item.
+    # Reachable from the pages a person already opens, and now
+    # also the twelfth item of the main navigation itself (see
+    # test_help_manual_and_backup.py): hidden behind Help and
+    # Display, the person who needed it could not find it.
     reader = Reader(node)
     assert 'href="/backup"' in reader.help_page().decode()
     assert 'href="/backup"' in reader.display_page().decode()

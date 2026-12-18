@@ -6534,6 +6534,12 @@ def _page(title: str, body: str, body_class: str = "",
         f"<a href=\"/following\">{t('Following')}</a>"
         f"<a href=\"/network\">{t('Network')}</a>"
         f"<a href=\"/channel\">{t('New books')}</a>"
+        # The safety copy is in the main navigation: hidden behind
+        # Help and Display, the person who needed it most -- a new
+        # computer, a dying disk -- could not find it. The nav
+        # wraps (flex-wrap), so twelve items cost a line on a
+        # phone, never a clipped link.
+        f"<a href=\"/backup\">{t('Safety copy')}</a>"
         f"<a href=\"/display\">{t('Display')}</a>"
         f"<a href=\"/help\">{t('Help')}</a></nav></header>"
         f"<main id=\"main\" tabindex=\"-1\">{body}</main>"
@@ -8621,7 +8627,7 @@ class Reader:
         return self._render(self._t("This step no longer counts"),
                             body)
 
-    def _first_run_guide(self) -> str:
+    def _first_run_guide(self, help_link: bool = True) -> str:
         """What an empty shelf shows instead of a dead end.
 
         No terminal, ever: the starter works are one button, a
@@ -8670,20 +8676,21 @@ class Reader:
                 "and the shelves you connect to.</p>")
             + self._starter_form()
             + self._t(
-                "<p><strong>Or bring your own — a work of yours, "
-                "or one in the public domain:</strong> "
-                "<a href=\"/add\">Add a book</a> you already have "
-                "(EPUB, PDF, TXT, or MD) — your own book or "
-                "article, or someone else's work in the public "
-                "domain — pick the file, say what it is, done — "
-                "or <a href=\"/write\">write your "
-                "own text</a> and publish it onto your shelf like "
-                "any book, signed and ready to replicate.</p>"
-                "<p>Works marked <em>catalog only</em> are known to "
-                "this shelf but their bytes are not here yet; works "
-                "marked <em>on your shelf</em> read offline, with "
-                "no network at all. More detail on the "
-                "<a href=\"/help\">help page</a>.</p>")
+                "<p><strong>Or bring your own — a work of yours, or "
+                "one in the public domain:</strong> <a "
+                "href=\"/add\">Add a book</a> you already have (EPUB, "
+                "PDF, TXT, or MD) — your own book or article, or "
+                "someone else's work in the public domain — pick the "
+                "file, say what it is, done — or <a "
+                "href=\"/write\">write your own text</a> and publish it "
+                "onto your shelf like any book, signed and ready to "
+                "replicate.</p><p>Works marked <em>catalog only</em> "
+                "are known to this shelf but their bytes are not here "
+                "yet; works marked <em>on your shelf</em> read "
+                "offline, with no network at all.")
+            + (self._t(" More detail on the <a href=\"/help\">help page</a>.")
+               if help_link else "")
+            + "</p>"
             + self._t(
                 "<p>Or <a href=\"/network\">connect to the "
                 "network</a>: it is off until you switch it on, "
@@ -9255,31 +9262,124 @@ class Reader:
         raise NetworkError("unknown network action")
 
     def help_page(self) -> bytes:
+        """The manual, in the order a reader needs it.
+
+        Reading first -- finding, continuing, inside a long book,
+        comments, collections, new books -- then bringing works
+        in, writing, removing, the network, the folder and its
+        safety copy, display, and what to do when something
+        looks wrong; the terminal section is last, because
+        nobody needs it to use the LIV. The page never points at
+        a search that is not on it (the search is on the shelf
+        page, linked) and never links to itself for more detail:
+        this is the detail.
+        """
         body = (
-            self._t("<h1>Help</h1>"
-            "<p>CypherLibrary (LIV) is a library kept on volunteers' "
-            "own shelves. There is no central server, no account, and "
-            "no delete switch: a work survives while at least one "
-            "shelf keeps a copy, and every copy is verified against "
-            "the work's content hash before it is read.</p>"
-            "<h2>Finding and reading</h2>"
-            "<p>Search above runs only over the catalog this shelf "
-            "has already seen, on this machine — nothing you search "
-            "for leaves it. Tick <em>inside held works</em> to search "
-            "the words inside books held here. A work marked "
-            "<em>on your shelf</em> opens in place (TXT, MD, EPUB, "
-            "and PDF) and reads offline; a work marked "
-            "<em>catalog only</em> is known by its signed catalog "
-            "record, but its bytes are not on this shelf yet, so it "
-            "cannot be opened until you download its copy from "
-            "another shelf that holds it — the "
-            "<a href=\"/network\">network page</a> is where you "
-            "connect, and it stays off unless you switch it on. "
-            "Printing a page prints the work itself "
-            "in black on white, without the navigation or forms; "
-            "open a folded section first if you want it on paper.</p>"
-            "<h2>Bringing works in</h2>")
-            + self._first_run_guide().split("</h2>", 1)[1]
+            self._t(
+                "<h1>Help</h1><p>CypherLibrary (LIV) is a library "
+                "kept on volunteers' own shelves. There is no central "
+                "server, no account, and no delete switch: a work "
+                "survives while at least one shelf keeps a copy, and "
+                "every copy is verified against the work's content "
+                "hash before it is read.</p><h2>Finding and "
+                "reading</h2><p>The search is on the <a "
+                "href=\"/shelf\">shelf page</a>: it runs only over the "
+                "catalog this shelf has already seen, on this machine "
+                "— nothing you search for leaves it. Tick <em>inside "
+                "held works</em> to search the words inside books "
+                "held here. Under <em>Filters</em> there, the "
+                "<em>Tag</em> field narrows the list by tags; tags "
+                "are words a curator signed onto a catalog record, so "
+                "the signature says who claimed them, not that LIV "
+                "checked them. A work marked <em>on your shelf</em> "
+                "opens in place (TXT, MD, EPUB, and PDF) and reads "
+                "offline; a work marked <em>catalog only</em> is "
+                "known by its signed catalog record, but its bytes "
+                "are not on this shelf yet, so it cannot be opened "
+                "until you download its copy from another shelf that "
+                "holds it — the <a href=\"/network\">network page</a> "
+                "is where you connect, and it stays off unless you "
+                "switch it on. Printing a page prints the work itself "
+                "in black on white, without the navigation or forms; "
+                "open a folded section first if you want it on "
+                "paper.</p>")
+            + self._t(
+                "<h2>Continue reading</h2><p>Nothing here is tracked "
+                "by itself: opening a book remembers nothing, and no "
+                "scroll position is followed. <em>Continue "
+                "reading</em> shows only what you saved by hand. In "
+                "an EPUB with chapters, <em>Mark where you "
+                "stopped</em> on the reading page lets you pick the "
+                "chapter and save that place; or use the progress "
+                "form on the work — set the status to "
+                "<em>reading</em>, type a percent or a bookmark note, "
+                "and save. What is marked <em>reading</em> then "
+                "appears under Continue reading on the showcase and "
+                "on your shelf. Status, percent, and bookmark notes "
+                "are kept only on this machine and are never synced "
+                "or shared. Type the percent the way you would write "
+                "it — 42, 42,5, 42.5, or 42% all work. What is kept "
+                "is the nearest whole percent, so 42,5 comes back "
+                "shown as 43%: that is the rounding, not a mistake of "
+                "yours.</p>")
+            + self._t(
+                "<h2>Inside a long book</h2>"
+                "<p>An EPUB with chapters opens with a folded "
+                "<em>Book index</em> at the top of the reading "
+                "page: open it and every part and chapter is one "
+                "click from where it begins, or type a chapter in "
+                "<em>Go to a chapter</em> — 55, CXXIX, or part of "
+                "the title. The index is built from the headings "
+                "that edition itself carries, and some old "
+                "editions mark only part of their chapters, so an "
+                "index can be shorter than the book; nothing is "
+                "invented to fill it. A PDF that carries an "
+                "outline shows it as its contents, leading to "
+                "the page.</p>")
+            + self._t(
+                "<h2>Comments and likes</h2><p>On a work's record "
+                "page, an article has comments and a book has notes "
+                "from readers; either way, what you write is a signed "
+                "note, signed with this shelf's key, not a message to "
+                "a server. With the network off it stays here; "
+                "connected, signed notes travel shelf to shelf like "
+                "the catalog, so new comments appear as shelves meet. "
+                "There is no central moderation: this shelf shows "
+                "what it kept, and curators you block are hidden. A "
+                "like is an article thing — books do not have one — "
+                "signed with your shelf key, one per key, and you can "
+                "undo it on the same button. Like and comment counts "
+                "are what this shelf has seen; there is no global "
+                "ranking.</p>")
+            + self._t(
+                "<h2>Collections</h2><p>A collection is a signed "
+                "reading list: on the <a "
+                "href=\"/collections\">collections page</a> you can "
+                "make your own and see the ones this shelf knows. "
+                "Following someone else's collection is a local "
+                "promise by this shelf — a preservation pledge, "
+                "unsigned and kept only here — to bring and keep the "
+                "current version's works on the next syncs, and not "
+                "to remove them by accident. Following downloads "
+                "nothing by itself and switches no network on: with "
+                "the network off, nothing arrives until you connect. "
+                "Stopping following deletes nothing already kept.</p>")
+            + self._t(
+                "<h2>New books</h2><p>New public-domain books enter a "
+                "signed catalog published with the site, and <a "
+                "href=\"/channel\">New books</a> is where you check for "
+                "them. Checking downloads that one signed catalog "
+                "file, verifies its signature before trusting it, and "
+                "shows what is new for your shelf. Each book then "
+                "downloads only when you confirm, and only if its "
+                "bytes match the signed hash — unless you switch on "
+                "automatic download on that page. With the network "
+                "off, if you never check, nothing arrives; there is "
+                "no account and no central server, only a signed file "
+                "any mirror can carry.</p>")
+            + self._t(
+                "<h2>Bringing works in</h2>")
+            + self._first_run_guide(help_link=False).split("</h2>", 1)[1]
             + "<p>" + self._tf(
                 "<strong>Several files at once.</strong> The same "
                 "Add a book page takes up to {0} EPUB, PDF, TXT, "
@@ -9363,30 +9463,6 @@ class Reader:
                 "file, identity included, for changing computers "
                 "or surviving a dead disk; keep that file like a "
                 "password.</p>")
-            + self._operator_guide()
-            + self._t(
-                "<h2>Your reading progress</h2>"
-                "<p>Status, percent, and bookmark notes are kept "
-                "only on this machine and are never synced or "
-                "shared. Type the percent the way you would write "
-                "it — 42, 42,5, 42.5, or 42% all work. What is "
-                "kept is the nearest whole percent, so 42,5 comes "
-                "back shown as 43%: that is the rounding, not a "
-                "mistake of yours.</p>")
-            + self._t(
-                "<h2>Inside a long book</h2>"
-                "<p>An EPUB with chapters opens with a folded "
-                "<em>Book index</em> at the top of the reading "
-                "page: open it and every part and chapter is one "
-                "click from where it begins, or type a chapter in "
-                "<em>Go to a chapter</em> — 55, CXXIX, or part of "
-                "the title. The index is built from the headings "
-                "that edition itself carries, and some old "
-                "editions mark only part of their chapters, so an "
-                "index can be shorter than the book; nothing is "
-                "invented to fill it. A PDF that carries an "
-                "outline shows it as its contents, leading to "
-                "the page.</p>")
             + self._t(
                 "<h2>Display</h2>"
                 "<p>Text size, typeface, line spacing, theme, "
@@ -9414,6 +9490,7 @@ class Reader:
             "step; ") + self._command("backup backup.zip")
             + self._t(" copies the shelf into one archive first. Neither "
             "dials anyone.</p>")
+            + self._operator_guide()
         )
         return self._render(self._t("Help"), body)
 
@@ -9599,6 +9676,12 @@ class Reader:
                 "is no safety copy to make. Add a book or write "
                 "something first; the button appears here.</p>")
             return self._render(self._t("Safety copy"), body)
+        # One name, made now and carried through the page: the
+        # hidden field, the file that arrives, and the restore
+        # command below all name the same file, time included, so
+        # two copies made on one day never share a name and the
+        # command never carries an ellipsis.
+        filename = self._new_backup_filename()
         body += (
             self._t("<h2>Download a safety copy</h2>")
             + self._t(
@@ -9623,29 +9706,94 @@ class Reader:
             + '<form action="/backup" method="post">'
             f'<input type="hidden" name="token" '
             f'value="{self.form_token}">'
+            f'<input type="hidden" name="filename" '
+            f'value="{filename}">'
             + self._t(
                 '<p><button class="primary" type="submit">'
                 "Download the safety copy</button></p></form>")
             + self._t("<h2>Coming back from a safety copy</h2>")
             + self._t(
                 "<p>Honest limit: this version of LIV does not "
-                "restore from the window yet. Restoring is still "
-                "a terminal step, and it never overwrites or "
-                "merges into an existing shelf — it writes only "
-                "into a new, empty folder, checking every file "
-                "against its hash first, so the old shelf is "
-                "never touched. From a terminal, with the file "
-                "you downloaded:</p>")
+                "restore from the window yet. Restoring is still a "
+                "terminal step, and it never overwrites or merges "
+                "into an existing shelf — it writes only into a new, "
+                "empty folder, checking every file against its hash "
+                "first, so the old shelf is never touched. The "
+                "installed Windows app does not let you choose the "
+                "folder either: it always opens its own "
+                "(<code>%LOCALAPPDATA%\\CypherLibrary</code>, unless "
+                "<code>CYPHERLIBRARY_DATA</code> says otherwise), so "
+                "a restored shelf is opened by naming its folder in "
+                "the second command below, not by double-clicking the "
+                "app. Put the downloaded file in a folder of its own, "
+                "open a terminal in that folder, and run these two "
+                "commands exactly as they stand — the first restores "
+                "into a new folder called "
+                "<code>restored-shelf</code>, the second opens that "
+                "restored shelf in your browser:</p>")
             + "<p><code>cypherlibrary --data restored-shelf "
-              "restore liv-backup-....zip</code></p>"
+              f"restore {filename}</code></p>"
+            + "<p><code>cypherlibrary --data restored-shelf "
+              "read --open</code></p>"
             + self._t(
-                "<p>Until restoring reaches the window, the file "
-                "is still worth keeping: it is the whole shelf, "
-                "checked, and anyone helping you can bring it "
-                "back with that one command.</p>"))
+                "<p>If the copy you have carries a different name — "
+                "an older copy, or one made another day — put that "
+                "file's real name in the first command instead; "
+                "restoring does not care what the file is called. If "
+                "a folder called <code>restored-shelf</code> already "
+                "exists there and is not empty, choose another new "
+                "folder name and use it in both commands. If you run "
+                "the single-file app, replace "
+                "<code>cypherlibrary</code> with <code>python3 "
+                "cypherlibrary.pyz</code> in both. The terminal "
+                "answers in English, even when this window speaks "
+                "Portuguese. The derived caches stay out of the copy, "
+                "so the first opening of a book after restoring may "
+                "take a while again while its reading is prepared; "
+                "the book itself is whole, and later openings are "
+                "quick.</p><p>Until restoring reaches the window, the "
+                "file is still worth keeping: it is the whole shelf, "
+                "checked, and anyone helping you can bring it back "
+                "with the two commands above.</p>"))
         return self._render(self._t("Safety copy"), body)
 
-    def make_backup_archive(self):
+    @staticmethod
+    def _new_backup_filename() -> str:
+        """A safety copy's name: the day and the time it was made.
+
+        Date alone made two copies on one day share one name, so
+        the second download landed beside the first as a browser
+        invention and nobody could say which shelf either held.
+        """
+        import datetime
+        return ("liv-backup-"
+                + datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")
+                + ".zip")
+
+    @classmethod
+    def _backup_filename(cls, claimed: object) -> str:
+        """The page's own name back, or a fresh one of ours.
+
+        The download must be the file the restore command on the
+        page names, even if the page sat open across a minute, so
+        the name rides the form -- but a form field is hostile
+        input: only the exact shape this reader mints, naming a
+        real moment, is ever used as a path or a header. Anything
+        absent or tampered falls back to a name made here.
+        """
+        import datetime
+        if isinstance(claimed, str) and re.fullmatch(
+                r"liv-backup-\d{4}-\d{2}-\d{2}-\d{6}\.zip", claimed):
+            try:
+                datetime.datetime.strptime(
+                    claimed, "liv-backup-%Y-%m-%d-%H%M%S.zip")
+            except ValueError:
+                pass
+            else:
+                return claimed
+        return cls._new_backup_filename()
+
+    def make_backup_archive(self, claimed_filename: object = None):
         """One complete archive in a private temporary folder.
 
         Returns ``(temporary_directory, path, filename)``; the
@@ -9657,13 +9805,11 @@ class Reader:
         lock serializes the copy against this window's own writes;
         a file changed under the engine anyway (a sync landing
         mid-copy) refuses the archive whole, never half of it."""
-        import datetime
         import tempfile
         from pathlib import Path
 
         from .backup import create_backup
-        filename = ("liv-backup-"
-                    + datetime.date.today().isoformat() + ".zip")
+        filename = self._backup_filename(claimed_filename)
         folder = tempfile.TemporaryDirectory(prefix="liv-backup-")
         try:
             with self._add_lock:
@@ -16833,7 +16979,8 @@ def make_reader_server(
                 from .backup import BackupError
                 try:
                     folder, archive, filename = \
-                        reader.make_backup_archive()
+                        reader.make_backup_archive(
+                            fields.get("filename", [""])[0])
                 except (BackupError, OSError) as error:
                     # Nothing was changed and no half file exists;
                     # the plain sentence first, the engine's own
