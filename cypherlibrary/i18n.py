@@ -1497,4 +1497,9 @@ _PT_BR: dict[str, str] = {
     '<p class="meta">You, on this shelf. That is the pen name on the texts you wrote here — not an account, and not a verified name: the key below is what signs.</p>': '<p class="meta">Você, nesta prateleira. Esse é o nome de pena dos textos que você escreveu aqui — não é uma conta, nem um nome verificado: quem assina é a chave abaixo.</p>',
     '<p class="meta">This shelf\'s own curator key. When you write here under a pen name, this page takes that name.</p>': '<p class="meta">A chave de curador desta prateleira. Quando você escrever aqui com um nome de pena, esta página passa a ter esse nome.</p>',
     'Technical detail — key code': 'Detalhe técnico — código da chave',
+    # mark-here-1112-b: the bookmark in the chapter being read
+    'Mark here': 'Marcar aqui',
+    'Mark here: save your place at {0}': 'Marcar aqui: salvar o seu lugar em {0}',
+    'You stopped here — your bookmark is saved at this chapter, only on this machine.': 'Você parou aqui — o seu marcador está salvo neste capítulo, só nesta máquina.',
+    'In the text itself, “Mark here” under a chapter saves that chapter, with nothing to pick.': 'No texto em si, “Marcar aqui”, embaixo de um capítulo, salva aquele capítulo, sem você precisar escolher nada.',
 }
