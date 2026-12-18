@@ -246,11 +246,14 @@ def test_the_choice_selector_and_saved_place_carry_the_context():
     assert "VOLUME II · III" in options
     assert "VOLUME I · III (2 de 2 com esse nome)" in options
     assert "IX" in options
-    # The book index itself keeps the edition's words in order.
+    # The book index itself carries the same naming (hidden
+    # clients on 0.19.0 measured bare numerals there, against
+    # the site's promise); unique labels stay the edition's.
     index = reading[reading.index('class="book-index"'):]
     index = index[:index.index("</details>")]
-    assert ">III</a>" in index
-    assert "VOLUME II · III" not in index
+    assert ">III</a>" not in index
+    assert "VOLUME II · III" in index
+    assert ">IX</a>" in index
     entry = reader.mark_chapter(record.work_id, "titulo-6")
     assert entry.place_label == "VOLUME II · III"
     page = reader.read_page(record.work_id).decode()

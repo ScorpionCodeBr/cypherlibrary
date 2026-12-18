@@ -103,7 +103,11 @@ def test_empty_search_offers_real_paths_without_jargon():
     for page in (plain, filtered):
         assert "A busca só enxerga o que esta prateleira já " \
                "conhece" in page
-        assert '<a href="/network">conecte à rede</a>' in page
+        # Real paths only: the signed new-books channel, never
+        # the not-yet-living network as the way to a missing
+        # book (hidden clients on 0.19.0).
+        assert '<a href="/channel">Livros novos</a>' in page
+        assert "ainda não existe uma rede viva de voluntários" in page
         assert '<a href="/add">adicione um livro que você já ' \
                'tem</a>' in page
         assert "sincronize de mais prateleiras" not in page

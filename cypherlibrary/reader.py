@@ -6308,9 +6308,11 @@ def _chapter_display_labels(entries, language: str) -> dict:
     previous volume's name. When even that leaves two entries
     with one name -- the edition's own repeated numeral --
     position among those names tells them apart, in plain
-    words, and no chapter is renumbered. The index list itself
-    keeps the edition's words alone: there the volume already
-    stands above its chapters, in order. Nothing here changes
+    words, and no chapter is renumbered. The index list carries
+    this same naming: hidden clients measured bare repeated
+    numerals there, indistinguishable to a screen reader and to
+    anyone scanning, while the site promised the section in the
+    index too. Nothing here changes
     an anchor, a percent, or which chapter a question finds;
     it only names what was already found.
     """
@@ -12267,18 +12269,23 @@ class Reader:
                    "above may be hiding works this shelf already "
                    "knows — clear the filters to see everything "
                    "here. Search only sees what this shelf already "
-                   "knows; to know more books, "
-                   "<a href=\"/network\">connect to the "
-                   "network</a> — other shelves' books then appear "
-                   "here — or <a href=\"/add\">add a book you "
-                   "already have</a>.</p>"
+                   "knows; new public-domain books arrive through "
+                   "<a href=\"/channel\">New books</a>, so check "
+                   "there first, or <a href=\"/add\">add a book "
+                   "you already have</a>. There is no living "
+                   "network of volunteers yet, so the opt-in "
+                   "<a href=\"/network\">network</a> is not where "
+                   "a missing book comes from today.</p>"
                    if filters is not None and filters.active else
                    "<p>No matches. Search only sees what this shelf "
-                   "already knows. To know more books, "
-                   "<a href=\"/network\">connect to the "
-                   "network</a> — other shelves' books then appear "
-                   "here — or <a href=\"/add\">add a book you "
-                   "already have</a>.</p>"))
+                   "already knows. New public-domain books arrive "
+                   "through <a href=\"/channel\">New books</a>, "
+                   "so check there first, or "
+                   "<a href=\"/add\">add a book you already "
+                   "have</a>. There is no living network of "
+                   "volunteers yet, so the opt-in "
+                   "<a href=\"/network\">network</a> is not where "
+                   "a missing book comes from today.</p>"))
             + pager
         )
         return self._render(self._t("Search"), body)
@@ -14214,10 +14221,21 @@ class Reader:
             "shown as text only. Download the verified copy for "
             "the full book.</p>")]
         if entries:
+            # The index itself carries the same naming as the
+            # selector and the saved place: a repeated numeral
+            # gains the section above it here too (hidden clients
+            # measured bare "III" links in the index while the
+            # site promised the section in the index as well).
+            # A unique label is the edition's words alone, and
+            # the anchors never move.
+            index_labels = _chapter_display_labels(
+                [(heading_ids[id(block)], heading, at)
+                 for block, heading, _, at in entries], self.lang)
             items = "".join(
                 f'<li class="lvl-{level}">'
                 f'<a href="#{heading_ids[id(block)]}">'
-                f"{_esc(heading)}</a></li>"
+                f"{_esc(index_labels[heading_ids[id(block)]])}"
+                "</a></li>"
                 for block, heading, level, _ in entries
             )
             parts.append(
