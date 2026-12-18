@@ -554,6 +554,50 @@ não há lista de últimos livros abertos, ainda não existe rede viva
 de voluntários — a rede é opcional e vem desligada — e o reteste do
 autor no Windows 11 é a prova final do instalador.
 
+O lugar no livro nunca se perde em silêncio, um PDF ou DOCX
+quebrado nunca é assinado, e o manual pode ser consultado. Mudar
+só a nota do marcador mantém o capítulo exato marcado; o
+formulário nomeia esse capítulo e diz, antes de qualquer clique,
+que mudar a porcentagem ou a situação solta o capítulo de
+propósito. Num livro lido em partes, salvar da página de leitura
+guarda a parte onde você estava e o Continuar abre essa parte — a
+parte 11 nunca devolve você à parte 1 — para TXT, PDF, MD e EPUB
+sem capítulos; progresso sem parte guardada caminha a porcentagem
+digitada sobre os tamanhos reais das partes, declarado aproximado
+onde quer que apareça, e arquivos de leitura antigos carregam com
+os marcadores inteiros. Embaixo de cada capítulo do índice na
+parte que você está lendo, "Marcar aqui" salva aquele capítulo sem
+você escolher nada, e o formulário de capítulo entende as palavras
+que uma pessoa digita — "capítulo 55", "cap. 55", "55º capítulo" —
+enquanto outros tipos e numerais com sinal continuam recusados.
+Um capítulo cuja âncora é o espaço vazio antes do título impresso
+agora recebe o Continuar nele também, não de volta ao topo. A
+Ajuda abre com um sumário curto e clicável, montado dos títulos
+realmente mostrados, âncoras estáveis nas duas línguas, sem
+script; e o site nomeia o piso do Windows antes do botão: Windows
+10 ou 11, de 64 bits, 32 bits não roda, Windows mais antigo não é
+prometido. Um arquivo que não é livro é nomeado antes de qualquer
+título ou licença ser exigido, a coleção inicial é uma etiqueta só
+em vez de duas grafias, e o seu próprio comentário continua
+aparecendo e contando, mas nunca levanta o seu artigo na
+relevância. A porta de entrada abre o que pedem para ela assinar:
+um cabeçalho de PDF sem documento inteiro atrás e um DOCX que não
+é o pacote que o nome promete são recusados em palavras simples,
+o arquivo nomeado, tudo o que foi digitado guardado — PDF
+escaneado e encriptado e DOCX com senha continuam entrando, só o
+provadamente quebrado é recusado — e um livro quebrado assinado
+antes deste portão se explica na língua de quem lê. No tema escuro,
+todo botão de verdade era tinta quase preta sobre quase preto
+(1,07:1); medido no estilo servido, agora lê 7,97:1. Nenhum livro
+novo nesta versão: continuam 46 clássicos, 51 arquivos, 38 EPUBs
+em português dentro do programa, 42 obras iniciais. Limites
+honestos: restaurar ainda é um passo de terminal, a primeira
+abertura de um livro grande e a busca no texto inteiro ainda
+esperam sem contagem, não há lista de últimos livros abertos,
+ainda não existe rede viva de voluntários — a rede é opcional e
+vem desligada — e o reteste do autor no Windows 11 é a prova final
+do instalador.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar

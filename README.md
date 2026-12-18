@@ -532,6 +532,47 @@ opened books, no living volunteer network -- the network is opt-in
 and off by default -- and the author's Windows 11 retest is the
 final proof of the installer.
 
+The place in the book is never lost in silence, a broken PDF or
+DOCX is never signed, and the manual can be consulted. Editing
+only a bookmark's note keeps the exact marked chapter; the form
+names that chapter and says, before any click, that changing the
+percent or the status lets it go on purpose. In a book read in
+parts, saving from the reading page keeps the part you stood on
+and Continue opens that part -- part 11 never drops you at part 1
+-- for TXT, PDF, MD and EPUB without chapters alike; progress with
+no part saved walks the typed percent over the parts' real
+lengths, declared approximate wherever it is shown, and old
+reading files load with their bookmarks intact. Under each
+indexed chapter of the part being read, "Mark here" saves that
+chapter with nothing to pick, and the chapter form understands
+the words a person types -- "capítulo 55", "cap. 55", "55º
+capítulo" -- while other kinds and signed numerals stay refused.
+A chapter whose anchor is the empty span before its printed title
+now lands Continue on itself too, not back at the top. Help opens
+with a short clickable contents built from the headings actually
+rendered, stable anchors in both languages, no script; and the
+site names its Windows floor before the button: Windows 10 or 11,
+64-bit, 32-bit does not run it, older Windows is not promised. A
+file that is not a book is named before any title or license is
+demanded, the starter collection is one tag instead of two
+spellings, and your own comment still shows and counts but never
+lifts your article in relevance. The add door opens what it is
+asked to sign: a PDF header with no whole document behind it and
+a DOCX that is not the package its name claims are refused in
+plain words, the file named, everything typed kept -- scanned
+and encrypted PDFs and a password-protected DOCX still enter, only
+the provably broken is refused -- and a broken book signed before
+this gate explains itself in the reader's language. In the dark
+theme every real button was near-black ink on near-black
+(1.07:1); measured on the served cascade, it now reads 7.97:1.
+No new book this release: still 46 classics, 51 files, 38
+Portuguese EPUBs inside the program, starter 42. Honest limits:
+restoring is still a terminal step, the first opening of a big
+book and the full-text search still wait without a count, there
+is no list of recently opened books, no living volunteer network
+-- the network is opt-in and off by default -- and the author's
+Windows 11 retest is the final proof of the installer.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,

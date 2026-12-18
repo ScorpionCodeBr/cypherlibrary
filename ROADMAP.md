@@ -4997,6 +4997,46 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.25.0 (2026-12-18): the place in the book is never
+  lost in silence, a broken PDF or DOCX is never signed, and the
+  manual can be consulted. Editing only a bookmark note keeps the
+  exact chapter, the form naming it and saying before any click
+  what lets it go; a real move lets it go on purpose. Saving from
+  the reading page of a book in parts keeps the part stood on and
+  Continue opens it (TXT/PDF/MD/EPUB without chapters alike),
+  progress with no part saved walking the typed percent over the
+  parts' real lengths, declared approximate, old reading files
+  intact and a hostile part never loading. "Mark here" under each
+  indexed chapter of the part being read, put on as the page is
+  assembled (kept showing and renderer stamp untouched), and the
+  chapter form understanding "capítulo 55" and its spellings while
+  other kinds and signed numerals stay refused; a span-anchored
+  chapter lands Continue on itself, not the top (pre-existing
+  defect, regression-tested). Help carries a clickable contents
+  built from the rendered headings, stable anchors in both
+  languages, no script, judged by an independent parse oracle; the
+  site states the proved Windows floor before the button (10 or
+  11, 64-bit; 32-bit does not run it, older not promised), guarded
+  against the installer target and the bundled Python. A non-book
+  file is named before title or license is demanded, the starter
+  collection is one tag, and an author's own comment shows and
+  counts but never lifts the article in relevance. The shared add
+  door refuses only the provably broken -- a PDF header with no
+  whole document (scanned, encrypted, and not-seen-whole still
+  enter) and a DOCX that is not its claimed package
+  (password-protected enters) -- the file named in plain words,
+  typed fields kept, CLI/folder/fetch-list on the same frontier,
+  and a broken book signed before the gate speaking the reader's
+  language instead of English operator detail. Dark buttons went
+  from 1.067:1 to 7.973:1, measured on the served cascade. No new
+  book: 46 classics, 51 files, 47 cards, 38 Portuguese EPUBs inside
+  the program, starter 42, catalog untouched. Declared limits:
+  restoring still terminal-only, the first opening of a big book
+  and the full-text search still wait without a count, no
+  recently-opened list, no living volunteer network (opt-in, off
+  by default), and the author's Windows 11 retest is the
+  installer's final proof.
+
 - [x] Release 0.24.0 (2026-12-18): the first screen is a library,
   an article reads on its record, and an empty search offers the
   shelf's own nearest word. A new shelf leads with one plain
