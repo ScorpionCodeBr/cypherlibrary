@@ -37,9 +37,17 @@ def make_epub(title="Dom Casmurro", rights="Public domain"):
 
 
 def make_pdf(title=b"Paper Title"):
-    return (b"%PDF-1.7\n5 0 obj\n<< /Title (" + title +
+    # A whole document, page tree and all: an information
+    # dictionary alone is the broken PDF the door now refuses.
+    return (b"%PDF-1.7\n"
+            b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n"
+            b"endobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R "
+            b"/MediaBox [0 0 612 792] >>\nendobj\n"
+            b"5 0 obj\n<< /Title (" + title +
             b") /Author (Jane Doe) >>\nendobj\n"
-            b"trailer\n<< /Size 6 /Info 5 0 R >>\n%%EOF\n")
+            b"trailer\n<< /Size 6 /Root 1 0 R /Info 5 0 R >>\n"
+            b"%%EOF\n")
 
 
 @pytest.fixture()

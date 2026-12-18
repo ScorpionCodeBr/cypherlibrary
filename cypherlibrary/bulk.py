@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .catalog import future_year_note
-from .formatcheck import plain_text_problem
+from .formatcheck import pdf_problem, plain_text_problem
 from .identity import Identity
 from .metadata import (
     MetadataError, extract_epub_metadata, extract_pdf_metadata,
@@ -210,6 +210,16 @@ def plan_bulk_import(
 
         suffix = path.suffix.lower()
         if suffix in (".epub", ".pdf"):
+            if suffix == ".pdf":
+                # A stated title is no proof of a document: an
+                # information dictionary with nothing around it
+                # states one happily.  The same frontier as every
+                # other door, so a folder signs no broken PDF a
+                # single add would have refused.
+                problem = pdf_problem(data)
+                if problem:
+                    item.reason = f"broken or incomplete PDF: {problem}"
+                    continue
             extract = extract_epub_metadata if suffix == ".epub" else extract_pdf_metadata
             try:
                 found = extract(data)

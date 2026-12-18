@@ -68,6 +68,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 from .bulk import MAX_BULK_FILE_BYTES, _merge_tags
+from .formatcheck import pdf_problem
 from .identity import Identity
 from .metadata import MetadataError, extract_epub_metadata, extract_pdf_metadata
 from .peers import is_public_address
@@ -465,6 +466,15 @@ def apply_fetch_list(node, identity: Identity, plan: FetchPlan, *,
             continue
 
         found = None
+        problem = pdf_problem(data) if entry.format == "pdf" else ""
+        if problem:
+            # A title in the entry is no proof of a document: the
+            # same frontier as every other door, so a list signs
+            # no broken PDF a single add would have refused.
+            report.skipped.append(
+                (entry.url, "bytes do not match the stated pdf "
+                            f"format: {problem}"))
+            continue
         if entry.format in ("epub", "pdf"):
             extract = (extract_epub_metadata if entry.format == "epub"
                        else extract_pdf_metadata)

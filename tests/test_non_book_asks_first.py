@@ -19,8 +19,10 @@ attachment either way.
 """
 
 import http.client
+import io
 import re
 import urllib.parse
+import zipfile
 
 import pytest
 
@@ -34,6 +36,24 @@ from test_reader_upload import BOUNDARY, post_add, request, token_from
 
 EXE = b"MZ\x90\x00" + bytes(500)
 ZIP = b"PK\x03\x04" + bytes(300)
+
+
+def _docx():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0"?><Types xmlns="http://schemas.'
+            'openxmlformats.org/package/2006/content-types"/>')
+        archive.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?><w:document xmlns:w="http://'
+            'schemas.openxmlformats.org/wordprocessingml/2006/'
+            'main"><w:body/></w:document>')
+    return buffer.getvalue()
+
+
+DOCX = _docx()
 TEXT = "Um livro comum, com palavras.\n".encode()
 FIELDS = {"title": "Arquivo Guardado", "author": "Uma Autora",
           "year": "2020", "language": "pt",
@@ -151,8 +171,8 @@ def test_known_formats_keep_no_friction_and_gates_come_first(shelf):
     assert status == 303
     status, _, _ = post_add(
         base, {"token": token, **FIELDS, "title": "Documento"},
-        "documento.docx", ZIP)
-    assert status == 303  # a document format, no extra question
+        "documento.docx", DOCX)
+    assert status == 303  # a whole document, no extra question
     # The file is named before anything is demanded (hidden
     # clients, 2026-12-18: a program with no title first heard
     # "give the work a title"): a blank license no longer hides
@@ -170,9 +190,17 @@ def test_known_formats_keep_no_friction_and_gates_come_first(shelf):
     status, _, body = post_add(
         base, {"token": token, **FIELDS}, "livro.epub", EXE)
     assert status == 400 and "guardar mesmo assim" not in body.decode()
-    # A program renamed as a document is caught by its insides.
+    # A program renamed as a DOCX is a false claim now, refused
+    # like a false EPUB and never confirmable under that name; a
+    # known format nobody here opens is still caught by its
+    # insides and asked about.
     status, _, body = post_add(
         base, {"token": token, **FIELDS}, "disfarce.docx", EXE)
+    assert status == 400
+    assert "não é um documento DOCX" in body.decode()
+    assert "guardar mesmo assim" not in body.decode()
+    status, _, body = post_add(
+        base, {"token": token, **FIELDS}, "disfarce.mobi", EXE)
     assert status == 200
     assert "parece um programa" in body.decode()
 

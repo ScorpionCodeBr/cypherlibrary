@@ -10,9 +10,15 @@ from cypherlibrary.node import Node
 
 def make_pdf(info: bytes = b"", extra_objects: bytes = b"",
              xmp: bytes = b"") -> bytes:
-    """A minimal classic-xref-shaped PDF: object 5 is the Info
-    dictionary the trailer points to."""
-    parts = [b"%PDF-1.7\n"]
+    """A minimal classic-xref-shaped PDF: a page tree, and object
+    5 the Info dictionary the trailer points to.  The tree is
+    there because the CLI door refuses an information dictionary
+    with no document around it."""
+    parts = [b"%PDF-1.7\n"
+             b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+             b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n"
+             b"endobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R "
+             b"/MediaBox [0 0 612 792] >>\nendobj\n"]
     if xmp:
         parts.append(b"4 0 obj\n<< /Type /Metadata /Subtype /XML "
                      b"/Length " + str(len(xmp)).encode() +
@@ -20,7 +26,7 @@ def make_pdf(info: bytes = b"", extra_objects: bytes = b"",
     parts.append(extra_objects)
     if info:
         parts.append(b"5 0 obj\n<< " + info + b" >>\nendobj\n")
-    parts.append(b"trailer\n<< /Size 6 /Info 5 0 R >>\n%%EOF\n")
+    parts.append(b"trailer\n<< /Size 6 /Root 1 0 R /Info 5 0 R >>\n%%EOF\n")
     return b"".join(parts)
 
 
