@@ -56,7 +56,9 @@ def test_empty_shelf_one_clear_button_no_terminal():
 
 
 def test_search_filters_are_labelled_in_plain_portuguese():
-    page = Reader(Node(name="empty")).home().decode()
+    # A shelf with a work on it: a virgin shelf offers no search
+    # over zero works at all.
+    page = _reader_with_work()[0].home().decode()
     for label in ("Idioma", "Formato", "Etiqueta", "Autor",
                   "Ano de", "Ano até", "ex.: pt", "ex.: epub, pdf",
                   "dentro dos livros guardados aqui",
@@ -87,16 +89,32 @@ def test_network_page_explains_before_the_switch_in_portuguese():
     assert "desligado até você ligar" in page
 
 
-def test_empty_shelf_welcomes_in_two_numbered_steps():
+def test_empty_shelf_is_a_library_first_not_two_numbered_steps():
+    # Hidden clients, 2026-12-18: 312 words and the signing
+    # paragraph before the first button, and connecting to a
+    # network that does not exist yet presented as "step 2".
+    # One sentence and the button lead now; every truth stays.
     page = Reader(Node(name="empty")).home().decode()
-    assert "Passo 1 de 2" in page
-    assert "Passo 2, quando você quiser" in page
+    assert "Passo 1 de 2" not in page
+    assert "Passo 2" not in page
     assert "nada acontece sem você mandar" in page
+    assert "A rede é opcional, e hoje ainda não existe uma " \
+        "rede viva de voluntários" in page
+    button = page.index("Colocar as obras iniciais na prateleira")
+    # Whose key signs, in one plain sentence before the click;
+    # the whole detail folded, still on the page.
+    assert page.index("Os registros delas são assinados com a " \
+                      "chave desta prateleira") < button
+    assert "O detalhe honesto, por inteiro" in page
+    assert "não tendo conferido estas edições pessoalmente" in page
+    assert button < page.index("O que vem com o LIV, e por que " \
+                               "nada chega sozinho")
+    assert button < page.index("A rede é opcional")
 
 
 def test_slash_shortcut_focuses_search():
     # accesskey, not script: the reader stays script-free.
-    page = Reader(Node(name="empty")).home().decode()
+    page = _reader_with_work()[0].home().decode()
     assert 'accesskey="/"' in page
     assert "<script>" not in page
 
@@ -118,7 +136,7 @@ def test_filters_start_folded_so_books_are_the_first_screen():
     # one is actually narrowing the results.
     from cypherlibrary.search import SearchFilters
 
-    page = Reader(Node(name="empty")).home().decode()
+    page = _reader_with_work()[0].home().decode()
     assert '<details class="filters-wrap">' in page
     assert "<summary>Filtros</summary>" in page
     assert "<script>" not in page
