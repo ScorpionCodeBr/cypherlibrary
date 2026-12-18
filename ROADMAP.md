@@ -4997,6 +4997,26 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.4.14 (2026-12-17): O Ateneu joins the shelf.
+  Under the standing public-domain rule, one verified work
+  entered: Raul Pompeia's O Ateneu (1888; the author died in
+  1895, so a life-plus-70 term has long expired), the
+  definitive second edition of 1905 in the original Portuguese
+  and original spelling, no translator and no modern editorial
+  apparatus, 275,672 bytes pinned by sha256. Modern editions
+  with protected apparatus and a modern translation stayed
+  out. It ships in the bundled starter shelf (now 20
+  Portuguese EPUB works, about 5.1 MB of books; 28 classics /
+  33 works curated), on the site with a reading page and the
+  original-spelling label, and in the re-signed collection
+  catalog, so installed copies can receive it only on the
+  reader's confirmation and only if the bytes match the signed
+  hash. Honest limits: the 1905 spelling is kept, not
+  modernised; this source copy carries only the cover image,
+  not the edition's internal illustrations; no live volunteer
+  network exists, the network is opt-in and off by default;
+  the author's Windows 11 retest is the final proof of the
+  installer.
 - [x] Release 0.4.10 (2026-12-17): a book's record page speaks
   to its reader. Reproduced on the exact published 0.4.9: Dom
   Casmurro's page said language "pt", format "epub", "227.279

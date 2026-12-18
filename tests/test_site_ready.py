@@ -75,9 +75,9 @@ def test_classics_shelf_matches_the_real_list():
     site_data = json.loads(_site_text()["classics.json"])
     html = _site_text()["index.html"]
 
-    assert len(CLASSICS) == 27
-    assert sum(entry.volumes for entry in CLASSICS) == 32
-    assert len(fetch["works"]) == 32
+    assert len(CLASSICS) == 28
+    assert sum(entry.volumes for entry in CLASSICS) == 33
+    assert len(fetch["works"]) == 33
     assert site_data["classics"] == len(CLASSICS)
     assert len(site_data["works"]) == len(fetch["works"])
     # Same works, same order, same pinned bytes — a mirror, not a
@@ -251,7 +251,7 @@ def test_classics_shelf_is_alphabetical_and_searchable():
     cards = re.findall(
         r'<article class="book" data-idioma="(\w+)"><h3>(.*?)</h3>',
         html)
-    assert len(cards) == 28
+    assert len(cards) == 29
     titles = [re.sub(r"<[^>]+>", "", title) for _, title in cards]
     folded = [
         "".join(c for c in unicodedata.normalize("NFKD", t.lower())
@@ -259,15 +259,15 @@ def test_classics_shelf_is_alphabetical_and_searchable():
         for t in titles]
     assert folded == sorted(folded), titles
     counts = Counter(lang for lang, _ in cards)
-    assert counts == {"portugues": 20, "ingles": 6,
+    assert counts == {"portugues": 21, "ingles": 6,
                       "espanhol": 1, "frances": 1}
     assert "Buscar na prateleira" in html
     assert 'id="busca-classicos"' in html
     assert "Filtrar por idioma" in html
-    for label, n in (("Todos", 28), ("Português", 20), ("Inglês", 6),
+    for label, n in (("Todos", 29), ("Português", 21), ("Inglês", 6),
                      ("Espanhol", 1), ("Francês", 1)):
         assert f"{label} · {n}" in html
-    assert "Mostrando 28 de 28 livros, em ordem alfabética." in html
+    assert "Mostrando 29 de 29 livros, em ordem alfabética." in html
     assert "Nenhum livro bate com essa busca." in html
     assert "Limpar a busca" in html
     assert 'p:not(.dls)' in html  # buttons never match the search

@@ -21,7 +21,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !ifndef VERSION
-  !define VERSION "0.4.13"
+  !define VERSION "0.4.14"
 !endif
 
 Name "CypherLibrary (LIV)"

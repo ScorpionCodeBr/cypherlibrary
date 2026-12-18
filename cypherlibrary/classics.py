@@ -215,6 +215,13 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "A Rio tenement as a living organism; the great Brazilian naturalist novel.",
     ),
     _entry(
+        "O Ateneu", "Raul Pompeia", 1895, 1888, "pt",
+        "A boarding school remembered as a small, cruel world; "
+        "the great Brazilian novel of school, memory and "
+        "disillusion, shelved in the definitive 1905 edition "
+        "with its original spelling.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -449,6 +456,13 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "O Cortiço", "O Cortiço", "Aluísio Azevedo", 1890, "pt",
         "Original Portuguese text, source eBook #69187",
         _source_license(1913), 69187, "26705e9badb4eebfdb2f28633bdace2e73f0f689e214cbcc25474e3b020ee54a", 276728),
+    _epub_source(
+        "O Ateneu", "O Ateneu", "Raul Pompeia", 1888, "pt",
+        "Original Portuguese text, definitive second edition "
+        "(1905), original spelling ('O Atheneu (chronica de "
+        "saudades)' on its title page; no translator and no "
+        "modern editorial apparatus), source eBook #68541",
+        _source_license(1895), 68541, "ab11ca06741c73a586d41017176b840da56bd4a73e712828200340200838e6eb", 275672),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",
