@@ -157,7 +157,16 @@ MAX_STOCKING_STEPS = 8
 # person can watch move without hammering a slow disk, and long
 # enough to come back from the rest of LIV to the book or shelf
 # the click was always headed to.
-STOCKING_REFRESH_SECONDS = 2
+# Fifteen, not two: with no script, updating the count means
+# reloading the whole document, and every reload starts a
+# screen reader over and drops keyboard focus (hidden clients,
+# 2026-12-18). Fifteen seconds lets a person read the page and
+# reach a link; the page itself offers updating now by hand and
+# stopping the automatic reloading altogether, which is the
+# real fix a meta refresh allows. The count can therefore be up
+# to fifteen seconds old on the automatic page -- said on the
+# page, never dressed as live.
+STOCKING_REFRESH_SECONDS = 15
 STOCKING_RESULT_SECONDS = 600
 # A file that is not a known book format, waiting for its separate
 # confirmation: kept whole in memory on this machine, under a
@@ -6470,8 +6479,59 @@ def _target_span(state: dict, block: object) -> str:
     return ""
 
 
+def _shown_heading_levels(flows, base: int) -> dict:
+    """The edition's heading levels, as this page must show them.
+
+    An edition numbers its headings for its own files, not for
+    this page: one bundled classic sets its title page in ``h1``
+    and every chapter in ``h4``/``h5``, so merely shifting every
+    level down two put the chapters at ``h6`` under an ``h3``
+    title page -- heading navigation in a screen reader skipped
+    levels, and the deepest levels all flattened onto ``h6``
+    (hidden clients, 2026-12-18). So the distinct levels the
+    showing actually reaches, in the edition's own order, map to
+    consecutive levels from ``base``: ``h2`` when the book's own
+    headings are the top divisions under the page's ``h1`` (a
+    source edition, whose chunk titles are never printed),
+    ``h3`` when a printed chapter title already stands at ``h2``
+    above them. Relative order is the edition's; no heading is
+    promoted past one the edition put above it, no level is
+    skipped, and only an edition using more distinct levels
+    than HTML has left below the base shares ``h6`` at the very
+    bottom. Headings inside a collapsible section or a figure
+    count where they stand; a heading starting past the display
+    budget is not on the page and does not bend the levels of
+    the ones that are. Anchors are untouched: they are generated
+    from the index, never from a level.
+    """
+    _load_text_extractors()
+    found = set()
+    offset = [0]
+
+    def note(blocks) -> None:
+        for block in blocks:
+            if isinstance(block, EpubDetails):
+                note(block.summary_blocks)
+                note(block.blocks)
+            elif isinstance(block, EpubFigure):
+                note(block.ordered_blocks)
+            elif isinstance(block, str):
+                kind = getattr(block, "kind", "p")
+                if (offset[0] < MAX_SHOWING_CHARS
+                        and kind in ("h1", "h2", "h3", "h4",
+                                     "h5", "h6")):
+                    found.add(int(kind[1]))
+                offset[0] += len(block)
+
+    for flow in flows:
+        note(flow)
+    return {level: min(6, base + position)
+            for position, level in enumerate(sorted(found))}
+
+
 def _block_html(block: object, inner: str,
-                anchor_id: str = "") -> str:
+                anchor_id: str = "",
+                heading_levels: dict | None = None) -> str:
     """One extracted block in the book's own structure: a heading
     below the chapter title's level, a quotation, a preformatted
     block, a scene break, or a plain paragraph, aligned as the
@@ -6489,7 +6549,16 @@ def _block_html(block: object, inner: str,
     direction = _dir_attr(block)
     language = _stated_lang_attr(block)
     if kind in ("h1", "h2", "h3", "h4", "h5", "h6"):
-        level = min(6, int(kind[1]) + 2)
+        # The book's own map when the caller walked the whole
+        # showing (``_shown_heading_levels``); a lone block with
+        # no book around it keeps the plain shift below a chapter
+        # title. A map entry is re-checked by shape, so no caller
+        # can put a second ``h1`` or markup on the page.
+        mapped = (heading_levels or {}).get(int(kind[1]))
+        level = (mapped if isinstance(mapped, int)
+                 and not isinstance(mapped, bool)
+                 and 2 <= mapped <= 6
+                 else min(6, int(kind[1]) + 2))
         # An index anchor, when this heading earned one: a name
         # this reader generated, re-checked by shape so no caller
         # can smuggle an attribute through it.
@@ -8539,7 +8608,8 @@ class Reader:
             if job["result"] is None
             or job["finished"] + STOCKING_RESULT_SECONDS > now}
 
-    def stocking_status(self, name: str) -> tuple | None:
+    def stocking_status(self, name: str,
+                        automatic: bool = True) -> tuple | None:
         """The consented step's state: start it, watch it, land it.
 
         The first claim starts the work in the background -- the
@@ -8574,7 +8644,8 @@ class Reader:
             threading.Thread(
                 target=self._stocking_worker, args=(starting,),
                 daemon=True, name="liv-stocking").start()
-        return "page", self._stocking_state_page(name, job)
+        return "page", self._stocking_state_page(
+            name, job, automatic=automatic)
 
     def _stocking_worker(self, job: dict) -> None:
         def progress(done: int, total: int, current: str) -> None:
@@ -8596,7 +8667,8 @@ class Reader:
             "{0} of {1} [[1:work ready|works ready]].",
             self._num(done), self._num(total))
 
-    def _stocking_state_page(self, name: str, job: dict) -> bytes:
+    def _stocking_state_page(self, name: str, job: dict,
+                             automatic: bool = True) -> bytes:
         """The stocking as it really stands, updating itself.
 
         The count of works ready out of the planned total and the
@@ -8649,19 +8721,62 @@ class Reader:
                     "shelf.")
                 + "</p>"
                 + '<p class="meta">' + elapsed + "</p>")
+        # No script runs here, so a fresh count can only be a
+        # whole new document -- and a document that replaces
+        # itself every two seconds starts a screen reader over
+        # and steals keyboard focus each time (hidden clients,
+        # 2026-12-18). The honest no-script answer is all three:
+        # a reload slow enough to read and act between, updating
+        # by hand as the prominent way, and a version of this
+        # page that never reloads by itself. ``aria-live`` is
+        # deliberately absent: nothing here changes in place, so
+        # claiming a live region would be a lie; the native
+        # ``<progress>`` and the count in words are what assistive
+        # technology really gets. The work, the count, and the
+        # landing are the same in both versions -- updating a
+        # finished stocking by hand claims the same ending the
+        # reload would have.
+        manual = step + "?manual=1"
+        if automatic:
+            said = self._tf(
+                "This page reloads itself every {0} seconds -- "
+                "the whole page, so a screen reader starts over "
+                "and keyboard focus is lost, and the count can be "
+                "that old. If that gets in your way, stop the "
+                "automatic updating and update when you want; the "
+                "work continues either way. You can use the rest "
+                "of LIV while this runs -- your shelf shows the "
+                "way back to this page.",
+                self._num(STOCKING_REFRESH_SECONDS))
+            controls = (
+                f'<p><a class="work-action" href="{step}">'
+                + self._t("Update now") + "</a> "
+                + f'<a href="{manual}">'
+                + self._t("Stop updating by itself")
+                + "</a></p>")
+        else:
+            said = self._t(
+                "This page will not reload by itself: update when "
+                "you want to see the count, and when the work is "
+                "done, updating takes you on to your shelf or "
+                "your book. The work continues here meanwhile, "
+                "and you can use the rest of LIV -- your shelf "
+                "shows the way back to this page.")
+            controls = (
+                f'<p><a class="work-action" href="{manual}">'
+                + self._t("Update now") + "</a> "
+                + f'<a href="{step}">'
+                + self._t("Go back to updating by itself")
+                + "</a></p>")
         body = (
             self._t("<h1>Putting works on your shelf</h1>")
-            + state
-            + "<p>" + self._t(
-                "This page updates itself every few seconds. You can "
-                "use the rest of LIV while this runs -- the work "
-                "continues here, and your shelf shows the way back "
-                "to this page.") + "</p>"
+            + state + controls
+            + "<p>" + said + "</p>"
             + '<p><a href="/shelf">'
             + self._t("Back to your shelf") + "</a></p>")
         return self._render(
             self._t("Putting works on your shelf"), body,
-            refresh_url=step,
+            refresh_url=step if automatic else "",
             refresh_seconds=STOCKING_REFRESH_SECONDS)
 
     def _running_stocking(self) -> tuple[str, dict] | None:
@@ -14949,7 +15064,8 @@ class Reader:
                     parts.append(_block_html(
                         block, inner,
                         (state.get("heading_ids") or {}).get(
-                            id(block), "")))
+                            id(block), ""),
+                        state.get("heading_levels")))
                 if len(block) > state["budget"]:
                     state["truncated"] = True
                     state["cut"] = True
@@ -15099,7 +15215,13 @@ class Reader:
         entries = shown if len(shown) >= 3 else []
         heading_ids = {id(entry[0]): f"titulo-{number}"
                        for number, entry in enumerate(entries, 1)}
-        parts = [self._t(
+        # Folded, not removed: the truth about the extraction
+        # stays on the page, but a technical paragraph no longer
+        # stands between a person and the book every single time
+        # (hidden clients, 2026-12-18).
+        parts = ['<details class="reading-note"><summary>'
+                 + self._t("How this reading was made")
+                 + "</summary>" + self._t(
             "<p class=\"meta\">Read here as text and structure "
             "extracted from the EPUB: chapters in reading order, "
             "with the book's headings, emphasis, and quotations, "
@@ -15108,7 +15230,7 @@ class Reader:
             "place they point at; a link whose place this showing "
             "does not carry, or that points outside the book, is "
             "shown as text only. Download the verified copy for "
-            "the full book.</p>")]
+            "the full book.</p>") + "</details>"]
         if entries:
             # The index itself carries the same naming as the
             # selector and the saved place: a repeated numeral
@@ -15158,6 +15280,9 @@ class Reader:
         state = {"budget": MAX_SHOWING_CHARS,
                  "truncated": book.truncated, "cut": False,
                  "heading_ids": heading_ids,
+                 "heading_levels": _shown_heading_levels(
+                     [book_blocks for book_blocks, _ in split],
+                     2 if source_edition else 3),
                  "target_anchors": target_anchors}
         for position, (chapter, (book_blocks, _)) in enumerate(
                 zip(book.chapters, split)):
@@ -15197,6 +15322,11 @@ class Reader:
             # budget is left, through the same block renderer and
             # escaping; a cut here is reported below, not hidden.
             state["cut"] = False
+            # The source's words get their own levels, below the
+            # book: a license heading must neither bend the
+            # chapters' levels nor stand beside them.
+            state["heading_levels"] = _shown_heading_levels(
+                source_segments, 3)
             rendered = []
             for segment in source_segments:
                 if state["budget"] <= 0:
@@ -15295,10 +15425,17 @@ class Reader:
             "target page rather than shown where the book places "
             "them, and links pointing outside the book are never "
             "clickable here.")
-        parts = [
-            f"<p class=\"meta\">{intro} "
-            + self._t("Download the verified copy for the full "
-                      "book.</p>")]
+        note = (f"<p class=\"meta\">{intro} "
+                + self._t("Download the verified copy for the "
+                          "full book.</p>"))
+        # The same fold as the EPUB reading -- but only when the
+        # PDF really reads as text. A scanned PDF's note explains
+        # why there are only images, and that is the first thing
+        # the person needs, never folded away.
+        parts = [('<details class="reading-note"><summary>'
+                  + self._t("How this reading was made")
+                  + "</summary>" + note + "</details>")
+                 if book.has_text else note]
         if book.outline:
             items = "".join(
                 f'<li style="margin-left:{entry.depth * 1.5:g}em">'
@@ -18528,8 +18665,14 @@ def make_reader_server(
                 # answers its real state until the landing itself
                 # is claimed once. An invented, expired or landed
                 # name stocks nothing and says no more than that.
+                # ``manual=1`` is the one word this address
+                # reads: the same state page without the reload
+                # that would steal focus. Anything else in the
+                # query changes nothing and is never reflected.
                 result = reader.stocking_status(
-                    path.removeprefix("/stocking/"))
+                    path.removeprefix("/stocking/"),
+                    automatic=parse_qs(parsed.query).get(
+                        "manual", [""])[0] != "1")
                 if result is None:
                     self._html(reader.stocking_step_gone_page(),
                                status=400)

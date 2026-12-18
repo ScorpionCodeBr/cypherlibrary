@@ -90,7 +90,14 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # containers of line containers reads one verse per line with its
 # stanzas apart, never one glued wall; a showing kept by
 # renderer/5 would serve that wall forever, so it is rebuilt.
-RENDERER_VERSION = "renderer/6"
+# renderer/7: the book's headings stand at consecutive levels
+# under the page (a chapter an edition set in h4/h5 no longer
+# reads as h6 under an h3 title page, so heading navigation in
+# a screen reader skips nothing), and the technical extraction
+# note is folded instead of standing before the book; a showing
+# kept by renderer/6 would serve the flattened headings forever,
+# so it is rebuilt. Anchors never move.
+RENDERER_VERSION = "renderer/7"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.

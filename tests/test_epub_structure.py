@@ -64,12 +64,14 @@ def test_reader_renders_structure_below_chapter_title():
         STRUCTURED, Identity.generate(), title="Livro de Teste",
         format="epub", license="Public domain")
     page = Reader(node).read_page(record.work_id).decode()
-    # Chapter title is the h2; the book's headings sit below it,
-    # keeping their relative levels. The chapter heading that
-    # opened the file is in the index now, so the book has one
-    # and these headings carry its anchors.
-    assert re.search(r'<h4 id="titulo-[0-9]+">Seção</h4>', page)
-    assert re.search(r'<h5 id="titulo-[0-9]+">Subseção</h5>', page)
+    # Chapter title is the h2; the book's headings sit directly
+    # below it at consecutive levels, keeping their relative
+    # order -- never shifted past a level a screen reader then
+    # has to skip. The chapter heading that opened the file is
+    # in the index now, so the book has one and these headings
+    # carry its anchors.
+    assert re.search(r'<h3 id="titulo-[0-9]+">Seção</h3>', page)
+    assert re.search(r'<h4 id="titulo-[0-9]+">Subseção</h4>', page)
     assert "<ul><li>Um</li><li>Dois</li></ul>" in page
     assert "<blockquote><p>Citado.</p></blockquote>" in page
     assert "<pre>trecho fixo</pre>" in page

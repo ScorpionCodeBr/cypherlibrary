@@ -136,7 +136,9 @@ def test_a_classic_carries_exactly_what_the_rules_match():
     # dedication, the signature, the verse's breaks, the
     # quotation, the fresh page's gap.
     assert "<em>itálico</em>" in page
-    assert '<h5 style="text-align:center">Título interno</h5>' in page
+    # The only inner heading stands directly below the chapter
+    # title, whatever level the edition numbered it.
+    assert '<h3 style="text-align:center">Título interno</h3>' in page
     assert '<p style="text-align:center;margin-top:3em">' in page
     assert '<p style="text-align:right">Assinatura.</p>' in page
     assert "white-space:pre-wrap" in page
