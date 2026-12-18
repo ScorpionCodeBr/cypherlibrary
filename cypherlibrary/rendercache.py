@@ -108,7 +108,13 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # reader's language ("Capítulo 2", not the extractor's English
 # fallback) in the contents and the reading; a showing kept by
 # renderer/8 would serve the English name forever.
-RENDERER_VERSION = "renderer/9"
+# renderer/10: a play whose edition sets every speaker's cue as
+# a heading is indexed by its acts and scenes instead of its
+# speeches (688 entries for one comedy), and a repeated scene
+# is named by its act; a showing kept by renderer/9 would serve
+# the speech-per-chapter index forever. The reading's blocks
+# and every kept entry's anchor are unchanged.
+RENDERER_VERSION = "renderer/10"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.

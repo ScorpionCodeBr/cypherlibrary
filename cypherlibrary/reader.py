@@ -6882,6 +6882,148 @@ def _book_index(split, book: str, author: str):
     return found, offset
 
 
+# A play states its own structure -- acts and scenes -- and some
+# editions then set every speaker's cue as a heading too, so the
+# index built from headings was 688 entries for one bundled
+# comedy in three acts (plus a farce), a "chapter" per speech:
+# the same name 73 times, the scenes buried in it. The words are
+# the book's and stay whole, in order, headings included; only
+# the index learns what a play's divisions are. Read folded, so
+# accents, case, and an old edition's spelling (``ACTO``,
+# ``SCENA``) do not matter, and only a division the heading
+# opens with, stated with a numeral or an ordinal word: a
+# setting (``SCENE. Elsinore.``), a subtitle (``COMEDIA EM TRES
+# ACTOS``), or a sentence about a scene declares nothing.
+_PLAY_DIVISION = re.compile(
+    r"(acto|ato|act|acte|atto|scena|cena|scene|escena|quadro)"
+    r" ([a-z0-9]+)(?: .*)?")
+_PLAY_ACT_WORDS = frozenset({"acto", "ato", "act", "acte", "atto"})
+_PLAY_ORDINALS = frozenset({
+    "primeiro", "primeira", "segundo", "segunda", "terceiro",
+    "terceira", "quarto", "quarta", "quinto", "quinta", "sexto",
+    "sexta", "setimo", "setima", "oitavo", "oitava", "nono",
+    "nona", "decimo", "decima", "unico", "unica", "ultimo",
+    "ultima", "final", "primero", "tercero", "cuarto", "quinto",
+    "first", "second", "third", "fourth", "fifth", "sixth",
+    "seventh", "eighth", "ninth", "tenth", "last", "premier",
+    "premiere", "deuxieme", "troisieme", "quatrieme",
+    "cinquieme", "dernier", "derniere", "unique", "primo",
+    "secondo", "terzo", "quarto", "unico", "ultimo"})
+# What a play states at the speakers' own level and an index
+# still owes the reader: its endings, its front and back matter,
+# and the genre line a second play in the volume opens with. A
+# speaker is never called any of these, and in doubt an entry
+# here is kept -- the rule only ever lets speeches go.
+_PLAY_STRUCTURE = re.compile(
+    r"(fim|fin|the end|end of|prologo|epilogo|prologue|epilogue|"
+    r"personagens|figuras|dramatis personae|argumento|comedia|"
+    r"tragedia|drama|farsa|entremez|entremes|intermedio|"
+    r"intervalo|advertencia|prefacio|introducao)(?: .*)?")
+
+
+def _play_division(label: str) -> str | None:
+    """``"act"`` or ``"scene"`` when a heading opens by declaring
+    one -- ``ACTO PRIMEIRO``, ``SCENA XII``, ``SCENE I. Elsinore.``,
+    ``Act 2``, ``QUADRO III`` -- else None. The numeral must be a
+    numeral (``_numeral_value``, so a word that merely uses Roman
+    letters is none) or an ordinal word the languages on this
+    shelf state; nothing is read out of a heading that does not
+    state it."""
+    match = _PLAY_DIVISION.fullmatch(_fold_heading(label))
+    if match is None:
+        return None
+    if (_numeral_value(match.group(2)) is None
+            and match.group(2) not in _PLAY_ORDINALS):
+        return None
+    return "act" if match.group(1) in _PLAY_ACT_WORDS else "scene"
+
+
+def _structural_play_index(entries) -> list:
+    """``[(original number, entry), ...]``: a play's index as its
+    own structure, every other book's index exactly as found.
+
+    A book is read as a play here only on its own evidence: at
+    least six scenes it declares itself, and a heading level
+    below the scenes' own that speakers dominate -- at least
+    thirty entries, at least two and a half per scene, and over
+    a third of them a name the level states again (the name
+    before a stage direction, so ``Pantaleao (aparte)`` is still
+    Pantaleao). That level's speeches leave the INDEX alone:
+    no block, word, heading, offset, or link of the reading
+    changes, the acts, scenes, each scene's cast, the endings,
+    and everything before the first division stay, and a level
+    that is merely deep (a cast list per scene, a novel's
+    subsections) is never touched. A novel whose chapters are
+    many and short, a book of sonnets, a play whose cues are
+    paragraphs -- none states six scenes over a repeating
+    level, so none loses an entry; there is deliberately no
+    general "too many headings" rule, because a sonnet and a
+    speech look alike to a counter and not to a reader.
+
+    Every kept entry keeps the number the whole index gave it,
+    so its ``titulo-`` anchor is the anchor it always had: a
+    place saved at a scene is that scene still, and a place
+    saved at a speech names an anchor the index no longer
+    carries, which Continue already answers with the saved
+    percent, declared approximate -- never a different chapter
+    wearing the speech's number. One pass and a count per level,
+    so a hostile book of thousands of cues costs its headings
+    once, under extraction's own caps, never a scan per cue.
+    """
+    numbered = list(enumerate(entries, 1))
+    # A cue is the same name thousands of times: each distinct
+    # label is folded and read once, however often it speaks.
+    read: dict[str, tuple] = {}
+
+    def label_facts(label: str) -> tuple:
+        if label not in read:
+            read[label] = (
+                _play_division(label), _fold_heading(label),
+                _fold_heading(label.split("(", 1)[0]))
+        return read[label]
+
+    divisions = [(number, entry, label_facts(entry[1])[0])
+                 for number, entry in numbered]
+    scenes = [entry for _, entry, kind in divisions
+              if kind == "scene"]
+    if len(scenes) < 6:
+        return numbered
+    scene_levels: dict[int, int] = {}
+    for entry in scenes:
+        scene_levels[entry[2]] = scene_levels.get(entry[2], 0) + 1
+    # The level the scenes themselves mostly stand at: one stray
+    # scene set deeper (an auto inside the play) must not make
+    # the cast lists above the speeches look like speeches.
+    scene_level = max(scene_levels,
+                      key=lambda level: (scene_levels[level], -level))
+    by_level: dict[int, list] = {}
+    for _, entry in numbered:
+        if entry[2] > scene_level:
+            by_level.setdefault(entry[2], []).append(entry)
+    cue_levels = set()
+    for level, level_entries in by_level.items():
+        if (len(level_entries) < 30
+                or len(level_entries) * 2 < len(scenes) * 5):
+            continue
+        names: dict[str, int] = {}
+        for entry in level_entries:
+            _, folded, before_direction = label_facts(entry[1])
+            name = before_direction or folded
+            names[name] = names.get(name, 0) + 1
+        repeated = sum(count for count in names.values()
+                       if count > 1)
+        if repeated * 3 > len(level_entries):
+            cue_levels.add(level)
+    if not cue_levels:
+        return numbered
+    first = min(number for number, _, kind in divisions if kind)
+    return [(number, entry) for number, entry, kind in divisions
+            if entry[2] not in cue_levels or kind
+            or number < first
+            or _PLAY_STRUCTURE.fullmatch(
+                label_facts(entry[1])[1])]
+
+
 def _chapter_display_labels(entries, language: str) -> dict:
     """Index labels a person can tell apart, by anchor.
 
@@ -6924,10 +7066,21 @@ def _chapter_display_labels(entries, language: str) -> dict:
             "", "chapter", "canto")
 
     context = ""
+    # A play restates ``SCENA I`` in every act, and the cast list
+    # under a scene is no section above the next one: a repeated
+    # scene is named by the act the edition itself puts over it
+    # (``ACTO SEGUNDO · SCENA I``), kept apart from the chapters'
+    # context so neither rule can dress the other's entries.
+    act = ""
     shown = []
     for position, (anchor, heading, _at) in enumerate(entries):
         above = context
         declared = _label_declaration(heading)
+        division = _play_division(heading)
+        if division == "act":
+            act = heading
+        elif division == "scene" and act:
+            above, declared = act, ("scene", 0)
         if declared is not None and declared[0] in (
                 "part", "book", "section", "volume"):
             context = heading
@@ -18439,9 +18592,17 @@ class Reader:
         # and its entry leads to its part.
         shown = [entry for entry in found
                  if entry[3] < MAX_SHOWING_CHARS]
-        entries = shown if len(shown) >= 3 else []
+        # A play whose edition sets every speaker's cue as a
+        # heading is indexed by its acts and scenes, not by its
+        # speeches (``_structural_play_index``); the reading
+        # below is the same blocks either way, and a kept entry
+        # keeps the number -- so the anchor -- the whole index
+        # gave it.
+        numbered = (_structural_play_index(shown)
+                    if len(shown) >= 3 else [])
+        entries = [entry for _, entry in numbered]
         heading_ids = {id(entry[0]): f"titulo-{number}"
-                       for number, entry in enumerate(entries, 1)}
+                       for number, entry in numbered}
         # Folded, not removed: the truth about the extraction
         # stays on the page, but a technical paragraph no longer
         # stands between a person and the book every single time
