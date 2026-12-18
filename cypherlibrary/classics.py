@@ -352,6 +352,19 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "declared on the book page.",
     ),
     _entry(
+        "A Correspondência de Fradique Mendes", "Eça de Queirós",
+        1900, 1900, "pt",
+        "The dandy invented in 1869 with Antero and Jaime "
+        "Batalha Reis, here in the narrator friend's "
+        "'Memorias e Notas' and sixteen letters -- the best "
+        "tailor in London, Guerra Junqueiro, Ramalho Ortigao, "
+        "the immense talent of Pacheco, Madame de Jouarre "
+        "and Clara. Shelved here in the semi-posthumous 1900 "
+        "Chardron edition, period spelling, its repeated "
+        "number III kept and the copy's limits declared on "
+        "the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -815,6 +828,41 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "bound cover and the title page), source eBook #68905",
         _source_license(1890), 68905,
         "6f21d5dba2067ffea8e80cb97a46c36e1842b78ed94afe5e88ac66c99ca80a9e", 430515),
+    _epub_source(
+        "A Correspondência de Fradique Mendes",
+        "A Correspondência de Fradique Mendes",
+        "Eça de Queirós",
+        1900, "pt",
+        "Original Portuguese text, the 1900 Livraria Chardron "
+        "(Lello & Irmão, Porto) edition, semi-posthumous -- "
+        "the author died in 1900 and did not publish the book "
+        "in his lifetime, and only what the title page says is "
+        "claimed here (no first-edition or author-revision "
+        "claim); period spelling ('A CORRESPONDENCIA DE "
+        "FRADIQUE MENDES (MEMORIAS E NOTAS)' and 'Queiroz' on "
+        "the title page, 'Paschoa', 'hontem'), the Brazil "
+        "property notice and the publisher's catalogue kept "
+        "as printed; the edition repeats the number III in "
+        "the Memorias (I, II, III, III, IV, V, VI, VII, the "
+        "two III distinct) and it is kept exactly, never "
+        "renumbered; the letters' '(Trad.)' marks are the "
+        "work's own fiction, as its note [2] says, and the "
+        "three final notes are the narrator's -- no "
+        "translator, no preface or notes by anyone else, "
+        "modern or not; no printed index and no 'FIM' in the "
+        "copy, completeness checked by its marked pages "
+        "([2]-[244], only the 'AS CARTAS' divider missing) "
+        "and the letter list, one declared slip ('joujarre', "
+        "once, letter VII) kept; the source copy is old HTML "
+        "with no marked paragraphs, so the site page "
+        "separates them by the copy's own double breaks "
+        "without touching a word, and the title page's "
+        "ornament did not come as an image in the copy, only "
+        "an empty marker (no interior illustrations, only the "
+        "source-generated cover, not a period cover), source "
+        "eBook #27637",
+        _source_license(1900), 27637,
+        "8f2a69e9ee9a59d2773b7dfe3075c0c10eed76136b8b2544806534af29d1ff70", 235671),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

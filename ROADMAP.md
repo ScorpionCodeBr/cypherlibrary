@@ -4997,6 +4997,37 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.17.0 (2026-12-18): the book index is whole
+  again, and a chapter title is never smaller than the book. An
+  auto-split edition cuts files at headings and names each file
+  for the heading it opens with; that heading left the flow as
+  the file's title and, where the showing does not print file
+  titles, the chapter was in neither the reading nor any index
+  built from it -- Os Maias missing III of volume I and III-VI
+  and VIII of volume II, A Ilustre Casa de Ramires VIII and FIM,
+  A Escrava Isaura down to one entry, A Capital Federal to none.
+  The dropped heading is now kept beside the flow, whole, its
+  link runs words only, and shown again as the chapter's own
+  heading (render cache renderer/4, so kept showings re-render);
+  measured over the shelf, 18 works gain chapters and none loses
+  any (Capital Federal 0 to 15, Escrava Isaura 1 to 23), and the
+  flow, search, and caps read exactly what they read before.
+  Headings h4/h5/h6 scale in em like h1-h3 -- A Brasileira de
+  Prazins marks chapters h6 and showed a 15.3px chapter over a
+  22.9px body at extra large -- the note inside the article
+  scales too and no longer takes the drop cap. The site index
+  deduplicates only nearby repeats (measured: title-page repeats
+  at most 831 characters apart, real repeated chapters over
+  20,000), so the second III of Fradique Mendes stays. Declared
+  limits: the index shows only the headings an edition carries;
+  full-text search still takes seconds with no progress shown; a
+  large shelf still has no pagination or compression. And the
+  shelf gains *A Correspondencia de Fradique Mendes* (1900) by
+  Eca de Queiros, the semi-posthumous Chardron edition, period
+  spelling, the edition's repeated number III kept exactly and
+  never renumbered, no third-party apparatus -- 42 classics, 47
+  works, 34 Portuguese EPUBs bundled.
+
 - [x] Release 0.16.0 (2026-12-18): a stale tab no longer eats
   your work, the reading size reaches the book, and a batch knows
   whose files these are. A draft form carries a stamp of the version

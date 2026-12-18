@@ -4752,7 +4752,16 @@ article too, and the display sample is a real article, so it
 cannot promise a change the book ignores; a test resolves the
 served cascade as computed sizes. Long unbroken titles and IDs
 wrap, fields never outgrow a narrow screen, and keyboard focus
-in the masthead keeps its contrast. Browser
+in the masthead keeps its contrast. Every heading level is in
+`em` -- an edition that marks its chapters h4, h5, or h6 never
+shows a chapter title smaller than the text under it -- the note
+inside the article scales with the book, and the drop cap never
+lands on that note. A chapter that opens a file inside the EPUB
+keeps its heading: the heading that became the file's title is
+kept beside the flow, whole, its link runs words only, and shown
+again in the reading and the book index, while the flow, search,
+and caps read exactly what they read before; the index still
+shows only the headings an edition carries. Browser
 zoom still works on top, a large or extra-large size prints
 larger (13pt/15pt against the default 11pt), and the chosen
 line spacing, alignment, and paragraph spacing apply when

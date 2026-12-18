@@ -767,9 +767,12 @@ article{font-family:Georgia,"Times New Roman",serif;background:var(--shelf);bord
 border-radius:1rem;padding:1.8rem 1.9rem;margin:1.1rem 0;
 box-shadow:0 .2rem .8rem rgba(8,26,18,.12);font-size:1.06em}
 article h1{font-size:2.03em} article h2{font-size:1.27em}
-article h3{font-size:1.06em}
+article h3,article h4,article h5,article h6{font-size:1.06em}
+article .meta{font-size:.88em}
 article>p:first-of-type::first-letter{font-size:2.7em;float:left;
 line-height:.88;padding:.05em .14em 0 0;color:var(--link)}
+article>p.meta:first-of-type::first-letter{font-size:inherit;
+float:none;line-height:inherit;padding:0;color:inherit}
 blockquote{margin:1rem 0 1rem 1rem;padding-left:1rem;
 border-left:3px solid var(--gold);color:var(--quote-ink)}
 .tablewrap{overflow-x:auto;margin:1rem 0}
@@ -5915,16 +5918,36 @@ def _plain_block_text(block: object) -> str | None:
     return " ".join(block.split())
 
 
-def _split_source_edition(chapters) -> list | None:
-    """``[(book blocks, source blocks), ...]`` per chapter when the
-    book is that source edition, else None. Blocks up to and
-    including the START marker, and blocks from the END marker
+def _flow_with_title_heading(chapter) -> list:
+    """One chapter's blocks with the heading that became its
+    title standing where the edition put it: before the first
+    text block, after any image placed before it -- the exact
+    place extraction dropped it from. A chapter that dropped
+    nothing keeps its own flow object."""
+    heading = getattr(chapter, "title_heading", None)
+    if not isinstance(heading, str) or not heading:
+        return chapter.blocks
+    flow = list(chapter.blocks)
+    at = next((position for position, block in enumerate(flow)
+               if isinstance(block, str)), len(flow))
+    flow.insert(at, heading)
+    return flow
+
+
+def _split_source_edition(flows) -> list | None:
+    """``[(book blocks, source blocks), ...]`` per chapter flow
+    when the book is that source edition, else None. Blocks up to
+    and including the START marker, and blocks from the END marker
     onward (when there is one), are the source's; everything between
     is the book, in its original order and chapter grouping, so
-    lists, tables, images, and internal links render as before."""
+    lists, tables, images, and internal links render as before.
+    The flows arrive with each file's dropped title heading
+    restored, so a heading is sorted by where it stands -- the
+    source's own opening heading to the source's words, a chapter
+    that opens a chunk to the book -- never by what it says."""
     flat = [(position, block)
-            for position, chapter in enumerate(chapters)
-            for block in chapter.blocks]
+            for position, flow in enumerate(flows)
+            for block in flow]
     start = None
     opening_seen = False
     for index, (_, block) in enumerate(
@@ -5947,7 +5970,7 @@ def _split_source_edition(chapters) -> list | None:
                 and " ***" in text):
             end = index
             break
-    split = [([], []) for _ in chapters]
+    split = [([], []) for _ in flows]
     for index, (position, block) in enumerate(flat):
         book_blocks, source_blocks = split[position]
         if start < index < end:
@@ -13504,8 +13527,10 @@ class Reader:
         (``_split_source_edition``) has its opening notes and
         license moved whole to a collapsed "Source and rights"
         section at the end and its auto-split chunk titles dropped
-        — their chapter anchors stay, so internal links still land
-        — and a book carrying at least three real headings gets an
+        — their chapter anchors stay, so internal links still land,
+        and the heading a chunk was cut at stands in the book again
+        instead of vanishing with the title it became — and a book
+        carrying at least three real headings gets an
         index built from those headings instead of the spine list,
         each chapter carrying the numeral the body states for it
         and a plain form to ask for one by number or title
@@ -13540,17 +13565,34 @@ class Reader:
                     "bytes could not be opened as one here ({0}). "
                     "Download the verified copy to open it in a "
                     "local reader app.", _esc(error)) + "</p>"), [], 0
-        split = _split_source_edition(book.chapters)
+        # The heading a file opens with became that file's title
+        # and left the flow, so a chapter an auto-splitter cut a
+        # file at was in neither the reading nor the index --
+        # Os Maias read I, II, IV with III simply absent, and
+        # five of the second volume's eight chapters missing.
+        # The index always reads the restored flows, under the
+        # same heading rule as every other heading. The reading
+        # does too in a source edition, whose chunk titles are
+        # never printed; an ordinary book already prints the
+        # title above each chapter, so there the heading only
+        # lends the index its entry and its anchor, and the words
+        # stand once.
+        flows = [_flow_with_title_heading(chapter)
+                 for chapter in book.chapters]
+        split = _split_source_edition(flows)
         source_edition = split is not None
         if split is None:
             split = [(chapter.blocks, [])
                      for chapter in book.chapters]
+            indexed = [(flow, []) for flow in flows]
+        else:
+            indexed = split
         folded_title = _fold_heading(
             records[0].title if records else "")
         folded_author = _fold_heading(
             records[0].author if records else "")
         found, total = _book_index(
-            split, folded_title, folded_author)
+            indexed, folded_title, folded_author)
         target_anchors = _shown_link_anchors(book, split)
         # The index promises every heading the showing reaches:
         # the whole book renders here and is split into reading
@@ -13621,6 +13663,14 @@ class Reader:
                 # is not — the book's internal links depend on it.
                 parts.append(f'<span id="chapter-{position}"></span>')
             else:
+                # An index entry born from the heading that became
+                # this title lands here, on the title itself: the
+                # heading is not printed a second time to carry
+                # its own anchor.
+                landed = heading_ids.get(
+                    id(getattr(chapter, "title_heading", None)), "")
+                if landed:
+                    parts.append(f'<span id="{landed}"></span>')
                 parts.append(
                     f'<h2 id="chapter-{position}">'
                     f"{_esc(chapter.title)}</h2>")

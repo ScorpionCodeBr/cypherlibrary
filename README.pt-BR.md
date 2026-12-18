@@ -234,10 +234,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 33 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 34 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 41 clássicos / 46 obras;
+offline, sem rede. A lista curada tem 42 clássicos / 47 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -309,6 +309,24 @@ passar de 50, os seus campos continuam lá quando você volta a
 selecionar. Limites honestos: sem salvamento automático, porque a página
 não roda script; um registro assinado sem autor não se edita no lugar; e
 uma prateleira grande ainda não tem paginação.
+
+O índice do livro voltou a ser inteiro: um capítulo que por acaso
+abria um arquivo dentro do EPUB sumia da leitura e do índice —
+*Os Maias* estava sem seis capítulos, *A Ilustre Casa de Ramires*
+sem o VIII e o FIM, *A Escrava Isaura* com uma entrada só. Dezoito
+obras da prateleira ganham capítulos de volta e nenhuma perde; o
+texto em si nunca mudou, só os títulos que a edição já trazia
+voltam a aparecer. O título do capítulo também nunca é menor que
+o livro: edições que marcam capítulos em h4, h5 ou h6 agora
+escalam com o tamanho de leitura que você escolheu, a nota dentro
+do livro escala junto, e a capitular não cai mais nessa nota. No
+site, um número de capítulo que a edição repete de verdade — o
+segundo III de Fradique Mendes — fica no índice; só repetições
+perto da folha de rosto são deduplicadas. Limites honestos:
+algumas edições antigas marcam só parte dos capítulos, e o índice
+só pode mostrar os títulos que a edição traz; a busca no texto
+inteiro ainda leva segundos numa prateleira grande, sem mostrar
+progresso.
 
 ## O limite honesto
 

@@ -75,7 +75,13 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # capped reading parts when served, instead of the first million
 # characters with the ending cut off -- a showing kept by
 # renderer/2 would serve that cut book forever, so it is rebuilt.
-RENDERER_VERSION = "renderer/3"
+# renderer/4: a chapter that opens a spine file keeps its heading
+# -- in the reading of a source edition, whose chunk titles are
+# never printed, and in the index of every book -- instead of
+# vanishing with the file title it became, and the index anchors
+# renumber around the chapters that came back; a showing kept by
+# renderer/3 would serve the missing chapters forever.
+RENDERER_VERSION = "renderer/4"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.

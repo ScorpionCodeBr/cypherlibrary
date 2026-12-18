@@ -230,10 +230,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 33 Portuguese-language
+The starter shelf carries real books: 34 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), readable offline with no network. The curated list is
-41 classics / 46 works; *Os Sertões* (16 MB scan) and the
+42 classics / 47 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -301,6 +301,23 @@ your fields are still there when you come back to reselect. Honest
 limits: there is no autosave, because the page runs no script; a signed
 record without an author cannot be edited in place; and a large shelf
 still has no pagination.
+
+The book index is whole again: a chapter that happened to open a
+file inside the EPUB was vanishing from the reading and the index
+alike -- *Os Maias* was missing six chapters, *A Ilustre Casa de
+Ramires* its VIII and FIM, *A Escrava Isaura* all but one entry.
+Eighteen shelf works gain chapters back and none loses any; the
+text itself never changed, only the headings the edition already
+carried are shown again. A chapter title is also never smaller
+than the book: editions that mark chapters h4, h5 or h6 now scale
+with the reading size you chose, the note inside the book scales
+too, and the drop cap no longer lands on that note. On the site,
+a chapter number the edition really repeats -- the second III of
+Fradique Mendes -- stays in the index; only nearby title-page
+repeats are deduplicated. Honest limits: some old editions mark
+only part of their chapters, and the index can only show the
+headings an edition carries; full-text search still takes seconds
+on a large shelf, with no progress shown yet.
 
 ## The honest limit
 

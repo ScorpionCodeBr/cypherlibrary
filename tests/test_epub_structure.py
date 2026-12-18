@@ -3,6 +3,8 @@ kind from extraction to the reader, instead of every block reading
 as the same flat paragraph. The kind is an allowlist, never book
 markup, and the plain text is unchanged for search."""
 
+import re
+
 from cypherlibrary import Identity, Node, extract_epub_text
 from cypherlibrary.epub_text import EpubParagraph
 from cypherlibrary.reader import Reader
@@ -63,9 +65,11 @@ def test_reader_renders_structure_below_chapter_title():
         format="epub", license="Public domain")
     page = Reader(node).read_page(record.work_id).decode()
     # Chapter title is the h2; the book's headings sit below it,
-    # keeping their relative levels.
-    assert "<h4>Seção</h4>" in page
-    assert "<h5>Subseção</h5>" in page
+    # keeping their relative levels. The chapter heading that
+    # opened the file is in the index now, so the book has one
+    # and these headings carry its anchors.
+    assert re.search(r'<h4 id="titulo-[0-9]+">Seção</h4>', page)
+    assert re.search(r'<h5 id="titulo-[0-9]+">Subseção</h5>', page)
     assert "<ul><li>Um</li><li>Dois</li></ul>" in page
     assert "<blockquote><p>Citado.</p></blockquote>" in page
     assert "<pre>trecho fixo</pre>" in page

@@ -30593,6 +30593,21 @@ class EpubChapter:
     # vetted and cleared there, so a book-chosen name never
     # leaves extraction.
     anchor_targets: dict = field(default_factory=dict, repr=False)
+    # The block that became the title and left the flow for it,
+    # kept whole (its kind, its runs) or None when nothing was
+    # dropped: the title came from ``<title>`` or the fallback
+    # alone, or the heading stayed in the flow because words
+    # stand before it. An auto-split edition cuts files at
+    # headings and names each file for the heading it opens
+    # with -- a chapter numeral in ``h3`` under a ``<title>``
+    # saying the same numeral, as often as an ``h1`` -- so
+    # without this block a chapter that happens to open a file
+    # is in neither the reading nor any index built from it.
+    # The flow itself is unchanged: ``blocks``, ``paragraphs``,
+    # search, and the caps read exactly what they read before,
+    # and a link run inside this block is words only, its raw
+    # reference cleared when the block was dropped.
+    title_heading: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if not self.blocks and (self.paragraphs or self.images):
@@ -35017,15 +35032,30 @@ def _blocks_from_xml(root: ElementTree.Element,
 
 def _drop_title_heading(
     title: str, blocks: list
-) -> list:
-    """The heading that became the chapter title is not repeated as
-    the first paragraph: drop the first text block when it is the
-    title. An image placed before or inside that heading stays."""
+) -> tuple[list, str | None]:
+    """``(flow, dropped)``: the heading that became the chapter
+    title is not repeated as the first paragraph, so the first
+    text block leaves the flow when it is the title -- whatever
+    level the edition set it in, and whether the title was read
+    from a heading or from ``<title>``, because an auto-split
+    edition names each file for the heading it opens with. The
+    block itself comes back beside the flow, never thrown away:
+    it is the chapter's own heading, and a showing that does
+    not print the file's title (a source edition's chunks)
+    would otherwise lose the chapter from the reading and the
+    index alike. A link run inside it keeps its words and loses
+    its raw reference here, since the book's link vetting walks
+    the flow this block is no longer in. An image placed before
+    or inside that heading stays."""
     if not title:
-        return blocks
+        return blocks, None
     for position, block in enumerate(blocks):
         if isinstance(block, str):
             if block == title:
+                for segment in _link_segments([block]):
+                    if isinstance(segment, EpubLink):
+                        segment.href = ""
+                        segment.unresolved = True
                 kept = blocks[:position] + blocks[position + 1:]
                 # A clear the dropped heading stated still
                 # starts the next text block below the float
@@ -35042,9 +35072,9 @@ def _drop_title_heading(
                             if page_break:
                                 following.page_break_before = True
                             break
-                return kept
-            return blocks
-    return blocks
+                return kept, block
+            return blocks, None
+    return blocks, None
 
 
 # HTML parsing lowercases tag and attribute names; SVG names are
@@ -41481,9 +41511,9 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
         parser.feed(data.decode("utf-8", errors="replace"))
         parser.close()
         title = _clean_text(parser.title)[:MAX_CHAPTER_TITLE]
-        blocks = _normalize_scene_breaks(
-            _drop_title_heading(title, parser.blocks),
-            chapter_edge=True)
+        flow, title_heading = _drop_title_heading(
+            title, parser.blocks)
+        blocks = _normalize_scene_breaks(flow, chapter_edge=True)
         _settle_overflow(blocks)
         _settle_overscroll_behavior(blocks)
         _settle_scroll_margin(blocks)
@@ -41495,6 +41525,7 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
             blocks=blocks,
             anchor_targets=_settled_anchor_targets(
                 parser.anchors, parser.blocks, title),
+            title_heading=title_heading,
         )
     if _exceeds_element_depth(root):
         raise _ChapterTooDeep
@@ -41519,8 +41550,8 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
     # and manifest, and a dropped one vanishes from the flow.
     anchors = _AnchorTargets()
     gathered = _blocks_from_xml(root, rules, anchors)
-    blocks = _normalize_scene_breaks(_drop_title_heading(
-        title, gathered), chapter_edge=True)
+    flow, title_heading = _drop_title_heading(title, gathered)
+    blocks = _normalize_scene_breaks(flow, chapter_edge=True)
     _settle_overflow(blocks)
     _settle_overscroll_behavior(blocks)
     _settle_scroll_margin(blocks)
@@ -41531,7 +41562,8 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
         images=_block_images(blocks),
         blocks=blocks,
         anchor_targets=_settled_anchor_targets(
-            anchors, gathered, title))
+            anchors, gathered, title),
+        title_heading=title_heading)
 
 
 def extract_epub_text(data: bytes) -> EpubText:
@@ -41724,6 +41756,14 @@ def _extract_epub_text(data: bytes) -> EpubText:
                     break
                 kept.append(block)
                 total_chars += len(block)
+            if (chapter.title_heading is not None
+                    and not any(isinstance(b, str) for b in kept)
+                    and any(isinstance(b, str)
+                            for b in chapter.blocks)):
+                # The cap cut this chapter's words whole; its
+                # heading does not stand alone for a chapter the
+                # extraction does not carry.
+                chapter.title_heading = None
             chapter.blocks = kept
             chapter.paragraphs = [
                 b for b in kept if isinstance(b, str)]
