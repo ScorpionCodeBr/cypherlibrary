@@ -393,6 +393,41 @@ ainda não mostram progresso, a maioria das notas desse livro ainda
 cola o número na primeira palavra no programa, e ainda não há
 paginação nem compressão.
 
+A cópia de segurança chega à janela: uma página pela Ajuda e pela
+Aparência mostra a pasta real onde a sua prateleira mora, diz que
+copiar ela inteira com o LIV fechado copia a prateleira, e baixa um
+arquivo completo só — obras, catálogo, rascunhos, progresso de
+leitura, identidade — só num POST com o token do formulário, nunca
+um link simples, com o aviso claro de que o arquivo carrega a sua
+chave privada, não é criptografado e se guarda como uma senha; as
+configurações de rede ficam de fora, então uma prateleira restaurada
+começa com a rede desligada. Restaurar pela janela ainda não existe:
+a página diz isso, com o único comando de terminal e a regra de
+nunca sobrescrever. O rodapé de cada página agora mostra a versão
+que está rodando, e o site diz o que você precisa, como atualizar
+instalando por cima com a sua prateleira guardada, e avisa da tela
+azul do Windows antes do botão. A busca para de inundar pelas
+etiquetas do próprio LIV: "dom" é só Dom Casmurro, nunca toda
+etiqueta de domínio público, e a palavra inteira digitada de
+propósito continua encontrando o que ela nomeia; uma licença
+responde aos códigos que uma pessoa digita ("cc0" encontra os
+textos CC0), nunca à frase dela; "davila" encontra d'Ávila e "3"
+encontra o terceiro ato. Um poema nunca mais é um muro: um livro
+composto em recipientes de versos lê um verso por linha, estrofes
+separadas (exibições guardadas se refazem). A prateleira ganha
+*Cantos*, de Antônio Gonçalves Dias, na terceira edição, Leipzig,
+1860 — o ano desta edição, nunca afirmado como a primeira; o
+prólogo da reunião é de 1857 — com o retrato do autor, o artigo de
+Herculano de 1847 e as notas do próprio poeta, ortografia da época
+como a fonte declara: 45 clássicos, 50 arquivos, 37 EPUBs em
+português dentro do programa, obras iniciais 41. Limites honestos:
+restaurar ainda é um passo de terminal, as primeiras esperas longas
+ainda não mostram progresso (um poema grande torna isso visível), a
+janela ainda recusa um ano a.C. digitado, ainda sem paginação nem
+compressão, nenhuma rede viva de voluntários — a rede é opcional e
+vem desligada — e atestação independente das obras iniciais não
+existe; essa decisão continua sendo do autor.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar

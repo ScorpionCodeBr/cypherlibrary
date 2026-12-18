@@ -380,6 +380,39 @@ still terminal-only, long first waits still show no progress, most
 of that book's notes still glue their number to the first word in
 the program, and no pagination or compression yet.
 
+The safety copy reaches the window: a page from Help and Display
+names the real folder your shelf lives in, says copying it whole
+with LIV closed copies the shelf, and downloads one complete
+archive -- works, catalog, drafts, reading progress, identity --
+only on a form-token POST, never a plain link, with the plain
+warning that the file carries your private key, is not encrypted,
+and is kept like a password; network settings stay out, so a
+restored shelf starts with the network off. Restoring from the
+window does not exist yet: the page says so, with the one terminal
+command and the never-overwrite rule. Every page's footer now names
+the running version, and the site says what you need, how to update
+by installing over the old version with your shelf kept, and warns
+about the blue Windows screen before the button. Search stops
+flooding from LIV's own tags: "dom" is Dom Casmurro alone, never
+every public-domain tag, while a whole word typed on purpose still
+finds what it names; a license answers the codes a person types
+("cc0" finds the CC0 texts), never its sentence; "davila" finds
+d'Avila and "3" finds the third act. A poem is never a wall again:
+a book set as containers of verse lines reads one verse per line,
+stanzas apart (kept showings rebuild). The shelf gains *Cantos*, by
+Antonio Goncalves Dias, in the third edition, Leipzig, 1860 -- the
+year of this edition, never claimed as the first; the collection's
+own prologue is dated 1857 -- with the author's portrait, Herculano's
+1847 article and the poet's own notes, period spelling as the source
+states it: 45 classics, 50 files, 37 Portuguese EPUBs inside the
+program, starter 41. Honest limits: restoring is still a terminal
+step, long first waits still show no progress (a large poem makes
+that visible), the window still refuses a typed BC year, no
+pagination or compression yet, no living volunteer network -- the
+network is opt-in and off by default -- and independent attestation
+of the starter works does not exist; that decision is still the
+author's.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,

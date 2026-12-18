@@ -4997,6 +4997,37 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.21.0 (2026-12-18): the safety copy reaches the
+  window, a shelf-wide tag answers whole words, and a poem is never
+  a wall again. A safety copy page (from Help and Display) names the
+  real shelf folder, downloads one complete archive with the
+  identity only on a form-token POST (never a plain GET, streamed,
+  no-store/nosniff/CSP sandbox), warns the file carries the private
+  key unencrypted, keeps network settings out so a restored shelf
+  starts with the network off, and says plainly restoring is still
+  one terminal command, never overwriting; every footer names the
+  running version. LIV's own tags answer whole words only, shown
+  words and signed code alike ("dom" is Dom Casmurro alone), a
+  curator's specific tag keeps its prefixes, the tag filter holds
+  the same rules per tag, a license answers only the codes and
+  names a person types ("cc0"), an apostrophe may be typed away and
+  an ordinal answers its bare number. A block container is a block
+  in the EPUB extractor, and a container of line containers is one
+  tight line group, so verse reads one line per verse with stanzas
+  apart; renderer/6 rebuilds kept showings. Cantos (Antonio
+  Goncalves Dias) enters in the third edition, Leipzig, 1860 --
+  that edition's year, never the first; the collection prologue is
+  1857 -- exact illustrated EPUB, 12,600 verses, Herculano's 1847
+  article, the poet's notes, catalog re-signed: 45 classics, 50
+  files, 46 cards, 37 Portuguese EPUBs inside the program, starter
+  41. The site gains a short requirements/update box and the blue
+  Windows warning above the button; restructuring the whole
+  download page stays queued. Declared limits: restoring
+  terminal-only, long first waits without progress, the window
+  refuses a typed BC year, no pagination/compression, no living
+  volunteer network, independent attestation of the starter works
+  still the author's decision.
+
 - [x] Release 0.20.0 (2026-12-18): react where you finish reading,
   an ancient year keeps its sign, and Inocencia joins the shelf. An
   article's last reading part carries the same like row and comments

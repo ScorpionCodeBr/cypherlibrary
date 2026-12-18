@@ -86,7 +86,11 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # as the selector and the saved place; a showing kept by
 # renderer/4 would serve bare, indistinguishable numerals in
 # the index forever, so it is rebuilt. Anchors never move.
-RENDERER_VERSION = "renderer/5"
+# renderer/6: a block container is a block, so a poem set as
+# containers of line containers reads one verse per line with its
+# stanzas apart, never one glued wall; a showing kept by
+# renderer/5 would serve that wall forever, so it is rebuilt.
+RENDERER_VERSION = "renderer/6"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.
