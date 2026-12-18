@@ -230,6 +230,14 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "the second edition of 1901 with its original spelling.",
     ),
     _entry(
+        "Amor de Perdição", "Camilo Castelo Branco", 1890, 1862, "pt",
+        "Simão and Teresa in love against two enemy families: "
+        "the Portuguese nineteenth-century novel every reader "
+        "knows, written in a Porto prison cell from a real case "
+        "in the author's own family, shelved in the first "
+        "edition of 1862 with its original spelling.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -479,6 +487,17 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "Fallencia' on its title page; no translator and no "
         "modern editorial apparatus), source eBook #69229",
         _source_license(1934), 69229, "8a63e91cb2f39c0030c466b1ebe51902794686ff78777693282a215f13a1bd6a", 266917),
+    _epub_source(
+        "Amor de Perdição", "Amor de Perdição",
+        "Camilo Castelo Branco",
+        1862, "pt",
+        "Original Portuguese text, first edition (Porto, 1862, "
+        "in the author's lifetime), original spelling ('Amor de "
+        "Perdição (Memorias d'uma familia)' on its title page; "
+        "no translator and no modern editorial apparatus; the "
+        "source transcription keeps its plain-text marks, e.g. "
+        "'v. s.^a'), source eBook #16425",
+        _source_license(1890), 16425, "a7aacc7332296867b8263b0fdb0d2c2ba48730719b164ff0b78a85921d2a19c3", 201115),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

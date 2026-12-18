@@ -72,6 +72,7 @@ from .display import (
     TYPEFACES,
     DisplaySettings,
 )
+from .drafts import MAX_DRAFTS, DraftState
 from .i18n import (display_format, display_language, display_size,
                    display_tags, format_date, format_number,
                    format_template, known_edition, known_license,
@@ -6684,6 +6685,9 @@ class Reader:
         self.data_dir = data_dir if data_dir is not None else (
             str(node.path) if node.path is not None else None)
         self.reading = reading if reading is not None else ReadingState(node.path)
+        # Unpublished writing, beside the reading progress and as
+        # private: never signed, synced, or searched (drafts.py).
+        self.drafts = DraftState(node.path)
         self.display = display if display is not None \
             else DisplaySettings(node.path)
         self.form_token = secrets.token_hex(16)
@@ -8320,14 +8324,21 @@ class Reader:
 
     def write_page(self, error: str = "",
                    values: dict | None = None,
-                   notice: str = "") -> bytes:
+                   notice: str = "",
+                   draft_saved_at: int = 0,
+                   draft_corrupt: bool = False) -> bytes:
         """The Write form: publish your own text as a work.
 
         Stage 3 of the writing space the owner asked for: the text
         becomes a real work through the identical ``add_work``
         path an uploaded book takes. A validation failure
         redisplays the form with the draft intact -- the reader
-        never eats someone's writing.
+        never eats someone's writing. Publishing is not the only
+        exit: a second button keeps a draft on this machine only
+        (see drafts.py), reopening this page brings it back with
+        the day it was kept, and discarding it is one press. No
+        script runs here, so there is no autosave yet, and the
+        page says so instead of implying one.
         """
         v = dict(values or {})
         # The field is named "author" in every language; looking
@@ -8355,6 +8366,30 @@ class Reader:
                + self._t("Your text is still below, untouched.")
                + "</p>" if error else "")
             + (f"<p>{_esc(notice)}</p>" if notice else "")
+            + (self._t(
+                "<p><strong>A draft file on this machine could not "
+                "be read, so this page starts empty.</strong> Your "
+                "shelf and its books are untouched; keeping a new "
+                "draft replaces the damaged file.</p>")
+               if draft_corrupt else "")
+            + ((
+                "<p><strong>"
+                + self._tf(
+                    "Draft kept on this machine on {0} — not "
+                    "published yet.", self._datetime(draft_saved_at))
+                + "</strong> "
+                + self._t("Kept only on this machine; never synced.")
+                + "</p>"
+                "<form action=\"/write/draft-discard\" "
+                "method=\"post\">"
+                f"<input type=\"hidden\" name=\"token\" "
+                f"value=\"{self.form_token}\">"
+                f"<input type=\"hidden\" name=\"edition_of\" "
+                f"value=\"{_esc(v.get('edition_of', ''))}\">"
+                "<p><button type=\"submit\">"
+                + self._t("Discard draft")
+                + "</button></p></form>")
+               if draft_saved_at else "")
             + self._t(
                 "<p>Write a text and publish it onto your shelf. It "
                 "becomes a work like any book here: stored by its "
@@ -8417,8 +8452,18 @@ class Reader:
                 "characters)", self._num(MAX_WRITE_TEXT_CHARS))
             + "<br><textarea name=\"text\" rows=\"24\" cols=\"72\">"
             f"{_esc(v.get('text', ''))}</textarea></label></p>"
-            + self._t("<p><button type=\"submit\">Publish on my "
-                      "shelf</button></p></form>")
+            + "<p><button type=\"submit\">"
+            + self._t("Publish on my shelf")
+            + "</button> "
+            "<button type=\"submit\" formaction=\"/write/draft\">"
+            + self._t("Keep a draft on this machine")
+            + "</button></p></form>"
+            + self._t(
+                "<p class=\"meta\">A draft stays only on this "
+                "machine — it is not published, signed, or shared, "
+                "and publishing clears it. Nothing is kept until "
+                "you press the button: there is no autosave "
+                "yet.</p>")
             + self._t(
                 "<p class=\"meta\">The license is your signed "
                 "claim, and other shelves judge it for themselves. "
@@ -8427,6 +8472,107 @@ class Reader:
                 "too.</p>")
         )
         return self._render(self._t("Write"), body)
+
+    def save_draft(self, fields: dict):
+        """Keep the Write form as a local draft (see drafts.py).
+
+        A draft needs no title and passes no publication check --
+        that is the point of it -- but the form's size caps still
+        bind, and past one nothing is kept and nothing is cut:
+        the writer gets the reason and their words back. Raises
+        ValueError with a friendly reason, OSError when the disk
+        refuses.
+        """
+        values = dict(fields)
+        # The same line endings publication would store, so a
+        # restored draft publishes as the text that was kept.
+        values["text"] = values.get("text", "").replace(
+            "\r\n", "\n").replace("\r", "\n")
+        if not values["text"].strip() \
+                and not values.get("title", "").strip():
+            raise ValueError(self._t(
+                "write something first — there is nothing to keep "
+                "yet"))
+        if len(values["text"]) > MAX_WRITE_TEXT_CHARS:
+            raise ValueError(self._tf(
+                "that text is {0} characters; a draft takes up to "
+                "{1} — nothing was kept",
+                self._num(len(values["text"])),
+                self._num(MAX_WRITE_TEXT_CHARS)))
+        if values.get("kind", "").strip() not in \
+                ("",) + ARTICLE_KINDS:
+            raise ValueError(self._t(
+                "choose what you are publishing: a book, or an "
+                "opinion, legal, or academic article"))
+        values["kind"] = values.get("kind", "").strip()
+        try:
+            return self.drafts.save(values)
+        except ValueError as error:
+            if str(error) == "too many drafts":
+                raise ValueError(self._tf(
+                    "this machine already keeps {0} drafts — "
+                    "publish or discard one first; nothing was "
+                    "kept", self._num(MAX_DRAFTS))) from error
+            if str(error) in ("draft text over the cap",
+                              "draft fields over the cap"):
+                raise ValueError(self._t(
+                    "one of the short fields is too long — nothing "
+                    "was kept; shorten it and keep the draft "
+                    "again")) from error
+            raise ValueError(self._t(str(error))) from error
+
+    def discard_draft_page(self, context: str) -> bytes | None:
+        """Confirmation before a draft goes: it is the only copy.
+
+        A published work can be brought back; unpublished words
+        kept on one machine cannot, so discarding is never the
+        one click beside the form -- this page shows what would
+        go, and only its own button discards.
+        """
+        draft = self.drafts.get(context)
+        if draft is None:
+            return None
+        title = draft.values.get("title", "").strip()
+        preview = draft.values.get("text", "")[:300]
+        body = (
+            self._t("<h1>Discard this draft?</h1>")
+            + "<p><strong>"
+            + self._tf(
+                "Draft kept on this machine on {0} — not "
+                "published yet.", self._datetime(draft.saved_at))
+            + "</strong></p>"
+            + (f"<p><strong>{_esc(title)}</strong></p>"
+               if title else "")
+            + (f"<p>{_esc(preview)}</p>" if preview else "")
+            + self._t(
+                "<p>This draft is only on this machine and was "
+                "never published. Discarding it cannot be undone "
+                "— there is no other copy.</p>")
+            + "<form action=\"/write/draft-discard\" "
+            "method=\"post\">"
+            f"<input type=\"hidden\" name=\"token\" "
+            f"value=\"{self.form_token}\">"
+            f"<input type=\"hidden\" name=\"edition_of\" "
+            f"value=\"{_esc(context)}\">"
+            "<input type=\"hidden\" name=\"confirm\" value=\"1\">"
+            "<p><button type=\"submit\">"
+            + self._t("Yes, discard the draft")
+            + "</button></p></form>"
+            + "<p><a href=\"/write"
+            + (f"?edition_of={quote(context)}" if context else "")
+            + "\">" + self._t("Keep writing") + "</a></p>"
+        )
+        return self._render(self._t("Discard draft"), body)
+
+    def _clear_draft(self, context: str) -> None:
+        """Publishing clears its draft, best-effort: the work is
+        already on the shelf, so a disk refusing the tidy-up must
+        not turn a publication into a failure -- the draft simply
+        shows again, to discard by hand."""
+        try:
+            self.drafts.discard(context)
+        except OSError:
+            pass
 
     def publish_text(self, fields: dict) -> tuple[str, bool]:
         """Publish a written text; ``(work_id, already_held)``.
@@ -8490,6 +8636,7 @@ class Reader:
                     "without the edition link"))
             if self.node.has_work(work_id) \
                     and self.node.records_for(work_id):
+                self._clear_draft(edition_of)
                 return work_id, True
             try:
                 record = self.node.add_work(
@@ -8505,6 +8652,7 @@ class Reader:
                     provenance="Written in the LIV reader")
             except (OSError, ValueError) as error:
                 raise ValueError(self._friendly(error)) from error
+        self._clear_draft(edition_of)
         self.network.note_local_change()
         return record.work_id, False
 
@@ -8526,7 +8674,8 @@ class Reader:
         with self._add_lock:
             self.node.publish_note(
                 self._curator_identity(), work_id,
-                fields.get("text", ""), kind=kind, rating=rating)
+                fields.get("text", ""), kind=kind, rating=rating,
+                submission_id=fields.get("submission_id", ""))
 
     def _follow_form(self, curator: str, return_to: str) -> str:
         """Follow/unfollow button for one curator key. Following
@@ -8789,6 +8938,11 @@ class Reader:
             "method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
+            # One identity per rendering of this form: a double
+            # click or a resend carries the same one, and the
+            # server signs the submission once (node.py).
+            f"<input type=\"hidden\" name=\"submission_id\" "
+            f"value=\"{secrets.token_hex(16)}\">"
             f"<p><label>{self._t('Kind')} "
             f"<select name=\"kind\">{kind_options}"
             "</select></label> "
@@ -9809,6 +9963,8 @@ class Reader:
                 f'value="{self.form_token}">'
                 f'<input type="hidden" name="liked" '
                 f'value="{"0" if liked else "1"}">'
+                f'<input type="hidden" name="submission_id" '
+                f'value="{secrets.token_hex(16)}">'
                 '<button type="submit">'
                 + self._t("♥ Liked — undo" if liked
                           else "♥ Like this article")
@@ -10267,6 +10423,39 @@ class Reader:
                     else "Remove this book?"),
             "".join(parts))
 
+
+    def trash_delete_page(self, work_id: str) -> bytes | None:
+        """Confirmation before the irreversible act: looking at
+        this page deletes nothing; only the token-guarded POST
+        does."""
+        if not self.node.in_trash(work_id):
+            return None
+        records = self.node.records_for(work_id)
+        title = records[0].title if records else work_id
+        parts = [self._t("<h1>Delete this copy for good?</h1>"),
+                 f"<p><strong>{_esc(title)}</strong></p>",
+                 '<p class="meta">'
+                 + self._tf("Trash copy: {0} KB on this computer.",
+                            max(1, round(self.node.trash_size(work_id) / 1000)))
+                 + "</p>",
+                 self._t("<p>This deletes the only copy kept in the "
+                         "local trash on this computer. It cannot "
+                         "be undone: bringing the work back "
+                         "afterwards would need a source online, "
+                         "or the file again.</p>"),
+                 f'<form action="/trash-delete/{quote(work_id)}" '
+                 'method="post">'
+                 f'<input type="hidden" name="token" '
+                 f'value="{self.form_token}">'
+                 '<button type="submit">'
+                 + self._t("Yes, delete it for good")
+                 + "</button></form>",
+                 '<p><a href="/removed">'
+                 + self._t("Cancel — keep the trash copy")
+                 + "</a></p>"]
+        return self._render(self._t("Delete this copy for good?"),
+                            "".join(parts))
+
     def removed_page(self) -> bytes:
         """Every book and article removed here, each with its way
         back. The catalog record stayed, so titles are real; a
@@ -10313,13 +10502,14 @@ class Reader:
                         "<p class=\"meta\">Its copy waits in the "
                         "local trash on this computer, so bringing "
                         "it back returns the text itself.</p>")
-                       + f'<form action="/trash-delete/'
-                       f'{quote(work_id)}" method="post">'
-                       f'<input type="hidden" name="token" '
-                       f'value="{self.form_token}">'
-                       '<button type="submit">'
+                       + '<p class="meta">'
+                       + self._tf("Trash copy: {0} KB on this computer.",
+                                  max(1, round(self.node.trash_size(work_id) / 1000)))
+                       + "</p>"
+                       + f'<p><a href="/trash-delete/'
+                       f'{quote(work_id)}">'
                        + self._t("Delete the trash copy for good")
-                       + "</button></form>"
+                       + "</a></p>"
                        if self.node.in_trash(work_id) else "")
                     + "</div></div>")
         parts.append('<p><a href="/shelf">'
@@ -12488,10 +12678,14 @@ def make_reader_server(
                     return
                 self._finish_stocking("starter")
                 return
-            if path == "/write":
-                # Publishing signs a work onto this shelf, so it
-                # carries the same per-process form token as
-                # add/note/progress/display.
+            if path in ("/write", "/write/draft",
+                        "/write/draft-discard"):
+                # Publishing signs a work onto this shelf, and a
+                # draft is unpublished words on this machine, so
+                # all three carry the same per-process form token
+                # as add/note/progress/display: another website
+                # can post at 127.0.0.1, but it cannot read the
+                # token, plant a draft, or discard one.
                 try:
                     length = int(
                         self.headers.get("Content-Length") or 0)
@@ -12523,6 +12717,42 @@ def make_reader_server(
                     self._send(reader._t("bad form token").encode("utf-8"),
                                "text/plain; charset=utf-8",
                                status=403)
+                    return
+                if path != "/write":
+                    edition = fields.get("edition_of", "").strip()
+                    if path == "/write/draft":
+                        try:
+                            edition = reader.save_draft(fields).context
+                        except ValueError as error:
+                            self._html(reader.write_page(
+                                error=str(error), values=fields),
+                                status=400)
+                            return
+                        except OSError:
+                            self._html(reader.write_page(
+                                error=reader._t(
+                                    "LIV could not keep the draft "
+                                    "on this machine — copy your "
+                                    "text somewhere safe and try "
+                                    "again"),
+                                values=fields), status=500)
+                            return
+                    elif fields.get("confirm") != "1":
+                        page = reader.discard_draft_page(edition)
+                        if page is not None:
+                            self._html(page)
+                            return
+                    else:
+                        try:
+                            reader.drafts.discard(edition)
+                        except OSError:
+                            pass  # it shows again; nothing was lost
+                    target = "/write" + (
+                        f"?edition_of={quote(edition)}"
+                        if is_valid_work_id(edition) else "")
+                    self._send(b"", "text/plain; charset=utf-8",
+                               status=303,
+                               extra={"Location": target})
                     return
                 try:
                     work_id, already = reader.publish_text(fields)
@@ -12791,7 +13021,8 @@ def make_reader_server(
                 try:
                     reader.node.publish_like(
                         reader._curator_identity(), work_id,
-                        liked=fields.get("liked") == "1")
+                        liked=fields.get("liked") == "1",
+                        submission_id=fields.get("submission_id", ""))
                 except ValueError as error:
                     self._send(reader._friendly(error).encode("utf-8"),
                                "text/plain; charset=utf-8",
@@ -13017,12 +13248,22 @@ def make_reader_server(
             elif path == "/write":
                 edition_of = parse_qs(parsed.query).get(
                     "edition_of", [""])[0]
+                context = edition_of if is_valid_work_id(
+                    edition_of) else ""
                 values, notice = {}, ""
-                if edition_of and is_valid_work_id(edition_of):
+                if context:
                     values, notice = reader.edition_form_values(
-                        edition_of)
-                self._html(reader.write_page(values=values,
-                                             notice=notice))
+                        context)
+                # A kept draft is the writer's own latest words
+                # for this context: it wins over the blank form
+                # and over prefilling from the earlier edition.
+                draft = reader.drafts.get(context)
+                if draft is not None:
+                    values, notice = dict(draft.values), ""
+                self._html(reader.write_page(
+                    values=values, notice=notice,
+                    draft_saved_at=draft.saved_at if draft else 0,
+                    draft_corrupt=reader.drafts.load_error))
             elif path == "/network":
                 self._html(reader.network_page())
             elif path == "/channel":
@@ -13070,6 +13311,10 @@ def make_reader_server(
                     self._finish_stocking(action)
             elif path == "/removed":
                 self._html(reader.removed_page())
+            elif path.startswith("/trash-delete/"):
+                work_id = path.removeprefix("/trash-delete/")
+                self._html(reader.trash_delete_page(work_id)
+                           if is_valid_work_id(work_id) else None)
             elif path.startswith("/remove/"):
                 work_id = path.removeprefix("/remove/")
                 self._html(reader.remove_page(work_id)

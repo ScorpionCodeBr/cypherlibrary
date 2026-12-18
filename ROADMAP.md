@@ -4997,6 +4997,28 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.5.0 (2026-12-17): writing keeps a local draft,
+  and Amor de Perdição joins the shelf. An explicit draft stays
+  only on this machine (never published, signed or synced; no
+  autosave yet, one draft per context, publishing clears it), a
+  double click never posts a comment or like twice
+  (submission identity), backups now carry notes and follows
+  instead of losing comments, likes and follows in silence,
+  and deleting a trash copy for good asks first and shows its
+  size. Under the standing public-domain rule, Camilo Castelo
+  Branco's Amor de Perdição (1862; the author died in 1890,
+  public domain in Brazil since 1961) entered in the first
+  edition of 1862, original spelling, no translator or modern
+  apparatus, 201,115 bytes pinned by sha256, the source
+  transcription's plain-text marks stated out loud: 30
+  classics / 35 works, 22 Portuguese EPUB works in the
+  software, re-signed catalog. Honest limits: no autosave;
+  a chapter heading that opens a source-edition file can still
+  be swallowed as the chunk title inside the program (the site
+  reading page restores it; queued, not faked); no live
+  volunteer network exists, the network is opt-in and off by
+  default; the author's Windows 11 retest is the final proof of
+  the installer.
 - [x] Release 0.4.15 (2026-12-17): removal keeps the only copy,
   and A Falência joins the shelf. Hidden clients reproduced a
   high flaw: removing your own article pruned its only copy while

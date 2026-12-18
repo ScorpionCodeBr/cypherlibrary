@@ -398,6 +398,24 @@
       "size": 266917
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/16425/pg16425.epub",
+      "title": "Amor de Perdição",
+      "author": "Camilo Castelo Branco",
+      "year": 1862,
+      "language": "pt",
+      "edition": "Original Portuguese text, first edition (Porto, 1862, in the author's lifetime), original spelling ('Amor de Perdição (Memorias d'uma familia)' on its title page; no translator and no modern editorial apparatus; the source transcription keeps its plain-text marks, e.g. 'v. s.^a'), source eBook #16425",
+      "license": "Public domain: the author died in 1890, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #16425 (catalog page https://www.gutenberg.org/ebooks/16425); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "a7aacc7332296867b8263b0fdb0d2c2ba48730719b164ff0b78a85921d2a19c3",
+      "size": 201115
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

@@ -1373,6 +1373,12 @@ class Node:
         # a save racing a mutation snapshots either side of it,
         # never a torn listing.)
         self._save_lock = threading.RLock()
+        # Signing a note of one's own is check-then-sign-then-save:
+        # a double click arrives as two threads, and without one
+        # lock around the whole step both could find no earlier
+        # submission and sign. Never the state lock -- no disk I/O
+        # runs under that one.
+        self._publish_note_lock = threading.Lock()
         if self.path:
             self.path.mkdir(parents=True, exist_ok=True)
             self._load()
@@ -2311,13 +2317,53 @@ class Node:
             self._save()
         return is_new
 
+    def _already_submitted(
+            self, curator: str, submission_id: object, work_id: str,
+            kind: str, rating: int | None,
+            text: str) -> tuple[SignedNote | None, str]:
+        """One signed note per form submission, never per content.
+
+        The reader mints a random ``submission_id`` for every
+        rendering of a comment or like form; it rides as the note's
+        own nonce, so no new field travels the network and older
+        shelves see an ordinary note. Returns ``(the note already
+        signed, "")`` when this key already signed exactly this
+        submission -- a double click, an impatient resend, a
+        refresh -- and ``(None, nonce)`` otherwise, where the nonce
+        is the submission id only when it is well-formed and this
+        key has never used it. The same id with edited words (the
+        back button, then a fix), a malformed id, or another key's
+        id all sign fresh with a server nonce: idempotence must
+        never lose what someone wrote, and the same words from a
+        fresh form are a new, legitimate note.
+        """
+        if not is_hex(submission_id, 32):
+            return None, ""
+        used = [n for n in self.notes.values()
+                if n.curator == curator and n.nonce == submission_id]
+        for note in used:
+            if (note.work_id, note.kind, note.rating, note.text) == \
+                    (work_id, kind, rating, text):
+                return note, ""
+        return None, "" if used else submission_id
+
     def publish_note(self, identity: Identity, work_id: str,
                      text: str, kind: str = "comment",
-                     rating: int | None = None) -> SignedNote:
+                     rating: int | None = None,
+                     submission_id: str = "") -> SignedNote:
         """Sign a comment/review with this shelf's curator key and
         keep it. Refuses a dead key, an unknown work, and text the
         network would refuse at ingest, with a reason a person can
-        act on."""
+        act on. A resubmitted form (see ``_already_submitted``)
+        answers with the note already signed, signing nothing."""
+        with self._publish_note_lock:
+            return self._publish_note(identity, work_id, text, kind,
+                                      rating, submission_id)
+
+    def _publish_note(self, identity: Identity, work_id: str,
+                      text: str, kind: str,
+                      rating: int | None,
+                      submission_id: str) -> SignedNote:
         self._refuse_dead_key(identity, "notes")
         if kind not in NOTE_KINDS:
             raise ValueError("a note is a comment or a review")
@@ -2335,8 +2381,13 @@ class Node:
             raise ValueError(
                 "this shelf does not know that work, so it cannot "
                 "keep a note about it")
+        already, nonce = self._already_submitted(
+            identity.public_key_hex, submission_id, work_id, kind,
+            rating, text)
+        if already is not None:
+            return already
         note = SignedNote(work_id=work_id, text=text, kind=kind,
-                          rating=rating)
+                          rating=rating, nonce=nonce)
         note.sign_with(identity)
         if not note.validate():
             raise ValueError(
@@ -2349,23 +2400,39 @@ class Node:
         return note
 
     def publish_like(self, identity: Identity, work_id: str,
-                     liked: bool = True) -> SignedNote:
+                     liked: bool = True,
+                     submission_id: str = "") -> SignedNote:
         """Sign a like (or its retraction) for one work.
 
         One vote per key per work: the latest like/unlike from
         a key decides, here and on every shelf the notes reach.
         Anti-Sybil honesty: keys are free to mint, so a count is
         what this shelf has seen, never a global truth -- the
-        reader says so where it shows the number.
+        reader says so where it shows the number. A resubmitted
+        form signs nothing twice (see ``_already_submitted``);
+        the same id asking for the opposite vote is a new
+        intention and signs fresh, ordered after the old one.
         """
+        with self._publish_note_lock:
+            return self._publish_like(identity, work_id, liked,
+                                      submission_id)
+
+    def _publish_like(self, identity: Identity, work_id: str,
+                      liked: bool, submission_id: str) -> SignedNote:
         self._refuse_dead_key(identity, "notes")
         if work_id not in self.manifests \
                 and not self.records_for(work_id):
             raise ValueError(
                 "this shelf does not know that work, so it cannot "
                 "keep a like for it")
-        note = SignedNote(work_id=work_id, text="",
-                          kind="like" if liked else "unlike")
+        kind = "like" if liked else "unlike"
+        already, nonce = self._already_submitted(
+            identity.public_key_hex, submission_id, work_id, kind,
+            None, "")
+        if already is not None:
+            return already
+        note = SignedNote(work_id=work_id, text="", kind=kind,
+                          nonce=nonce)
         # Monotonic per key and work: like-then-unlike inside
         # one second must still order by intention, not by the
         # random note ID tiebreak.
@@ -3116,6 +3183,16 @@ class Node:
         target = self._trash_file(work_id)
         return (target.is_file() if target is not None
                 else work_id in self._trash_memory)
+
+    def trash_size(self, work_id: str) -> int:
+        """Bytes the trash copy holds (0 when there is none)."""
+        target = self._trash_file(work_id)
+        if target is not None:
+            try:
+                return target.stat().st_size if target.is_file() else 0
+            except OSError:
+                return 0
+        return len(self._trash_memory.get(work_id, b""))
 
     def restore_from_trash(self, work_id: str) -> bool:
         """Pin trashed bytes back under the record already here.

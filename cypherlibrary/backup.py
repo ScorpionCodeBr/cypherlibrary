@@ -113,14 +113,20 @@ STATE_FILES = (
     "key_statements.json",
     "reading.json",
     "display.json",
+    "drafts.json",
+    "notes.json",
+    "follows.json",
 )
 KEY_FILES = ("curator.key", "node.key")
 # Files the shelf itself keeps owner-only: the keys, reading.json
-# (what someone reads stays private), and display.json (personal
-# reader settings) — their writers save through an exclusively
-# created 0600 temporary file. A restore must not widen them to
-# the umask's idea of a state file.
-PRIVATE_FILES = KEY_FILES + ("reading.json", "display.json")
+# (what someone reads stays private), display.json (personal
+# reader settings), and drafts.json (unpublished words; the
+# backup is the owner's, so the draft rides it labelled as what
+# it is rather than being lost in a restore) — their writers save
+# through an exclusively created 0600 temporary file. A restore
+# must not widen them to the umask's idea of a state file.
+PRIVATE_FILES = KEY_FILES + ("reading.json", "display.json",
+                             "drafts.json", "follows.json")
 # Derived data: rebuilt from the held works, so a backup neither
 # needs it nor should carry a stale copy of it.
 DERIVED_FILES = ("fulltext_index.json", "fulltext_index.key",

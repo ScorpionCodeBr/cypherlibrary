@@ -135,6 +135,21 @@ moderation and no account: identity is the key, each reader
 follows and blocks curators for themselves, and spam is bounded
 by the caps and budgets, not solved.
 
+**One note per submission.** Every rendering of a comment or
+like form carries a random submission id, which rides as the
+note's own nonce -- no new field travels the network, and an
+older shelf sees an ordinary note. Before signing, the server
+looks for this key's note under that id: exactly this submission
+again (a double click, a resend, a refresh) answers with the note
+already signed and signs nothing, concurrently included; the same
+id with edited words, a malformed id, or another key's id signs
+fresh with a server nonce, so idempotence never loses what someone
+wrote. Idempotence is of the submission, never of the content:
+the same words from a fresh form are a new, legitimate note.
+Withdrawing one's own comment is not built yet; it needs a signed
+retraction and a compatibility test against published versions
+first.
+
 **Following a curator** is a purely local reader choice
 (`follows.json` on the shelf, capped at 256 keys, fail-closed on
 load): it is never signed, gossiped, or bundled, because who you
@@ -172,6 +187,23 @@ textarea CRLF lines are normalized to LF so the same writing
 hashes the same from any browser. Rich formats enter through
 Add a book; identity is the shelf key. Writing from a terminal
 needs no new command: `add` on a `.md` file is the same act.
+
+Publishing is not the only exit from that page. **Keep a draft on
+this machine** stores every field -- title or none, no publication
+check -- in `drafts.json` beside the shelf, atomically and
+owner-only, one draft for the new work and one per work a new
+edition is being written of. Reopening Write restores it with the
+day it was kept and a discard button; publishing (including the
+"already on your shelf" answer) clears that context's draft, and
+a refused publication keeps it. A draft is personal and local
+only, like reading progress: never signed, catalogued, synced,
+bundled, gossiped, or searched; it rides only the owner's local
+backup, owner-only, so a restore does not lose it. The form's caps
+bind and nothing is silently cut; a damaged file opens the page
+empty with a warning, books untouched. There is no autosave yet --
+the reader's pages run no script, and the page says nothing is kept
+until the button is pressed. An autosave slice would pay for a
+script nonce on the Write page alone.
 
 ## 5. Nodes, pinning, and sync
 
@@ -5208,7 +5240,8 @@ aborts it. Contents are an allowlist: the known state files
 `pinned.json`, `pending.json`, `peers.json`, `holdings.json`,
 `holder_statements.json`, `trust.json`, `policy.json`,
 `declined.json`, `pledges.json`, `key_statements.json`,
-`reading.json`, `display.json`) and `chunks/<64 lowercase hex>`
+`reading.json`, `display.json`, `drafts.json`) and
+`chunks/<64 lowercase hex>`
 files.
 `curator.key`/`node.key` travel only with `--include-keys`; the
 derived `fulltext_index.json` never travels (it is rebuilt from
@@ -5252,8 +5285,8 @@ staging directory is renamed into place (an empty target
 directory is removed first and restored if the rename fails; the
 target is re-checked just before the rename, so a directory that
 appeared or filled during extraction is never silently replaced),
-restored key files, `reading.json`, and `display.json` are
-written owner-only
+restored key files, `reading.json`, `display.json`, and
+`drafts.json` are written owner-only
 (0600 from the first byte, whatever the umask), and the restored
 `chunks` directory is 0755, never umask-writable. Other file modes
 are not preserved: state returns at 0644 subject to umask. The CLI then

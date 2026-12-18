@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 34 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 29,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 35 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 30,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -266,6 +266,18 @@
       "edition": "Original Portuguese text, second edition (1901, the year of first publication), original spelling ('A Fallencia' on its title page; no translator and no modern editorial apparatus), source eBook #69229",
       "file": "books/a-falencia.epub",
       "read": "read/a-falencia.html"
+    },
+    {
+      "title": "Amor de Perdição",
+      "author": "Camilo Castelo Branco",
+      "year": 1862,
+      "language": "pt",
+      "format": "epub",
+      "size": 201115,
+      "sha256": "a7aacc7332296867b8263b0fdb0d2c2ba48730719b164ff0b78a85921d2a19c3",
+      "edition": "Original Portuguese text, first edition (Porto, 1862, in the author's lifetime), original spelling ('Amor de Perdição (Memorias d'uma familia)' on its title page; no translator and no modern editorial apparatus; the source transcription keeps its plain-text marks, e.g. 'v. s.^a'), source eBook #16425",
+      "file": "books/amor-de-perdicao.epub",
+      "read": "read/amor-de-perdicao.html"
     },
     {
       "title": "Don Quijote de la Mancha",

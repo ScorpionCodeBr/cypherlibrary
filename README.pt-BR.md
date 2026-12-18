@@ -212,14 +212,16 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 21 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 22 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
-Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida), para ler
-offline, sem rede. A lista curada tem 29 clássicos / 34 obras;
+Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco), para ler
+offline, sem rede. A lista curada tem 30 clássicos / 35 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
 alfabética por autor e título.
+
+Escrever tem rascunho local explícito: **Guardar rascunho nesta máquina** guarda as suas palavras só nesta máquina (nunca sincronizado, sem salvamento automático ainda, um rascunho por contexto), então fechar a página não perde o texto, e clique duplo nunca posta comentário ou curtida duas vezes. O backup agora também leva comentários, curtidas e quem você segue, e apagar uma cópia da lixeira de vez pergunta antes.
 
 Livros novos chegam pelo **canal do acervo**: um catálogo assinado
 publicado junto do site (`acervo.json`). Em **Livros novos →
@@ -460,7 +462,7 @@ Não é uma revisão independente; essa ainda está por vir.
 ## Ajuda bem-vinda — isto é uma mensagem numa garrafa
 
 Estado honesto, dezembro de 2026: o **escopo de software da v1.0 da
-LIV está fechado** e a versão 0.4.15 está publicada, com a rede
+LIV está fechado** e a versão 0.5.0 está publicada, com a rede
 opt-in descrita acima. O ciclo central funciona e é testado —
 adicionar uma obra, catalogá-la com registro assinado, replicá-la para
 outro nó, desligar a origem, e a obra continua lá, verificável por

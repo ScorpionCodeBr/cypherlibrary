@@ -86,7 +86,7 @@ _FAIL_CLOSED = {
 # display settings,
 # never books, so corruption is a warning rather than a problem.
 _DERIVED = {"holdings.json", "fulltext_index.json", "render_cache.json",
-            "reading.json",
+            "reading.json", "drafts.json",
             "display.json", "reputation.json"}
 
 
@@ -231,6 +231,13 @@ class _Audit:
                     f"the shelf refuses to start while this file is "
                     f"unreadable; fix it, restore a backup, or delete "
                     f"it ({_FAIL_CLOSED[filename]})"
+                )
+            elif filename == "drafts.json":
+                suggestion = (
+                    "no book is lost, but unpublished drafts in it "
+                    "are not being loaded; restore it from a backup "
+                    "if you have one, or keep a new draft to "
+                    "replace it"
                 )
             elif filename in _DERIVED:
                 suggestion = (
