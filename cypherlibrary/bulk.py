@@ -39,9 +39,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .catalog import future_year_note
 from .formatcheck import plain_text_problem
 from .identity import Identity
-from .metadata import MetadataError, extract_epub_metadata, extract_pdf_metadata
+from .metadata import (
+    MetadataError, extract_epub_metadata, extract_pdf_metadata,
+    placeholder_words)
 from .work import work_id_for
 
 SUPPORTED_FORMATS = {".epub", ".pdf", ".txt", ".md"}
@@ -71,6 +74,10 @@ class BulkItem:
     format: str = ""
     size: int = 0
     work_id: str = ""
+    # What the curator should see before --apply signs this file:
+    # a placeholder discarded, a year still to come.  The plan is
+    # the review, so nothing a file stated is dropped off it.
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -210,12 +217,27 @@ def plan_bulk_import(
                 item.reason = f"metadata refused: {error}"
                 continue
             if not found.title.strip():
-                item.reason = ("states no title in its metadata; "
-                               "add it singly with add --title")
+                item.reason = (
+                    f"{placeholder_words('title', found.junk_title)}; "
+                    "a folder never guesses one, so add it singly "
+                    "with add --title"
+                    if found.junk_title else
+                    "states no title in its metadata; "
+                    "add it singly with add --title")
                 continue
             item.title = found.title
             item.title_source = f"{suffix[1:].upper()} metadata"
             item.author, item.year = found.author, found.year
+            if found.junk_author:
+                item.notes.append(
+                    "no author: "
+                    + placeholder_words("author", found.junk_author)
+                    + ", so it enters without an author")
+            future = future_year_note(item.year)
+            if future:
+                item.notes.append(
+                    future + "; kept as stated, so check it "
+                    "before applying")
             item.language = found.language or language
             item.isbn, item.doi = found.isbn, found.doi
             item.license = found.rights or license

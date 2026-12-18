@@ -58,6 +58,54 @@ MAX_COLLECTION_DESCRIPTION = 5_000
 MAX_COLLECTION_WORKS = 10_000
 MAX_CREATED_AT = 4_102_444_800  # 2100-01-01 UTC
 MAX_COLLECTION_VERSION = 1_000_000
+# A record's year is one signed integer: a negative year is BC
+# (-44 is 44 BC), a positive one AD.  The bounds have carried
+# ancient works since the format existed -- search filters and the
+# year sort order them as they are -- so no record changes shape
+# when a door learns to say so.
+MIN_YEAR = -5_000
+MAX_YEAR = 2_200
+
+
+def year_signing_problem(year: int | None) -> str:
+    """Why this year must not be signed now, or "" when it may be.
+
+    A signing-door check, deliberately stricter than ingest
+    validation: there is no year 0 in the civil calendar, but a
+    record signed with 0 while a door stood open still verifies
+    everywhere it already travelled.  Refusing it on ingest would
+    make held records vanish; refusing it at the door only stops
+    the next one.
+    """
+    if year is None:
+        return ""
+    if year == 0:
+        return ("there is no year 0: -44 is 44 BC and 44 is AD 44; "
+                "leave the year out if you do not know it")
+    if not MIN_YEAR <= year <= MAX_YEAR:
+        return (f"the year {year} is outside what a catalog record "
+                f"can state ({MIN_YEAR} to {MAX_YEAR}, a negative "
+                "year being BC); check it, or leave the year out")
+    return ""
+
+
+def future_year_note(year: int | None,
+                     current_year: int | None = None) -> str:
+    """A named doubt about a year still to come, or "".
+
+    Never a refusal: a work can be dated ahead on purpose, and one
+    announced for next year is ordinary publishing, so next year
+    passes without a word.  Past that, a future year is usually a
+    producer's metadata mistake, and the person signing it is told
+    before their key vouches for it.
+    """
+    if current_year is None:
+        current_year = time.gmtime().tm_year
+    if year is None or year <= current_year + 1:
+        return ""
+    return (f"the year {year} is in the future (it is "
+            f"{current_year} now), which is usually a metadata "
+            "mistake, though a work can be dated ahead on purpose")
 
 
 def is_valid_collection_id(value: object) -> bool:
@@ -239,7 +287,8 @@ class CatalogRecord:
         for value in (self.language, self.isbn, self.doi, self.format):
             if not _text(value, MAX_SHORT_FIELD):
                 return False
-        if self.year is not None and not (_is_int(self.year) and -5000 <= self.year <= 2200):
+        # Year 0 passes here on purpose: see year_signing_problem.
+        if self.year is not None and not (_is_int(self.year) and MIN_YEAR <= self.year <= MAX_YEAR):
             return False
         if not isinstance(self.tags, list) or len(self.tags) > MAX_TAGS:
             return False

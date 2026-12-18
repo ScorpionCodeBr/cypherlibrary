@@ -95,6 +95,11 @@ _LAZY_NAMES = {
     'MetadataError': 'metadata',
     'extract_epub_metadata': 'metadata',
     'extract_pdf_metadata': 'metadata',
+    'placeholder_words': 'metadata',
+    'MIN_YEAR': 'catalog',
+    'MAX_YEAR': 'catalog',
+    'year_signing_problem': 'catalog',
+    'future_year_note': 'catalog',
     'DEFAULT_MAX_FETCH_BYTES_PER_SYNC': 'node',
     'DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC': 'node',
     'DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_SYNC': 'node',
@@ -227,6 +232,15 @@ def _printable(text: str) -> str:
         char if char.isprintable()
         or unicodedata.category(char) == "Zs"
         or char in "\u200c\u200d" else "?" for char in text)
+
+
+def _year_words(year: int | None) -> str:
+    """A record's year as a person reads it: -44 is 44 BC, never a
+    bare minus sign a reader has to decode.  No year (and the year 0
+    an older door let through) says nothing."""
+    if not year:
+        return ""
+    return f"{-year} BC" if year < 0 else str(year)
 
 
 def _read_input_file(path: str, cap: int | None = None) -> bytes:
@@ -685,7 +699,10 @@ def main(argv: list[str] | None = None) -> int:
         "from the PDF's XMP / Info metadata; any field given "
         "explicitly wins")
     add.add_argument("--author", default="")
-    add.add_argument("--year", type=int, default=None)
+    add.add_argument("--year", type=int, default=None,
+                     help=f"year the work is dated, {MIN_YEAR} to "
+                     f"{MAX_YEAR}; a negative year is BC (--year -44 "
+                     "is 44 BC), and there is no year 0")
     add.add_argument("--language", default="")
     add.add_argument("--edition", default="")
     add.add_argument("--isbn", default="")
@@ -772,7 +789,8 @@ def main(argv: list[str] | None = None) -> int:
                              "words (accent-insensitive)")
     search.add_argument("--year-from", type=int, default=None,
                         help="only works dated this year or later "
-                             "(works with no stated year are excluded)")
+                             "(a negative year is BC; works with no "
+                             "stated year are excluded)")
     search.add_argument("--year-to", type=int, default=None,
                         help="only works dated this year or earlier")
     search.add_argument("--curator", default="",
@@ -2423,6 +2441,12 @@ def main(argv: list[str] | None = None) -> int:
         except ClaimedFormatError as error:
             print(f"Refused: {_printable(str(error))}", file=sys.stderr)
             return 1
+        # What the file stated that will not be signed, said out
+        # loud once the refusals below have passed: a placeholder
+        # discarded in silence here left a work authorless with no
+        # word about why, while the window's batch already told.
+        metadata_notes: list[str] = []
+        junk_title = ""
         if args.use_epub_metadata or args.use_pdf_metadata:
             kind = "EPUB" if args.use_epub_metadata else "PDF"
             if checked is not None and \
@@ -2451,18 +2475,56 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Metadata read from the {kind} (explicit options win):")
             for label, value in (
                 ("title", found.title), ("author", found.author),
-                ("year", found.year), ("language", found.language),
+                ("year", _year_words(found.year)),
+                ("language", found.language),
                 ("isbn", found.isbn), ("doi", found.doi),
                 ("rights", found.rights),
                 ("tags", ", ".join(found.tags)),
             ):
                 if value:
                     print(f"  {label}: {_printable(str(value))}")
+            # Only what the file stated is judged: a title or
+            # author given here stands, even that very word, and
+            # "Anonymous" never reaches this -- it is a claim.
+            junk_title = found.junk_title
+            if found.junk_author:
+                metadata_notes.append(
+                    placeholder_words("author", found.junk_author)
+                    + ("; the author you gave stands"
+                       if author.strip() else
+                       ", so this work enters without an author "
+                       "(give --author to name one)"))
+            if junk_title and title.strip():
+                metadata_notes.append(
+                    placeholder_words("title", junk_title)
+                    + "; the title you gave stands")
         if not title.strip():
-            print("add needs --title, or --use-epub-metadata / "
-                  "--use-pdf-metadata on a file that states one",
-                  file=sys.stderr)
+            if junk_title:
+                print("Refused: "
+                      + _printable(placeholder_words("title",
+                                                     junk_title))
+                      + "; give --title, even that very word if the "
+                      "work is really called so", file=sys.stderr)
+            else:
+                print("add needs --title, or --use-epub-metadata / "
+                      "--use-pdf-metadata on a file that states one",
+                      file=sys.stderr)
             return 1
+        problem = year_signing_problem(year)
+        if problem:
+            # Named here, not left to catalog validation, whose
+            # refusal blamed the title's characters for a year.
+            print(f"Refused: {problem}", file=sys.stderr)
+            return 1
+        for note in metadata_notes:
+            print(f"  note: {_printable(note)}")
+        future = future_year_note(year)
+        if future:
+            # A warning on stderr, where scripts see it, and the
+            # year signed as stated: dated ahead on purpose is a
+            # real thing, a silent 2099 was the finding.
+            print(f"Warning: {future}; it is signed as stated.",
+                  file=sys.stderr)
         kind = non_book_kind(path.suffix, data)
         if kind:
             # The operator typed the command, so this door does
@@ -2517,8 +2579,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  add  {_printable(item.path.name)}: "
                   f"{_printable(item.title)!r}"
                   f"{f' — {_printable(item.author)}' if item.author else ''}"
+                  f"{f' ({_year_words(item.year)})' if item.year else ''}"
                   f" [{item.format}, title from {item.title_source}]"
                   f" license: {_printable(item.license) or '(none stated)'}")
+            for note in item.notes:
+                print(f"       note: {_printable(note)}")
         for item in plan.skipped:
             print(f"  skip {_printable(item.path.name)}: "
                   f"{_printable(item.reason)}")
@@ -2706,7 +2771,7 @@ def main(argv: list[str] | None = None) -> int:
             held = "held here" if node.has_work(record.work_id) else "catalog only"
             print(f"{_printable(record.title)} — "
                   f"{_printable(record.author) or 'unknown author'}"
-                  f"{f' ({record.year})' if record.year else ''} "
+                  f"{f' ({_year_words(record.year)})' if record.year else ''} "
                   f"[{_printable(record.format) or '?'}] ({held})")
             print(f"  {record.work_id}")
             print(f"  catalogued by {record.curator_pseudonym} "
