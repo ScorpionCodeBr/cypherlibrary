@@ -192,6 +192,15 @@ text and declare what it is: a book or other work, or an **opinion**,
 **legal**, or **academic article**. The shelf separates them into
 visible tabs — Books, Opinion articles, Legal articles, Academic
 articles, each with its count — and search filters by kind too.
+An article you already have as a file enters the same way: **Add a
+book** takes your own book or article in any format (PDF, EPUB,
+TXT, MD) — someone else's work only in the public domain — and
+asks the same question, book or which kind of article, so the file
+lands under its tab with likes and comments. Markdown reads with
+its formatting — headings, lists, tables, quotations, footnotes —
+through a closed renderer that escapes every word of the work:
+raw HTML in an article is shown as words, never run, and remote
+images are never loaded.
 
 Under every article sits a **comment box**. Comments are signed
 with the commenter's shelf key and replicate with the catalog, like
@@ -221,10 +230,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 28 Portuguese-language
+The starter shelf carries real books: 29 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), readable offline with no network. The curated list is
-36 classics / 41 works; *Os Sertões* (16 MB scan) and the
+37 classics / 42 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.

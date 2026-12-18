@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import datetime
 import re
+import unicodedata
 
 DEFAULT_LANGUAGE = "pt-BR"
 LANGUAGES = ("pt-BR", "en")
@@ -151,6 +152,78 @@ def display_language(language: str, value: str) -> str:
     """A known language code spelled out; anything else as written."""
     names = _LANGUAGE_NAMES.get(language, _LANGUAGE_NAMES["en"])
     return names.get(value.strip().lower().replace("_", "-"), value)
+
+
+_BIBLIOGRAPHIC = {
+    "por": "pt", "eng": "en", "spa": "es", "fra": "fr", "fre": "fr",
+    "deu": "de", "ger": "de", "ita": "it", "rus": "ru", "lat": "la",
+    "ell": "el", "gre": "el", "nld": "nl", "dut": "nl", "cat": "ca",
+    "glg": "gl", "jpn": "ja", "zho": "zh", "chi": "zh", "ara": "ar",
+    "heb": "he", "pol": "pl", "swe": "sv", "dan": "da", "nor": "no",
+    "fin": "fi", "ces": "cs", "cze": "cs", "hun": "hu", "tur": "tr",
+    "kor": "ko", "hin": "hi", "ukr": "uk", "ron": "ro", "rum": "ro",
+    "bul": "bg",
+}
+_LANGUAGE_CODE = re.compile(
+    r"^([A-Za-z]{2,3})(?:[-_]([A-Za-z]{4}))?"
+    r"(?:[-_]([A-Za-z]{2}|[0-9]{3}))?$")
+
+
+def _fold_language_name(value: str) -> str:
+    plain = "".join(
+        char for char in unicodedata.normalize("NFKD", value)
+        if not unicodedata.combining(char)).casefold()
+    return " ".join(plain.split())
+
+
+def _language_names_in() -> dict:
+    names = {}
+    for table in _LANGUAGE_NAMES.values():
+        for code, name in table.items():
+            names.setdefault(_fold_language_name(name), code)
+    names.update({
+        "portugues brasileiro": "pt-br",
+        "portugues do brasil": "pt-br",
+        "portugues de portugal": "pt-pt",
+        "brazilian portuguese": "pt-br",
+        "european portuguese": "pt-pt",
+    })
+    return names
+
+
+_LANGUAGE_NAMES_IN = _language_names_in()
+
+
+def normalize_language(value: str) -> str | None:
+    """One typed language as the code the catalog signs, or None.
+
+    A signed language is replicated forever and the language
+    filter matches codes, so free inventions must not be signed:
+    ``pt``, ``pt-BR``, ``pt_br``, ``por``, ``português`` and
+    ``português brasileiro`` all land on the code a filter will
+    find, a real code in any alphabet's case is kept canonical
+    (``zh-hans`` -> ``zh-Hans``), and anything else -- punctuation,
+    a sentence, a joke -- answers ``None`` so the form can explain
+    instead of signing dirt. Blank stays blank: no language is
+    invented for a work nobody described.
+    """
+    text = " ".join(str(value or "").split())
+    if not text:
+        return ""
+    named = _LANGUAGE_NAMES_IN.get(_fold_language_name(text))
+    if named:
+        text = named
+    match = _LANGUAGE_CODE.match(text)
+    if match is None:
+        return None
+    primary = _BIBLIOGRAPHIC.get(match.group(1).lower(),
+                                 match.group(1).lower())
+    parts = [primary]
+    if match.group(2):
+        parts.append(match.group(2).title())
+    if match.group(3):
+        parts.append(match.group(3).upper())
+    return "-".join(parts)
 
 
 def display_format(language: str, value: str) -> str:
@@ -575,7 +648,6 @@ _PT_BR: dict[str, str] = {
     '<p>Works arrive on this shelf only when you bring them in: CypherLibrary (LIV) has no central catalogue and no account to sign into, so nothing is added until you use one of these ways.</p>': '<p>As obras só chegam a esta prateleira quando você as traz: a CypherLibrary (LIV) não tem catálogo central nem conta para entrar, então nada é adicionado até você usar um destes jeitos.</p>',
     '<p><strong>Start with the starter works that come with the LIV</strong> — complete public-domain classics in Portuguese, such as Machado de Assis, Eça de Queirós, and José de Alencar, plus a few short texts written for CypherLibrary and dedicated to the public domain (CC0). Each work states its rights and where its copy came from. Nothing is accessed on the network; one click and they are here, ready to read offline. It is a starter shelf: it grows with the books you bring and the shelves you connect to.</p>': '<p><strong>Comece pelas obras iniciais que já vêm com o LIV</strong> — clássicos completos de domínio público em português, como Machado de Assis, Eça de Queirós e José de Alencar, e mais alguns textos curtos escritos para a CypherLibrary e dedicados ao domínio público (CC0). Cada obra diz os direitos dela e de onde veio a cópia. Nada é acessado na rede; um clique e elas estão aqui, prontas para ler sem internet. É uma prateleira inicial: ela cresce com os livros que você traz e com as prateleiras a que você se conecta.</p>',
     '<p><button class="primary" type="submit">Put the starter works on my shelf</button></p></form>': '<p><button class="primary" type="submit">Colocar as obras iniciais na prateleira</button></p></form>',
-    '<p><strong>Or bring your own — public-domain works only:</strong> <a href="/add">Add a book</a> you already have (EPUB, PDF, TXT, or MD), as long as it is in the public domain — pick the file, say what it is, done — or <a href="/write">write your own text</a> and publish it onto your shelf like any book, signed and ready to replicate.</p><p>Works marked <em>catalog only</em> are known to this shelf but their bytes are not here yet; works marked <em>on your shelf</em> read offline, with no network at all. More detail on the <a href="/help">help page</a>.</p>': '<p><strong>Ou traga as suas — só obras em domínio público:</strong> <a href="/add">adicione um livro</a> que você já tem (EPUB, PDF, TXT ou MD), desde que seja de domínio público — escolha o arquivo, diga o que é, pronto — ou <a href="/write">escreva seu próprio texto</a> e publique na sua prateleira como qualquer livro, assinado e pronto para replicar.</p><p>Obras marcadas <em>só no catálogo</em> são conhecidas por esta prateleira, mas os arquivos delas ainda não estão aqui; obras marcadas <em>na sua prateleira</em> leem offline, sem rede nenhuma. Mais detalhes na <a href="/help">página de ajuda</a>.</p>',
     '<p><strong>The starter works are on your shelf now.</strong> Open one below and read — they are yours to keep, copy, and hand on.</p>': '<p><strong>As obras iniciais já estão na sua prateleira.</strong> Abra uma abaixo e leia — são suas para guardar, copiar e passar adiante.</p>',
     '<h2>For whoever runs a shelf from a terminal</h2><p>Nothing in this section is needed to use the LIV; it is here for operators. Run the commands in a terminal. ': '<h2>Para quem opera uma prateleira pelo terminal</h2><p>Nada nesta seção é necessário para usar o LIV; ela está aqui para quem opera. Rode os comandos num terminal. ',
     'If you run the single-file app, replace <code>cypherlibrary</code> with <code>python3 cypherlibrary.pyz</code>.</p><ul><li>Starter works (the button above does this):<br>': 'Se você usa o aplicativo de arquivo único, troque <code>cypherlibrary</code> por <code>python3 cypherlibrary.pyz</code>.</p><ul><li>Obras iniciais (o botão acima faz isso):<br>',
@@ -624,18 +696,15 @@ _PT_BR: dict[str, str] = {
     'Language (pt, en, es, fr…)': 'Idioma (pt, en, es, fr…)',
     'License / rights': 'Licença / direitos',
     'License / rights (required — your signed claim)': 'Licença / direitos (obrigatório — a sua declaração assinada)',
-    'state the license / rights before this book is signed onto your shelf — for example, that it is in the public domain and why. The license you type is your signed claim, so it cannot be left blank; nothing was added.': 'diga a licença / os direitos antes de este livro ser assinado na sua prateleira — por exemplo, que ele está em domínio público e por quê. A licença que você digita é a sua declaração assinada, então ela não pode ficar em branco; nada foi adicionado.',
     '<p><label>License / rights<br>': '<p><label>Licença / direitos<br>',
     '…or state your own license / rights': '…ou declare sua própria licença / direitos',
     'Tags, comma-separated': 'Etiquetas, separadas por vírgula',
     'New edition of (work ID, optional)': 'Nova edição de (ID da obra, opcional)',
     '<p><label>Book file (EPUB, PDF, TXT, MD — any file)<br>': '<p><label>Arquivo do livro (EPUB, PDF, TXT, MD — qualquer arquivo)<br>',
     '<p>Pick a book file from this machine and it goes onto your shelf: stored by its content hash, catalogued with a record signed by your curator key, readable here and ready for other shelves to replicate. Nothing is uploaded to a server — there is none; the file moves from your browser to this shelf on this machine.</p>': '<p>Escolha um arquivo de livro desta máquina e ele vai para a sua prateleira: guardado pela impressão digital do conteúdo, catalogado com uma ficha assinada pela sua chave de curador, legível aqui e pronto para outras prateleiras replicarem. Nada é enviado para um servidor — não há servidor; o arquivo vai do seu navegador para esta prateleira, nesta máquina.</p>',
-    '<p class="rights-note"><strong>Public-domain works only.</strong> Bring a book you already have (EPUB, PDF, TXT, or MD) only if it is in the public domain — a modern translation or a modern editor\'s notes can still be protected even when the original work is not. Your own writing is the natural exception: publish it on the <a href="/write">Write</a> page. The license you state below is your signed claim that the work is in the public domain, and other shelves judge it for themselves.</p>': '<p class="rights-note"><strong>Só obras em domínio público.</strong> Traga um livro que você já tem (EPUB, PDF, TXT ou MD) só se ele for de domínio público — uma tradução moderna ou as notas de um editor moderno podem continuar protegidas mesmo quando a obra original não está. O seu próprio texto é a exceção natural: publique ele na página <a href="/write">Escrever</a>. A licença que você declara abaixo é a sua declaração assinada de que a obra é de domínio público, e as outras prateleiras julgam por si mesmas.</p>',
     '<p class="rights-note"><strong>Your own text is yours to publish.</strong> Write what is yours and state your license below; a third party\'s work belongs here only if it is in the public domain — bring that file through <a href="/add">Add a book</a> instead.</p>': '<p class="rights-note"><strong>O seu texto é seu para publicar.</strong> Escreva o que é seu e declare a sua licença abaixo; obra de terceiro só entra aqui se for de domínio público — esse arquivo você traz por <a href="/add">Adicionar um livro</a>.</p>',
     '<p><button type="submit">Add to my shelf</button></p></form>': '<p><button type="submit">Adicionar à minha prateleira</button></p></form>',
     'Up to {0} MiB per book here; a bigger work can still enter with the ': 'Até {0} MiB por livro aqui; uma obra maior ainda pode entrar com o comando ',
-    ' command on this machine. Add public-domain works only — the license field is your signed claim that the work is in the public domain, and other shelves judge it for themselves.</p>': ' nesta máquina. Adicione só obras em domínio público — o campo de licença é a sua declaração assinada de que a obra é de domínio público, e as outras prateleiras julgam por si mesmas.</p>',
     '<p>Write a text and publish it onto your shelf. It becomes a work like any book here: stored by its content hash, catalogued with a record signed by your curator key, searchable, readable, and ready for other shelves to replicate. This publishes a work into the library — there is no feed, no subscription, and no server it is posted to.</p>': '<p>Escreva um texto e publique na sua prateleira. Ele vira uma obra como qualquer livro aqui: guardado pela impressão digital do conteúdo, catalogado com uma ficha assinada pela sua chave de curador, buscável, legível e pronto para outras prateleiras replicarem. Isso publica uma obra na biblioteca — não há feed, nem assinatura, nem servidor para onde postar.</p>',
     '<p>Published works cannot be edited in place: changing the text makes a new work with a new hash, linked as a new edition of the old one, so every copy anyone already keeps stays exactly what it was.</p>': '<p>Obras publicadas não podem ser editadas no lugar: mudar o texto cria uma obra nova, com uma impressão digital nova, ligada como nova edição da antiga, então cada cópia que alguém já guarda continua exatamente como era.</p>',
     'Your text (plain text or Markdown, up to {0} characters)': 'Seu texto (texto puro ou Markdown, até {0} caracteres)',
@@ -656,7 +725,6 @@ _PT_BR: dict[str, str] = {
     'one of the short fields is too long — nothing was kept; shorten it and keep the draft again': 'um dos campos curtos está longo demais — nada foi guardado; encurte ele e guarde o rascunho de novo',
     'that edition link is not a work ID; clear it, or paste the work ID from the earlier edition\'s page, and keep the draft again': 'esse vínculo de edição não é um ID de obra; apague ele, ou cole o ID da obra da página da edição anterior, e guarde o rascunho de novo',
     'LIV could not keep the draft on this machine — copy your text somewhere safe and try again': 'o LIV não conseguiu guardar o rascunho nesta máquina — copie o seu texto para um lugar seguro e tente de novo',
-    '<p class="meta">The license is your signed claim, and other shelves judge it for themselves. Rich formats (EPUB, PDF) enter through Add a book instead — public-domain works only there too.</p>': '<p class="meta">A licença é a sua declaração assinada, e as outras prateleiras julgam por si mesmas. Formatos ricos (EPUB, PDF) entram por Adicionar um livro — lá também, só obras em domínio público.</p>',
     'that file is empty': 'esse arquivo está vazio',
     'that file is larger than {0} MiB; add it with the command line on this machine instead': 'esse arquivo é maior que {0} MiB; adicione ele pela linha de comando nesta máquina',
     'the year must be a whole number': 'o ano precisa ser um número inteiro',
@@ -669,7 +737,6 @@ _PT_BR: dict[str, str] = {
     'say who the author is — your shelf pseudonym is fine, but LIV will not sign a work by an unknown author': 'diga quem é o autor — o pseudônimo da sua prateleira serve, mas o LIV não assina uma obra de autor desconhecido',
     "LIV could not bring the earlier edition's text into this form (it is not held here as plain text within the form's size), so the text box starts empty. The kind, author, and license above are the earlier edition's; the earlier edition itself stays exactly as it was.": 'O LIV não conseguiu trazer o texto da edição anterior para este formulário (ele não está nesta prateleira como texto simples dentro do tamanho do formulário), então a caixa de texto começa vazia. O tipo, o autor e a licença acima são os da edição anterior; a edição anterior em si fica exatamente como estava.',
     'write something first — the text is empty': 'escreva algo primeiro — o texto está vazio',
-    'that text is {0} characters; the Write page takes up to {1}. Publish it as a file through Add a book instead': 'esse texto tem {0} caracteres; a página Escrever aceita até {1}. Publique ele como arquivo por Adicionar um livro',
     "that edition link names no work this shelf knows; clear it, or paste the work ID from the earlier edition's page": 'esse vínculo de edição não nomeia nenhuma obra que esta prateleira conhece; apague ele, ou cole o ID da obra da página da edição anterior',
     'choose a license from the list, or state your own': 'escolha uma licença da lista, ou declare a sua própria',
     'that text is identical to the edition it would replace — change something, or publish it without the edition link': 'esse texto é idêntico à edição que ele substituiria — mude algo, ou publique sem o vínculo de edição',
@@ -1066,7 +1133,6 @@ _PT_BR: dict[str, str] = {
     # A non-book file asks first; honest formats; human refusals
     '<p><label>Book file (EPUB, PDF, TXT, MD, or another book or document format)<br>': '<p><label>Arquivo do livro (EPUB, PDF, TXT, MD, ou outro formato de livro ou documento)<br>',
     'Up to {0} MiB per book on this page. A bigger file does not enter here: bring a smaller copy of it (a compressed PDF, for example), and the Help page keeps the path for whoever operates a shelf themselves. A file that is not a known book or document format — a program, an archive — is never taken in silence either: LIV asks you to confirm it separately first. ': 'Até {0} MiB por livro nesta página. Um arquivo maior não entra aqui: traga uma cópia menor dele (um PDF compactado, por exemplo), e a página de Ajuda guarda o caminho de quem opera a própria prateleira. Um arquivo que não é formato conhecido de livro ou documento — um programa, um pacote compactado — também nunca entra em silêncio: o LIV pede para você confirmar separadamente antes. ',
-    'Add public-domain works only — the license field is your signed claim that the work is in the public domain, and other shelves judge it for themselves.</p>': 'Adicione só obras em domínio público — o campo de licença é a sua declaração assinada de que a obra é de domínio público, e as outras prateleiras julgam por si mesmas.</p>',
     'that file is larger than {0} MiB, the limit of this page, so nothing was added. Bring a smaller copy of it (a compressed PDF, for example); the Help page keeps the path for whoever operates a shelf themselves': 'esse arquivo é maior que {0} MiB, o limite desta página, então nada foi adicionado. Traga uma cópia menor dele (um PDF compactado, por exemplo); a página de Ajuda guarda o caminho de quem opera a própria prateleira',
     'that file is too large for this page (over {0} MiB), so nothing was added. Bring a smaller copy of it (a compressed PDF, for example); the Help page keeps the path for whoever operates a shelf themselves': 'esse arquivo é grande demais para esta página (mais de {0} MiB), então nada foi adicionado. Traga uma cópia menor dele (um PDF compactado, por exemplo); a página de Ajuda guarda o caminho de quem opera a própria prateleira',
     'no stated format — not a known book format': 'sem formato declarado — não é um formato de livro conhecido',
@@ -1112,4 +1178,18 @@ _PT_BR: dict[str, str] = {
     '<p><strong>Nobody found yet.</strong> That is expected while there is no living network of volunteers: this shelf is on and looking, and it will keep looking each round. Invite someone or add a shelf address by hand below to meet a first shelf.</p>': '<p><strong>Ninguém encontrado ainda.</strong> Isso é esperado enquanto ainda não existe uma rede viva de voluntários: esta prateleira está ligada e procurando, e continua procurando a cada rodada. Convide alguém ou adicione o endereço de uma prateleira na mão aqui embaixo para encontrar a primeira.</p>',
     ' Nobody found yet — expected while the network is starting.': ' Ninguém encontrado ainda — esperado enquanto a rede está nascendo.',
     'Downloaded from the network and verified against its fingerprint. It is on your shelf now; LIV never runs it, and downloading it here brings a plain .bin attachment.': 'Baixado da rede e conferido pela impressão digital. Agora está na sua prateleira; o LIV nunca executa, e baixar ele aqui traz um anexo .bin simples.',
+    # A work of yours, or one in the public domain; article files;
+    # rendered Markdown; human language and document words
+    '<p><strong>Or bring your own — a work of yours, or one in the public domain:</strong> <a href="/add">Add a book</a> you already have (EPUB, PDF, TXT, or MD) — your own book or article, or someone else\'s work in the public domain — pick the file, say what it is, done — or <a href="/write">write your own text</a> and publish it onto your shelf like any book, signed and ready to replicate.</p><p>Works marked <em>catalog only</em> are known to this shelf but their bytes are not here yet; works marked <em>on your shelf</em> read offline, with no network at all. More detail on the <a href="/help">help page</a>.</p>': '<p><strong>Ou traga as suas — obra sua, ou de domínio público:</strong> <a href="/add">adicione um livro</a> que você já tem (EPUB, PDF, TXT ou MD) — o seu próprio livro ou artigo, ou obra de outra pessoa em domínio público — escolha o arquivo, diga o que é, pronto — ou <a href="/write">escreva seu próprio texto</a> e publique na sua prateleira como qualquer livro, assinado e pronto para replicar.</p><p>Obras marcadas <em>só no catálogo</em> são conhecidas por esta prateleira, mas os arquivos delas ainda não estão aqui; obras marcadas <em>na sua prateleira</em> leem offline, sem rede nenhuma. Mais detalhes na <a href="/help">página de ajuda</a>.</p>',
+    '<p class="rights-note"><strong>A work of yours, or one in the public domain.</strong> Your own book or article belongs here in any format — PDF, EPUB, TXT, or MD — under the license you state below. Someone else\'s work only if it is in the public domain — a modern translation or a modern editor\'s notes can still be protected even when the original work is not. Writing directly, without a file, is on the <a href="/write">Write</a> page. The license you state below is your signed claim about the rights, and other shelves judge it for themselves.</p>': '<p class="rights-note"><strong>Obra sua, ou de domínio público.</strong> O seu próprio livro ou artigo entra aqui em qualquer formato — PDF, EPUB, TXT ou MD — com a licença que você declarar abaixo. Obra de outra pessoa, só se for de domínio público — uma tradução moderna ou as notas de um editor moderno podem continuar protegidas mesmo quando a obra original não está. Escrever direto, sem arquivo, é na página <a href="/write">Escrever</a>. A licença que você declara abaixo é a sua declaração assinada sobre os direitos, e as outras prateleiras julgam por si mesmas.</p>',
+    'Add a work of yours, or one in the public domain — the license field is your signed claim about the rights, and other shelves judge it for themselves.</p>': 'Adicione obra sua, ou de domínio público — o campo de licença é a sua declaração assinada sobre os direitos, e as outras prateleiras julgam por si mesmas.</p>',
+    '<p class="meta">The license is your signed claim, and other shelves judge it for themselves. Rich formats (EPUB, PDF) enter through Add a book instead — your own work, or one in the public domain, there too.</p>': '<p class="meta">A licença é a sua declaração assinada, e as outras prateleiras julgam por si mesmas. Formatos ricos (EPUB, PDF) entram por Adicionar um livro — lá também, obra sua, ou de domínio público.</p>',
+    'state the license / rights before this book is signed onto your shelf — for example, that it is your own work under the license you name, or that it is in the public domain and why. The license you type is your signed claim, so it cannot be left blank; nothing was added.': 'diga a licença / os direitos antes de este livro ser assinado na sua prateleira — por exemplo, que é obra sua com a licença que você nomear, ou que ele está em domínio público e por quê. A licença que você digita é a sua declaração assinada, então ela não pode ficar em branco; nada foi adicionado.',
+    'that text is {0} characters; the Write page takes up to {1}. Publish it as a file through Add a book instead — your own work belongs there in any format, as a book or an article': 'esse texto tem {0} caracteres; a página Escrever aceita até {1}. Publique ele como arquivo por Adicionar um livro — obra sua entra lá em qualquer formato, como livro ou como artigo',
+    '<p class="meta">An article file lands under its own tab, with likes and a comment box, exactly like one written here. A Word or ODT document (DOCX, ODT) is kept and signed like any work, but it does not open here inside yet — to read it in LIV, export it as PDF or EPUB first.</p>': '<p class="meta">Um artigo em arquivo cai na aba dele, com curtidas e caixa de comentários, igual a um escrito aqui. Um documento do Word ou ODT (DOCX, ODT) fica guardado e assinado como qualquer obra, mas ainda não abre aqui dentro — para ler no LIV, exporte em PDF ou EPUB antes.</p>',
+    '<p><strong>Kept, but it does not open here inside yet.</strong> LIV does not read Word or ODT documents in place. Download the verified copy to open it in your word processor, or export it as PDF or EPUB and add that copy to read it here.</p>': '<p><strong>Guardado, mas ainda não abre aqui dentro.</strong> O LIV ainda não lê documentos do Word ou ODT no lugar. Baixe a cópia verificada para abrir no seu editor de texto, ou exporte em PDF ou EPUB e adicione essa cópia para ler aqui.</p>',
+    "that language does not work: write a code like pt, pt-BR, en, or es, or the language's name, like português — so the catalog can find the work by language later": 'esse idioma não serve: escreva um código como pt, pt-BR, en ou es, ou o nome do idioma, como português — assim o catálogo acha a obra pelo idioma depois',
+    'Image (not loaded)': 'Imagem (não carregada)',
+    'Footnotes': 'Notas de rodapé',
+    '<p class="meta">This Markdown work is too large to show with formatting here, so it reads as plain text, whole, in parts. The verified download is the exact file.</p>': '<p class="meta">Esta obra em Markdown é grande demais para mostrar com formatação aqui, então ela lê em texto puro, inteira, em partes. O download verificado é o arquivo exato.</p>',
 }

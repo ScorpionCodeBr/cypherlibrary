@@ -194,7 +194,15 @@ o seu texto e declara o que ele é: um livro ou outra obra, ou um
 **artigo de opinião**, **jurídico** ou **acadêmico**. A prateleira
 separa em abas visíveis — Livros, Artigos de opinião, Artigos
 jurídicos, Artigos acadêmicos, cada uma com o contador — e a busca
-também filtra por tipo.
+também filtra por tipo. Um artigo que você já tem em arquivo entra
+do mesmo jeito: **Adicionar um livro** aceita o seu próprio livro ou
+artigo em qualquer formato (PDF, EPUB, TXT, MD) — obra de outra
+pessoa, só de domínio público — e faz a mesma pergunta, livro ou que
+tipo de artigo, para o arquivo cair na aba dele, com curtidas e
+comentários. Markdown lê com a formatação dele — títulos, listas,
+tabelas, citações, notas de rodapé — por um renderizador fechado que
+escapa cada palavra da obra: HTML cru num artigo aparece como texto,
+nunca executa, e imagem remota nunca é carregada.
 
 Embaixo de cada artigo fica a **caixa de comentários**. Comentários
 são assinados com a chave da prateleira de quem comentou e replicam
@@ -226,10 +234,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 28 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 29 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 36 clássicos / 41 obras;
+offline, sem rede. A lista curada tem 37 clássicos / 42 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem

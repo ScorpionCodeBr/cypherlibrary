@@ -296,6 +296,15 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "page and kept exactly in the text.",
     ),
     _entry(
+        "Histórias sem Data", "Machado de Assis", 1908, 1884, "pt",
+        "Eighteen stories from Machado de Assis's maturity -- "
+        "'A Egreja do Diabo', 'Capitulo dos Chapeos', 'Conto "
+        "Alexandrino', 'As Academias de Siao'. Shelved here in "
+        "the 1884 B. L. Garnier edition, period spelling, the "
+        "printed errata kept as issued and nothing corrected "
+        "here, as declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -644,6 +653,24 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "even the publisher's advertisement for another book before "
         "it, as issued), source eBook #67935",
         _source_license(1908), 67935, "76ba5c1bd802823674e8307acfa86dc96ba29709fc145ae7bdc1d788dac99c24", 250032),
+    _epub_source(
+        "Histórias sem Data", "Histórias sem Data",
+        "Machado de Assis",
+        1884, "pt",
+        "Original Portuguese text, the 1884 B. L. Garnier, "
+        "Livreiro-Editor edition (Rio de Janeiro), the year of "
+        "the original publication and in the author's lifetime, "
+        "period spelling -- the title page spells 'Historias "
+        "sem Data', shelved here under today's 'Histórias sem "
+        "Data'; the printed errata is kept as issued and the "
+        "errors it lists were not corrected here, nor the "
+        "transcription slips (one story is 'SACHRISTAO' in the "
+        "body and 'SACRISTAO' in the index), and the source "
+        "copy's {n} page markers stay in the text (no "
+        "translator, no modern editorial apparatus, no interior "
+        "illustrations, only the source-generated cover), "
+        "source eBook #33056",
+        _source_license(1908), 33056, "2520939c677fb93bf8bf274187affc16f951d35aac7213488d2190f7bcec2b2c", 208478),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

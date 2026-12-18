@@ -4997,6 +4997,33 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.12.0 (2026-12-18): Markdown reads as an article,
+  your own work enters as yours, and Historias sem Data joins the
+  shelf. Markdown now reads rendered -- headings, emphasis, lists,
+  quotations, tables, code, rules, footnotes -- through a closed
+  renderer that generates every tag itself and escapes every word
+  of the work: raw HTML in an article replicated from a stranger
+  is shown as words, never run; links only to public http/https
+  addresses or a fragment of the same work, images never loaded
+  (a server never learns what someone is reading), every lookahead
+  bounded. The rights rule is one sentence everywhere: a work of
+  yours, or one in the public domain. Add a book takes your own
+  book or article in any format and asks the same question Write
+  asks -- book, or opinion, legal, or academic article -- so an
+  article file lands under its tab with likes and a comment box;
+  a DOCX/ODT is kept with its limit said; a typed language must
+  normalize to a real code or the form explains; a comment error
+  speaks Portuguese. The shelf gains *Histórias sem Data* (1884)
+  by Machado de Assis, eighteen stories of his maturity including
+  'A Egreja do Diabo' and 'As Academias de Siao', in the 1884
+  B. L. Garnier edition, period spelling; the printed errata kept
+  as issued and not applied, transcription slips and the source
+  copy's page markers declared on the book page and kept exactly,
+  no interior illustrations -- 37 classics, 42 works, 29
+  Portuguese EPUBs bundled. Honest limits: no live volunteer
+  network exists, the network is opt-in and off by default; the
+  installer is unsigned, and the author's Windows 11 retest is
+  the final proof of the installer.
 - [x] Release 0.11.0 (2026-12-18): the remembered sentence wins,
   the shelf gets its own order, and Reliquias de Casa Velha joins
   the shelf. Searching inside held books now ranks by adjacency:

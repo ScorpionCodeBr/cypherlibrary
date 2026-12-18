@@ -3,8 +3,11 @@
 Discovery lets shelves find each other; the reader is what a person
 actually opens. It serves the node's *local* catalog — search runs on
 this machine, over records this node already holds, so reading works
-offline and no search server sees what you look for. TXT/MD works open
-in place, EPUB works open in place as extracted plain text with the
+offline and no search server sees what you look for. TXT works open
+in place as plain text and MD works rendered through the closed
+Markdown subset in ``markdown.py`` (every tag generated here,
+every word of the work escaped, no raw HTML, no remote image),
+EPUB works open in place as extracted plain text with the
 images their chapters embed (see ``epub_text``: chapters in
 spine order, markup parsed only to recover its words, image
 references, and internal link targets — no scripts or layout, and
@@ -76,7 +79,8 @@ from .drafts import MAX_DRAFTS, DraftState
 from .i18n import (display_format, display_language, display_size,
                    display_tags, format_date, format_number,
                    format_template, known_edition, known_license,
-                   known_provenance, translate)
+                   known_provenance, normalize_language, translate)
+from .markdown import MAX_MARKDOWN_CHARS, render_markdown
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
     BoundedThreadingHTTPServer,
@@ -264,13 +268,35 @@ def _expand_element(element: str, cap: int) -> list[str]:
             return [element]  # a void tag: one image, however captioned
         return _split_text(element, cap)
     name, attrs, inner = outer.groups()
-    groups = _group_parts(_top_elements(inner), cap)
+    children = _top_elements(inner)
+    head = ""
+    if name == "table" and children \
+            and children[0].startswith("<thead"):
+        # The header rides every piece: a table's later parts
+        # must not read as headless columns, nor its first part
+        # as a header alone.
+        head, children = children[0], children[1:]
+    groups = _group_parts(children, cap)
     if len(groups) <= 1:
         return [element]
     plain_attrs = re.sub(r'\s id="[^"]*"', "", attrs)
-    return [f"<{name}{attrs if number == 0 else plain_attrs}>"
-            f"{group}</{name}>"
-            for number, group in enumerate(groups)]
+    pieces = []
+    counted = 0
+    for number, group in enumerate(groups):
+        piece_attrs = attrs if number == 0 else plain_attrs
+        if name == "ol" and number:
+            # Numbering is content: the seventh footnote must not
+            # read as the first because a part boundary fell here.
+            stated = re.search(r'\sstart="(\d+)"', attrs)
+            first = int(stated.group(1)) if stated else 1
+            piece_attrs = re.sub(
+                r'\sstart="\d+"', "", piece_attrs) \
+                + f' start="{first + counted}"'
+        if name == "ol":
+            counted += sum(1 for child in _top_elements(group)
+                           if child.startswith("<li"))
+        pieces.append(f"<{name}{piece_attrs}>{head}{group}</{name}>")
+    return pieces
 
 
 def _group_parts(elements: list[str], cap: int) -> list[str]:
@@ -451,6 +477,14 @@ def _mark_plain(text: str, spans) -> str:
 
 
 _READABLE_FORMATS = {"txt", "md", "epub", "pdf"}
+# One vocabulary for what a work is, wherever a person says it:
+# writing a text and adding a file offer the same kinds in the
+# same words, because the signed record carries the same field.
+_KIND_CHOICES = (
+    ("", "A book or other work"),
+    ("opinion", "Opinion article"),
+    ("legal", "Legal article"),
+    ("academic", "Academic article"))
 # Places inside a reading page a link may ask for by name. A
 # fragment never reaches the server, so a continue-reading link
 # also carries its destination in the query; only these names are
@@ -743,6 +777,23 @@ figure{margin:1rem 0}
 figcaption{color:var(--caption);font-size:.95rem;margin:.4rem 0}
 code{font-family:ui-monospace,monospace;font-size:.92em;background:var(--wash);
 padding:.05rem .3rem;border-radius:.25rem}
+article.markdown li>p{margin-top:.25em!important;margin-bottom:.25em!important}
+article.markdown :is(ul,ol){margin:.6em 0;padding-left:1.6em}
+article.markdown li{margin:.3em 0}
+article.markdown hr{border:0;border-top:2px solid var(--gold);
+width:38%;margin:2rem auto}
+article.markdown pre.md-code{font-family:ui-monospace,monospace;
+font-size:.9em;background:var(--wash);border:1px solid var(--rule);
+border-radius:.7rem;padding:1rem 1.1rem;overflow-x:auto;
+white-space:pre}
+article.markdown pre.md-code code{background:none;padding:0}
+article.markdown :is(h2,h3,h4,h5,h6){scroll-margin-top:1.2rem}
+article.markdown .md-image{font-style:italic}
+article.markdown .md-task{color:var(--link)}
+article.markdown .md-note-ref a{text-decoration:none;font-weight:600}
+article.markdown .md-footnotes{font-size:.94em;color:var(--quote-ink)}
+article.markdown .md-footnotes hr{width:100%;margin:2.2rem 0 0}
+article.markdown .md-note-back{text-decoration:none}
 img{max-width:100%;height:auto}
 input,select,textarea{font:inherit;color:inherit}
 button{font:inherit;width:auto}
@@ -7052,6 +7103,34 @@ class Reader:
     def _num(self, value: int) -> str:
         return format_number(self.lang, value)
 
+    def _kind_select(self, current: str) -> str:
+        """What the work is, in the one vocabulary both the Write
+        page and Add a book speak: an article file lands under
+        its tab with likes and comments, exactly like a written
+        one, because both sign the same ``kind`` field."""
+        return (
+            "<p><label>" + self._t("What are you publishing?")
+            + "<br><select name=\"kind\">"
+            + "".join(
+                f"<option value=\"{value}\""
+                f"{' selected' if current == value else ''}>"
+                f"{self._t(label)}</option>"
+                for value, label in _KIND_CHOICES)
+            + "</select></label></p>")
+
+    def _typed_language(self, raw: str) -> str:
+        """The language a form signs: a real code, or a refusal a
+        person can act on -- never free inventions replicated
+        forever where no language filter will find them."""
+        language = normalize_language(raw)
+        if language is None:
+            raise ValueError(self._t(
+                "that language does not work: write a code like "
+                "pt, pt-BR, en, or es, or the language's name, "
+                "like português — so the catalog can find the "
+                "work by language later"))
+        return language
+
     def _date(self, timestamp: float) -> str:
         return format_date(self.lang, timestamp)
 
@@ -8041,12 +8120,13 @@ class Reader:
                 "and the shelves you connect to.</p>")
             + self._starter_form()
             + self._t(
-                "<p><strong>Or bring your own — public-domain "
-                "works only:</strong> "
+                "<p><strong>Or bring your own — a work of yours, "
+                "or one in the public domain:</strong> "
                 "<a href=\"/add\">Add a book</a> you already have "
-                "(EPUB, PDF, TXT, or MD), as long as it is in the "
-                "public domain — pick the file, say what "
-                "it is, done — or <a href=\"/write\">write your "
+                "(EPUB, PDF, TXT, or MD) — your own book or "
+                "article, or someone else's work in the public "
+                "domain — pick the file, say what it is, done — "
+                "or <a href=\"/write\">write your "
                 "own text</a> and publish it onto your shelf like "
                 "any book, signed and ready to replicate.</p>"
                 "<p>Works marked <em>catalog only</em> are known to "
@@ -8790,17 +8870,19 @@ class Reader:
                 "is none; the file moves from your browser to this "
                 "shelf on this machine.</p>")
             + self._t(
-                "<p class=\"rights-note\"><strong>Public-domain "
-                "works only.</strong> Bring a book you already have "
-                "(EPUB, PDF, TXT, or MD) only if it is in the "
+                "<p class=\"rights-note\"><strong>A work of yours, "
+                "or one in the public domain.</strong> Your own "
+                "book or article belongs here in any format — PDF, "
+                "EPUB, TXT, or MD — under the license you state "
+                "below. Someone else's work only if it is in the "
                 "public domain — a modern translation or a modern "
                 "editor's notes can still be protected even when "
-                "the original work is not. Your own writing is the "
-                "natural exception: publish it on the "
+                "the original work is not. Writing directly, "
+                "without a file, is on the "
                 "<a href=\"/write\">Write</a> page. The license "
-                "you state below is your signed claim that the work "
-                "is in the public domain, and other shelves judge "
-                "it for themselves.</p>")
+                "you state below is your signed claim about the "
+                "rights, and other shelves judge it for "
+                "themselves.</p>")
             + "<form action=\"/add\" method=\"post\" "
             "enctype=\"multipart/form-data\">"
             f"<input type=\"hidden\" name=\"token\" "
@@ -8810,6 +8892,14 @@ class Reader:
             + "<input type=\"file\" name=\"book\" required>"
             "</label></p>"
             + field("title", self._t("Title (blank: read it from the EPUB/PDF)"))
+            + self._kind_select(v.get("kind", ""))
+            + self._t(
+                "<p class=\"meta\">An article file lands under its "
+                "own tab, with likes and a comment box, exactly "
+                "like one written here. A Word or ODT document "
+                "(DOCX, ODT) is kept and signed like any work, "
+                "but it does not open here inside yet — to read "
+                "it in LIV, export it as PDF or EPUB first.</p>")
             + field("author", self._t("Author (blank: read it from the EPUB/PDF)"))
             + field("year", self._t("Year"), size=8, kind="number",
                     extra=' min="0" max="2100"')
@@ -8831,9 +8921,9 @@ class Reader:
                 "— is never taken in silence either: LIV asks you "
                 "to confirm it separately first. ",
                 MAX_UPLOAD_BYTES // (1024 * 1024))
-            + self._t("Add public-domain works only — the license "
-            "field is your signed claim that the work is in the "
-            "public domain, and other shelves judge it for "
+            + self._t("Add a work of yours, or one in the public "
+            "domain — the license field is your signed claim "
+            "about the rights, and other shelves judge it for "
             "themselves.</p>")
         )
         return self._render(self._t("Add a book"), body)
@@ -8926,7 +9016,15 @@ class Reader:
                 suffix = "." + tail
         title = fields.get("title", "").strip()
         author = fields.get("author", "").strip()
-        language = fields.get("language", "").strip()
+        # Typed, the language must be a code the catalog can
+        # filter by; blank still means "read it from the file",
+        # so a foreign book is never relabelled by a default.
+        language = self._typed_language(fields.get("language", ""))
+        work_kind = fields.get("kind", "").strip()
+        if work_kind not in ("",) + ARTICLE_KINDS:
+            raise ValueError(self._t(
+                "choose what you are publishing: a book, or an "
+                "opinion, legal, or academic article"))
         license_text = fields.get("license", "").strip()
         tags = [t.strip() for t in fields.get("tags", "").split(",")
                 if t.strip()]
@@ -8953,7 +9051,10 @@ class Reader:
             title = title or found.title
             author = author or found.author
             year = year if year is not None else found.year
-            language = language or found.language
+            # A file may state anything; only a real code is
+            # signed, and an unusable one blocks no import.
+            language = language or (
+                normalize_language(found.language) or "")
             # Never the license: rights a file states about
             # itself are not the reader's declaration, and the
             # record is signed with the reader's key.
@@ -8969,16 +9070,18 @@ class Reader:
                 return work_id, True
             if not license_text:
                 # The page says the license is the reader's signed
-                # claim that the work is in the public domain; a
+                # claim about the rights; a
                 # blank field used to sign that claim with no
                 # declaration at all. An exact duplicate above
                 # signs nothing new, so it needs none.
                 raise ValueError(self._t(
                     "state the license / rights before this book "
                     "is signed onto your shelf — for example, that "
-                    "it is in the public domain and why. The "
-                    "license you type is your signed claim, so it "
-                    "cannot be left blank; nothing was added."))
+                    "it is your own work under the license you "
+                    "name, or that it is in the public domain and "
+                    "why. The license you type is your signed "
+                    "claim, so it cannot be left blank; nothing "
+                    "was added."))
             kind = non_book_kind(suffix, data)
             if kind and not confirmed_non_book:
                 # Every other check passed and nothing is signed
@@ -8991,7 +9094,8 @@ class Reader:
                 record = self.node.add_work(
                     data, self._curator_identity(), title=title,
                     author=author, year=year, language=language,
-                    license=license_text, tags=tags, format=suffix)
+                    license=license_text, tags=tags, format=suffix,
+                    kind=work_kind)
             except (OSError, ValueError) as error:
                 raise ValueError(self._friendly(error)) from error
         self.network.note_local_change()
@@ -9072,6 +9176,11 @@ class Reader:
                 ("license", "License / rights"),
                 ("tags", "Tags"))
             if fields.get(field, "").strip())
+        chosen_kind = dict(_KIND_CHOICES).get(
+            fields.get("kind", "").strip(), "")
+        if chosen_kind and fields.get("kind", "").strip():
+            rows += (f"<div><strong>{_esc(self._t('Kind'))}:</strong> "
+                     f"{_esc(self._t(chosen_kind))}</div>")
         body = (
             self._t("<h1>This is not a book format — keep it "
                     "anyway?</h1>")
@@ -9213,6 +9322,12 @@ class Reader:
         # it up translated left the Portuguese form blank.
         if "author" not in v:
             v["author"] = self._curator_identity().pseudonym
+        if "language" not in v:
+            # A fresh form in a Portuguese interface starts in
+            # Portuguese, visible and editable; a draft, an
+            # edition, or a refused form keeps what it carried,
+            # blank included.
+            v["language"] = "pt" if self.lang == "pt-BR" else "en"
         license_choice = v.get("license_choice", WRITE_LICENSES[0])
         options = "".join(
             f"<option value=\"{_esc(name)}\""
@@ -9283,18 +9398,7 @@ class Reader:
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
             + field("title", self._t("Title"))
-            + "<p><label>" + self._t("What are you publishing?")
-            + "<br><select name=\"kind\">"
-            + "".join(
-                f"<option value=\"{value}\""
-                f"{' selected' if v.get('kind', '') == value else ''}>"
-                f"{self._t(label)}</option>"
-                for value, label in (
-                    ("", "A book or other work"),
-                    ("opinion", "Opinion article"),
-                    ("legal", "Legal article"),
-                    ("academic", "Academic article")))
-            + "</select></label></p>"
+            + self._kind_select(v.get("kind", ""))
             + self._t(
                 "<p class=\"meta\">Articles appear under their "
                 "own tab, with a comment box below them that "
@@ -9336,8 +9440,8 @@ class Reader:
                 "<p class=\"meta\">The license is your signed "
                 "claim, and other shelves judge it for themselves. "
                 "Rich formats (EPUB, PDF) enter through Add a book "
-                "instead — public-domain works only there "
-                "too.</p>")
+                "instead — your own work, or one in the public "
+                "domain, there too.</p>")
         )
         return self._render(self._t("Write"), body)
 
@@ -9471,7 +9575,8 @@ class Reader:
             raise ValueError(self._tf(
                 "that text is {0} characters; the Write page "
                 "takes up to {1}. Publish it as a file through "
-                "Add a book instead",
+                "Add a book instead — your own work belongs "
+                "there in any format, as a book or an article",
                 self._num(len(text)),
                 self._num(MAX_WRITE_TEXT_CHARS)))
         edition_of = fields.get("edition_of", "").strip()
@@ -9494,6 +9599,7 @@ class Reader:
                 and not fields.get("license_custom", "").strip():
             raise ValueError(self._t(
                 "choose a license from the list, or state your own"))
+        language = self._typed_language(fields.get("language", ""))
         data = text.encode("utf-8")
         with self._add_lock:
             work_id = work_id_for(data)
@@ -9511,7 +9617,7 @@ class Reader:
                     data, self._curator_identity(), title=title,
                     author=author,
                     year=time.gmtime().tm_year,
-                    language=fields.get("language", "").strip(),
+                    language=language,
                     license=license_text,
                     tags=[t.strip() for t in
                           fields.get("tags", "").split(",")
@@ -9748,10 +9854,10 @@ class Reader:
         parts = ['<section class="comments" id="notes">',
                  self._t("<h2>Comments</h2>" if is_article
                          else "<h2>Notes from readers</h2>")]
-        if error:
-            parts.append(
-                f"<p><strong>That note did not post:</strong> "
-                f"{_esc(error)}</p>")
+        # The error itself rides beside the form below, where the
+        # person who just sent it is looking -- translated, an
+        # alert, and the box focused again -- not at the top of a
+        # long comment list they would have to hunt through.
         if not notes:
             parts.append(
                 self._t("<p class=\"meta\">No comments yet. "
@@ -9802,6 +9908,9 @@ class Reader:
                 "the catalog. There is no central moderation: each "
                 "reader follows and blocks curators for "
                 "themselves.</p>")
+            + (f'<p role="alert" id="notes-error"><strong>'
+               f"{self._t('That note did not post:')}</strong> "
+               f"{_esc(error)}</p>" if error else "")
             + f"<form action=\"/note/{quote(work_id)}\" "
             "method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" "
@@ -9820,7 +9929,9 @@ class Reader:
             + self._t("<p><label>Your comment<br>" if is_article
                       else "<p><label>Your note<br>")
             + f"<textarea name=\"text\" rows=\"6\" cols=\"60\" "
-            f"maxlength=\"{MAX_NOTE_TEXT}\" required>"
+            f"maxlength=\"{MAX_NOTE_TEXT}\" required"
+            + (' autofocus aria-describedby="notes-error"'
+               if error else "") + ">"
             f"{_esc(v.get('text', ''))}</textarea></label></p>"
             + self._t("<p><button type=\"submit\">Sign and post "
                       "comment</button></p></form>" if is_article else
@@ -11052,6 +11163,16 @@ class Reader:
                     "against the work ID before they are handed "
                     "over.</p>"))
             parts.append(non_book_notice)
+            if not readable and any(
+                    r.format in ("docx", "odt", "doc")
+                    for r in records):
+                parts.append(self._t(
+                    "<p><strong>Kept, but it does not open here "
+                    "inside yet.</strong> LIV does not read Word "
+                    "or ODT documents in place. Download the "
+                    "verified copy to open it in your word "
+                    "processor, or export it as PDF or EPUB and "
+                    "add that copy to read it here.</p>"))
         elif records and is_bundled_starter_work(work_id):
             # A book that ships with the software: the exact bytes
             # are already on this computer, so placing it is one
@@ -11791,7 +11912,8 @@ class Reader:
 
     def read_page(self, work_id: str, part: int | None = None,
                   destination: str = "", find: str = "") -> bytes | None:
-        """TXT/MD in place, escaped; EPUB/PDF in place as extracted
+        """TXT in place as plain text, MD rendered through the closed
+        subset in ``markdown.py``, EPUB/PDF in place as extracted
         plain text. Returns None when the work is not held or no
         record claims a readable format. A work claimed as EPUB or
         PDF whose bytes do not parse as one gets an honest page and
@@ -11905,6 +12027,43 @@ class Reader:
         # replacement characters. Text keeps no kept showing, so
         # no cache holds the old decoding either.
         text = decode_plain_text(data)
+        if any(r.format == "md" for r in records) \
+                and len(text) <= MAX_MARKDOWN_CHARS:
+            # Markdown reads as the article it is -- headings,
+            # emphasis, lists, tables, footnotes -- through the
+            # closed renderer in markdown.py: every tag generated
+            # here, every word of the work escaped, no raw HTML,
+            # no remote image ever loaded. Split, searched, and
+            # anchored exactly like the other showings, so a long
+            # article reads in parts and its footnotes and
+            # headings lead to the part that carries them.
+            showing = render_markdown(
+                text,
+                image_label=self._t("Image (not loaded)"),
+                notes_label=self._t("Footnotes"))
+            parts = _split_showing(showing, MAX_READ_CHARS) or [""]
+            chosen = self._choose_part(parts, part, destination)
+            chosen, shown, passage_strip = self._with_passages(
+                parts, chosen, find, work_id,
+                movable=part is None and destination != "continuar")
+            return self._render(
+                title, header + self._reading_strip(entry)
+                + passage_strip
+                + self._parts_nav(work_id, chosen, len(parts),
+                                  opening=True)
+                + f'<article class="markdown"{lang}>'
+                + self._rewrite_anchor_links(
+                    shown, work_id, chosen, _anchor_parts(parts))
+                + "</article>"
+                + self._parts_nav(work_id, chosen, len(parts))
+                + footer)
+        oversized = ""
+        if any(r.format == "md" for r in records):
+            oversized = self._t(
+                "<p class=\"meta\">This Markdown work is too "
+                "large to show with formatting here, so it reads "
+                "as plain text, whole, in parts. The verified "
+                "download is the exact file.</p>")
         parts = _split_text(text, MAX_READ_CHARS) or [""]
         chosen = self._choose_part(parts, part, destination,
                                    plain=True)
@@ -11914,6 +12073,7 @@ class Reader:
         body = (
             header
             + self._reading_strip(entry)
+            + oversized
             + passage_strip
             + self._parts_nav(work_id, chosen, len(parts),
                               opening=True)
