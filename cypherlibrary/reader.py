@@ -87,7 +87,8 @@ from .drafts import (DRAFT_FIELDS, MAX_DRAFTS, DraftConflict,
 from .i18n import (display_format, display_language, display_size,
                    display_tags, format_date, format_number,
                    format_template, known_edition, known_license,
-                   known_provenance, normalize_language, translate)
+                   known_provenance, normalize_language,
+                   own_tag_display, translate)
 from .markdown import MAX_MARKDOWN_CHARS, render_markdown
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
@@ -136,7 +137,8 @@ from .starter import (STARTER_COLLECTION_NAME,
                        restore_starter_work, seed_starter,
                        starter_stocking_needed,
                        starter_work_id_for_title)
-from .search import SearchFilters, _tokens
+from .search import (SearchFilters, _tokens,
+                     license_filter_phrases)
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
                        portrait_bytes)
@@ -6638,11 +6640,61 @@ def _kind_tabs(node, active: str = "",
     return "".join(parts)
 
 
+# The tag field's suggestions: bounded every way, because catalog
+# metadata is hostile and a synced catalog can be huge. Past the
+# scan the suggestions are the common tags of what was scanned,
+# never a promise to list every tag that exists.
+MAX_TAG_SUGGESTIONS = 60
+MAX_TAG_SUGGESTION_SCAN = 10_000
+MAX_TAG_SUGGESTION_LENGTH = 80
+MAX_TAG_SUGGESTION_KINDS = 1_000
+
+
+def _tag_suggestions(node, language: str) -> list[str]:
+    """Tags really on this shelf, commonest first, for the datalist.
+
+    The filter used to be a blind free-text box: a person had to
+    guess ``domínio público`` exactly. LIV's own tags are suggested
+    in the words the reader shows, a curator's as written, and the
+    license codes the filter answers (``cc0``) only when a license
+    here really states one -- nothing invented, no genre a signed
+    record never claimed. A tag too long, carrying a comma (the
+    filter's own separator), or not printable is skipped rather
+    than suggested in a form that could not filter; the caller
+    escapes every suggestion, hostile markup included.
+    """
+    counts: dict[str, int] = {}
+    for record in list(node.records.values())[:MAX_TAG_SUGGESTION_SCAN]:
+        shown = set()
+        for tag in getattr(record, "tags", ()) or ():
+            if not isinstance(tag, str):
+                continue
+            display = (own_tag_display(tag)
+                       if language == "pt-BR" else None) or tag.strip()
+            shown.add(display)
+        for phrase in license_filter_phrases(
+                getattr(record, "license", "") or ""):
+            shown.add(phrase)
+        for display in shown:
+            if (not display or len(display) > MAX_TAG_SUGGESTION_LENGTH
+                    or "," in display
+                    or not display.isprintable()):
+                continue
+            if (display not in counts
+                    and len(counts) >= MAX_TAG_SUGGESTION_KINDS):
+                continue
+            counts[display] = counts.get(display, 0) + 1
+    return [tag for tag, _ in sorted(
+        counts.items(), key=lambda item: (-item[1], item[0].lower()))
+    ][:MAX_TAG_SUGGESTIONS]
+
+
 def _search_form(
     query: str = "", full_text: bool = False,
     filters: SearchFilters | None = None,
     language: str = "pt-BR",
     raw_filters: dict | None = None,
+    node=None,
 ) -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     checked = " checked" if full_text else ""
@@ -6682,12 +6734,28 @@ def _search_form(
                  f"{t('Clear filters')}</a></p>")
 
     def field(name: str, label: str, value: object,
-              example: str = "") -> str:
+              example: str = "", list_name: str = "") -> str:
         placeholder = (f' placeholder="{_esc(example)}"'
                        if example else "")
+        listing = f' list="{list_name}"' if list_name else ""
         return (f"<label>{label}<input type=\"text\" "
-                f"name=\"{name}\" maxlength=\"200\"{placeholder} "
+                f"name=\"{name}\" maxlength=\"200\"{placeholder}"
+                f"{listing} "
                 f"value=\"{_esc(value)}\"></label>")
+
+    suggestions = _tag_suggestions(node, language) if node else []
+    datalist = (
+        '<datalist id="liv-tags">'
+        + "".join(f'<option value="{_esc(tag)}"></option>'
+                  for tag in suggestions)
+        + "</datalist>" if suggestions else "")
+    tag_note = (
+        '<p class="meta">' + t(
+            "The tag suggestions are the tags that exist on this "
+            "shelf; a license code like cc0 also finds works "
+            "through the license on their record, even with no "
+            "such tag.")
+        + "</p>" if suggestions else "")
 
     return (
         "<form action=\"/search\" method=\"get\">"
@@ -6713,7 +6781,9 @@ def _search_form(
                 t("e.g. pt"))
         + field("format", t("Format"), values["format"],
                 t("e.g. epub, pdf"))
-        + field("tag", t("Tag"), values["tag"])
+        + field("tag", t("Tag"), values["tag"],
+                list_name="liv-tags" if suggestions else "")
+        + datalist
         + field("author", t("Author"), values["author"])
         + field("year_from", t("Year from"), values["year_from"],
                 t("e.g. 1900"))
@@ -6739,7 +6809,7 @@ def _search_form(
         + f"<label class=\"check\"><input type=\"checkbox\" "
         f"name=\"held\" value=\"1\"{held}> "
         f"{t('only works held here')}</label></div>"
-        + clear + "</details></form>"
+        + tag_note + clear + "</details></form>"
     )
 
 
@@ -7544,6 +7614,13 @@ class Reader:
             f"placeholder=\"{self._t('chapter 12, page 340…')}\"></label> "
             f"<button type=\"submit\">{self._t('Save progress')}"
             "</button></form>"
+            # Finished means 100% in the saved state, so the form
+            # says it before the click: marking finished with 12%
+            # typed used to become 100% without a word anywhere.
+            + '<p class="meta">' + self._t(
+                "Finished always saves 100% — even if you type "
+                "another percent; typing 100% also marks the "
+                "book finished.") + "</p>"
         )
 
     def progress_error_page(self, work_id: str, message: str,
@@ -11941,7 +12018,7 @@ class Reader:
             # progress, nothing shown.
             + self._continue_reading(limit=5)[0]
             + self._showcase_html()
-            + _search_form(language=self.display.language)
+            + _search_form(language=self.display.language, node=self.node)
             + _kind_tabs(self.node, "", self.display.language)
             + self._t(
                 "<p class=\"meta\">Open a shelf above: books "
@@ -12228,7 +12305,7 @@ class Reader:
             sort = "relevance" if kind else "author"
         if error:
             body = (self._t("<h1>Your shelf</h1>")
-                    + _search_form(language=self.lang)
+                    + _search_form(language=self.lang, node=self.node)
                     + "<p>" + self._tf(
                         "That page number does not work: {0}. "
                         "Nothing was listed; ", _esc(error))
@@ -12399,7 +12476,7 @@ class Reader:
                 self._num(stats["collections"]))
             + "</p>"
             + self._network_strip()
-            + _search_form(language=self.display.language)
+            + _search_form(language=self.display.language, node=self.node)
             + (self._t(
                 "<p><strong>The starter works are on your shelf "
                 "now.</strong> Open one below and read — they are "
@@ -12486,7 +12563,7 @@ class Reader:
                     + _search_form(query, full_text=full_text,
                                    filters=filters,
                                    language=self.lang,
-                                   raw_filters=raw_filters)
+                                   raw_filters=raw_filters, node=self.node)
                     + "<p>" + self._tf(
                         "That search does not work: {0}. Nothing "
                         "was searched; fix it and try again.",
@@ -12502,7 +12579,7 @@ class Reader:
                     + _search_form(query, full_text=full_text,
                                    filters=filters,
                                    language=self.lang,
-                                   raw_filters=raw_filters)
+                                   raw_filters=raw_filters, node=self.node)
                     + self._t(
                         "<p>Type a word to search — a title, an "
                         "author, or, inside the books, words you "
@@ -12537,7 +12614,7 @@ class Reader:
             parts = [
                 self._t("<h1>Search</h1>")
                 + _search_form(query, full_text=True,
-                               language=self.lang),
+                               language=self.lang, node=self.node),
                 f"<p class=\"meta\">{matched}; "
                 + self._tf("{0} held [[0:work|works]] searched",
                            self._num(report.scanned))
@@ -12791,7 +12868,7 @@ class Reader:
         body = (
             self._t("<h1>Search</h1>")
             + _search_form(query, filters=filters,
-                           language=self.lang)
+                           language=self.lang, node=self.node)
             + f"<p class=\"meta\">{header}</p>"
             + next_steps
             + ("".join(_record_line(self.node, r, self.lang,
@@ -12997,7 +13074,30 @@ class Reader:
             parts.append(non_book_notice)
         elif held:
             readable = any(r.format in _READABLE_FORMATS for r in records)
-            if readable:
+            # The record remembers where you stopped: whoever
+            # arrives here mid-book gets the same exact anchor
+            # Continue reading carries, percent and chapter named,
+            # beside reading from the start. No saved place (never
+            # started, want-to-read, finished), no ghost button.
+            entry = self.reading.get(work_id)
+            resuming = (readable and entry is not None
+                        and entry.status == "reading"
+                        and (entry.place or 0 < entry.percent < 100))
+            if resuming:
+                parts.append(
+                    "<p><strong>"
+                    f'<a href="/read/{quote(work_id)}'
+                    '?to=continuar#continuar">'
+                    + self._t("Continue reading") + "</a></strong> · "
+                    + self._tf("{0}% read", entry.percent)
+                    + (" · " + self._tf(
+                        "You stopped at: {0}",
+                        _esc(entry.place_label))
+                       if entry.place_label else "")
+                    + "</p>"
+                    f"<p><a href=\"/read/{quote(work_id)}\">"
+                    f"{self._t('Read here, from the start')}</a> · ")
+            elif readable:
                 parts.append(f"<p><a href=\"/read/{quote(work_id)}\">{self._t('Read here')}</a> · ")
             else:
                 parts.append("<p>")
