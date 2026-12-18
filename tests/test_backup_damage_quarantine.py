@@ -163,11 +163,11 @@ def test_one_rotten_chunk_in_the_archive_no_longer_condemns_the_rest(
             (name, flip_first(data) if name == f"chunks/{rotten}"
              else data) for name, data in entries])
     restored = tmp_path / "restored"
-    # Through the terminal the owner actually runs: the audit still
-    # says the damage out loud (exit 1), and the final summary is
-    # Portuguese, naming what came back and what stayed out.
+    # Through the terminal the owner actually runs: Portuguese
+    # first, naming what came back and what stayed out, and exit 3
+    # — back but incomplete, neither refusal (1) nor whole (0).
     assert main(["--data", str(restored), "restore",
-                 str(hostile)]) == 1
+                 str(hostile)]) == 3
     out = capsys.readouterr().out
     assert "Restauração concluída, com o dano nomeado" in out
     assert "2 de 3 obra(s) voltaram inteiras" in out

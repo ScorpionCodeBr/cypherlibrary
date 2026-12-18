@@ -74,7 +74,35 @@ is parsed into memory, files the shelf keeps private (the keys and
 whatever the umask, and the
 target is re-checked just before the staging directory moves into
 place, so a directory that appeared during extraction is never
-silently replaced. Remaining limits: a writer racing the final
+silently replaced.
+
+A copy cut short — an interrupted copy to an external drive, the
+commonest accident of all — has no central directory, so
+``zipfile`` refuses it whole even though its local entries are
+still there and every chunk would be hash-checked anyway (hidden
+clients 2026-12-18: half a copy restored zero works, in English).
+Restore therefore salvages such a prefix: it walks the local file
+headers in order, under the same entry and byte caps, and submits
+everything present to exactly the checks a whole archive gets —
+the backup manifest must be present and intact, traversal,
+duplicates, encryption, and entries the manifest does not list
+still refuse the whole file, each entry decompresses no further
+than the size the manifest allotted it (a zip bomb stops there),
+a chunk enters only when its bytes hash to the manifest and to
+its own name, and state or key bytes that do not verify never
+enter at all. What cannot be proved is named, never guessed: the
+catalog (``records.json`` and ``manifests.json``) must verify, or
+the salvage refuses in plain Portuguese, because proved blocks
+without a catalog say neither which books they are nor in what
+order they assemble; other state files that are missing or
+unverified are listed as lost instead of condemning the books,
+and missing or half-cut chunks go to the same named quarantine.
+So that a cut keeps what matters first, a new copy is written
+manifest, catalog, keys, the rest of the state, then chunks —
+copies written before that order kept the catalog last, and one
+of those cut in the middle genuinely cannot give its books back,
+which the refusal says instead of pretending otherwise.
+Remaining limits: a writer racing the final
 rename itself can still win that last instant, file modes other
 than the private files are not preserved (state returns at the
 usual 0644 subject to umask, directories 0755), and whoever can
@@ -174,6 +202,9 @@ MAX_SKIPPED_REPORTED = 1_000
 # key statements and pledges take.
 MAX_CREATED_FUTURE_SKEW = 86_400
 _BLOCK = 1024 * 1024
+# Catalog before everything, keys next; see _inventory.
+_STATE_ORDER = {"records.json": 0, "manifests.json": 1,
+                "curator.key": 2, "node.key": 3}
 _SUPPORTED_COMPRESSION = frozenset({
     zipfile.ZIP_STORED,
     zipfile.ZIP_DEFLATED,
@@ -264,7 +295,8 @@ class QuarantinedChunk:
     archive entry itself cannot be read whole — bad CRC, broken
     compression), or ``not_its_name`` (the manifest agrees, so the
     damage predates the backup, but the bytes do not hash to the
-    chunk name). ``kept`` says whether the bytes that could be read
+    chunk name), or ``truncated`` (the copy was cut short inside
+    this chunk). ``kept`` says whether the bytes that could be read
     are preserved under ``quarantine/``.
     """
 
@@ -289,6 +321,18 @@ class RestoreReport:
     damaged_works_total: int = 0
     works_total: int = 0
     works_whole: int = 0
+    # The archive had no readable central directory (a copy cut
+    # short, or its tail damaged) and what came back was salvaged
+    # from the local entries that were still there, each one
+    # verified exactly as in a whole archive.
+    salvaged: bool = False
+    # Salvage only: state or key files the manifest lists that
+    # were missing, cut, or did not verify, so they did not come
+    # back. Unverified state is never imported and never kept
+    # aside either — drafts, reading progress, and keys are
+    # private, and the copy the person holds still has the bytes;
+    # they are named here and in the quarantine note instead.
+    lost_state_files: list[str] = field(default_factory=list)
 
 
 def _is_chunk_path(path: str) -> bool:
@@ -487,6 +531,39 @@ class _ShelfDirs:
         return descriptor, info
 
 
+def _chunk_survival_order(
+        manifests_bytes: bytes | None) -> dict[str, tuple[int, int]]:
+    """Where each chunk stands, by work and then inside the work.
+
+    Chunks in hash order make a cut copy the worst copy possible:
+    the missing half is scattered across every book, so half a
+    shelf of bytes can hold no whole book at all (measured: six
+    works cut at the middle, zero whole). By work, a prefix is
+    whole books first and one cut book at the edge. The catalog
+    words are shelf state and can be malformed; anything unreadable
+    simply orders nothing, and those chunks keep hash order after
+    the named ones. A chunk shared by two works stands with the
+    first.
+    """
+    order: dict[str, tuple[int, int]] = {}
+    if not manifests_bytes:
+        return order
+    try:
+        manifests = loads_bounded_json(manifests_bytes)
+    except (ValueError, UnicodeDecodeError):
+        return order
+    if not isinstance(manifests, list):
+        return order
+    for work_at, item in enumerate(manifests):
+        if not isinstance(item, dict) \
+                or not isinstance(item.get("chunk_ids"), list):
+            continue
+        for chunk_at, chunk_id in enumerate(item["chunk_ids"]):
+            if is_hex(chunk_id, 64) and chunk_id not in order:
+                order[chunk_id] = (work_at, chunk_at)
+    return order
+
+
 # ------------------------------------------------------------------
 # Creating a backup
 # ------------------------------------------------------------------
@@ -600,7 +677,16 @@ def _inventory(data_dir: Path, include_keys: bool,
             else:
                 skip(name, "not a file this shelf format knows; left "
                            "out rather than swept in silently")
-    included.sort(key=lambda item: item.relative)
+    # Writing order is survival order. A copy cut short keeps a
+    # prefix, so the catalog comes first (without it, proved
+    # blocks name no book), then the keys, then the rest of the
+    # state, and the chunks — the bulk, and the only part a cut
+    # should be able to take — last. Alphabetical order put the
+    # chunks first and records.json last, which made half a copy
+    # worthless however many books were whole inside it.
+    included.sort(key=lambda item: (
+        99 if item.in_chunks else _STATE_ORDER.get(item.relative, 50),
+        item.relative))
     skipped.sort(key=lambda item: item.path)
     return included, skipped, skipped_omitted
 
@@ -765,6 +851,27 @@ def create_backup(data_dir: str | Path, dest_path: str | Path, *,
             damaged_works, _works, _whole, referenced = _assess_works(
                 archived_state("records.json"), manifests_state,
                 corrupt_ids, present_ids)
+        # Survival order, now that the catalog words are in hand:
+        # catalog, keys, state, then each work's chunks together
+        # in assembling order, orphans last. The manifest lists
+        # the files in the order they are written.
+        survival = _chunk_survival_order(manifests_state)
+
+        def writing_order(triple):
+            item = triple[0]
+            if not item.in_chunks:
+                return (0, _STATE_ORDER.get(item.relative, 50), 0,
+                        item.relative)
+            at = survival.get(item.name)
+            if at is None:
+                return (2, 0, 0, item.relative)
+            return (1, at[0], at[1], item.relative)
+
+        triples = sorted(zip(included, manifest_files, identities),
+                         key=writing_order)
+        included = [triple[0] for triple in triples]
+        manifest_files = [triple[1] for triple in triples]
+        identities = [triple[2] for triple in triples]
         includes_keys = any(
             item.relative in KEY_FILES for item in included)
         manifest = {
@@ -950,8 +1057,15 @@ def _read_manifest(archive: zipfile.ZipFile,
         raise BackupError(
             f"the backup manifest cannot be read: {error}"
         ) from error
+    return _parse_manifest(b"".join(chunks))
+
+
+def _parse_manifest(data: bytes) -> dict:
+    """The manifest's own shape and sanity, shared by a whole
+    archive and a salvaged prefix: salvage admits nothing a whole
+    restore would refuse."""
     try:
-        manifest = loads_bounded_json(b"".join(chunks))
+        manifest = loads_bounded_json(data)
     except (ValueError, UnicodeDecodeError) as error:
         raise BackupError(
             f"the backup manifest is not readable JSON: {error}"
@@ -1111,18 +1225,22 @@ _REASON_PT = {
     "mismatch": "os bytes não conferem com a cópia",
     "unreadable": "o trecho do arquivo não pôde ser lido inteiro",
     "not_its_name": "o dano já existia antes da cópia",
+    "truncated": "a cópia foi cortada no meio deste bloco",
 }
 _REASON_EN = {
     "missing": "the chunk was not in the archive",
     "mismatch": "the bytes disagree with the backup manifest",
     "unreadable": "the archive entry could not be read whole",
     "not_its_name": "the damage predates the backup",
+    "truncated": "the copy was cut short inside this chunk",
 }
 
 
 def _quarantine_note(quarantined: list[QuarantinedChunk],
                      damaged: list[DamagedWork],
-                     works_total: int, works_whole: int) -> str:
+                     works_total: int, works_whole: int,
+                     salvaged: bool = False,
+                     lost_state: list[str] | None = None) -> str:
     """The note left in quarantine/, Portuguese first: the person
     who finds this folder is the shelf's owner, not its operator."""
     lines = [
@@ -1141,6 +1259,26 @@ def _quarantine_note(quarantined: list[QuarantinedChunk],
         "imported as a held work nor silently deleted.",
         "",
     ]
+    if salvaged:
+        lines += [
+            "Esta cópia estava cortada (o fim do arquivo não "
+            "estava lá, como acontece numa cópia interrompida "
+            "para um disco externo). O que voltou foi conferido "
+            "por hash, arquivo por arquivo, exatamente como numa "
+            "cópia inteira; o que não deu para provar está nomeado "
+            "abaixo, e o arquivo cortado que você tem não foi "
+            "tocado.",
+            "",
+        ]
+    if lost_state:
+        lines += [
+            "Estes arquivos da prateleira não voltaram, porque "
+            "faltavam na parte que sobrou ou não conferiram — "
+            "nada sem conferência entra, e chave, rascunho e "
+            "progresso sem prova também não ficam guardados aqui: "
+            + ", ".join(sorted(lost_state)) + ".",
+            "",
+        ]
     for work in damaged[:MAX_DAMAGE_REPORTED]:
         name = work.title or work.work_id
         lines.append(
@@ -1163,6 +1301,320 @@ def _quarantine_note(quarantined: list[QuarantinedChunk],
             f"- ... e mais "
             f"{len(quarantined) - MAX_DAMAGE_REPORTED} bloco(s)")
     return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------
+# Salvaging a copy cut short
+# ------------------------------------------------------------------
+
+# The catalog: which books exist, and which blocks assemble each
+# one, in which order. A salvage without both, verified, has
+# blocks that name nothing, so it refuses and says so.
+CATALOG_FILES = ("records.json", "manifests.json")
+# A local header this format writes has a short allowlisted name
+# and at most a zip64 extra. Anything far past that is not a header
+# to trust offsets from; the walk stops and the prefix before it is
+# what can be proved.
+_MAX_LOCAL_NAME = 512
+_MAX_LOCAL_EXTRA = 8_192
+
+
+def _catalog_refusal(missing: str,
+                     chunks_present: int | None = None) -> str:
+    blocks = (f"Os {chunks_present} bloco(s) presentes"
+              if chunks_present is not None
+              else "Os blocos que sobraram")
+    return (
+        f"a cópia foi cortada ou danificada antes de o catálogo "
+        f"voltar inteiro ({missing} não está íntegro na parte que "
+        f"sobrou). {blocks} não dizem, sozinhos, quais livros são "
+        f"nem em que ordem se montam — um livro inicial do LIV "
+        f"volta pelo próprio LIV, mas um arquivo seu, sem o "
+        f"catálogo, não tem nome nem montagem que dê para provar. "
+        f"Então nada foi importado como prateleira, porque "
+        f"inventar seria pior. O arquivo cortado não foi tocado: "
+        f"guarde ele e tente outra cópia, se você tiver. Cópias "
+        f"feitas por esta versão guardam o catálogo logo no "
+        f"começo, para um corte levar livros do fim, não o "
+        f"catálogo.")
+
+
+@dataclass(frozen=True)
+class _EntrySource:
+    """One listed file, wherever its bytes are: a whole archive's
+    entry or a salvaged local one, opened as a bounded stream."""
+
+    truncated: bool
+    opener: object  # callable returning a binary stream context
+
+
+@dataclass(frozen=True)
+class _LocalEntry:
+    name: str
+    method: int
+    data_offset: int
+    compressed_size: int  # bytes actually present
+    truncated: bool
+
+
+class _LocalReader:
+    """One local entry's bytes, decompressed as they are read.
+
+    Stored and deflated — what this format writes, and what a
+    plain rewrite keeps. Decompression never runs ahead of the
+    caller: each ``read`` inflates at most what was asked for, and
+    the landing stops asking once the manifest's size for the file
+    is passed, so an entry that expands without bound costs the
+    size the manifest allotted it plus one block, never the disk
+    or the memory. A cut deflate stream simply ends early; the
+    hash, not this reader, decides what that means.
+    """
+
+    def __init__(self, raw, entry: _LocalEntry) -> None:
+        self._raw = raw
+        self._entry = entry
+        self._remaining = entry.compressed_size
+        self._buffer = b""
+        self._pending = b""
+        self._done = False
+        self._inflater = zlib.decompressobj(-zlib.MAX_WBITS) \
+            if entry.method == zipfile.ZIP_DEFLATED else None
+
+    def __enter__(self) -> "_LocalReader":
+        self._raw.seek(self._entry.data_offset)
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+    def read(self, size: int = _BLOCK) -> bytes:
+        if self._entry.method == zipfile.ZIP_STORED:
+            if self._remaining <= 0:
+                return b""
+            data = self._raw.read(min(size, self._remaining))
+            self._remaining -= len(data)
+            return data
+        if self._inflater is None:
+            raise zlib.error(
+                f"compression method {self._entry.method} is not "
+                f"read by a salvage")
+        while len(self._buffer) < size and not self._done:
+            if not self._pending:
+                if self._remaining <= 0:
+                    self._done = True
+                    break
+                self._pending = self._raw.read(
+                    min(_BLOCK, self._remaining))
+                self._remaining -= len(self._pending)
+                if not self._pending:
+                    self._done = True
+                    break
+            fed = self._pending
+            out = self._inflater.decompress(
+                fed, size - len(self._buffer))
+            self._pending = self._inflater.unconsumed_tail
+            self._buffer += out
+            if self._inflater.eof:
+                self._done = True
+            elif not out and self._pending == fed:
+                self._done = True  # no progress is possible
+        data, self._buffer = self._buffer[:size], self._buffer[size:]
+        return data
+
+
+def _scan_local_entries(raw) -> list[_LocalEntry]:
+    """Local file headers, in order, until the file ends or stops
+    making sense.
+
+    Sequential, never a search for signatures inside the data: a
+    resync could find a header a book's own bytes happen to spell,
+    or one planted there, and nothing after it could be trusted to
+    be an entry at all. The price is declared: a header damaged in
+    the middle ends the walk, and what came before it is the
+    salvage. Entry count is capped exactly as a whole archive's;
+    compressed sizes are bounded by the file itself; uncompressed
+    sizes in headers are ignored, because the manifest allots each
+    file its size and the hash decides the rest. Entries streamed
+    with a data descriptor and no size in the header — never what
+    this format writes, its file is always seekable — also end the
+    walk, since where their data ends cannot be known from the
+    header.
+    """
+    raw.seek(0, os.SEEK_END)
+    size = raw.tell()
+    entries: list[_LocalEntry] = []
+    offset = 0
+    while offset + 30 <= size:
+        raw.seek(offset)
+        header = raw.read(30)
+        if len(header) != 30:
+            break
+        (signature, _version, flags, method, _time, _date, crc,
+         compressed, uncompressed, name_len, extra_len) = \
+            struct.unpack("<IHHHHHIIIHH", header)
+        if signature != 0x04034B50:
+            break  # the central directory, or damage: the walk ends
+        if not 0 < name_len <= _MAX_LOCAL_NAME \
+                or extra_len > _MAX_LOCAL_EXTRA:
+            break
+        if offset + 30 + name_len + extra_len > size:
+            break  # cut inside the header itself
+        name_bytes = raw.read(name_len)
+        extra = raw.read(extra_len)
+        try:
+            name = name_bytes.decode(
+                "utf-8" if flags & 0x800 else "cp437")
+        except UnicodeDecodeError:
+            break
+        if flags & 0x1:
+            raise BackupError(
+                f"o trecho {name!r} da cópia está cifrado entrada "
+                f"por entrada, e uma cópia do LIV nunca é assim; "
+                f"nada foi restaurado")
+        zip64 = False
+        if compressed == 0xFFFFFFFF or uncompressed == 0xFFFFFFFF:
+            zip64 = True
+            at = 0
+            while at + 4 <= len(extra):
+                field, length = struct.unpack_from("<HH", extra, at)
+                body = extra[at + 4:at + 4 + length]
+                if field == 0x0001:
+                    # Only the sentinel fields are present, in the
+                    # order uncompressed, compressed.
+                    values = [struct.unpack_from("<Q", body, i)[0]
+                              for i in range(0, len(body) - 7, 8)]
+                    if uncompressed == 0xFFFFFFFF and values:
+                        uncompressed = values.pop(0)
+                    if compressed == 0xFFFFFFFF and values:
+                        compressed = values.pop(0)
+                at += 4 + length
+            if compressed == 0xFFFFFFFF:
+                break  # a zip64 header without its sizes
+        if flags & 0x8 and compressed == 0 and crc == 0:
+            break  # data descriptor, no size to walk by
+        data_offset = offset + 30 + name_len + extra_len
+        truncated = data_offset + compressed > size
+        entries.append(_LocalEntry(
+            name=name, method=method, data_offset=data_offset,
+            compressed_size=min(compressed, size - data_offset),
+            truncated=truncated))
+        if len(entries) > MAX_BACKUP_ENTRIES:
+            raise BackupError(
+                f"a cópia tem mais de {MAX_BACKUP_ENTRIES} "
+                f"trechos, mais do que uma restauração aceita; "
+                f"nada foi restaurado")
+        if truncated:
+            break
+        offset = data_offset + compressed
+        if flags & 0x8:
+            raw.seek(offset)
+            if raw.read(4) == b"PK\x07\x08":
+                offset += 24 if zip64 else 16
+    return entries
+
+
+def _salvage(raw, archive_path: Path) -> tuple[dict, list[dict], dict]:
+    """Manifest, file list, and sources from a copy with no
+    readable central directory — or a plain Portuguese refusal
+    naming what is missing.
+
+    The proof is the same as a whole archive's, never a weaker
+    one: the backup manifest present and intact (it is the first
+    thing a copy writes, so a cut that took it took nearly
+    everything), no traversal, no duplicates, nothing the manifest
+    does not list, and every byte that lands checked against the
+    manifest — chunks against their own name as well — in the one
+    shared landing. Without the manifest there is no list to check
+    the catalog or the keys against, and blocks alone name no
+    book, so that case refuses instead of importing on trust.
+    """
+    entries = _scan_local_entries(raw)
+    if not entries:
+        raise BackupError(
+            f"{archive_path} não é uma cópia de segurança do LIV "
+            f"que dê para ler: não achei nele nem um .zip inteiro, "
+            f"nem o começo de um. Nada foi restaurado. Confira se "
+            f"você escolheu o arquivo certo — a cópia é um arquivo "
+            f".zip só, baixado da página de cópia de segurança.")
+    by_name: dict[str, _LocalEntry] = {}
+    for entry in entries:
+        try:
+            _check_entry_name(entry.name)
+        except BackupError:
+            raise BackupError(
+                f"um trecho da cópia tenta escrever fora da pasta "
+                f"da prateleira ({entry.name!r}); uma cópia do LIV "
+                f"nunca faz isso, então o arquivo inteiro foi "
+                f"recusado e nada foi restaurado")
+        if entry.name in by_name:
+            raise BackupError(
+                f"a cópia tem {entry.name!r} duas vezes e discorda "
+                f"dela mesma; nada foi restaurado")
+        if entry.name.endswith("/") and entry.name != "chunks/":
+            raise BackupError(
+                f"a cópia tem uma pasta que uma prateleira não tem "
+                f"({entry.name!r}); nada foi restaurado")
+        by_name[entry.name] = entry
+    manifest_entry = by_name.get(MANIFEST_NAME)
+    if manifest_entry is None or manifest_entry.truncated:
+        raise BackupError(
+            "a cópia está cortada ou danificada logo no começo: a "
+            "lista de conferência dela (o arquivo que diz o hash "
+            "de cada livro e de cada parte da prateleira) não está "
+            "íntegra na parte que sobrou. Sem essa lista, nada aqui "
+            "dá para provar — nem o catálogo, nem a chave, nem "
+            "quais blocos formam cada livro — e o LIV não importa "
+            "bytes sem prova como se fossem a sua prateleira. Nada "
+            "foi restaurado e o arquivo não foi tocado; tente "
+            "outra cópia, se você tiver.")
+    data = b""
+    try:
+        with _LocalReader(raw, manifest_entry) as stream:
+            while len(data) <= MAX_MANIFEST_BYTES:
+                block = stream.read(_BLOCK)
+                if not block:
+                    break
+                data += block
+    except zlib.error as error:
+        raise BackupError(
+            "a lista de conferência da cópia não pôde ser lida "
+            f"inteira ({error}); sem ela nada dá para provar, "
+            "então nada foi restaurado e o arquivo não foi tocado")
+    if len(data) > MAX_MANIFEST_BYTES:
+        raise BackupError(
+            "a lista de conferência da cópia é maior do que uma "
+            "cópia do LIV pode ter; nada foi restaurado")
+    try:
+        manifest = _parse_manifest(data)
+        files = _validate_manifest_files(manifest)
+    except BackupError as error:
+        raise BackupError(
+            "a lista de conferência da cópia não está íntegra, "
+            "então nada foi restaurado e o arquivo não foi "
+            f"tocado. Detalhe técnico: {error}")
+    listed = {entry["path"] for entry in files}
+    present = {name for name in by_name
+               if name != MANIFEST_NAME and name != "chunks/"}
+    extra = sorted(present - listed)
+    if extra:
+        raise BackupError(
+            f"a cópia tem um trecho que a lista de conferência "
+            f"dela não nomeia ({extra[0]!r}); um corte não inventa "
+            f"arquivo novo, então o arquivo inteiro foi recusado e "
+            f"nada foi restaurado")
+    chunks_present = sum(1 for name in present
+                         if _is_chunk_path(name))
+    for name in CATALOG_FILES:
+        entry = by_name.get(name)
+        if name not in listed or entry is None or entry.truncated:
+            raise BackupError(_catalog_refusal(name, chunks_present))
+    sources = {
+        name: _EntrySource(
+            truncated=entry.truncated,
+            opener=lambda entry=entry: _LocalReader(raw, entry))
+        for name, entry in by_name.items()
+        if name != MANIFEST_NAME and name != "chunks/"}
+    return manifest, files, sources
 
 
 def restore_backup(archive_path: str | Path,
@@ -1241,11 +1693,22 @@ def restore_backup(archive_path: str | Path,
     raw.seek(0)
     try:
         archive = zipfile.ZipFile(raw, "r")
-    except (OSError, EOFError, zipfile.BadZipFile,
-            zipfile.LargeZipFile) as error:
+    except (EOFError, zipfile.BadZipFile,
+            zipfile.LargeZipFile):
+        # No readable central directory: a copy cut short, its
+        # tail damaged, or not a copy at all. The salvage tells
+        # those apart and either proves what is there, file by
+        # file, or refuses in plain Portuguese naming what is
+        # missing — never the old English "not a readable zip
+        # archive" over a shelf half present.
+        with raw:
+            manifest, files, sources = _salvage(raw, archive_path)
+            return _land_restore(files, manifest, sources, data_dir,
+                                 target_existed, salvaged=True)
+    except OSError as error:
         raw.close()
         raise BackupError(
-            f"{archive_path} is not a readable zip archive: "
+            f"cannot read the backup archive {archive_path}: "
             f"{error}") from error
 
     with archive, raw:
@@ -1354,223 +1817,280 @@ def restore_backup(archive_path: str | Path,
                     f"{entry['size']}; refusing an archive that "
                     f"disagrees with itself")
 
-        # Everything structural checks out; only now touch the
-        # filesystem, and only a staging directory beside the
-        # target until every byte verifies.
-        parent = data_dir.parent if str(data_dir.parent) else Path(".")
-        try:
-            parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-            staging = Path(tempfile.mkdtemp(
-                dir=parent,
-                prefix=data_dir.name[:32] + ".restore-"))
-        except OSError as error:
-            raise BackupError(
-                f"cannot prepare a staging directory beside "
-                f"{data_dir}: {error}") from error
-        total_bytes = 0
-        try:
-            (staging / "chunks").mkdir()
-            if os.name == "posix":
-                # Exact, whatever the umask: under umask 0 the
-                # chunks directory used to land world-writable.
-                (staging / "chunks").chmod(0o755)
-            quarantined: list[QuarantinedChunk] = []
-            verified_ids: set[str] = set()
-            restored_files = 0
-            for entry in files:
-                relative = entry["path"]
-                is_chunk = _is_chunk_path(relative)
-                chunk_id = relative[len("chunks/"):] if is_chunk else ""
-                if is_chunk and relative not in by_name:
+        sources = {
+            name: _EntrySource(
+                truncated=False,
+                opener=lambda info=info: archive.open(info, "r"))
+            for name, info in by_name.items()
+            if name != MANIFEST_NAME and not info.is_dir()}
+        return _land_restore(files, manifest, sources, data_dir,
+                             target_existed, salvaged=False)
+
+
+def _land_restore(files: list[dict], manifest: dict,
+                  sources: dict, data_dir: Path,
+                  target_existed: bool,
+                  salvaged: bool) -> RestoreReport:
+    """Extract, verify, quarantine, and rename into place.
+
+    One landing for a whole archive and a salvaged prefix, so the
+    checks can never drift apart: the same manifest hashes, the
+    same chunk-name check, the same quarantine, the same staging
+    and last-moment target re-check. ``salvaged`` changes only what
+    a cut makes unavoidable — a listed file may simply not be
+    there, and state other than the catalog that is missing or
+    unverified is named as lost instead of condemning every book
+    that did prove itself. The catalog itself is never optional.
+    """
+    # Everything structural checks out; only now touch the
+    # filesystem, and only a staging directory beside the
+    # target until every byte verifies.
+    parent = data_dir.parent if str(data_dir.parent) else Path(".")
+    try:
+        parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        staging = Path(tempfile.mkdtemp(
+            dir=parent,
+            prefix=data_dir.name[:32] + ".restore-"))
+    except OSError as error:
+        raise BackupError(
+            f"cannot prepare a staging directory beside "
+            f"{data_dir}: {error}") from error
+    total_bytes = 0
+    try:
+        (staging / "chunks").mkdir()
+        if os.name == "posix":
+            # Exact, whatever the umask: under umask 0 the
+            # chunks directory used to land world-writable.
+            (staging / "chunks").chmod(0o755)
+        quarantined: list[QuarantinedChunk] = []
+        lost_state: list[str] = []
+        verified_ids: set[str] = set()
+        restored_files = 0
+        for entry in files:
+            relative = entry["path"]
+            is_chunk = _is_chunk_path(relative)
+            chunk_id = relative[len("chunks/"):] if is_chunk else ""
+            source = sources.get(relative)
+            if source is None:
+                if is_chunk:
                     quarantined.append(QuarantinedChunk(
                         chunk_id, "missing", kept=False))
                     continue
-                destination = staging / relative
-                mode = 0o600 if relative in PRIVATE_FILES else 0o644
-                descriptor = os.open(
-                    destination,
-                    os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
-                if relative in PRIVATE_FILES and os.name == "posix":
-                    # Exact from the first byte, whatever the
-                    # umask did: a restored key — and reading.json
-                    # and display.json,
-                    # which the shelf keeps just as private — is
-                    # never group/world-readable, not even until a
-                    # later chmod.
-                    os.fchmod(descriptor, 0o600)
-                hasher = hashlib.sha256()
-                written = 0
-                oversize = unreadable = False
-                try:
-                    with os.fdopen(descriptor, "wb") as out, \
-                            archive.open(by_name[relative],
-                                         "r") as source:
-                        while True:
-                            block = source.read(_BLOCK)
-                            if not block:
-                                break
-                            if written + len(block) > entry["size"]:
-                                # Keep the readable prefix, exactly
-                                # the manifest size and never more:
-                                # a chunk carrying extra bytes is
-                                # quarantined as a mismatch with its
-                                # manifest-sized prefix preserved,
-                                # not truncated to whatever earlier
-                                # reads happened to deliver, and no
-                                # entry ever writes past what the
-                                # manifest allotted it.
-                                block = block[:entry["size"] - written]
-                                written += len(block)
-                                hasher.update(block)
-                                out.write(block)
-                                oversize = True
-                                break
+                if salvaged and relative not in CATALOG_FILES:
+                    lost_state.append(relative)
+                    continue
+                # A whole archive was checked for this before the
+                # staging directory existed, and a salvage checked
+                # its catalog; reaching here is either.
+                raise BackupError(_catalog_refusal(relative))
+            destination = staging / relative
+            mode = 0o600 if relative in PRIVATE_FILES else 0o644
+            descriptor = os.open(
+                destination,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+            if relative in PRIVATE_FILES and os.name == "posix":
+                # Exact from the first byte, whatever the
+                # umask did: a restored key — and reading.json
+                # and display.json,
+                # which the shelf keeps just as private — is
+                # never group/world-readable, not even until a
+                # later chmod.
+                os.fchmod(descriptor, 0o600)
+            hasher = hashlib.sha256()
+            written = 0
+            oversize = unreadable = False
+            try:
+                with os.fdopen(descriptor, "wb") as out, \
+                        source.opener() as stream:
+                    while True:
+                        block = stream.read(_BLOCK)
+                        if not block:
+                            break
+                        if written + len(block) > entry["size"]:
+                            # Keep the readable prefix, exactly
+                            # the manifest size and never more:
+                            # a chunk carrying extra bytes is
+                            # quarantined as a mismatch with its
+                            # manifest-sized prefix preserved,
+                            # not truncated to whatever earlier
+                            # reads happened to deliver, and no
+                            # entry ever writes past what the
+                            # manifest allotted it.
+                            block = block[:entry["size"] - written]
                             written += len(block)
                             hasher.update(block)
                             out.write(block)
-                except OSError as error:
-                    # The disk, not the archive: a full or failing
-                    # disk must stop the restore, never be filed
-                    # as one book's damage.
+                            oversize = True
+                            break
+                        written += len(block)
+                        hasher.update(block)
+                        out.write(block)
+            except OSError as error:
+                # The disk, not the archive: a full or failing
+                # disk must stop the restore, never be filed
+                # as one book's damage.
+                raise BackupError(
+                    f"cannot extract {relative!r} from the "
+                    f"archive: {error}") from error
+            except (EOFError, RuntimeError, NotImplementedError,
+                    zipfile.BadZipFile, zlib.error) as error:
+                if not is_chunk and not salvaged:
                     raise BackupError(
                         f"cannot extract {relative!r} from the "
                         f"archive: {error}") from error
-                except (EOFError, RuntimeError, NotImplementedError,
-                        zipfile.BadZipFile, zlib.error) as error:
-                    if not is_chunk:
-                        raise BackupError(
-                            f"cannot extract {relative!r} from the "
-                            f"archive: {error}") from error
-                    unreadable = True  # bad CRC, broken compression
-                digest = hasher.hexdigest()
-                if not is_chunk:
-                    if oversize or written != entry["size"] or \
-                            digest != entry["sha256"]:
-                        raise BackupError(
-                            f"{relative!r} does not match its "
-                            f"manifest size and SHA-256 — the "
-                            f"archive is corrupt or was altered "
-                            f"after the backup was made; a state or "
-                            f"key file is the shelf itself, so "
-                            f"nothing was restored")
-                else:
-                    # One rotten chunk used to hold the whole shelf
-                    # hostage (hidden clients 2026-12-18: 44 whole
-                    # works, drafts, progress, and the key refused
-                    # for one block). Unverified bytes are never
-                    # imported as a held work and never silently
-                    # deleted: they move to quarantine/, named,
-                    # and everything that verifies comes back. The
-                    # chunk's own name is checked too, so damage
-                    # that predates the backup — manifest faithfully
-                    # hashing rotten bytes — is caught here as well.
-                    reason = ""
-                    if unreadable:
-                        reason = "unreadable"
-                    elif oversize or written != entry["size"] \
-                            or digest != entry["sha256"]:
-                        reason = "mismatch"
-                    elif digest != chunk_id:
-                        reason = "not_its_name"
-                    if reason:
-                        kept = written > 0
-                        if kept:
-                            folder = staging / QUARANTINE_DIR
-                            folder.mkdir(exist_ok=True)
-                            if os.name == "posix":
-                                folder.chmod(0o755)
-                            os.rename(
-                                destination,
-                                folder / f"{chunk_id}.damaged")
-                        else:
-                            destination.unlink()
-                        quarantined.append(QuarantinedChunk(
-                            chunk_id, reason, kept=kept))
+                unreadable = True  # bad CRC, broken compression
+            digest = hasher.hexdigest()
+            if not is_chunk:
+                if unreadable or oversize \
+                        or written != entry["size"] or \
+                        digest != entry["sha256"]:
+                    if salvaged and relative in CATALOG_FILES:
+                        raise BackupError(_catalog_refusal(relative))
+                    if salvaged:
+                        # Named as lost, never imported on trust and
+                        # never kept aside: this may be a key, drafts,
+                        # or reading progress, and unverified private
+                        # bytes belong only in the copy the person
+                        # already holds, which nothing here touches.
+                        destination.unlink()
+                        lost_state.append(relative)
                         continue
-                    verified_ids.add(chunk_id)
-                restored_files += 1
-                total_bytes += written
-            # Name the damage for a person, from the restored
-            # catalog words (bounded; malformed state names
-            # nothing and changes no verdict).
-            def restored_state(name: str) -> bytes | None:
-                path = staging / name
-                try:
-                    if not path.is_file() \
-                            or path.stat().st_size > MAX_MANIFEST_BYTES:
-                        return None
-                    return path.read_bytes()
-                except OSError:
-                    return None
-
-            quarantined_ids = {item.chunk_id for item in quarantined}
-            manifests_state = restored_state("manifests.json")
-            damaged_works, works_total, works_whole, _ref = \
-                _assess_works(None, manifests_state, quarantined_ids,
-                              verified_ids)
-            if damaged_works:
-                damaged_works, works_total, works_whole, _ref = \
-                    _assess_works(restored_state("records.json"),
-                                  manifests_state, quarantined_ids,
-                                  verified_ids)
-            if quarantined:
-                folder = staging / QUARANTINE_DIR
-                folder.mkdir(exist_ok=True)
-                if os.name == "posix":
-                    folder.chmod(0o755)
-                (folder / "README.txt").write_text(
-                    _quarantine_note(quarantined, damaged_works,
-                                     works_total, works_whole),
-                    encoding="utf-8")
-            if os.name == "posix":
-                staging.chmod(0o755)
-            # Re-check the target at the last moment: extraction
-            # can take a while, and a directory that appeared (or
-            # stopped being the empty directory that was checked)
-            # meanwhile must not be silently replaced by the
-            # rename — rename onto an empty directory succeeds.
-            if target_existed:
-                if data_dir.is_symlink() or not data_dir.is_dir() \
-                        or next(data_dir.iterdir(), None) is not None:
                     raise BackupError(
-                        f"{data_dir} changed while the backup was "
-                        f"being restored and is no longer the "
-                        f"empty directory that was checked; "
-                        f"nothing was restored into it")
-            elif os.path.lexists(data_dir):
-                raise BackupError(
-                    f"{data_dir} appeared while the backup was "
-                    f"being restored; refusing to replace it — "
-                    f"move it aside and restore again")
-            # Verified. Move into place; an empty target directory
-            # is removed first, and put back if the rename fails.
-            removed_empty = False
+                        f"{relative!r} does not match its "
+                        f"manifest size and SHA-256 — the "
+                        f"archive is corrupt or was altered "
+                        f"after the backup was made; a state or "
+                        f"key file is the shelf itself, so "
+                        f"nothing was restored")
+            else:
+                # One rotten chunk used to hold the whole shelf
+                # hostage (hidden clients 2026-12-18: 44 whole
+                # works, drafts, progress, and the key refused
+                # for one block). Unverified bytes are never
+                # imported as a held work and never silently
+                # deleted: they move to quarantine/, named,
+                # and everything that verifies comes back. The
+                # chunk's own name is checked too, so damage
+                # that predates the backup — manifest faithfully
+                # hashing rotten bytes — is caught here as well.
+                reason = ""
+                if not unreadable and not oversize \
+                        and written == entry["size"] \
+                        and digest == entry["sha256"] \
+                        and digest == chunk_id:
+                    pass  # proved, even at the very edge of a cut
+                elif source.truncated:
+                    reason = "truncated"
+                elif unreadable:
+                    reason = "unreadable"
+                elif oversize or written != entry["size"] \
+                        or digest != entry["sha256"]:
+                    reason = "mismatch"
+                else:
+                    reason = "not_its_name"
+                if reason:
+                    kept = written > 0
+                    if kept:
+                        folder = staging / QUARANTINE_DIR
+                        folder.mkdir(exist_ok=True)
+                        if os.name == "posix":
+                            folder.chmod(0o755)
+                        os.rename(
+                            destination,
+                            folder / f"{chunk_id}.damaged")
+                    else:
+                        destination.unlink()
+                    quarantined.append(QuarantinedChunk(
+                        chunk_id, reason, kept=kept))
+                    continue
+                verified_ids.add(chunk_id)
+            restored_files += 1
+            total_bytes += written
+        # Name the damage for a person, from the restored
+        # catalog words (bounded; malformed state names
+        # nothing and changes no verdict).
+        def restored_state(name: str) -> bytes | None:
+            path = staging / name
             try:
-                if target_existed:
-                    data_dir.rmdir()
-                    removed_empty = True
-                os.rename(staging, data_dir)
-            except OSError as error:
-                if removed_empty and not os.path.lexists(data_dir):
-                    try:
-                        data_dir.mkdir()
-                    except OSError:
-                        pass
+                if not path.is_file() \
+                        or path.stat().st_size > MAX_MANIFEST_BYTES:
+                    return None
+                return path.read_bytes()
+            except OSError:
+                return None
+
+        quarantined_ids = {item.chunk_id for item in quarantined}
+        manifests_state = restored_state("manifests.json")
+        damaged_works, works_total, works_whole, _ref = \
+            _assess_works(None, manifests_state, quarantined_ids,
+                          verified_ids)
+        if damaged_works:
+            damaged_works, works_total, works_whole, _ref = \
+                _assess_works(restored_state("records.json"),
+                              manifests_state, quarantined_ids,
+                              verified_ids)
+        if quarantined or lost_state:
+            folder = staging / QUARANTINE_DIR
+            folder.mkdir(exist_ok=True)
+            if os.name == "posix":
+                folder.chmod(0o755)
+            (folder / "README.txt").write_text(
+                _quarantine_note(quarantined, damaged_works,
+                                 works_total, works_whole,
+                                 salvaged=salvaged,
+                                 lost_state=lost_state),
+                encoding="utf-8")
+        if os.name == "posix":
+            staging.chmod(0o755)
+        # Re-check the target at the last moment: extraction
+        # can take a while, and a directory that appeared (or
+        # stopped being the empty directory that was checked)
+        # meanwhile must not be silently replaced by the
+        # rename — rename onto an empty directory succeeds.
+        if target_existed:
+            if data_dir.is_symlink() or not data_dir.is_dir() \
+                    or next(data_dir.iterdir(), None) is not None:
                 raise BackupError(
-                    f"the backup verified but cannot be moved "
-                    f"into place at {data_dir}: {error}") from error
-            staging = None
-        finally:
-            if staging is not None:
-                shutil.rmtree(staging, ignore_errors=True)
+                    f"{data_dir} changed while the backup was "
+                    f"being restored and is no longer the "
+                    f"empty directory that was checked; "
+                    f"nothing was restored into it")
+        elif os.path.lexists(data_dir):
+            raise BackupError(
+                f"{data_dir} appeared while the backup was "
+                f"being restored; refusing to replace it — "
+                f"move it aside and restore again")
+        # Verified. Move into place; an empty target directory
+        # is removed first, and put back if the rename fails.
+        removed_empty = False
+        try:
+            if target_existed:
+                data_dir.rmdir()
+                removed_empty = True
+            os.rename(staging, data_dir)
+        except OSError as error:
+            if removed_empty and not os.path.lexists(data_dir):
+                try:
+                    data_dir.mkdir()
+                except OSError:
+                    pass
+            raise BackupError(
+                f"the backup verified but cannot be moved "
+                f"into place at {data_dir}: {error}") from error
+        staging = None
+    finally:
+        if staging is not None:
+            shutil.rmtree(staging, ignore_errors=True)
 
     return RestoreReport(
         files=restored_files, total_bytes=total_bytes,
         includes_keys=any(entry["path"] in KEY_FILES
+                          and entry["path"] not in lost_state
                           for entry in files),
         created_at=manifest["created_at"],
         quarantined=quarantined[:MAX_DAMAGE_REPORTED],
         quarantined_total=len(quarantined),
         damaged_works=damaged_works[:MAX_DAMAGE_REPORTED],
         damaged_works_total=len(damaged_works),
-        works_total=works_total, works_whole=works_whole)
+        works_total=works_total, works_whole=works_whole,
+        salvaged=salvaged, lost_state_files=sorted(lost_state))

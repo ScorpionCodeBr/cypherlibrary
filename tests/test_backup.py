@@ -347,7 +347,9 @@ def test_declared_size_cap_is_checked_before_extraction(
 def test_corrupt_archive_is_a_plain_error(tmp_path):
     bogus = tmp_path / "bogus.zip"
     bogus.write_bytes(b"this is not a zip archive at all")
-    with pytest.raises(BackupError, match="not a readable zip"):
+    # Portuguese, and saying what to check: the person holding a
+    # wrong or cut file is the shelf's owner, not its operator.
+    with pytest.raises(BackupError, match="não é uma cópia"):
         restore_backup(bogus, tmp_path / "restored")
     no_manifest = tmp_path / "no-manifest.zip"
     with zipfile.ZipFile(no_manifest, "w") as archive:
@@ -394,11 +396,16 @@ def test_cli_restore_of_damaged_backup_reports_problems(
     assert main(["--data", str(shelf), "backup", str(archive)]) == 0
     capsys.readouterr()
     restored = tmp_path / "restored"
-    # Files verify against the manifest, so they restore; doctor
-    # then finds the damage and the exit code says so.
+    # The shelf comes back incomplete, damage named: exit 3, not
+    # 1 — 1 is a refusal where nothing was restored, and 46 of 47
+    # back must not read as total failure (hidden clients
+    # 2026-12-18). Portuguese first; the English audit follows,
+    # without "sync from a peer" to a network that does not exist.
     assert main(["--data", str(restored), "restore",
-                 str(archive)]) == 1
+                 str(archive)]) == 3
     captured = capsys.readouterr()
+    assert captured.out.startswith("Restauração concluída")
     assert "PROBLEM" in captured.out
-    assert "stay as they are" in captured.err
+    assert "stay as they are" in captured.out
+    assert "sync from a peer" not in captured.out + captured.err
     assert (restored / "records.json").exists()
