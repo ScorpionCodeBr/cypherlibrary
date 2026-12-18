@@ -2640,15 +2640,31 @@ class Node:
         is this reader's, not the network's. Age decays with a
         30-day half-life on the record's claimed date, so new
         articles can surface and old ones do not squat forever.
+
+        A comment signed by a key that signed an article record
+        for the work weighs nothing here, exactly as that key's
+        like never counts: answering your own readers is good
+        manners, not evidence readers came.  The comment itself
+        is untouched -- it still shows, still sits in the comment
+        count a person reads, and no signed note is rewritten;
+        it is out of this ranking only.  The honest limit is the
+        self-like's: only signer keys this shelf knows from the
+        signed records can be recognised, so a second key the
+        same person mints is a stranger here, and a curator who
+        merely catalogued somebody else's article is treated as
+        its signer, because the signed record cannot tell them
+        apart.
         """
         import time as _time
         moment = int(_time.time()) if now is None else now
         score = 0.0
         for key in self.likers_for(record.work_id):
             score += 3.0 if self.is_following(key) else 1.0
+        signers = self.article_signer_keys(record.work_id)
         for note in self.notes.values():
             if note.work_id == record.work_id and note.kind in (
-                    "comment", "review") and not \
+                    "comment", "review") \
+                    and note.curator not in signers and not \
                     self.trust_list.is_blocked(note.curator):
                 score += 6.0 if self.is_following(
                     note.curator) else 2.0

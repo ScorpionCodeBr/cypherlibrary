@@ -273,11 +273,38 @@ _OWN_TAGS_PT = {
 }
 
 
-def display_tags(language: str, tags) -> str:
-    """LIV's own tags in Portuguese; a curator's own tags as written."""
+# Display-only aliases: the one duplicate LIV itself signed two
+# ways.  The starter works carry the signed code
+# ``starter-commons``, shown as "coleção inicial", while the
+# starter text written for that same collection carries the
+# literal "coleção-inicial" -- measured side by side in the tag
+# suggestions, two tags for one thing.  This map is deliberately
+# that exact signed spelling and nothing else: no folding of
+# separators, accents, or case here, so a curator's own
+# "história-local" and "história local" stay the two tags they
+# wrote.  No signed record is rewritten; the tag filter already
+# met both spellings as one value, and the record details still
+# show the tags exactly as signed.
+_TAG_DISPLAY_ALIASES_PT = {"coleção-inicial": "coleção inicial"}
+
+
+def display_tag(language: str, tag: str) -> str:
+    """One tag as the reader shows it: LIV's own in Portuguese,
+    its one signed duplicate under the same words, a curator's
+    own exactly as written."""
     if language != "pt-BR":
-        return ", ".join(tags)
-    return ", ".join(_OWN_TAGS_PT.get(tag, tag) for tag in tags)
+        return tag
+    return _OWN_TAGS_PT.get(
+        tag, _TAG_DISPLAY_ALIASES_PT.get(tag, tag))
+
+
+def display_tags(language: str, tags) -> str:
+    """LIV's own tags in Portuguese; a curator's own tags as
+    written.  A display word reached twice -- both signed
+    spellings of the starter collection on one record -- is
+    shown once; the signed tags themselves are untouched."""
+    return ", ".join(dict.fromkeys(
+        display_tag(language, tag) for tag in tags))
 
 
 def own_tag_display(tag: str) -> str | None:
@@ -1497,4 +1524,8 @@ _PT_BR: dict[str, str] = {
     '<p class="meta">You, on this shelf. That is the pen name on the texts you wrote here — not an account, and not a verified name: the key below is what signs.</p>': '<p class="meta">Você, nesta prateleira. Esse é o nome de pena dos textos que você escreveu aqui — não é uma conta, nem um nome verificado: quem assina é a chave abaixo.</p>',
     '<p class="meta">This shelf\'s own curator key. When you write here under a pen name, this page takes that name.</p>': '<p class="meta">A chave de curador desta prateleira. Quando você escrever aqui com um nome de pena, esta página passa a ter esse nome.</p>',
     'Technical detail — key code': 'Detalhe técnico — código da chave',
+    # liv-1112-d: the file named first, one starter tag, own comment
+    '<p>Only if you keep it: a file signed onto your shelf still needs the words below, because the record is your signed claim about it. If you picked the wrong file, you owe this page nothing — just go back.</p>': '<p>Só se você guardar: um arquivo assinado na sua prateleira ainda precisa das palavras aqui embaixo, porque a ficha é a sua declaração assinada sobre ele. Se você escolheu o arquivo errado, não deve nada a esta página — é só voltar.</p>',
+    'to keep this file, fill in the words below first — nothing was added, and the file is still kept here': 'para guardar este arquivo, preencha primeiro as palavras aqui embaixo — nada foi adicionado, e o arquivo continua guardado aqui',
+    '<p class="meta">A comment signed by the key that signed the article still shows and still counts as a comment, but it does not lift the article here — answering your own readers is not evidence readers came. Only signer keys this shelf knows from the signed records can be recognised; a second key is a stranger to it.</p>': '<p class="meta">Um comentário assinado pela chave que assinou o artigo continua aparecendo e continua contando como comentário, mas não levanta o artigo aqui — responder aos seus próprios leitores não é prova de que leitores vieram. Só dá para reconhecer as chaves de quem assinou que esta prateleira conhece pelos registros assinados; uma segunda chave é uma estranha para ela.</p>',
 }
