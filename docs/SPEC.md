@@ -5734,7 +5734,18 @@ asserts the at-risk flag, not knowledge of the loss itself.
   or a tampered chunk is repaired rather than called current
   (the operator's superseded own records for a seed work are
   removed locally). It is a starting point so a fresh shelf is
-  not empty, not a curated library of classics.
+  not empty, not a curated library of classics. Each changed work
+  is saved as soon as it is ready, a local `stocking.json` marker
+  (planned work IDs only; never synced, signed, or backed up) is
+  written before the first change and cleared only by a stocking
+  that finishes, and the window runs the stocking in the
+  background behind a self-updating state page stating the real
+  count of works ready, the work being done now, and the elapsed
+  time — no percent, no estimate. Closing the program
+  mid-stocking keeps every finished work; reopening admits the
+  interruption with the real held count and offers to continue.
+  The first opening of a big book and the full-text search still
+  wait without a count.
 - **Classics list** (`commons classics [--json]`,
   `cypherlibrary/classics.py`) is the curation step toward that
   library: thirteen named public-domain classics,

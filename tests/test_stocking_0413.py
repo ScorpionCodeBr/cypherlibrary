@@ -28,6 +28,7 @@ removal waits in called itself books-only while holding articles.
 import http.client
 import re
 import shutil
+import time
 import urllib.parse
 
 import pytest
@@ -68,6 +69,22 @@ def _step(waiting):
     return re.search(
         r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
         waiting).group(1)
+
+
+def _land(base, step):
+    """Follow the state page the way its own refresh does.
+
+    Since the stocking-progress cycle (2026-12-18) claiming the
+    step starts the work in the background and answers its real
+    count until the landing; the endings asserted below are the
+    same ones the old blocking GET produced.
+    """
+    deadline = time.monotonic() + 180
+    while True:
+        answer = _request(base, "GET", step)
+        if answer[0] != 200 or time.monotonic() > deadline:
+            return answer
+        time.sleep(0.1)
 
 
 @pytest.fixture(scope="module")
@@ -122,7 +139,7 @@ def test_fresh_starter_click_is_answered_at_once_then_stocks(
         assert f'href="{step}">' in waiting
         assert "Continuar agora" in waiting
 
-        status, headers, _ = _request(base, "GET", step)
+        status, headers, _ = _land(base, step)
         assert status == 303
         assert headers["Location"] == "/shelf?starter=1"
         assert node.records and node.manifests
@@ -166,7 +183,7 @@ def test_fresh_showcase_click_waits_honestly_then_the_book(tmp_path):
                "removida" in waiting
         assert not node.records
 
-        status, headers, _ = _request(base, "GET", _step(waiting))
+        status, headers, _ = _land(base, _step(waiting))
         assert status == 303
         showcase = next(r for r in node.records.values()
                         if r.title == SHOWCASE_TITLE)
@@ -253,7 +270,7 @@ def test_stocking_keeps_removals_and_says_how_many(
             base, "POST", "/starter-works",
             {"token": _token(help_page)})
         assert status == 200 and "colocando as obras" in waiting
-        status, headers, _ = _request(base, "GET", _step(waiting))
+        status, headers, _ = _land(base, _step(waiting))
         assert status == 303
         assert headers["Location"] == \
             "/shelf?starter=1&kept-removed=1"
@@ -279,7 +296,7 @@ def test_removed_showcase_comes_back_alone(tmp_path,
         status, _, waiting = _request(
             base, "POST", "/showcase/read", {"token": _token(home)})
         assert status == 200 and "colocando este livro" in waiting
-        status, headers, _ = _request(base, "GET", _step(waiting))
+        status, headers, _ = _land(base, _step(waiting))
         assert status == 303
         assert headers["Location"] == f"/read/{showcase.work_id}"
         assert node.has_work(showcase.work_id)

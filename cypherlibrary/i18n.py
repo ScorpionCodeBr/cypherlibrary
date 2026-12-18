@@ -889,6 +889,23 @@ _PT_BR: dict[str, str] = {
     '<p class="meta">Nothing is downloaded: these works already come with LIV, and they are being checked and kept on this computer. Anything you removed stays removed.</p>': '<p class="meta">Nada é baixado: estas obras já vêm com o LIV, e estão sendo conferidas e guardadas neste computador. Tudo o que você removeu continua removido.</p>',
     '<p class="meta">Nothing is downloaded: these works already come with LIV, and they are being checked and kept on this computer. Every other work you removed stays removed.</p>': '<p class="meta">Nada é baixado: estas obras já vêm com o LIV, e estão sendo conferidas e guardadas neste computador. Toda outra obra que você removeu continua removida.</p>',
     "Continue now": "Continuar agora",
+    "{0} of {1} [[1:work ready|works ready]].": "{0} de {1} [[1:obra pronta|obras prontas]].",
+    "Now: {0}.": "Agora: {0}.",
+    "Finishing the list of starter works.": "Terminando a lista das obras iniciais.",
+    "No estimate is promised: the count is the real work already done.": "Nenhuma estimativa é prometida: a contagem é o trabalho real já feito.",
+    "Started {0} [[0:second|seconds]] ago.": "Começou há {0} [[0:segundo|segundos]].",
+    "Each work is kept as soon as it is ready, so closing LIV now loses none of the works already ready; if any are still missing when you reopen, LIV says so and offers to continue from where it stopped.":
+        "Cada obra fica guardada assim que fica pronta, então fechar o LIV agora não perde nenhuma das obras já prontas; se alguma ainda faltar quando você reabrir, o LIV diz isso e oferece continuar de onde parou.",
+    "Starting -- checking what is already on your shelf.": "Começando — conferindo o que já está na sua prateleira.",
+    "This page updates itself every few seconds. You can use the rest of LIV while this runs -- the work continues here, and your shelf shows the way back to this page.":
+        "Esta página se atualiza sozinha a cada poucos segundos. Você pode usar o resto do LIV enquanto isso — o trabalho continua aqui, e a sua prateleira mostra o caminho de volta para esta página.",
+    "The starter works are being put on your shelf: {0} of {1} [[1:work ready|works ready]].": "As obras iniciais estão sendo colocadas na sua prateleira: {0} de {1} [[1:obra pronta|obras prontas]].",
+    "The starter works are being put on your shelf.": "As obras iniciais estão sendo colocadas na sua prateleira.",
+    "See how it is going": "Ver como está andando",
+    "Putting the starter works here was interrupted.": "Colocar as obras iniciais aqui foi interrompido.",
+    "{0} of {1} [[1:work|works]] [[0:is|are]] already on your shelf. What arrived is kept and readable; nothing was lost and nothing needs to start over.":
+        "{0} de {1} [[1:obra|obras]] já [[0:está|estão]] na sua prateleira. O que entrou ficou guardado e legível; nada se perdeu e nada precisa começar de novo.",
+    '<p><button class="primary" type="submit">Continue from where it stopped</button></p></form>': '<p><button class="primary" type="submit">Continuar de onde parou</button></p></form>',
     "This step no longer counts": "Este passo não vale mais",
     "<h1>This step no longer counts</h1>": "<h1>Este passo não vale mais</h1>",
     "<p>It was already used, or it expired, so nothing was done now. Look at your shelf: if the works are not there yet, use the button again.</p>": "<p>Ele já foi usado, ou expirou, então nada foi feito agora. Veja a sua prateleira: se as obras ainda não estiverem lá, use o botão de novo.</p>",

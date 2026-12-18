@@ -140,7 +140,11 @@ DERIVED_FILES = ("fulltext_index.json", "fulltext_index.key",
 # relay.json likewise: it holds the secret that claims this
 # shelf's relay address, so a plain backup does not carry it;
 # a restored shelf registers a fresh relay identity.
-LOCAL_FILES = ("pcp-mapping.json", "relay.json")
+# stocking.json likewise: it says a starter stocking on this
+# machine never finished, so reopening here can admit and continue
+# it; a restored shelf simply holds the works it holds, and the
+# starter button finishes the rest without any marker's say-so.
+LOCAL_FILES = ("pcp-mapping.json", "relay.json", "stocking.json")
 
 # Restore caps, checked against declared sizes before anything is
 # extracted and against actual bytes while streaming. Generous —

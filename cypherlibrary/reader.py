@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import html
 import re
+import sys
 import secrets
 import shlex
 import time
@@ -128,6 +129,7 @@ from .peers import literal_ip_for_host
 from .reading import MAX_NOTE_LENGTH, STATUSES, ReadingState
 from .rendercache import context_digest
 from .starter import (STARTER_COLLECTION_NAME,
+                       interrupted_stocking,
                        is_bundled_starter_work,
                        restore_starter_work, seed_starter,
                        starter_stocking_needed,
@@ -146,6 +148,13 @@ MAX_RESULTS = 100
 # does not linger, and few enough that clicks cannot pin memory.
 STOCKING_STEP_SECONDS = 600
 MAX_STOCKING_STEPS = 8
+# How often the stocking state page asks again, and how long a
+# finished stocking's landing waits to be claimed: a count a
+# person can watch move without hammering a slow disk, and long
+# enough to come back from the rest of LIV to the book or shelf
+# the click was always headed to.
+STOCKING_REFRESH_SECONDS = 2
+STOCKING_RESULT_SECONDS = 600
 # A file that is not a known book format, waiting for its separate
 # confirmation: kept whole in memory on this machine, under a
 # strong random name, so confirming never means picking the file
@@ -836,6 +845,7 @@ background:var(--wash);border:1px solid var(--rule);border-radius:.9rem;
 padding:.65rem 1rem;margin:1rem 0}
 .reading-parts strong{color:var(--ink)}
 .reading-parts a{font-weight:600}
+progress{width:100%;height:1rem;accent-color:var(--gold)}
 figure{margin:1rem 0}
 figcaption{color:var(--caption);font-size:.95rem;margin:.4rem 0}
 code{font-family:ui-monospace,monospace;font-size:.92em;background:var(--wash);
@@ -6479,7 +6489,8 @@ FOOTER_LINE = "LIV keeps, VOX speaks — copies live on volunteers' shelves."
 
 
 def _page(title: str, body: str, body_class: str = "",
-          language: str = "pt-BR", refresh_url: str = "") -> bytes:
+          language: str = "pt-BR", refresh_url: str = "",
+          refresh_seconds: int = 0) -> bytes:
     t = lambda source: translate(language, source)  # noqa: E731
     # body_class comes only from DisplaySettings.body_class(),
     # built from allowlisted words; escaped anyway so no caller
@@ -6494,7 +6505,8 @@ def _page(title: str, body: str, body_class: str = "",
         # on to the book by meta refresh alone. The URL is built by
         # the reader from a validated work ID and an allowlisted
         # destination, and escaped anyway.
-        + (f'<meta http-equiv="refresh" content="0; url={_esc(refresh_url)}">'
+        + (f'<meta http-equiv="refresh" content="{int(refresh_seconds)}; '
+           f'url={_esc(refresh_url)}">'
            if refresh_url else "")
         # The home page titles itself "LIV — Biblioteca" (the app
         # window's name); every other page names itself first.
@@ -7298,6 +7310,10 @@ class Reader:
         # Consented stocking steps not yet claimed, by their
         # one-time name: (what was asked, when it stops counting).
         self._stocking_steps: dict[str, tuple[str, float]] = {}
+        # Stockings claimed and running (or finished, their landing
+        # not yet claimed), by the same one-time name: the real
+        # count so far, never a percent or an estimate.
+        self._stocking_jobs: dict[str, dict] = {}
         self._stocking_lock = threading.Lock()
         # Non-book files waiting for their confirmation, by their
         # one-time name: (fields, filename, bytes, kind, expiry).
@@ -7429,9 +7445,11 @@ class Reader:
             "back from its own page.")
 
     def _render(self, title: str, body: str,
-                refresh_url: str = "") -> bytes:
+                refresh_url: str = "",
+                refresh_seconds: int = 0) -> bytes:
         return _page(title, body, self.display.body_class(),
-                     self.lang, refresh_url=refresh_url)
+                     self.lang, refresh_url=refresh_url,
+                     refresh_seconds=refresh_seconds)
 
     def _progress_form(self, work_id: str, return_to: str = "work",
                        values: dict | None = None) -> str:
@@ -8178,7 +8196,7 @@ class Reader:
             prefix += f" --data {shlex.quote(self.data_dir)}"
         return f"<code>{_esc(prefix)} {rest}</code>"
 
-    def _starter_form(self) -> str:
+    def _starter_form(self, continuing: bool = False) -> str:
         """The one-click starter-works button (form-token guarded).
 
         This replaces the old first-run instruction to run a
@@ -8218,21 +8236,28 @@ class Reader:
                 "shelf)”. Nothing leaves this computer unless "
                 "you switch the network on.</p>")
             + self._t(
+                "<p><button class=\"primary\" type=\"submit\">Continue from "
+                "where it stopped</button></p></form>"
+                if continuing else
                 "<p><button class=\"primary\" type=\"submit\">Put the starter works "
                 "on my shelf</button></p></form>")
         )
 
-    def seed_starter_works(self) -> dict:
+    def seed_starter_works(self, progress=None) -> dict:
         """Stock this shelf with the bundled starter works.
 
         The same ``seed_starter`` the CLI's ``commons seed`` runs,
         signed with this shelf's curator key; idempotent, dials
-        nobody. Raises ValueError with the refusal reason when it
-        cannot honestly finish (nothing is half-seeded).
+        nobody. A refusal is decided before anything is touched;
+        work that really began keeps every finished work and its
+        interruption marker, so it can be admitted and continued
+        instead of pretending a first run. ``progress`` is told
+        the real count as it happens (see ``seed_starter``).
         """
         with self._add_lock:
             report = seed_starter(self.node, self._curator_identity(),
-                                  respect_declined=True)
+                                  respect_declined=True,
+                                  progress=progress)
         self.network.note_local_change()
         return report
 
@@ -8256,7 +8281,12 @@ class Reader:
         neither read our pages nor guess the name, still cannot
         stock someone else's shelf, and a name used, expired or
         invented stocks nothing. No percentage and no exact time
-        are promised: this page does not know either.
+        are promised: this page does not know either. Claiming the
+        step no longer blocks on the whole stocking -- it starts
+        the work in the background and answers a state page with
+        the real count (``stocking_status``), because a still
+        screen for a minute is indistinguishable from a stuck one,
+        and closing the program was the gesture it invited.
         """
         now = time.monotonic()
         with self._stocking_lock:
@@ -8323,6 +8353,216 @@ class Reader:
         if step is None or step[1] <= time.monotonic():
             return None
         return step[0]
+
+    def run_stocking(self, action: str, progress=None) -> tuple:
+        """Do one consented stocking; where it lands, as a result.
+
+        ``("redirect", url)`` to the book, or to the shelf with its
+        notice including how many removals were respected, and
+        ``("error", plain words)`` for a refusal or a disk that
+        said no -- the same endings whether the work ran in the
+        background behind a state page or at once because
+        everything already looked here.
+        """
+        if action == "showcase":
+            try:
+                work_id = self.showcase_read_work_id(progress=progress)
+            except ValueError as error:
+                return "error", self._friendly(error)
+            except OSError:
+                return "error", self._disk_refusal()
+            return "redirect", f"/read/{quote(work_id)}"
+        try:
+            report = self.seed_starter_works(progress=progress)
+        except ValueError as error:
+            return "error", self._friendly(error)
+        except OSError:
+            return "error", self._disk_refusal()
+        skipped = int(report.get("skipped_removed", 0))
+        return "redirect", ("/shelf?starter=1"
+                            + (f"&kept-removed={skipped}"
+                               if skipped > 0 else ""))
+
+    def _prune_stocking_jobs(self, now: float) -> None:
+        """Drop landings nobody came back for; caller holds the lock.
+        A running stocking is never pruned, however slow the disk."""
+        self._stocking_jobs = {
+            name: job for name, job in self._stocking_jobs.items()
+            if job["result"] is None
+            or job["finished"] + STOCKING_RESULT_SECONDS > now}
+
+    def stocking_status(self, name: str) -> tuple | None:
+        """The consented step's state: start it, watch it, land it.
+
+        The first claim starts the work in the background -- the
+        step was claimed exactly once, before any work, under the
+        name only the token-guarded answer carried -- and every
+        answer until it finishes is the state page with the real
+        count, so closing the tab, using the rest of LIV, or coming
+        back changes nothing about the work. The finished landing
+        is claimed exactly once too; an invented, expired, or
+        already-landed name is the same nothing as before.
+        """
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name or ""):
+            return None
+        now = time.monotonic()
+        with self._stocking_lock:
+            self._prune_stocking_jobs(now)
+            job = self._stocking_jobs.get(name)
+            starting = None
+            if job is None:
+                step = self._stocking_steps.pop(name, None)
+                if step is None or step[1] <= now:
+                    return None
+                job = {"action": step[0], "started": now, "done": 0,
+                       "total": 0, "current": "", "result": None,
+                       "finished": 0.0}
+                self._stocking_jobs[name] = job
+                starting = job
+            elif job["result"] is not None:
+                del self._stocking_jobs[name]
+                return job["result"]
+        if starting is not None:
+            threading.Thread(
+                target=self._stocking_worker, args=(starting,),
+                daemon=True, name="liv-stocking").start()
+        return "page", self._stocking_state_page(name, job)
+
+    def _stocking_worker(self, job: dict) -> None:
+        def progress(done: int, total: int, current: str) -> None:
+            with self._stocking_lock:
+                job.update(done=done, total=total, current=current)
+
+        try:
+            result = self.run_stocking(job["action"], progress=progress)
+        except Exception as error:  # a bug: a plain answer, never stuck
+            print(f"stocking failed: {type(error).__name__}: {error}",
+                  file=sys.stderr)
+            result = ("internal", None)
+        with self._stocking_lock:
+            job["result"] = result
+            job["finished"] = time.monotonic()
+
+    def _stocking_count(self, done: int, total: int) -> str:
+        return self._tf(
+            "{0} of {1} [[1:work ready|works ready]].",
+            self._num(done), self._num(total))
+
+    def _stocking_state_page(self, name: str, job: dict) -> bytes:
+        """The stocking as it really stands, updating itself.
+
+        The count of works ready out of the planned total and the
+        work being done now -- the numbers ``seed_starter`` itself
+        reports, never a percent, never an estimate -- a bar
+        proportional to that count, the elapsed time, and plain
+        permission to live meanwhile: the rest of LIV answers
+        during this (the server always could; no page said so),
+        and the shelf carries the way back here.
+        """
+        with self._stocking_lock:
+            done, total, current = (job["done"], job["total"],
+                                    job["current"])
+            started = job["started"]
+        step = f"/stocking/{name}"
+        elapsed = int(time.monotonic() - started)
+        if total:
+            now = (self._tf("Now: {0}.", _esc(current)) if current
+                   else self._t("Finishing the list of starter works."))
+            state = (
+                '<p class="reading-strip"><strong>'
+                + self._stocking_count(done, total)
+                + "</strong> " + now + "</p>"
+                + f'<p><progress value="{done}" max="{total}">'
+                + self._stocking_count(done, total)
+                + "</progress></p>"
+                + '<p class="meta">'
+                + self._t(
+                    "No estimate is promised: the count is the real "
+                    "work already done.")
+                + ((" " + self._tf(
+                        "Started {0} [[0:second|seconds]] ago.",
+                        self._num(elapsed))) if elapsed >= 2 else "")
+                + "</p>"
+                + "<p>" + self._t(
+                    "Each work is kept as soon as it is ready, so "
+                    "closing LIV now loses none of the works already "
+                    "ready; if any are still missing when you reopen, "
+                    "LIV says so and offers to continue from where "
+                    "it stopped.") + "</p>")
+        else:
+            state = (
+                '<p class="reading-strip">'
+                + self._t(
+                    "Starting -- checking what is already on your "
+                    "shelf.")
+                + "</p>"
+                + (('<p class="meta">' + self._tf(
+                        "Started {0} [[0:second|seconds]] ago.",
+                        self._num(elapsed)) + "</p>")
+                   if elapsed >= 2 else ""))
+        body = (
+            self._t("<h1>Putting works on your shelf</h1>")
+            + state
+            + "<p>" + self._t(
+                "This page updates itself every few seconds. You can "
+                "use the rest of LIV while this runs -- the work "
+                "continues here, and your shelf shows the way back "
+                "to this page.") + "</p>"
+            + '<p><a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(
+            self._t("Putting works on your shelf"), body,
+            refresh_url=step,
+            refresh_seconds=STOCKING_REFRESH_SECONDS)
+
+    def _running_stocking(self) -> tuple[str, dict] | None:
+        with self._stocking_lock:
+            self._prune_stocking_jobs(time.monotonic())
+            for name, job in self._stocking_jobs.items():
+                if job["result"] is None:
+                    return name, dict(job)
+        return None
+
+    def _stocking_strip(self) -> str:
+        """A stocking running, or one that was interrupted, said
+        where a person actually lands -- the showcase LIV opens
+        on, and the shelf. Running carries the real count and the
+        way back to the state page; interrupted admits the real
+        held count and offers to continue, never a pretend first
+        run over work already kept. Nothing, when neither is true.
+        """
+        running = self._running_stocking()
+        if running is not None:
+            name, job = running
+            if job["total"]:
+                said = self._tf(
+                    "The starter works are being put on your shelf: "
+                    "{0} of {1} [[1:work ready|works ready]].",
+                    self._num(job["done"]), self._num(job["total"]))
+            else:
+                said = self._t(
+                    "The starter works are being put on your shelf.")
+            return (
+                '<p class="reading-strip">' + said + " "
+                + f'<a href="/stocking/{name}">'
+                + self._t("See how it is going") + "</a></p>")
+        interrupted = interrupted_stocking(self.node)
+        if interrupted is None:
+            return ""
+        held, planned = interrupted
+        return (
+            '<div class="reading-strip"><p><strong>'
+            + self._t(
+                "Putting the starter works here was interrupted.")
+            + "</strong> "
+            + self._tf(
+                "{0} of {1} [[1:work|works]] [[0:is|are]] already "
+                "on your shelf. What arrived is kept and readable; "
+                "nothing was lost and nothing needs to start over.",
+                self._num(held), self._num(planned))
+            + "</p>"
+            + self._starter_form(continuing=True)
+            + "</div>")
 
     def stocking_step_gone_page(self) -> bytes:
         """A stocking step that no longer counts, in plain words."""
@@ -8432,6 +8672,13 @@ class Reader:
                 counts[kind] += 1
         drafts = len(self.drafts.all())
         if not any(counts.values()) and not drafts:
+            # A stocking running or interrupted is already said,
+            # with its count and its button, above this: the
+            # first-run guide under it would pretend a first run
+            # over work already done.
+            if self._running_stocking() is not None \
+                    or interrupted_stocking(self.node) is not None:
+                return ""
             return self._first_run_guide()
         here = "".join(
             f'<li><a href="/shelf?kind={kind}">'
@@ -11606,6 +11853,7 @@ class Reader:
         article tabs, with counts this shelf can honestly state.
         """
         stats = self.node.stats()
+        stocking = self._stocking_strip()
         body = (
             self._t("<h1>Showcase</h1>")
             + "<p class=\"meta\">"
@@ -11617,8 +11865,9 @@ class Reader:
                 self._num(stats["records"]))
             + "</p>"
             + self._network_strip()
+            + stocking
             + (self._first_run_guide()
-               if not self.node.manifests else "")
+               if not self.node.manifests and not stocking else "")
             # A book in hand beats the showcase: opening the LIV
             # mid-novel lands one click from the saved chapter,
             # not on a hunt through the shelf. Nothing in
@@ -11714,7 +11963,7 @@ class Reader:
                 return record.work_id
         return None
 
-    def showcase_read_work_id(self) -> str:
+    def showcase_read_work_id(self, progress=None) -> str:
         """Shelve the bundled showcase book if needed; its ID."""
         held = self.held_showcase_work_id()
         if held is not None:
@@ -11734,7 +11983,7 @@ class Reader:
         showcase_id = starter_work_id_for_title(SHOWCASE_TITLE)
         if showcase_id:
             self.node.declined.discard(showcase_id)
-        self.seed_starter_works()
+        self.seed_starter_works(progress=progress)
         for record in self.node.records.values():
             if record.title == SHOWCASE_TITLE and \
                     self.node.has_work(record.work_id):
@@ -12064,6 +12313,7 @@ class Reader:
             pager = ("<p class=\"meta\">" + " · ".join(links)
                      + "</p>")
         stats = self.node.stats()
+        stocking = self._stocking_strip()
         body = (
             self._t("<h1>Your shelf</h1>")
             + "<p class=\"meta\">"
@@ -12099,6 +12349,7 @@ class Reader:
             + (("<p>" + self._t("That did not work:")
                 + " " + _esc(starter_error) + "</p>")
                if starter_error else "")
+            + stocking
             + continue_reading
             + want_shelf
             + _kind_tabs(self.node, kind, self.display.language)
@@ -16360,50 +16611,23 @@ def make_reader_server(
             self._send(body, "text/html; charset=utf-8", status=500,
                        extra={"Content-Security-Policy": _PAGE_CSP})
 
-        def _finish_stocking(self, action: str):
-            """Do one consented stocking and land where it always
-            landed: the book, or the shelf with its notice --
-            including how many removals were respected. A refusal
-            or a disk that said no is explained the same plain way
-            whether the work ran behind a waiting page or at once
-            because everything already looked here."""
-            if action == "showcase":
-                try:
-                    work_id = reader.showcase_read_work_id()
-                except ValueError as error:
-                    self._html(reader.home(
-                        starter_error=reader._friendly(error)),
-                        status=400)
-                    return
-                except OSError:
-                    self._html(reader.home(
-                        starter_error=reader._disk_refusal()),
-                        status=400)
-                    return
+        def _send_stocking(self, result):
+            kind, payload = result
+            if kind == "page":
+                self._html(payload)
+            elif kind == "redirect":
                 self._send(b"", "text/plain; charset=utf-8",
-                           status=303,
-                           extra={"Location":
-                                  f"/read/{quote(work_id)}"})
-                return
-            try:
-                report = reader.seed_starter_works()
-            except ValueError as error:
-                self._html(reader.home(
-                    starter_error=reader._friendly(error)),
-                    status=400)
-                return
-            except OSError:
-                self._html(reader.home(
-                    starter_error=reader._disk_refusal()),
-                    status=400)
-                return
-            skipped = int(report.get("skipped_removed", 0))
-            self._send(b"", "text/plain; charset=utf-8",
-                       status=303,
-                       extra={"Location":
-                              "/shelf?starter=1"
-                              + (f"&kept-removed={skipped}"
-                                 if skipped > 0 else "")})
+                           status=303, extra={"Location": payload})
+            elif kind == "internal":
+                self._send_500()
+            else:
+                self._html(reader.home(starter_error=payload),
+                           status=400)
+
+        def _finish_stocking(self, action: str):
+            """A stocking with nothing slow ahead, at once: the same
+            endings the background work lands on (run_stocking)."""
+            self._send_stocking(reader.run_stocking(action))
 
         def do_POST(self):
             self.run_guarded(self._post, self._send_500)
@@ -17780,16 +18004,18 @@ def make_reader_server(
             elif path.startswith("/stocking/"):
                 # Not an open door: this claims a step a
                 # token-guarded POST already consented to, under a
-                # name only that answer carried, exactly once. An
-                # invented, expired or used name stocks nothing
-                # and says no more than that.
-                action = reader.claim_stocking_step(
+                # name only that answer carried, exactly once --
+                # starting the work in the background -- and then
+                # answers its real state until the landing itself
+                # is claimed once. An invented, expired or landed
+                # name stocks nothing and says no more than that.
+                result = reader.stocking_status(
                     path.removeprefix("/stocking/"))
-                if action is None:
+                if result is None:
                     self._html(reader.stocking_step_gone_page(),
                                status=400)
                 else:
-                    self._finish_stocking(action)
+                    self._send_stocking(result)
             elif path == "/removed":
                 self._html(reader.removed_page())
             elif path.startswith("/trash-delete/"):
