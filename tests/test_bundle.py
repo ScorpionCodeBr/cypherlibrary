@@ -55,7 +55,13 @@ def test_round_trip_is_catalog_only_and_then_sync_completes():
                       "deferred_new_curators": 0,
                       "deferred_curator_items": 0,
                       "deferred_curators": 0,
-                      "deferred_manifests": 0}
+                      "deferred_manifests": 0,
+                      # Verification budget (see
+                      # test_signature_verification_budget.py): the
+                      # record, the collection, and the announcement
+                      # were checked, nothing deferred.
+                      "signature_verifications": 3,
+                      "deferred_verification_items": 0}
     assert [r.title for r in reader.search("bundle demo")] == ["Bundle Demo"]
     # Catalog-only: known, pending, not held, not pinned, not readable.
     assert not reader.has_work(record.work_id)

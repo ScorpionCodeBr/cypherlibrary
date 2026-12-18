@@ -990,8 +990,18 @@ def adopt_commons(
                 "series; nothing was imported or pledged"])
 
     try:
+        # No verification budget on this second pass: the package
+        # was verified whole above, its sections capped by the one
+        # collection it describes, so the CPU is already spent and
+        # a budget here would only defer the collection behind its
+        # own records and pledge a list this shelf never received.
+        # The cost that remains is the first pass itself -- a
+        # package listing the full 10,000 works is minutes of
+        # checking on the slow Ed25519 path, an explicit act with
+        # the size stated in its header.
         imported = import_bundle(
-            node, json.dumps(bundle).encode("utf-8"), now=now)
+            node, json.dumps(bundle).encode("utf-8"), now=now,
+            max_signature_verifications=None)
     except BundleError as error:
         # Verification above is meant to make this unreachable; if
         # the importer still refuses, say so honestly instead of

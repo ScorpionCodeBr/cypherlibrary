@@ -31,6 +31,11 @@ file may not move the catalog by more than one sync round may, from
 never-seen curator keys in aggregate or from any single key. Excess
 is deferred — counted in the report, not stored — and importing the
 same file again admits the next slice, exactly as re-syncing does.
+The work is budgeted too, not only the storage: one import checks
+at most a declared number of signatures of material not already
+held, across every signed section together, so a file at the caps
+cannot spend minutes of CPU on well-formed forgeries that admit
+nothing (see ``DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT``).
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ from typing import TYPE_CHECKING
 
 from .catalog import CatalogRecord, Collection
 from .holders import HolderStatement
+from .identity import SignatureVerificationBudget
 from .keystatements import KeyStatement
 from .notes import SignedNote
 from .peers import PeerAnnouncement
@@ -91,6 +97,38 @@ MAX_BUNDLE_HOLDERS = 256
 DEFAULT_MAX_NEW_CURATORS_PER_IMPORT = 256
 DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_IMPORT = 10_000
 DEFAULT_MAX_ITEMS_PER_CURATOR_PER_IMPORT = 10_000
+
+# Per-import signature-verification budget, mirroring
+# DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC (a test pins the two
+# equal). The intake budgets above are consulted only about material
+# that already verified, so before this one a bundle at the declared
+# caps decided how long the import ran: measured 2026-12-18, one
+# verification costs roughly 6-7 ms of CPU on the standard-library
+# Ed25519 path, valid or forged, and a well-formed forged record of
+# 725 bytes fills 64 MiB with about 92,000 of them -- roughly ten
+# minutes of CPU, no progress and no cancel, for a file that admits
+# nothing. One import now shares a single budget across key
+# statements, records, collections, notes, peer announcements, and
+# holder statements, in section order: statements first, so a
+# statement flood that exhausts it defers the records behind it too
+# and a revocation is never deferred while the revoked key's records
+# are admitted. Everything refused cheaply (structure, blocked or
+# dead key, stale, over a storage cap) and every exact duplicate
+# spends nothing, so re-importing an honest file admits the next
+# slice at full speed. Excess is deferred unverified -- counted in
+# ``deferred_verification_items``, never stored, its manifests not
+# kept, and not counted rejected, because its signature was never
+# judged. 2,000 is sized against the real signed shelf of about
+# fifty works, not the caps: roughly forty such shelves, notes and
+# announcements included, and about thirteen seconds of CPU at worst
+# on the slow path. 0 verifies nothing new; None = no budget, for a
+# file the operator has decided to take whole. Honest limit, same
+# shape as the intake budgets': forgeries placed first can spend the
+# budget on every import and starve what stands behind them, so the
+# deferred and rejected counts are the decision point -- block the
+# key (refused before the budget is asked) or raise the budget for a
+# file that is trusted.
+DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT = 2_000
 
 
 class BundleError(ValueError):
@@ -163,6 +201,8 @@ def import_bundle(
         DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_IMPORT),
     max_items_per_curator: int | None = (
         DEFAULT_MAX_ITEMS_PER_CURATOR_PER_IMPORT),
+    max_signature_verifications: int | None = (
+        DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT),
 ) -> dict:
     """Import bundle bytes into a node. Returns a report dict.
 
@@ -196,13 +236,26 @@ def import_bundle(
     vouching record was deferred is not kept either (counted in
     ``deferred_manifests``); importing the same file again admits
     the next slice. Key statements, peer announcements, and holder
-    statements are not budgeted: they carry their own section and
-    storage caps, and a revocation must never wait behind a flood.
+    statements carry no intake budget: they have their own section
+    and storage caps, and a revocation must never wait behind a
+    flood of records.
+    ``max_signature_verifications``: the work budget (see
+    ``DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT``) -- at most
+    this many signatures of not-already-held entries are checked in
+    one import, across every signed section together and in section
+    order, statements first. Excess is deferred unverified, counted
+    in ``deferred_verification_items`` beside
+    ``signature_verifications`` for what was actually spent; a
+    manifest whose only vouching record was deferred unverified is
+    not kept either (``deferred_manifests``), because nothing this
+    shelf verified vouches for it. ``0`` verifies nothing new;
+    ``None`` disables it.
     """
     for label, budget in (
         ("max_new_curators", max_new_curators),
         ("max_new_curator_items", max_new_curator_items),
         ("max_items_per_curator", max_items_per_curator),
+        ("max_signature_verifications", max_signature_verifications),
     ):
         if budget is not None and (
             not isinstance(budget, int)
@@ -230,7 +283,11 @@ def import_bundle(
               "deferred_new_curators": 0,
               "deferred_curator_items": 0,
               "deferred_curators": 0,
-              "deferred_manifests": 0}
+              "deferred_manifests": 0,
+              "signature_verifications": 0,
+              "deferred_verification_items": 0}
+    verifications = SignatureVerificationBudget(
+        max_signature_verifications)
 
     # Key statements before records: a bundle carrying both a
     # revocation and the revoked key's records must refuse the
@@ -252,10 +309,17 @@ def import_bundle(
             # Exact duplicate (signature included): verified when
             # first accepted, not verified again on re-import.
             report["duplicates"] += 1
-        elif node.add_key_statement(statement, now=now, save=False)["accepted"]:
-            report["key_statements"] += 1
         else:
-            report["rejected"] += 1
+            refused_before = verifications.refused
+            if node.add_key_statement(
+                    statement, now=now, save=False,
+                    _verification_budget=verifications)["accepted"]:
+                report["key_statements"] += 1
+            elif verifications.refused == refused_before:
+                report["rejected"] += 1
+            # Else deferred unverified: counted by the budget, and
+            # the records behind it meet the same exhausted budget,
+            # so nothing this statement might have revoked walks in.
 
     # Intake budgets, mirroring Node._ingest: the known set is
     # snapshotted after key statements land — a revocation purging
@@ -329,6 +393,14 @@ def import_bundle(
             # Node.add_record). A same-ID record with a different
             # signature falls through to verification below.
             report["duplicates"] += 1
+        elif not verifications.spend():
+            # Deferred unverified: not stored, not judged, and its
+            # manifest is not kept below -- nothing verified here
+            # vouches for it. Remembered so that manifest counts
+            # deferred rather than rejected.
+            deferred_vouched.add(
+                (record.work_id, record.size,
+                 record.chunk_count, record.merkle_root))
         elif not record.verify():
             report["rejected"] += 1
         elif record.record_id in node.records:
@@ -361,6 +433,8 @@ def import_bundle(
             report["rejected"] += 1
         elif node.collections.get(collection.collection_id) == collection:
             report["duplicates"] += 1
+        elif not verifications.spend():
+            pass  # deferred unverified: counted by the budget
         elif not collection.verify():
             report["rejected"] += 1
         elif collection.collection_id in node.collections:
@@ -390,6 +464,8 @@ def import_bundle(
             report["rejected"] += 1
         elif node.notes.get(note.note_id) == note:
             report["duplicates"] += 1
+        elif not verifications.spend():
+            pass  # deferred unverified: counted by the budget
         elif not note.verify():
             report["rejected"] += 1
         elif note.note_id in node.notes:
@@ -474,10 +550,15 @@ def import_bundle(
             # the held one now counts rejected too, where a valid
             # one previously counted duplicates after verifying).
             report["rejected"] += 1
-        elif node.add_peer_announcement(announcement, now=now, save=False):
-            report["peers"] += 1
         else:
-            report["rejected"] += 1
+            refused_before = verifications.refused
+            if node.add_peer_announcement(
+                    announcement, now=now, save=False,
+                    _verification_budget=verifications):
+                report["peers"] += 1
+            elif verifications.refused == refused_before:
+                report["rejected"] += 1
+            # Else deferred unverified: counted by the budget.
 
     # Holder statements last: they are claims about works, useful
     # only once the records they name are in, and they pin, fetch,
@@ -502,11 +583,18 @@ def import_bundle(
             # Not newer than held: refused unverified, as with peer
             # announcements above.
             report["rejected"] += 1
-        elif node.add_holder_statement(statement, now=now, save=False):
-            report["holders"] += 1
         else:
-            report["rejected"] += 1
+            refused_before = verifications.refused
+            if node.add_holder_statement(
+                    statement, now=now, save=False,
+                    _verification_budget=verifications):
+                report["holders"] += 1
+            elif verifications.refused == refused_before:
+                report["rejected"] += 1
+            # Else deferred unverified: counted by the budget.
 
+    report["signature_verifications"] = verifications.spent
+    report["deferred_verification_items"] = verifications.refused
     node._save()
     return report
 
