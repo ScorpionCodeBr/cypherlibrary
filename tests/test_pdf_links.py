@@ -279,7 +279,7 @@ def test_reader_contents_page_anchors_and_links():
     pdf = outline_book()
     node, record = _shelf_with(pdf)
     page = Reader(node).read_page(record.work_id).decode()
-    assert "<h2>Contents</h2>" in page
+    assert '<h2 class="reading-contents">Contents</h2>' in page
     assert '<a href="#page-1">Capítulo • Um</a>' in page
     assert 'id="page-2"' in page
     # Hostile outline title escaped, never markup.

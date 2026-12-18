@@ -157,7 +157,7 @@ def test_index_is_the_books_own_headings():
         assert furniture not in index, furniture
     # No spine contents beside the real index, and every index link
     # resolves to an anchor the page actually carries.
-    assert "<h2>Contents</h2>" not in page
+    assert '<h2 class="reading-contents">Contents</h2>' not in page
     anchors = re.findall(r'href="#(titulo-[0-9]+)"', index)
     assert len(anchors) == 3
     for anchor in anchors:
@@ -180,7 +180,7 @@ def test_a_book_merely_discussing_the_source_is_not_mangled():
     ])
     page = read(data, title="Ensaio")
     assert "source-rights" not in page.split("</style>", 1)[1]
-    assert "<h2>Contents</h2>" in page
+    assert '<h2 class="reading-contents">Contents</h2>' in page
     assert '<h2 id="chapter-0">' in page
     assert (page.index("cita a marca")
             < page.index("DEPOIS-DA-CITACAO")
@@ -195,7 +195,7 @@ def test_too_few_headings_keeps_the_spine_contents():
             "Dois", "<p>Segue.</p><h3>Outro Título</h3><p>Fim.</p>")),
     ])
     page = read(data)
-    assert "<h2>Contents</h2>" in page
+    assert '<h2 class="reading-contents">Contents</h2>' in page
     assert '<a href="#chapter-0">Um</a>' in page
     assert '<a href="#chapter-1">Dois</a>' in page
     assert '<details class="book-index">' not in page
@@ -284,7 +284,7 @@ def test_source_edition_with_too_few_headings_gets_no_fake_list():
     # Neither a fake index nor the artifact chunk titles back; the
     # book still comes first and the license still closes it.
     assert '<details class="book-index">' not in page
-    assert "<h2>Contents</h2>" not in page
+    assert '<h2 class="reading-contents">Contents</h2>' not in page
     assert ">Cover<" not in page
     assert page.index("O-LIVRO-CURTO") < page.index("LICENCA-CURTA")
 

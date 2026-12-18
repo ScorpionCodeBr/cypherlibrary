@@ -104,10 +104,13 @@ def test_hostile_query_and_book_are_data_never_pattern():
                                   find="ressaca").decode()
     assert "<script>alert" not in page and "&lt;script&gt;" in page
     assert '<mark class="trecho" id="trecho-1">ressaca</mark>' in page
-    # The query is never reflected into the reading page.
+    # The query comes back in the box and the strip, escaped
+    # like any other words: data a person can correct, never
+    # markup the page runs.
     page = Reader(node).read_page(
         record.work_id, find='<img src=x onerror=alert(1)>').decode()
-    assert "onerror" not in page
+    assert "<img src=x" not in page
+    assert 'value="&lt;img src=x onerror=alert(1)&gt;"' in page
 
 
 def test_fair_budgets_water_fill_and_never_pass_the_total():
