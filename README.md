@@ -453,6 +453,47 @@ no living volunteer network -- the network is opt-in and off by
 default -- and independent attestation of the starter works does not
 exist; that decision is still the author's.
 
+Help is now the manual in reading order, and nothing promises an
+audience that does not exist. Help no longer points at a search that
+is not on the page or links to itself for more detail: finding and
+reading come first -- the search on the shelf page, tags as signed
+claims under Filters, Continue reading (only what you saved by hand;
+opening a book tracks nothing), inside a long book, comments and
+likes, collections, new books -- with the terminal section last. The
+safety copy is the twelfth item of the main navigation, its file
+name carries the day and the time, and the page, the download, and
+the restore command all name that one file (a tampered form name
+falls back to a fresh one); restoring is said honestly -- the
+installed Windows app offers no folder choice, so the page prints
+the two exact commands, in the file's own folder, that restore into
+a new folder and open that shelf. The work record remembers where
+you stopped: it leads with Continue reading at the exact saved
+chapter, percent and chapter named, beside reading from the start,
+and shows no ghost button without saved progress; the progress form
+says before the click that finished always saves 100%. The tag field
+suggests the tags really on this shelf, escaped and bounded, and a
+license code typed as a tag (cc0) matches the signed license field
+-- a filter synonym, never a rewritten record. Resuming an
+interrupted stocking never signs a work twice: the work being
+shelved when the program died is completed under its own existing
+record, the interruption strip says what really happened, and the
+elapsed time runs from the start and names this run. Publishing
+promises no audience: with the network off, your own article, Write,
+and My articles all say it stays only on this shelf and today only
+you see it; switched on but not connected sends nothing now; on,
+it promises no readers. Every license option reads in plain
+Portuguese before the click -- what others may do, whether they must
+credit you -- and the signed license values never changed. No new
+book this release: still 46 classics, 51 files, 38 Portuguese EPUBs
+inside the program, starter 42. Honest limits: restoring is still a
+terminal step, the first opening of a big book and the full-text
+search still wait without a count, there is no list of recently
+opened books, "poesia" is not a tag because no signed record carries
+a genre field, a duplicate an older version already signed is kept
+and never hidden or erased (it just never grows a third), no living
+volunteer network -- the network is opt-in and off by default -- and
+the author's Windows 11 retest is the final proof of the installer.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,

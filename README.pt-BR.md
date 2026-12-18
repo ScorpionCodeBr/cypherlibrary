@@ -470,6 +470,51 @@ voluntários — a rede é opcional e vem desligada — e atestação
 independente das obras iniciais não existe; essa decisão continua sendo
 do autor.
 
+A Ajuda agora é o manual em ordem de leitura, e nada promete um
+público que não existe. A Ajuda não aponta mais para uma busca que
+não está na página nem manda para ela mesma em busca de detalhes:
+encontrar e ler vem primeiro — a busca na página da prateleira, as
+etiquetas como afirmações assinadas em Filtros, Continuar lendo (só
+o que você salvou à mão; abrir um livro não acompanha nada), dentro
+de um livro longo, comentários e curtidas, coleções, livros novos —
+com a seção do terminal por último. A cópia de segurança é o décimo
+segundo item da navegação principal, o nome do arquivo carrega o dia
+e a hora, e a página, o download e o comando de restaurar nomeiam
+todos esse mesmo arquivo (um nome adulterado no formulário volta
+para um nome novo); restaurar é dito com honestidade — o aplicativo
+instalado no Windows não deixa escolher a pasta, então a página
+imprime os dois comandos exatos, na pasta do próprio arquivo, que
+restauram numa pasta nova e abrem essa prateleira. A ficha da obra
+lembra onde você parou: ela abre com Continuar lendo no capítulo
+exato salvo, com porcentagem e capítulo nomeados, ao lado de ler do
+começo, e não mostra botão fantasma sem progresso salvo; o
+formulário de progresso diz antes do clique que terminado sempre
+salva 100%. O campo de etiqueta sugere as etiquetas que existem de
+verdade nesta prateleira, escapadas e limitadas, e um código de
+licença digitado como etiqueta (cc0) encontra o campo de licença
+assinado — um sinônimo do filtro, nunca uma ficha reescrita.
+Retomar um abastecimento interrompido nunca assina uma obra duas
+vezes: a obra que estava sendo guardada quando o programa morreu é
+completada sob a ficha que ela já tinha, a faixa de interrupção diz
+o que aconteceu de verdade, e o tempo decorrido corre desde o
+início e nomeia esta vez. Publicar não promete público: com a rede
+desligada, o seu artigo, o Escrever e os Meus artigos dizem todos
+que ele fica só nesta prateleira e hoje só você vê; ligada nas
+configurações mas não conectada, nada sai agora; ligada, não promete
+leitores. Cada opção de licença se lê em português simples antes do
+clique — o que os outros podem fazer, se precisam citar você — e os
+valores assinados das licenças não mudaram. Nenhum livro novo nesta
+versão: continuam 46 clássicos, 51 arquivos, 38 EPUBs em português
+dentro do programa, 42 obras iniciais. Limites honestos: restaurar
+ainda é um passo de terminal, a primeira abertura de um livro grande
+e a busca no texto inteiro ainda esperam sem contagem, não há lista
+de últimos livros abertos, "poesia" não é etiqueta porque nenhuma
+ficha assinada carrega campo de gênero, uma duplicata que uma versão
+antiga já assinou é mantida, nunca escondida nem apagada (só nunca
+ganha uma terceira), ainda não existe rede viva de voluntários — a
+rede é opcional e vem desligada — e o reteste do autor no Windows 11
+é a prova final do instalador.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar

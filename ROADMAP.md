@@ -4997,6 +4997,41 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.23.0 (2026-12-18): Help is the manual in reading
+  order, the record remembers where you stopped, a resumed stocking
+  never signs a twin, and publishing promises no audience that does
+  not exist. Help drops the phantom search and the link to itself:
+  finding and reading first (search on the shelf page, tags as
+  signed claims, Continue reading as hand-saved only, comments and
+  likes, collections, new books), terminal last. The safety copy is
+  the twelfth navigation item; its file name carries day and time
+  and is the one file page, download and restore command name (a
+  tampered form name falls back fresh); restoring said honestly --
+  the installed Windows app offers no folder choice, so the page
+  prints the two exact commands in the file's folder. The work
+  record leads with Continue reading at the exact saved chapter
+  (percent and chapter named, no ghost button without progress),
+  finished says 100% before the click, the tag field suggests the
+  shelf's real tags (escaped, bounded datalist), and tag=cc0 matches
+  the signed license field as a filter synonym, never a rewritten
+  record. Resuming an interrupted stocking completes the interrupted
+  work under its own existing record -- never 43 records for 42
+  works again -- with an honest interruption strip and elapsed time
+  from the start, naming this run. Your own article, Write and My
+  articles state the real network state (off: only you see it today;
+  switched on but not connected: nothing leaves now; on: no readers
+  promised), and every license option reads in plain Portuguese
+  before the click, signed values unchanged; the site card that said
+  everyone sees your article is conditionalized the same way. No new
+  book: 46 classics, 51 files, 47 cards, 38 Portuguese EPUBs inside
+  the program, starter 42, catalog untouched. Declared limits:
+  restoring still terminal-only, the first opening of a big book and
+  the full-text search still wait without a count, no recently-opened
+  list, "poesia" is not a tag (no genre field in a signed record), a
+  duplicate an older version already signed is kept, never hidden or
+  erased, no living volunteer network, and the author's Windows 11
+  retest is the installer's final proof.
+
 - [x] Release 0.22.0 (2026-12-18): the first stocking shows its real
   count, an ancient year enters the window, Enter never publishes,
   and Marilia de Dirceo joins the shelf. Stocking runs in the
