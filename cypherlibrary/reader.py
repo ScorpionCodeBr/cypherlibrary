@@ -6281,6 +6281,80 @@ def _book_index(split, book: str, author: str):
     return found, offset
 
 
+def _chapter_display_labels(entries, language: str) -> dict:
+    """Index labels a person can tell apart, by anchor.
+
+    An edition in two volumes states ``III`` twice, and one
+    real edition states it twice inside one section and once
+    again in the next: a choice of three links all called
+    ``III``, a chapter selector with the same three, and "you
+    stopped at: VI" with no volume. Only a label the index
+    really repeats gains anything -- a unique label reads
+    exactly as the edition stated it, everywhere. A repeated
+    one is prefixed with the heading the edition itself puts
+    above its run of chapters (``VOLUME II · III``,
+    ``AS CARTAS · III``): the nearest preceding division the
+    body declared, or titled heading standing directly above
+    a chapter, so title-page furniture and a publisher's line
+    never become a section, and only a stated division or
+    chapter gains one: a repeated title page ("EÇA DE
+    QUEIROZ" opening each volume) must not be dressed in the
+    previous volume's name. When even that leaves two entries
+    with one name -- the edition's own repeated numeral --
+    position among those names tells them apart, in plain
+    words, and no chapter is renumbered. The index list itself
+    keeps the edition's words alone: there the volume already
+    stands above its chapters, in order. Nothing here changes
+    an anchor, a percent, or which chapter a question finds;
+    it only names what was already found.
+    """
+    counts: dict[str, int] = {}
+    for _anchor, heading, _at in entries:
+        counts[heading] = counts.get(heading, 0) + 1
+    repeated = {label for label, n in counts.items() if n > 1}
+    if not repeated:
+        return {anchor: heading for anchor, heading, _at in entries}
+
+    def chapter_like(label: str) -> bool:
+        declared = _label_declaration(label)
+        return declared is not None and declared[0] in (
+            "", "chapter", "canto")
+
+    context = ""
+    shown = []
+    for position, (anchor, heading, _at) in enumerate(entries):
+        above = context
+        declared = _label_declaration(heading)
+        if declared is not None and declared[0] in (
+                "part", "book", "section", "volume"):
+            context = heading
+        elif declared is None and position + 1 < len(entries) \
+                and chapter_like(entries[position + 1][1]):
+            context = heading
+        if heading in repeated and declared is not None \
+                and above and above != heading:
+            named = above
+            if len(named) > 80:
+                named = named[:79].rstrip() + "…"
+            shown.append((anchor, f"{named} · {heading}"))
+        else:
+            shown.append((anchor, heading))
+    totals: dict[str, int] = {}
+    for _anchor, name in shown:
+        totals[name] = totals.get(name, 0) + 1
+    seen: dict[str, int] = {}
+    result = {}
+    for anchor, name in shown:
+        total = totals[name]
+        if total > 1:
+            seen[name] = seen.get(name, 0) + 1
+            name = format_template(
+                language, "{0} ({1} of {2} with this name)",
+                name, seen[name], total)
+        result[anchor] = name
+    return result
+
+
 def _shown_link_anchors(book, split) -> dict:
     """Generated anchor numbers by block identity, for the places
     the showing actually reaches -- and every link past
@@ -6816,10 +6890,33 @@ def _bundled_copy_incomplete(node: Node, work_id: str) -> bool:
         chunk_id in node.chunks for chunk_id in pending.chunk_ids)
 
 
+def _curator_link_html(curator, pseudonym: str, own_key: str,
+                       language: str) -> str:
+    """One curator, named as a person can use it.
+
+    This shelf's own key is "you (this shelf)", never the raw
+    ``curator-<hash>`` pseudonym: every starter work is signed
+    with that key, so the hash stood on dozens of cards looking
+    like a stranger who catalogued the reader's whole shelf,
+    when it was the reader. Anyone else's key keeps its
+    pseudonym -- it is the only name that curator has here --
+    and the link still leads to the curator page either way,
+    where the full key stands. No key known (a shelf that has
+    signed nothing) names nobody "you".
+    """
+    own = bool(own_key) and isinstance(curator, str) \
+        and curator.strip().lower() == own_key.strip().lower()
+    label = (translate(language, "you (this shelf)") if own
+             else pseudonym)
+    return (f'<a href="/curator/{quote(curator)}">'
+            f"{_esc(label)}</a>")
+
+
 def _record_line(node: Node, record: CatalogRecord,
                  language: str = "pt-BR",
                  available_on_network: bool = False,
-                 show_similar: bool = True) -> str:
+                 show_similar: bool = True,
+                 own_key: str = "") -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     held = node.has_work(record.work_id)
     kind = getattr(record, "kind", "") or ""
@@ -6994,8 +7091,10 @@ def _record_line(node: Node, record: CatalogRecord,
         + (f" <span class=\"badge\">{_esc(language_badge)}</span>"
            if language_badge else "")
         + f"<div class=\"meta\">{t('catalogued by ')}"
-        f"<a href=\"/curator/{quote(record.curator)}\">{_esc(record.curator_pseudonym)}</a>"
-        "</div>"
+        + _curator_link_html(record.curator,
+                             record.curator_pseudonym,
+                             own_key, language)
+        + "</div>"
         + similar_html
         + f"{action}</div></div>"
     )
@@ -7666,11 +7765,12 @@ class Reader:
         if not entries:
             return ""
         current = entry.place if entry else ""
+        named = _chapter_display_labels(entries, self.lang)
         options = "".join(
             f'<option value="{anchor}"'
             f"{' selected' if anchor == current else ''}>"
-            f"{_esc(heading)}</option>"
-            for anchor, heading, _ in entries)
+            f"{_esc(named[anchor])}</option>"
+            for anchor, _heading, _ in entries)
         return (
             '<details class="chapter-mark"><summary>'
             + self._t("Mark where you stopped")
@@ -7702,6 +7802,7 @@ class Reader:
         except (KeyError, IntegrityError) as error:
             raise ValueError("this work is not on your shelf") from error
         _, entries, total = self._epub_body(data, work_id)
+        named = _chapter_display_labels(entries, self.lang)
         for found, heading, offset in entries:
             if found == anchor:
                 percent = (min(99, round(offset * 100 / total))
@@ -7710,7 +7811,7 @@ class Reader:
                 return self.reading.set(
                     work_id, "reading", percent,
                     note.note if note else "",
-                    place=anchor, place_label=heading)
+                    place=anchor, place_label=named[found])
         raise ValueError("that chapter is not in this book's index")
 
     def chapter_jump(self, work_id: str, query: str):
@@ -7778,6 +7879,7 @@ class Reader:
         anchors = _anchor_parts(
             _split_showing(showing, MAX_READ_CHARS))
         if matches:
+            named = _chapter_display_labels(entries, self.lang)
             body = (
                 f"<h1>{_esc(title)}</h1><p>"
                 + self._tf("Which one do you mean? These chapters "
@@ -7788,8 +7890,8 @@ class Reader:
                     + (f'?parte={anchors[anchor]}'
                        if anchors.get(anchor, 1) > 1 else "")
                     + f'#{anchor}">'
-                    f"{_esc(heading)}</a></li>"
-                    for anchor, heading, _ in matches)
+                    f"{_esc(named[anchor])}</a></li>"
+                    for anchor, _heading, _ in matches)
                 + "</ul>")
         else:
             body = (
@@ -8073,11 +8175,35 @@ class Reader:
         curator key, so it never happens silently on first open,
         and a shelf emptied on purpose is never reseeded behind
         the reader's back; the button simply waits to be asked.
+        Consent needs the fact stated, though: the page used to
+        say the works were checked and kept on this computer and
+        never that their records are signed with this shelf's
+        key, editions the reader never checked -- so the cards
+        then said a stranger-looking hash catalogued everything,
+        and switching the network on would publish those
+        attestations under the reader's key unannounced. The
+        plain sentence rides with the button itself, so every
+        door that offers the starter works (first run, help, an
+        empty search) says it before the click. What signing
+        should mean for works nobody here checked is a deeper
+        question this sentence does not decide; it only stops
+        hiding the present answer.
         """
         return (
             '<form action="/starter-works" method="post">'
             f'<input type="hidden" name="token" '
             f'value="{self.form_token}">'
+            + self._t(
+                "<p class=\"meta\">One honest detail before the "
+                "click: putting these works here signs their "
+                "catalog records with this shelf's own key — the "
+                "same key that signs what you publish — even "
+                "though you did not check these editions "
+                "yourself; they came with LIV, each stating its "
+                "rights and where its copy came from. That is why "
+                "their cards say “catalogued by you (this "
+                "shelf)”. Nothing leaves this computer unless "
+                "you switch the network on.</p>")
             + self._t(
                 "<p><button class=\"primary\" type=\"submit\">Put the starter works "
                 "on my shelf</button></p></form>")
@@ -10722,8 +10848,10 @@ class Reader:
             parts.append(
                 '<div class="work">'
                 f'<div class="meta">{label}{stars} · '
-                f'<a href="/curator/{quote(note.curator)}">'
-                f"{_esc(note.curator_pseudonym)}</a> · {when} "
+                + _curator_link_html(
+                    note.curator, note.curator_pseudonym,
+                    self._own_curator_key(), self.lang)
+                + f" · {when} "
                 + self._t("on ")
                 + f'<a href="/work/{quote(note.work_id)}#notes">'
                 f"{_esc(titles.get(note.work_id, note.work_id))}"
@@ -10748,7 +10876,8 @@ class Reader:
             parts.append(
                 _record_line(
                     self.node, record, self.lang,
-                    available_on_network=self.network.running)
+                    available_on_network=self.network.running,
+                    own_key=self._own_curator_key())
                 + '<p class="meta">'
                 + self._tf("{0} [[0:comment|comments]] from readers so far.",
                            self._num(count))
@@ -10873,8 +11002,10 @@ class Reader:
             parts.append(
                 "<div class=\"work\">"
                 f"<div class=\"meta\">{label}{stars} · "
-                f"<a href=\"/curator/{quote(note.curator)}\">"
-                f"{_esc(note.curator_pseudonym)}</a> · {when} "
+                + _curator_link_html(
+                    note.curator, note.curator_pseudonym,
+                    self._own_curator_key(), self.lang)
+                + f" · {when} "
                 "" + self._t("(claimed date, signed note)") + ""
                 + self._follow_form(note.curator,
                                     f"/work/{work_id}")
@@ -11194,7 +11325,8 @@ class Reader:
                     f'{self._num(totals[group])}</span></h3>')
             parts.append(_record_line(
                 self.node, record, self.display.language,
-                available_on_network=self.network.running))
+                available_on_network=self.network.running,
+                own_key=self._own_curator_key()))
         return "".join(parts)
 
     # -- showcase (vitrine) --------------------------------------
@@ -11255,7 +11387,16 @@ class Reader:
                 f'<input type="hidden" name="token" '
                 f'value="{self.form_token}">'
                 f'<button type="submit">{self._t("Read now")}'
-                "</button></form>")
+                "</button></form>"
+                # This click stocks the starter works too, signed
+                # with this shelf's key like the button that says
+                # so at length; a shorter door is no excuse for
+                # silence about whose key signs.
+                + self._t(
+                    "<p class=\"meta\">The first time, the starter "
+                    "works come with it — signed with this shelf's "
+                    "own key, even though you did not check these "
+                    "editions yourself.</p>"))
         return (
             '<section class="showcase">'
             '<figure style="margin:0">'
@@ -11708,7 +11849,8 @@ class Reader:
                 if not kind and sort == "author"
                 else "".join(_record_line(
                     self.node, r, self.display.language,
-                    available_on_network=self.network.running)
+                    available_on_network=self.network.running,
+                    own_key=self._own_curator_key())
                     for r in records))
                or (self._t(
                    "<p>No articles of this kind on this shelf "
@@ -11844,7 +11986,8 @@ class Reader:
                     self._num(hit.occurrences))
                 parts.append(
                     _record_line(self.node, hit.record, self.display.language,
-                             available_on_network=self.network.running)
+                             available_on_network=self.network.running,
+                             own_key=self._own_curator_key())
                     + "<div class=\"meta\">" + how
                     + f"{where}</div><div>{_esc(hit.snippet)}</div>"
                     + f'<div><a href="/read/'
@@ -11987,7 +12130,8 @@ class Reader:
             + f"<p class=\"meta\">{header}</p>"
             + next_steps
             + ("".join(_record_line(self.node, r, self.lang,
-                             available_on_network=self.network.running)
+                             available_on_network=self.network.running,
+                             own_key=self._own_curator_key())
                        for r in results)
                or self._t(
                    "<p>No matches with these filters. The filters "
@@ -12428,8 +12572,10 @@ class Reader:
                 ) + details)
                 parts.append(
                     f"<div class=\"meta\">{self._t('catalogued by ')}"
-                    f"<a href=\"/curator/{quote(record.curator)}\">"
-                    f"{_esc(record.curator_pseudonym)}</a></div></div>"
+                    + _curator_link_html(
+                        record.curator, record.curator_pseudonym,
+                        self._own_curator_key(), self.lang)
+                    + "</div></div>"
                 )
             if records_last_page > 1:
                 links = []
@@ -12510,7 +12656,8 @@ class Reader:
             parts.append(self._t("<h2>Other editions</h2>") + note
                          + "".join(
                              _record_line(self.node, r, self.lang,
-                             available_on_network=self.network.running)
+                             available_on_network=self.network.running,
+                             own_key=self._own_curator_key())
                              for r in shown)
                          + pager)
         # The look-alikes, under their own heading and in plain
@@ -12580,7 +12727,8 @@ class Reader:
                 + "".join(
                     _record_line(self.node, r, self.lang,
                     available_on_network=self.network.running,
-                    show_similar=False)
+                    show_similar=False,
+                    own_key=self._own_curator_key())
                     for r in shown)
                 + pager)
         if work_id not in self.node.declined or held:
@@ -12998,12 +13146,13 @@ class Reader:
         entry = self.reading.get(work_id)
         if any(r.format == "epub" for r in records):
             epub, entries, total = self._epub_body(data, work_id)
+            named = _chapter_display_labels(entries, self.lang)
             target = None
             exact = False
             if entry is not None and entry.place:
                 for anchor, heading, _ in entries:
                     if anchor == entry.place:
-                        target, exact = (anchor, heading), True
+                        target, exact = (anchor, named[anchor]), True
                         break
             if (target is None and entry is not None
                     and 0 < entry.percent < 100
@@ -13015,7 +13164,7 @@ class Reader:
                 for anchor, heading, offset in entries:
                     if offset > place:
                         break
-                    target = (anchor, heading)
+                    target = (anchor, named[anchor])
             if target is not None:
                 # The Continue-reading card lands here without the
                 # home page ever opening the book.
@@ -15114,7 +15263,9 @@ class Reader:
             + (self._tf(", version {0}", c.version)
                if c.series else "")
             + ", " + self._t("by") + " "
-            f"<a href=\"/curator/{quote(c.curator)}\">{_esc(c.curator_pseudonym)}</a></span>"
+            + _curator_link_html(c.curator, c.curator_pseudonym,
+                                 own_key, self.lang)
+            + "</span>"
             f"{'<div>' + _esc(c.description) + '</div>' if c.description else ''}</div>"
             for cid, c in collections
         )
@@ -15217,8 +15368,10 @@ class Reader:
         )
         parts.append(
             f"<p class=\"meta\">{self._t('by')} "
-            f"<a href=\"/curator/{quote(collection.curator)}\">"
-            f"{_esc(collection.curator_pseudonym)}</a> · "
+            + _curator_link_html(
+                collection.curator, collection.curator_pseudonym,
+                self._own_curator_key(), self.lang)
+            + " · "
             + self._tf("{0} [[0:work|works]]",
                        self._num(len(collection.work_ids)))
             + f"{version}</p>"
@@ -15325,7 +15478,8 @@ class Reader:
             records = self.node.records_for(work_id)
             if records:
                 parts.append(_record_line(self.node, records[0], self.lang,
-                                       available_on_network=self.network.running))
+                                       available_on_network=self.network.running,
+                                       own_key=self._own_curator_key()))
             else:
                 parts.append(
                     f"<div class=\"work\"><code>{_esc(work_id)}</code> "
@@ -15566,7 +15720,8 @@ class Reader:
                          + "</p>")
             parts.append(self._t("<h2>Catalogued works</h2>") + note + "".join(
                 _record_line(self.node, r, self.lang,
-                             available_on_network=self.network.running) for r in shown
+                             available_on_network=self.network.running,
+                             own_key=self._own_curator_key()) for r in shown
             ) + pager)
         return self._render(pseudonym, "".join(parts))
 
