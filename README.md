@@ -494,6 +494,44 @@ and never hidden or erased (it just never grows a third), no living
 volunteer network -- the network is opt-in and off by default -- and
 the author's Windows 11 retest is the final proof of the installer.
 
+The first screen is a library, an article reads on its own record,
+and an empty search offers the shelf's own nearest word. A brand-new
+shelf no longer opens with hundreds of words before the first
+button: one plain sentence and the button come first, what you are
+agreeing to -- the starter records are signed with this shelf's own
+key even though you did not check these editions yourself, and
+nothing leaves this computer unless you switch the network on -- is
+said before the click, with the honest detail folded below; there
+are no Step 1 / Step 2 headings, the network is named optional with
+no living network today, and no search box sits over zero works.
+Your own curator page carries your pen name when you have written
+under one, and the starter collection shows in Portuguese -- whose
+list it is said plainly, the signed record itself never rewritten.
+An article reads on its record: whole when it is short, only the
+beginning, named as such, when it is long. A like is a reader's:
+liking your own article is refused and never counted, an old
+self-like from before the rule stays out of the count and can be
+undone by signing the retraction -- no signed record is rewritten
+-- and comment counts in My articles reconcile readers' and yours.
+When a catalog search finds nothing, "Did you mean" offers only
+real words from this shelf's titles, authors and tags, each
+suggestion actually run before it is shown, under hard bounds;
+full-text search makes no suggestion and says so. A filter year
+that cannot work shows the shape that does, BC years included, in
+plain Portuguese. Inside a book the headings now stand at
+consecutive levels with every anchor and index entry unchanged,
+the extraction note is folded (a scanned PDF's note stays open),
+and the stocking wait refreshes every 15 seconds instead of two,
+says so, offers Update now, and a manual view never refreshes
+itself. No new book this release: still 46 classics, 51 files, 38
+Portuguese EPUBs inside the program, starter 42. Honest limits:
+your own comment still weighs in relevance, restoring is still a
+terminal step, the first opening of a big book and the full-text
+search still wait without a count, there is no list of recently
+opened books, no living volunteer network -- the network is opt-in
+and off by default -- and the author's Windows 11 retest is the
+final proof of the installer.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,

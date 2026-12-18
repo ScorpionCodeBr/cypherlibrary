@@ -4997,6 +4997,36 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.24.0 (2026-12-18): the first screen is a library,
+  an article reads on its record, and an empty search offers the
+  shelf's own nearest word. A new shelf leads with one plain
+  sentence and the button (about 122/131 visible words against 312
+  before), the signing consent said before the click with the honest
+  detail folded below, no Step 1 / Step 2, the network optional with
+  no living network today, no search over zero works; your curator
+  page carries your pen name and the starter collection shows in
+  Portuguese, signed record never rewritten. An article reads whole
+  on its record when short (up to 32,768 bytes), only the beginning
+  when long; a self-like is refused and never counted (an old one
+  stays out of the count, undoable by signed retraction, no signed
+  record rewritten), and My articles reconciles comment counts.
+  "Did you mean" appears only on a catalog zero, from real title,
+  author and tag words, each suggestion run before it is shown,
+  hard bounds, full-text without suggestion declared; filter-year
+  errors show the working shape, BC included, in Portuguese. Book
+  headings stand at consecutive levels (Dom Casmurro: zero jumps,
+  309 anchors and 151 index entries identical; renderer/7), the
+  extraction note folded with a scanned PDF's left open, and the
+  stocking refresh went from 2s to 15s, said aloud, with Update now
+  and a manual view that never refreshes itself. No new book: 46
+  classics, 51 files, 47 cards, 38 Portuguese EPUBs inside the
+  program, starter 42, catalog untouched. Declared limits: your own
+  comment still weighs in relevance, restoring still terminal-only,
+  the first opening of a big book and the full-text search still wait
+  without a count, no recently-opened list, no living volunteer
+  network, and the author's Windows 11 retest is the installer's
+  final proof.
+
 - [x] Release 0.23.0 (2026-12-18): Help is the manual in reading
   order, the record remembers where you stopped, a resumed stocking
   never signs a twin, and publishing promises no audience that does

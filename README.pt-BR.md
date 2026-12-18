@@ -515,6 +515,45 @@ ganha uma terceira), ainda não existe rede viva de voluntários — a
 rede é opcional e vem desligada — e o reteste do autor no Windows 11
 é a prova final do instalador.
 
+A primeira tela é uma biblioteca, um artigo se lê na ficha dele, e
+uma busca vazia oferece a palavra mais perto da própria prateleira.
+Uma prateleira nova não abre mais com centenas de palavras antes do
+primeiro botão: uma frase simples e o botão vêm primeiro, e o que
+você está aceitando — os registros iniciais são assinados com a
+chave desta prateleira, mesmo sem você ter conferido estas edições
+pessoalmente, e nada sai deste computador a menos que você ligue a
+rede — é dito antes do clique, com o detalhe honesto dobrado
+abaixo; não há mais Passo 1 / Passo 2, a rede é nomeada opcional,
+sem rede viva hoje, e nenhuma caixa de busca fica sobre zero obras.
+A sua página de curador carrega o seu nome de pena quando você já
+escreveu com um, e a coleção inicial aparece em português — de quem
+é a lista dito com clareza, o registro assinado nunca reescrito. Um
+artigo se lê na ficha: inteiro quando é curto, só o começo, nomeado
+como começo, quando é longo. Curtida é de leitor: curtir o seu
+próprio artigo é recusado e nunca contado, uma autocurtida antiga,
+de antes da regra, fica fora da contagem e pode ser desfeita
+assinando a retirada — nenhum registro assinado é reescrito — e as
+contagens de comentários em Meus artigos reconciliam os de leitores
+e os seus. Quando uma busca no catálogo não encontra nada, "Você
+quis dizer" oferece só palavras reais dos títulos, autores e
+etiquetas desta prateleira, cada sugestão rodada de verdade antes de
+aparecer, com tetos duros; a busca no texto inteiro não sugere, e
+diz isso. Um ano de filtro que não funciona mostra o formato que
+funciona, anos a.C. incluídos, em português simples. Dentro de um
+livro, os títulos agora ficam em níveis consecutivos, com todas as
+âncoras e entradas do índice iguais, a nota de extração vem dobrada
+(a de um PDF escaneado fica aberta), e a espera do abastecimento
+atualiza a cada 15 segundos em vez de dois, diz isso, oferece
+Atualizar agora, e a vista manual nunca se atualiza sozinha. Nenhum
+livro novo nesta versão: continuam 46 clássicos, 51 arquivos, 38
+EPUBs em português dentro do programa, 42 obras iniciais. Limites
+honestos: o seu próprio comentário ainda pesa na relevância,
+restaurar ainda é um passo de terminal, a primeira abertura de um
+livro grande e a busca no texto inteiro ainda esperam sem contagem,
+não há lista de últimos livros abertos, ainda não existe rede viva
+de voluntários — a rede é opcional e vem desligada — e o reteste do
+autor no Windows 11 é a prova final do instalador.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar
