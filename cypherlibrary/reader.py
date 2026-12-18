@@ -122,7 +122,7 @@ from .starter import (is_bundled_starter_work,
                        restore_starter_work, seed_starter,
                        starter_stocking_needed,
                        starter_work_id_for_title)
-from .search import SearchFilters
+from .search import SearchFilters, _tokens
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
                        portrait_bytes)
@@ -7538,7 +7538,19 @@ class Reader:
         bare = (_numeral_value(folded)
                 if re.fullmatch(r"[0-9]{1,4}[oa]?|[ivxlcdm]{1,15}",
                                 folded) else None)
-        if declared is not None:
+        # Folding erases punctuation, the minus sign included, so
+        # "-1" used to land silently on chapter I -- a chapter
+        # nobody asked for. A signed numeral, alone or after a
+        # division word, gets the same plain miss as 999; a title
+        # carrying a hyphen is no full match and still searches.
+        signed = re.fullmatch(
+            r"(?:cap[ií]tulo|cap\.?|chapter|parte|part|livro|book|"
+            r"tomo|canto|se[çc][aã]o|section|volume|vol\.?)?\s*"
+            r"[-+\u2212]\s*(?:[0-9]{1,4}[oaºª]?|[ivxlcdm]{1,15})",
+            asked, re.IGNORECASE)
+        if signed:
+            matches = []
+        elif declared is not None:
             matches = [entry for entry in entries
                        if _label_declaration(entry[1]) == declared]
         elif bare is not None:
@@ -10269,14 +10281,16 @@ class Reader:
                         "{0} new [[0:book|books]] in the catalog",
                         self._num(len(fresh))) + "</h2>")
                 for book in fresh:
-                    size_kb = max(1, round(book.size / 1000))
+                    # The one size formatter, so a book is not
+                    # 1900 KB here and 1,9 MB on its own page.
+                    size = display_size(self.lang, book.size)
                     parts.append(
                         '<div class="work work-card"><div '
                         'class="work-body">'
                         f'<div class="work-title">'
                         f'{_esc(book.title)}</div>'
                         f'<div class="meta">{_esc(book.author)} · '
-                        f'{book.year} · {size_kb} KB · '
+                        f'{book.year} · {size} · '
                         f'{_esc(book.format)}</div>'
                         '<form action="/channel/download" '
                         'method="post">'
@@ -10332,8 +10346,15 @@ class Reader:
         # Article tabs highlight by relevance by default (likes
         # and comments, decayed); books stay alphabetical, and
         # either can be flipped explicitly.
-        if sort not in ("relevance", "recent", "title"):
-            sort = "relevance" if kind else "title"
+        # Books can be ordered by the person, not only by address:
+        # author (the grouped shelf, the default), title, the
+        # year the record states, or newest in the catalog -- so a
+        # book just imported is findable instead of lost among
+        # thirty classics. Relevance stays reachable by address.
+        if sort not in (("relevance", "recent", "title") if kind
+                        else ("author", "title", "year", "recent",
+                              "relevance")):
+            sort = "relevance" if kind else "author"
         if error:
             body = (self._t("<h1>Your shelf</h1>")
                     + _search_form(language=self.lang)
@@ -10367,8 +10388,13 @@ class Reader:
         elif sort == "recent":
             catalog.sort(key=lambda r: (
                 -r.created_at, _fold_for_find(r.title)))
-        elif kind:
+        elif sort == "title":
             catalog.sort(key=lambda r: _fold_for_find(r.title))
+        elif sort == "year":
+            # The year the signed record states, oldest first; a
+            # record stating none goes last, never year zero.
+            catalog.sort(key=lambda r: (
+                r.year is None, r.year or 0, _fold_for_find(r.title)))
         else:
             # Books sit on labelled shelves — public-domain
             # classics, my shelf, available on the network —
@@ -10427,12 +10453,19 @@ class Reader:
             pager_template = (
                 "Showing {0}–{1} of {2} works in this shelf's "
                 "catalog, most recent first (page {3} of {4}).")
-        elif kind:
+        elif sort == "title":
             order_note = self._t(
                 "<p class=\"meta\">Alphabetical by title.</p>")
             pager_template = (
                 "Showing {0}–{1} of {2} works in this shelf's "
                 "catalog, by title (page {3} of {4}).")
+        elif sort == "year":
+            order_note = self._t(
+                "<p class=\"meta\">By the year the record states, "
+                "oldest first; books stating no year come last.</p>")
+            pager_template = (
+                "Showing {0}–{1} of {2} works in this shelf's "
+                "catalog, by stated year (page {3} of {4}).")
         else:
             order_note = self._t(
                 "<p class=\"meta\">In each group, books are "
@@ -10465,7 +10498,7 @@ class Reader:
             # Paging keeps the order it is paging: dropping it
             # sent page two of the most recent back to the
             # default order, under a note naming neither.
-            if sort != ("relevance" if kind else "title"):
+            if sort != ("relevance" if kind else "author"):
                 suffix += f"&amp;sort={sort}"
             links = []
             if page > 1:
@@ -10538,7 +10571,18 @@ class Reader:
                     "elsewhere — this order is your shelf's "
                     "view, not a verdict.</p>")
                  if sort == "relevance" else ""))
-                if kind else "")
+                if kind else
+                (("<p class=\"sort-links\">"
+                  + self._t("Order by:") + " "
+                  + "".join(
+                      f'<a href="/shelf?sort={value}"'
+                      + (' class="active"' if sort == value else "")
+                      + f">{self._t(label)}</a>"
+                      for value, label in (
+                          ("author", "Author"), ("title", "Title"),
+                          ("year", "Year"),
+                          ("recent", "Most recent")))
+                  + "</p>") if catalog else ""))
             + (self._t(
                 "<p class=\"meta\">Articles travel like books: "
                 "the catalog record spreads by gossip so everyone "
@@ -10555,7 +10599,7 @@ class Reader:
             # interleave the groups, and headings there repeated
             # with a whole-group count over a single book.
             + ((self._grouped_books(catalog, records)
-                if not kind and sort == "title"
+                if not kind and sort == "author"
                 else "".join(_record_line(
                     self.node, r, self.display.language,
                     available_on_network=self.network.running)
@@ -10592,6 +10636,22 @@ class Reader:
                         "That search does not work: {0}. Nothing "
                         "was searched; fix it and try again.",
                         _esc(error)) + "</p>")
+            return self._render(self._t("Search"), body)
+        if not _tokens(query) and not (
+                filters and filters.active and not full_text):
+            # Nothing typed is not "0 works match": an empty box,
+            # spaces, or punctuation alone gets asked for a word,
+            # and no held shelf is scanned to answer nothing.
+            # Filters alone still browse their slice, as before.
+            body = (self._t("<h1>Search</h1>")
+                    + _search_form(query, full_text=full_text,
+                                   filters=filters,
+                                   language=self.lang,
+                                   raw_filters=raw_filters)
+                    + self._t(
+                        "<p>Type a word to search — a title, an "
+                        "author, or, inside the books, words you "
+                        "remember from the text.</p>"))
             return self._render(self._t("Search"), body)
         if full_text:
             # The bounded scan already collects and ranks every
@@ -10659,12 +10719,27 @@ class Reader:
                         named(report.unsearched)) + "</p>")
             for hit in hits:
                 where = f" · {_esc(hit.location)}" if hit.location else ""
+                # What the number is, or no number: common words
+                # summed read as relevance and were not, so only an
+                # exactly counted thing carries a count here.
+                how = {
+                    "exact": self._tf(
+                        "the exact phrase appears {0} "
+                        "[[0:time|times]]",
+                        self._num(hit.occurrences)),
+                    "near": self._t(
+                        "all the words appear close together "
+                        "in this passage"),
+                    "scattered": self._t(
+                        "the words never appear together in "
+                        "one passage"),
+                }.get(hit.kind) or self._tf(
+                    "{0} [[0:occurrence|occurrences]]",
+                    self._num(hit.occurrences))
                 parts.append(
                     _record_line(self.node, hit.record, self.display.language,
                              available_on_network=self.network.running)
-                    + "<div class=\"meta\">"
-                    + self._tf("{0} [[0:occurrence|occurrences]]",
-                               self._num(hit.occurrences))
+                    + "<div class=\"meta\">" + how
                     + f"{where}</div><div>{_esc(hit.snippet)}</div>"
                     + f'<div><a href="/read/'
                       f'{quote(hit.record.work_id)}?'
@@ -10928,6 +11003,22 @@ class Reader:
             parts.append(
                 "<p>" + self._t("That did not work:") + " "
                 + _esc(self._t(network_error)) + "</p>")
+        # A declared non-book says so on its page in every state,
+        # not only while the network fetch question is up: whoever
+        # received a program, or meets it offline, gets the same
+        # words the importer got. The fetch branch below states it
+        # at length with its checkbox, so it is not repeated there.
+        non_book = _work_non_book_kind(records)
+        non_book_notice = (
+            "<p><strong>" + self._t(_non_book_what(non_book))
+            + "</strong> " + self._t(
+                "LIV cannot open it here and never runs it; "
+                "downloading it here brings a plain .bin "
+                "attachment, never a file that opens by itself. "
+                "That format is what whoever catalogued it "
+                "declared, and a declaration can be wrong — this "
+                "is not a guarantee about what the file really is.")
+            + "</p>" if non_book else "")
         if work_id in self.node.declined and not held:
             parts.append(self._t(
                 "<p><span class=\"badge\">removed</span> You "
@@ -10946,6 +11037,7 @@ class Reader:
                 "<a href=\"/removed\">Books and articles you "
                 "removed</a>.</p>")
                 + self._restore_form(work_id))
+            parts.append(non_book_notice)
         elif held:
             readable = any(r.format in _READABLE_FORMATS for r in records)
             if readable:
@@ -10959,6 +11051,7 @@ class Reader:
                     "<p class=\"meta\">Bytes are hash-verified "
                     "against the work ID before they are handed "
                     "over.</p>"))
+            parts.append(non_book_notice)
         elif records and is_bundled_starter_work(work_id):
             # A book that ships with the software: the exact bytes
             # are already on this computer, so placing it is one
@@ -10998,7 +11091,6 @@ class Reader:
                 "the shelves serving it; every chunk is checked "
                 "against its fingerprint, and an interrupted "
                 "download resumes where it stopped.</p>"))
-            non_book = _work_non_book_kind(records)
             if non_book:
                 # The person receiving a program from a stranger
                 # gets the same separate question the importer
@@ -11053,6 +11145,7 @@ class Reader:
                 "it when you connect to the network, which stays off "
                 "unless you switch it on; opening this page never "
                 "dials anyone.</p>"))
+            parts.append(non_book_notice)
             parts.append(
                 "<p><a href=\"/network\">"
                 + self._t("Connect to the network to download it")
@@ -11194,8 +11287,12 @@ class Reader:
                 parts.append(
                     "<p class=\"meta\">" + " · ".join(links)
                     + "</p>")
-        parts.append(self._t("<h2>Your reading</h2>")
-                     + self._progress_form(work_id))
+        if not non_book:
+            # No "want to read / 45% read" for a program: progress
+            # is for books, and an entry saved before this rule is
+            # the person's own and is not deleted here.
+            parts.append(self._t("<h2>Your reading</h2>")
+                         + self._progress_form(work_id))
         parts.append(self._notes_html(work_id, note_error, note_values))
         # The editions page the same way, in the order the capped
         # listing always showed; a malformed ``editions_page`` is
@@ -11496,8 +11593,9 @@ class Reader:
         parts = [self._t("<h1>Delete this copy for good?</h1>"),
                  f"<p><strong>{_esc(title)}</strong></p>",
                  '<p class="meta">'
-                 + self._tf("Trash copy: {0} KB on this computer.",
-                            max(1, round(self.node.trash_size(work_id) / 1000)))
+                 + self._tf("Trash copy: {0} on this computer.",
+                            display_size(self.lang,
+                                         self.node.trash_size(work_id)))
                  + "</p>",
                  self._t("<p>This deletes the only copy kept in the "
                          "local trash on this computer. It cannot "
@@ -11578,8 +11676,10 @@ class Reader:
                         "local trash on this computer, so bringing "
                         "it back returns the text itself.</p>")
                        + '<p class="meta">'
-                       + self._tf("Trash copy: {0} KB on this computer.",
-                                  max(1, round(self.node.trash_size(work_id) / 1000)))
+                       + self._tf("Trash copy: {0} on this computer.",
+                                  display_size(
+                                      self.lang,
+                                      self.node.trash_size(work_id)))
                        + "</p>"
                        + f'<p><a href="/trash-delete/'
                        f'{quote(work_id)}">'

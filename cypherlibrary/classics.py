@@ -286,6 +286,16 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "'Yaya Garcia' -- declared on the book page, text exact.",
     ),
     _entry(
+        "Relíquias de Casa Velha", "Machado de Assis", 1908, 1906, "pt",
+        "Machado de Assis's penultimate book: the sonnet to "
+        "Carolina, the stories -- among them 'Pae contra mae', "
+        "Brazilian literature's hardest portrait of slavery --, "
+        "critical pages and two comedies. Shelved here in the "
+        "1906 H. Garnier edition, period spelling, the source "
+        "copy's two transcription notes declared on the book "
+        "page and kept exactly in the text.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -616,6 +626,24 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "modern editorial apparatus; no interior illustrations, only "
         "the typographic 1919 title page), source eBook #67780",
         _source_license(1908), 67780, "e0d483e3e64cbe715e842898428b5c629d4a2ea5b94df003db6f6e55375c2a52", 290271),
+    _epub_source(
+        "Relíquias de Casa Velha", "Relíquias de Casa Velha",
+        "Machado de Assis",
+        1906, "pt",
+        "Original Portuguese text, the 1906 H. Garnier, "
+        "Livreiro-Editor edition (Rio de Janeiro--Paris), the year "
+        "of the original publication and in the author's lifetime, "
+        "period spelling -- the title page spells 'Reliquias de "
+        "Casa Velha', shelved here under today's 'Relíquias de Casa "
+        "Velha'; the source copy carries two transcription notes, "
+        "kept at the end of the book exactly as they stand: obvious "
+        "publisher errors were corrected by the source and the index "
+        "was moved to the front -- nothing else was corrected here "
+        "(no translator, no modern editorial apparatus, no interior "
+        "illustrations, only the typographic 1906 title page, and "
+        "even the publisher's advertisement for another book before "
+        "it, as issued), source eBook #67935",
+        _source_license(1908), 67935, "76ba5c1bd802823674e8307acfa86dc96ba29709fc145ae7bdc1d788dac99c24", 250032),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

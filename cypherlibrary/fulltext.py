@@ -79,9 +79,12 @@ INDEX_KEY_FILENAME = "fulltext_index.key"
 # /2: TXT/MD now decode in the encoding they were saved in
 # (legacy Windows-1252, BOM-marked UTF-16), so entries extracted
 # as replacement characters under /1 must not be searched again.
+# /3: an EPUB segment is one stated heading's words, not one spine
+# file's, so entries cached under /2 label passages with the file's
+# first heading (the license, the author) instead of the chapter.
 # The index is derived data: an old file loads empty and every
 # work simply re-extracts on its next search.
-INDEX_FORMAT = "cypherlibrary-fulltext-index/2"
+INDEX_FORMAT = "cypherlibrary-fulltext-index/3"
 MAX_INDEX_WORKS = 2_000
 # Entries scanned on load: far more than MAX_INDEX_WORKS so a file
 # padded with junk (or unauthenticated) entries cannot crowd the
@@ -99,6 +102,18 @@ class FullTextHit:
     snippet: str
     location: str = ""  # chapter title or "page N", when known
     occurrences: int = 0
+    # How the words met, which is also what ``occurrences`` counts:
+    # "occurrences" (a quoted phrase or one loose word, counted
+    # exactly), "exact" (unquoted words standing contiguous in the
+    # typed order, counted exactly), "near" (every word in one
+    # passage; the count is passages found, a ranking tiebreak the
+    # reader does not present as a relevance number), or
+    # "scattered" (the words are in different places; no count).
+    kind: str = "occurrences"
+    # Ascending ranking key: adjacency first, never raw word
+    # counts, so the book holding the remembered sentence beats a
+    # book repeating its common words all over.
+    rank: tuple = (9,)
 
 
 @dataclass
@@ -120,7 +135,10 @@ class FullTextReport:
 
 def _clean(value: str) -> str:
     """One printable line: a hostile work must not smuggle terminal
-    escapes or layout into a snippet."""
+    escapes or layout into a snippet. Replacement characters go
+    too: a legacy byte nobody could decode is not a word of the
+    book, and a snippet must not end in a row of them."""
+    value = value.replace("\ufffd", "")
     return " ".join(
         "".join(ch if ch.isprintable() else " " for ch in value).split()
     )
@@ -514,24 +532,33 @@ def fair_budgets(lengths: list[int], total: int) -> list[int]:
 
 def match_segments(
     segments: list[tuple[str, str]], query: str
-) -> tuple[str, str, int] | None:
-    """(snippet, location, occurrences) when the work matches, else
-    None. Whole words only, accent-insensitive; a quoted phrase
-    must occur contiguous and in order inside one segment (a
-    chapter break is a real break); loose words must each occur
-    somewhere. Occurrences count each phrase occurrence once plus
-    each loose word's occurrences. The snippet is the first real
-    passage -- the phrase, or the first place the loose words meet
-    -- in the work's own words."""
+) -> tuple[str, str, int, tuple, str] | None:
+    """(snippet, location, occurrences, rank, kind) when the work
+    matches, else None. Whole words only, accent-insensitive; a
+    quoted phrase must occur contiguous and in order inside one
+    segment (a chapter break is a real break); loose words must
+    each occur somewhere.
+
+    Ranking is adjacency, never raw counts: a person who remembers
+    "conselheiro Vale morreu" without knowing about quotes gets the
+    book where those words stand together, not the book repeating
+    "vale" and "morreu" for three hundred pages. Unquoted words
+    contiguous in the typed order beat words merely near each
+    other, the tightest passage beats a looser one, and words
+    scattered through the book come last. ``occurrences`` counts
+    only what its ``kind`` says (see FullTextHit) -- never the
+    common words summed, a number that read as relevance and was
+    not. The snippet is the best passage, in the work's own words,
+    and holds every query word whenever one passage does."""
     parsed = parse_full_text_query(query)
     if not parsed:
         return None
     counts, surfaces = _scan_tokens(segments, set(parsed.tokens))
     if any(not counts.get(token) for token in parsed.tokens):
         return None
-    occurrences = sum(counts[term] for term in parsed.terms)
-    first = None  # (segment index, location, text, start, end)
+    first = None  # (segment index, start, location, text, end)
     if parsed.phrases:
+        occurrences = 0
         for phrase in parsed.phrases:
             pattern = _phrase_pattern(phrase, surfaces)
             found = 0
@@ -551,27 +578,116 @@ def match_segments(
             if not found:
                 return None
             occurrences += found
-    else:
+        kind, rank = "occurrences", (0, -occurrences)
+    elif len(parsed.terms) == 1:
+        occurrences = counts[parsed.terms[0]]
+        kind, rank = "occurrences", (0, -occurrences)
         for number, (location, text) in enumerate(segments):
-            # Only a segment holding the anchor can hold a passage;
-            # a segment where the words meet beats an earlier one
-            # where the anchor stands alone, so walk them all until
-            # a meeting is found, remembering the first stand-in.
             spans = _passages(text, parsed, surfaces, counts, 1)
-            if not spans:
-                continue
-            start, end = spans[0]
-            if first is None:
-                first = (number, start, location, text, end)
-            if len(parsed.terms) == 1 or _meets(text, parsed, surfaces,
-                                                spans[0]):
-                first = (number, start, location, text, end)
+            if spans:
+                first = (number, spans[0][0], location, text,
+                         spans[0][1])
                 break
+    else:
+        # The remembered sentence first: the words contiguous, in
+        # the typed order, quotes or no quotes.
+        pattern = _phrase_pattern(parsed.terms, surfaces)
+        exact = 0
+        if pattern is not None:
+            for number, (location, text) in enumerate(segments):
+                hit = pattern.search(text)
+                if hit is None:
+                    continue
+                exact += pattern.subn("", text)[1]
+                if first is None:
+                    first = (number, hit.start(), location, text,
+                             hit.end())
+        if exact:
+            occurrences, kind = exact, "exact"
+            rank = (0, -exact)
+        else:
+            best = None  # (span length, segment, start, ...)
+            meetings = 0
+            stand_in = None
+            for number, (location, text) in enumerate(segments):
+                spans = _passages(text, parsed, surfaces, counts,
+                                  MAX_ANCHORS_EXAMINED)
+                if not spans:
+                    continue
+                if stand_in is None:
+                    stand_in = (number, spans[0][0], location, text,
+                                spans[0][1])
+                if not _meets(text, parsed, surfaces, spans[0]):
+                    continue  # the anchor alone: no meeting here
+                meetings += len(spans)
+                for start, finish in spans:
+                    candidate = (finish - start, number, start,
+                                 location, text, finish)
+                    if best is None or candidate[:3] < best[:3]:
+                        best = candidate
+            if best is not None:
+                length, number, start, location, text, finish = best
+                first = (number, start, location, text, finish)
+                occurrences, kind = meetings, "near"
+                rank = (1, length, -meetings)
+            else:
+                first = stand_in
+                occurrences, kind = 0, "scattered"
+                # The rarest word leads, so a book where every word
+                # is plentiful still beats one holding each once --
+                # but only among the scattered, never over a passage.
+                rank = (2, -min(counts[t] for t in parsed.terms))
     if first is None:
         return None
     _number, start, location, text, end = first
-    # A little of what came before, more of what follows, and
-    # never half a word at either edge when a space is near.
+    return (_snippet(text, start, end, parsed, surfaces),
+            _clean(location)[:200], occurrences, rank, kind)
+
+
+def _snippet(text, start, end, parsed, surfaces) -> str:
+    """The passage in the work's own words, holding every query
+    word the passage holds. A passage that fits is shown whole,
+    with a little of what came before and more of what follows,
+    never half a word at either edge when a space is near. A wide
+    passage -- words near, but hundreds of characters apart -- is
+    shown as the words' own surroundings joined by ellipses,
+    instead of a blind cut that dropped the very word searched
+    for off the end."""
+    if end - start > MAX_SNIPPET_CHARS:
+        windows = []
+        for token in parsed.tokens:
+            found = _spans(_token_pattern(surfaces[token]),
+                           text[start:end], 1)
+            if found:
+                word = (start + found[0][0], start + found[0][1])
+                windows.append((max(start, word[0] - 55),
+                                min(end, word[1] + 55), *word))
+        if windows:
+            windows.sort()
+            merged = [list(windows[0])]
+            for low, high, word_low, word_high in windows[1:]:
+                if low <= merged[-1][1]:
+                    merged[-1][1] = max(merged[-1][1], high)
+                    merged[-1][3] = max(merged[-1][3], word_high)
+                else:
+                    merged.append([low, high, word_low, word_high])
+            pieces = []
+            for low, high, word_low, word_high in merged:
+                # Whole words at the edges, but never trimming
+                # into the searched word itself.
+                if low > start:
+                    space = text.find(" ", low, word_low)
+                    low = space + 1 if space != -1 else low
+                if high < end:
+                    space = text.rfind(" ", word_high, high)
+                    high = space if space != -1 else high
+                pieces.append(_clean(text[low:high]))
+            snippet = " … ".join(piece for piece in pieces if piece)
+            if merged[0][0] > 0:
+                snippet = "…" + snippet
+            if merged[-1][1] < len(text):
+                snippet += "…"
+            return snippet
     begin = max(0, start - 80)
     if begin:
         space = text.find(" ", begin, start)
@@ -587,9 +703,7 @@ def match_segments(
         snippet = "…" + snippet
     if finish < len(text):
         snippet += "…"
-    return snippet[: MAX_SNIPPET_CHARS + 2], _clean(location)[:200], \
-        occurrences
-
+    return snippet
 
 def _meets(text, parsed, surfaces, span) -> bool:
     """Whether every loose word occurs inside ``span`` -- a real

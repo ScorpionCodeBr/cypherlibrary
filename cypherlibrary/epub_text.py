@@ -42156,13 +42156,38 @@ _WORD_SKIP_TAGS = _SKIP_TAGS | {"svg", "img", "image", "input",
                                "audio", "map"}
 
 
-def _words_from_xml(root) -> str:
-    """One chapter's stated words, in document order. Block edges
-    separate words; inline markup never does, so a word split by
-    emphasis stays one word, as in the reading showing."""
+# Headings at any level open a search segment of their own: old
+# editions set "CAPITULO I" as an <h4> and a bare roman numeral as
+# an <h3>, inside spine files that carry many chapters under one
+# title-page heading, so labelling a passage with the file's first
+# heading named the license or the author, never the chapter the
+# words stand in. Bounded: a hostile book minting headings stops
+# opening segments at the cap and its words keep flowing into the
+# last one, so nothing becomes unsearchable.
+_WORD_HEADING_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+MAX_WORD_SEGMENTS = 5_000
+
+
+def _words_from_xml(root) -> list[tuple[str, str]]:
+    """One chapter's stated words as ``(heading, words)`` segments,
+    in document order, a new segment at every visible heading (the
+    heading's own words open it, so the chapter name stays
+    searchable where it stands). The first heading is ``""`` when
+    words precede any heading. Block edges separate words; inline
+    markup never does, so a word split by emphasis stays one word,
+    as in the reading showing."""
+    segments: list[tuple[str, str]] = []
+    title = ""
     parts: list[str] = []
 
+    def flush() -> None:
+        words = _clean_text("".join(parts))
+        parts.clear()
+        if words:
+            segments.append((title, words))
+
     def walk(element, inherited) -> None:
+        nonlocal title
         tag = _local_name(element.tag)
         if tag in _WORD_SKIP_TAGS:
             return
@@ -42172,6 +42197,12 @@ def _words_from_xml(root) -> str:
             return
         visible = _effective_visible(_visibility(style), inherited) \
             if style else inherited
+        if visible and tag in _WORD_HEADING_TAGS \
+                and len(segments) < MAX_WORD_SEGMENTS:
+            heading = _clean_text(_visible_inline_text(element))
+            if heading:
+                flush()
+                title = heading[:MAX_CHAPTER_TITLE]
         if tag in ("br", "hr"):
             parts.append(" ")
             return
@@ -42192,7 +42223,8 @@ def _words_from_xml(root) -> str:
             parts.append(" ")
 
     walk(root, True)
-    return _clean_text("".join(parts))
+    flush()
+    return segments
 
 
 class _WordsHTMLParser(HTMLParser):
@@ -42204,7 +42236,9 @@ class _WordsHTMLParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
-        self.title = ""
+        self.segments: list[tuple[str, str]] = []
+        self._segment_title = ""
+        self._heading_mark = 0
         self._head_title = ""
         self._stack: list[tuple[str, bool]] = []  # (tag, muted)
         self._capture: list[str] | None = None
@@ -42232,8 +42266,11 @@ class _WordsHTMLParser(HTMLParser):
         if tag in _WORD_BOUNDARY_TAGS:
             self.parts.append(" ")
         if self._capture is None and not hidden:
-            if tag in _HEADING_TAGS and not self.title \
-                    and not self._muted():
+            if tag in _WORD_HEADING_TAGS and not self._muted():
+                # Where this heading's words begin in the flow, so
+                # its end tag can open a segment exactly there --
+                # the same split the XML walk makes.
+                self._heading_mark = len(self.parts)
                 self._capture, self._capture_tag = [], tag
             elif tag == "title" and not self._head_title:
                 # The head is muted for words; its title still names
@@ -42251,8 +42288,13 @@ class _WordsHTMLParser(HTMLParser):
             text = _clean_text("".join(self._capture))
             if tag == "title":
                 self._head_title = text
-            elif text:
-                self.title = text
+            elif text and len(self.segments) < MAX_WORD_SEGMENTS:
+                before = _clean_text(
+                    "".join(self.parts[:self._heading_mark]))
+                if before:
+                    self.segments.append((self._segment_title, before))
+                self.parts = self.parts[self._heading_mark:]
+                self._segment_title = text[:MAX_CHAPTER_TITLE]
             self._capture = None
         if tag in _WORD_BOUNDARY_TAGS:
             self.parts.append(" ")
@@ -42267,11 +42309,22 @@ class _WordsHTMLParser(HTMLParser):
         if not self._muted():
             self.parts.append(data)
 
+    def word_segments(self) -> list[tuple[str, str]]:
+        words = _clean_text("".join(self.parts))
+        self.parts = []
+        if words:
+            self.segments.append((self._segment_title, words))
+        return self.segments
+
 
 def _chapter_words(data: bytes, fallback_title: str):
-    """``(title, words)`` for one chapter, or None when the chapter
-    is refused (entities, nesting past the cap) — the same chapters
-    the reading showing skips."""
+    """``[(heading, words), ...]`` for one chapter -- a segment per
+    heading the chapter states, so a passage is labelled with the
+    chapter it stands in, not the spine file's first heading -- or
+    None when the chapter is refused (entities, nesting past the
+    cap), the same chapters the reading showing skips. Words before
+    any heading (or in a chapter stating none) carry the head title,
+    or the fallback when the book states not even that."""
     prepared = _prepare_xml(data)
     if prepared is None:
         return None
@@ -42283,30 +42336,22 @@ def _chapter_words(data: bytes, fallback_title: str):
         parser.close()
         if parser.too_deep:
             return None
-        title = (parser.title or parser._head_title)[:MAX_CHAPTER_TITLE]
-        return title or fallback_title, _clean_text("".join(parser.parts))
+        unnamed = parser._head_title[:MAX_CHAPTER_TITLE] or fallback_title
+        return [(title or unnamed, words)
+                for title, words in parser.word_segments()]
     if _exceeds_element_depth(root):
         return None
-    title = ""
-    title_element = None
+    head_title = ""
     for element in root.iter():
-        if _local_name(element.tag) in _HEADING_TAGS \
-                and not _element_hidden(element):
-            title = _clean_text(_visible_inline_text(element))
-            if title:
-                title_element = element
-                break
-    if not title:
-        for element in root.iter():
-            if _local_name(element.tag) == "title":
-                title = _clean_text(_inline_text(element))
-                break
-    title = title[:MAX_CHAPTER_TITLE]
-    return title or fallback_title, _words_from_xml(root)
-
+        if _local_name(element.tag) == "title":
+            head_title = _clean_text(_inline_text(element))
+            break
+    unnamed = head_title[:MAX_CHAPTER_TITLE] or fallback_title
+    return [(title or unnamed, words)
+            for title, words in _words_from_xml(root)]
 
 def extract_epub_words(data: bytes) -> list[tuple[str, str]]:
-    """``(chapter title, words)`` per readable chapter, for search.
+    """``(heading, words)`` segments per readable chapter, for search.
 
     Same archive, spine, and cap rules as ``extract_epub_text`` and
     the same EpubTextError when the file is not a readable EPUB or
@@ -42389,17 +42434,27 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
                 continue
             if chapter is None:
                 continue
-            title, words = chapter
-            if not words:
-                continue
-            room = MAX_TEXT_CHARS - total_chars
-            if room <= 0:
+            spent = False
+            for title, words in chapter:
+                if len(segments) >= MAX_WORD_SEGMENTS:
+                    # Past the segment cap the words still search,
+                    # flowing into the last segment under its name.
+                    last_title, last_words = segments[-1]
+                    title, words = last_title, last_words + " " + words
+                    segments.pop()
+                    total_chars -= len(last_words)
+                room = MAX_TEXT_CHARS - total_chars
+                if room <= 0:
+                    spent = True
+                    break
+                if len(words) > room:
+                    segments.append((title, words[:room]))
+                    spent = True
+                    break
+                segments.append((title, words))
+                total_chars += len(words)
+            if spent:
                 break
-            if len(words) > room:
-                segments.append((title, words[:room]))
-                break
-            segments.append((title, words))
-            total_chars += len(words)
     if not chapters:
         raise EpubTextError("EPUB reading order lists no readable chapters")
     return segments

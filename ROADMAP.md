@@ -4997,6 +4997,34 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.11.0 (2026-12-18): the remembered sentence wins,
+  the shelf gets its own order, and Reliquias de Casa Velha joins
+  the shelf. Searching inside held books now ranks by adjacency:
+  the words together and in order come first, the count is honest
+  (exact phrase, nearby words, or scattered -- never a sum of
+  common words dressed as relevance), the snippet contains what
+  was searched, and the place named is the real chapter. The
+  books shelf can be ordered by author, title, year, or most
+  recent. Small frictions closed: a non-book repeats its warning
+  on its own page, an empty search invites instead of reporting
+  zero works, a chapter that does not exist is refused with an
+  explanation, and the trash shows one size, not two roundings.
+  The shelf gains *Relíquias de Casa Velha* (1906) by Machado de
+  Assis, his penultimate book -- the sonnet to Carolina, the
+  stories including 'Pae contra mae', critical pages and two
+  comedies -- in the 1906 H. Garnier edition, the year of the
+  original publication, period spelling; the source copy's two
+  transcription notes (obvious publisher errors corrected by the
+  source, index moved to the front) declared on the book page
+  and kept exactly, the publisher's advertisement before the
+  title page kept as issued, no interior illustrations, only the
+  typographic 1906 title page (even as an anonymous ornament, the
+  Brazilian anonymous-work term expired long ago; no
+  identification was found, which is not proof none ever existed)
+  -- 36 classics, 41 works, 28 Portuguese EPUBs bundled. Honest
+  limits: no live volunteer network exists, the network is opt-in
+  and off by default; the installer is unsigned, and the author's
+  Windows 11 retest is the final proof of the installer.
 - [x] Release 0.10.0 (2026-12-18): honest words, the reader's
   appearance wins, and Iaia Garcia joins the shelf. A bundled
   classic never placed on the shelf is no longer called an

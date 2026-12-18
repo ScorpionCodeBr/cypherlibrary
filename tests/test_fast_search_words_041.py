@@ -135,7 +135,14 @@ def test_real_classic_same_words_far_less_cpu():
     full_cpu = time.process_time() - start
     old = [(c.title, " ".join(c.paragraphs))
            for c in showing.chapters if c.paragraphs]
-    assert [t for t, _ in fast] == [t for t, _ in old]
+    # Search segments split at every stated heading, where the
+    # reading showing keeps one chapter per spine file: every old
+    # chapter name still stands, and the chapters inside a file
+    # (I, II, III... under one title page) name their own words
+    # instead of the file's first heading naming them all.
+    assert {t for t, _ in old} <= {t for t, _ in fast}
+    assert {"I", "II", "III"} <= {t for t, _ in fast}
+    assert len(fast) > len(old)
     missing = (Counter(" ".join(w for _, w in old).split())
                - Counter(" ".join(w for _, w in fast).split()))
     # Only the showing's generated markers/separators may be absent.

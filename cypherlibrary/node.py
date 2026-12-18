@@ -4144,12 +4144,15 @@ class Node:
             segments, _cut = truncate_segments(segments, budget)
             matched = match_segments(segments, query)
             if matched:
-                snippet, location, occurrences = matched
+                snippet, location, occurrences, rank, kind = matched
                 report.hits.append(FullTextHit(
                     record=record, snippet=snippet, location=location,
-                    occurrences=occurrences))
+                    occurrences=occurrences, rank=rank, kind=kind))
         report.truncated = bool(report.partial or report.unsearched)
-        report.hits.sort(key=lambda h: (-h.occurrences, h.record.title.lower()))
+        # Adjacency first (see fulltext.match_segments): the book
+        # where the remembered words stand together beats a book
+        # repeating the common ones; title only breaks real ties.
+        report.hits.sort(key=lambda h: (h.rank, h.record.title.lower()))
         report.total_hits = len(report.hits)
         report.hits = report.hits[:limit]
         self.fulltext_index.save_if_dirty()

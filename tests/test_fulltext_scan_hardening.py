@@ -59,7 +59,16 @@ def test_match_agrees_with_naive_scan():
         else:
             assert result is not None, query
             assert result[1] == expected[0], query
-            assert result[2] == expected[1], query
+            if len(set(_tokens(query))) == 1:
+                # One word is counted exactly, as the naive scan does.
+                assert result[2] == expected[1], query
+            else:
+                # Several words are never summed into a fake
+                # relevance number: the count is the exact phrase
+                # or the passages where they meet, never the
+                # common words added together.
+                assert result[4] in ("exact", "near", "scattered")
+                assert result[2] < expected[1], query
 
 
 def test_match_across_chunk_boundaries_and_huge_word():
@@ -70,7 +79,9 @@ def test_match_across_chunk_boundaries_and_huge_word():
     text = "a " * 600_000 + "biblioteca " + "b" * 1_500_000 + " farol"
     result = match_segments([("", text)], "biblioteca farol")
     assert result is not None
-    assert result[2] == 2
+    # A million and a half characters apart is no passage: found,
+    # honestly scattered, with no invented occurrence count.
+    assert result[4] == "scattered" and result[2] == 0
     assert "biblioteca" in result[0]
     assert match_segments([("", "b" * 1_500_000 + "farol")],
                           "farol") is None

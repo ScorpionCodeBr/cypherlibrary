@@ -2649,7 +2649,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{_printable(record.title)} — "
                   f"{_printable(record.author) or 'unknown author'}"
                   f" [{_printable(record.format) or '?'}]{where}, "
-                  f"{hit.occurrences} occurrence(s)")
+                  + {"exact": f"the exact phrase appears "
+                              f"{hit.occurrences} time(s)",
+                     "near": "all the words close together "
+                             "in this passage",
+                     "scattered": "the words never together "
+                                  "in one passage"}.get(
+                         hit.kind,
+                         f"{hit.occurrences} occurrence(s)"))
             print(f"  {record.work_id}")
             print(f"  {hit.snippet}")
         if report.total_hits > len(report.hits):

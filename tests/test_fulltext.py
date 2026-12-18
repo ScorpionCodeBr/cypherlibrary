@@ -81,7 +81,10 @@ def test_txt_accent_insensitive_all_tokens_and_ranking():
     add(node, curator, "Só biblioteca aqui.".encode(), "Dois", "txt")
     report = node.search_full_text("biblioteca nao")
     assert [h.record.title for h in report.hits] == ["Um"]
-    assert report.hits[0].occurrences == 3
+    # The words stand contiguous once; the count is that phrase,
+    # never "biblioteca" twice plus "nao" once summed.
+    assert report.hits[0].kind == "exact"
+    assert report.hits[0].occurrences == 1
     assert "não" in report.hits[0].snippet
     assert report.scanned == 2 and report.skipped == 0
     assert not report.truncated
