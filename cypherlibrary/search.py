@@ -98,8 +98,42 @@ def _tokens(text: str) -> list[str]:
     return _TOKEN.findall(_fold(text))
 
 
-_APOSTROPHE_WORD = re.compile(r"[^\W_]+(?:['’ʼ][^\W_]+)+", re.UNICODE)
+_WORD_OR_APOSTROPHE = re.compile(r"[^\W_]+|['’ʼ]", re.UNICODE)
 _ORDINAL = re.compile(r"(\d{1,4})[oa]")
+
+
+def _apostrophe_words(folded: str) -> list[str]:
+    """Every ``word'word`` run in folded text, marks included.
+
+    Exactly what ``[^\\W_]+(?:['’ʼ][^\\W_]+)+`` found, found by
+    walking the words and marks once instead: that pattern, over
+    one long word with an apostrophe elsewhere in the field, made
+    the engine retry from every character of the word — quadratic
+    in a field a stranger signs (measured: a maximum-length title
+    cost about a tenth of a second, a hundred such records most of
+    fifteen seconds of a first search, and a synced catalog may
+    carry far more). A run is a word joined to the next word by
+    one mark, touching on both sides, as often as that repeats."""
+    pieces = [(match.start(), match.end(), match.group())
+              for match in _WORD_OR_APOSTROPHE.finditer(folded)]
+    found = []
+    index = 0
+    while index < len(pieces):
+        if pieces[index][2] in "'’ʼ":
+            index += 1
+            continue
+        last = index
+        while (last + 2 < len(pieces)
+               and pieces[last + 1][2] in "'’ʼ"
+               and pieces[last + 2][2] not in "'’ʼ"
+               and pieces[last + 1][0] == pieces[last][1]
+               and pieces[last + 2][0] == pieces[last + 1][1]):
+            last += 2
+        if last > index:
+            found.append("".join(piece[2]
+                                 for piece in pieces[index:last + 1]))
+        index = last + 1
+    return found
 
 
 def _field_tokens(text: str) -> list[str]:
@@ -114,7 +148,7 @@ def _field_tokens(text: str) -> list[str]:
     the book's own words, is untouched."""
     words = _tokens(text)
     if any(mark in text for mark in "'’ʼ"):
-        for glued in _APOSTROPHE_WORD.findall(_fold(text)):
+        for glued in _apostrophe_words(_fold(text)):
             words.append(re.sub(r"['’ʼ]", "", glued))
     for word in list(words):
         ordinal = _ORDINAL.fullmatch(word)

@@ -1035,6 +1035,55 @@ def _outline(context: _LinkContext, catalog: dict | None,
 # ------------------------------------------------------------ ToUnicode
 
 
+def _marked_sections(text: bytes, opening: bytes,
+                     closing: bytes) -> list[bytes]:
+    """What sits between each ``opening`` and the first ``closing``
+    after it, in order — exactly the lazy dotall pattern's groups,
+    found in one pass. That pattern over a stream full of openings
+    that never close rescanned to the end from every one: quadratic
+    in bytes a book signs (measured: 104 KB of unclosed
+    ``beginbfchar`` marks cost thirteen seconds, and a decoded
+    stream may carry eight megabytes). Once no closing mark
+    remains, no later opening can close either."""
+    sections = []
+    index = 0
+    while True:
+        start = text.find(opening, index)
+        if start < 0:
+            return sections
+        start += len(opening)
+        end = text.find(closing, start)
+        if end < 0:
+            return sections
+        sections.append(text[start:end])
+        index = end + len(closing)
+
+
+_BFRANGE_ARRAY_OPENING = re.compile(
+    rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[")
+
+
+def _bfrange_arrays(section: bytes) -> list[tuple[bytes, bytes, bytes]]:
+    """``<lo> <hi> [ ... ]`` rows of one section — exactly the
+    pattern that ended in ``[^\\]]*\\]``, without its cost: a
+    section of rows whose bracket never closes made that pattern
+    rescan to the end from every row (measured: 88 KB cost ten
+    seconds). The first closing bracket ends a row, as before,
+    and once none remains no later row can close either."""
+    rows = []
+    index = 0
+    while True:
+        match = _BFRANGE_ARRAY_OPENING.search(section, index)
+        if match is None:
+            return rows
+        end = section.find(b"]", match.end())
+        if end < 0:
+            return rows
+        rows.append((match.group(1), match.group(2),
+                     section[match.end():end]))
+        index = end + 1
+
+
 def _cmap(objects: dict[int, _PdfObject], font_body: bytes,
           budget: list[int], cache: dict[int, dict[bytes, str]]) -> dict[bytes, str]:
     """A font's ToUnicode map: shown byte codes to real characters.
@@ -1058,7 +1107,7 @@ def _cmap(objects: dict[int, _PdfObject], font_body: bytes,
             return raw.decode("utf-16-be", errors="replace")
         return raw.decode("latin-1", errors="replace")
 
-    for section in re.findall(rb"beginbfchar(.*?)endbfchar", text, re.DOTALL):
+    for section in _marked_sections(text, b"beginbfchar", b"endbfchar"):
         for src, dst in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", section):
             if len(mapping) >= MAX_CMAP_ENTRIES:
                 break
@@ -1066,7 +1115,7 @@ def _cmap(objects: dict[int, _PdfObject], font_body: bytes,
                 mapping[bytes.fromhex(src.decode("ascii"))] = decode_dst(dst)
             except ValueError:
                 continue
-    for section in re.findall(rb"beginbfrange(.*?)endbfrange", text, re.DOTALL):
+    for section in _marked_sections(text, b"beginbfrange", b"endbfrange"):
         for lo, hi, dst in re.findall(
                 rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", section):
             try:
@@ -1086,9 +1135,7 @@ def _cmap(objects: dict[int, _PdfObject], font_body: bytes,
                 offset = value - start_value
                 mapping[value.to_bytes(len(lo_bytes), "big")] = (
                     dst_text[:-1] + chr(ord(dst_text[-1]) + offset))
-        for lo, hi, array in re.findall(
-                rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]*)\]",
-                section, re.DOTALL):
+        for lo, hi, array in _bfrange_arrays(section):
             try:
                 lo_bytes = bytes.fromhex(lo.decode("ascii"))
             except ValueError:
