@@ -105,7 +105,7 @@ def test_new_edition_form_keeps_kind_text_and_license(tmp_path):
         assert "Texto original." in form
         assert "&lt;b&gt;nunca html&lt;/b&gt;" in form
         assert "<b>nunca html</b>" not in form
-        assert re.search(r'value="CC BY-SA 4\.0" selected', form)
+        assert re.search(r'value="CC BY-SA 4\.0" checked', form)
         assert 'value="Autora de Prova"' in form
         # Publishing the revision the form offered keeps the kind,
         # links the edition, and leaves the old one standing.

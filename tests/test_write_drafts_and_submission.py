@@ -114,7 +114,7 @@ def test_draft_button_and_untitled_draft_survives_a_restart(shelf):
     assert "not published yet" in page
     assert "Discard draft" in page
     assert 'value="legal" selected' in page
-    assert 'value="CC BY-SA 4.0" selected' in page
+    assert 'value="CC BY-SA 4.0" checked' in page
     assert 'value="direito, rascunho"' in page
     assert 'value="Autora de Prova"' in page
     # A fresh node and reader over the same folder (the app closed

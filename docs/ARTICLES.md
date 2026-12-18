@@ -41,9 +41,13 @@ through the opt-in network, and the page shows what has arrived.
 
 ## Availability, stated honestly
 
-The catalog record spreads by gossip, so everyone who syncs sees
-the article exists. The text downloads from whoever is online
-holding its chunks. Visible states: held here ("available now"),
+With the network off -- the default, and there is still no living
+volunteer network -- what you publish stays only on your shelf,
+and the record, the Write form, and My articles say exactly that
+from the shelf's real state. When shelves do sync, the catalog
+record spreads by gossip, so a shelf that synced with a holder
+sees the article exists; the text downloads from whoever is
+online holding its chunks. Connecting promises no readers. Visible states: held here ("available now"),
 known but not held with the network on ("in the catalog — download
 tries the sources online now"), and known with the network off or
 no source reachable ("in the catalog, waiting for a source"). If
