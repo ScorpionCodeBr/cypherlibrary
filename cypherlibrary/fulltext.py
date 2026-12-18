@@ -49,7 +49,9 @@ books it never read.
 
 from __future__ import annotations
 
+import base64
 from bisect import bisect_left
+import binascii
 from collections import Counter
 import hashlib
 import hmac
@@ -60,6 +62,7 @@ import secrets
 import stat
 import tempfile
 import threading
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -96,15 +99,47 @@ INDEX_KEY_FILENAME = "fulltext_index.key"
 # book searched as whole and a zero swore about a chapter nobody
 # read (hidden clients, 0.27.0). One re-extraction per book is the
 # price, paid on the next shelf search.
-INDEX_FORMAT = "cypherlibrary-fulltext-index/4"
+# /5: each work's segments ride as one compressed, authenticated
+# blob, decoded only when that work is searched. The plain /4 file
+# capped the whole shelf at 20M characters -- barely past the
+# bundled starter -- so a shelf that grew re-extracted the evicted
+# books and rewrote ~20 MB of JSON on every single search, forever.
+# Compression is what buys the larger shelf honestly, not a bigger
+# constant alone: prose shrinks roughly threefold, reopening parses
+# and authenticates blobs without decoding a single book, and plain
+# text in memory keeps its own declared cap below. A readable /4
+# file is migrated in place (its entries re-authenticated under /5,
+# nothing re-extracted); an unreadable one loads empty, as always.
+INDEX_FORMAT = "cypherlibrary-fulltext-index/5"
+_LEGACY_INDEX_FORMAT = "cypherlibrary-fulltext-index/4"
 MAX_INDEX_WORKS = 2_000
 # Entries scanned on load: far more than MAX_INDEX_WORKS so a file
 # padded with junk (or unauthenticated) entries cannot crowd the
 # real ones out of the scan, still bounded so load work is finite.
 MAX_SCANNED_ENTRIES = 100_000
 _ENTRY_FIELDS = frozenset(
+    {"work_id", "format", "chars", "blob", "in_part", "mac"})
+_LEGACY_ENTRY_FIELDS = frozenset(
     {"work_id", "format", "segments", "in_part", "mac"})
-MAX_INDEX_CHARS = 20_000_000
+# Declared caps, each bounding a different real cost. Characters:
+# 80M is about five and a half bundled starters (14.18M measured),
+# so a shelf two to four times the starter stays whole in the
+# index. One work keeps the old 20M ceiling: a single giant is
+# searched, never cached, exactly as before. Blob characters bound
+# the file itself (base64 is ASCII, so this is bytes on disk, well
+# under MAX_INDEX_FILE_BYTES even with every entry's overhead) --
+# text that will not compress evicts by this cap instead of quietly
+# growing a file the next load would refuse whole. Memory bounds
+# decoded plain text kept between searches, least recently used
+# out first; blobs stay resident compressed, so a weak machine
+# never holds the shelf plain. Past any cap the least recently
+# used works leave the index and are simply re-extracted when next
+# searched -- derived data, counted in ``evictions``, never a book
+# lost and never a search refused.
+MAX_INDEX_CHARS = 80_000_000
+MAX_INDEX_WORK_CHARS = 20_000_000
+MAX_INDEX_BLOB_CHARS = 48_000_000
+MAX_INDEX_MEMORY_CHARS = 32_000_000
 MAX_INDEX_FILE_BYTES = 64 * 1024 * 1024
 MAX_SEGMENTS_PER_WORK = 5_000
 MAX_LOCATION_CHARS = 500
@@ -1318,7 +1353,7 @@ def _sane_segments(raw: object) -> list[tuple[str, str]] | None:
         if len(location) > MAX_LOCATION_CHARS:
             return None
         total += len(text)
-        if total > MAX_INDEX_CHARS:
+        if total > MAX_INDEX_WORK_CHARS:
             return None
         segments.append((location, text))
     return segments
@@ -1327,12 +1362,67 @@ def _sane_segments(raw: object) -> list[tuple[str, str]] | None:
 def _entry_mac(key: bytes, work_id: str, fmt: str,
                segments: list[tuple[str, str]],
                in_part: bool = False) -> str:
+    """The /4 plain-entry MAC, kept only to authenticate a legacy
+    file on its way into /5: migration trusts exactly what /4
+    trusted, no more."""
     canonical = json.dumps(
-        [INDEX_FORMAT, work_id, fmt, [list(s) for s in segments],
-         bool(in_part)],
+        [_LEGACY_INDEX_FORMAT, work_id, fmt,
+         [list(s) for s in segments], bool(in_part)],
         ensure_ascii=False, separators=(",", ":"),
     ).encode("utf-8")
     return hmac.new(key, canonical, hashlib.sha256).hexdigest()
+
+
+def _blob_mac(key: bytes, work_id: str, fmt: str, chars: int,
+              blob: str, in_part: bool) -> str:
+    """MAC over the compressed blob and every fact claimed beside
+    it, so reopening authenticates the shelf without decoding it,
+    and a blob replayed under another work, format, size, or cut
+    verifies nowhere."""
+    canonical = json.dumps(
+        [INDEX_FORMAT, work_id, fmt, chars, bool(in_part), blob],
+        ensure_ascii=False, separators=(",", ":"),
+    ).encode("utf-8")
+    return hmac.new(key, canonical, hashlib.sha256).hexdigest()
+
+
+def _pack_segments(segments: list[tuple[str, str]]) -> str:
+    raw = json.dumps([list(s) for s in segments],
+                     ensure_ascii=False,
+                     separators=(",", ":")).encode("utf-8")
+    return base64.b64encode(zlib.compress(raw, 6)).decode("ascii")
+
+
+def _unpack_segments(blob: str, chars: int):
+    """One work's segments back, or None if the blob is not exactly
+    what its entry claims. The MAC already vouched for the blob;
+    this still bounds the decoding itself (a decompression bomb
+    stops at a cap derived from the declared characters, never at
+    the machine's memory) and re-judges the segments by the same
+    sanity rules as any persisted entry, character count included.
+    """
+    try:
+        packed = base64.b64decode(blob, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    # Six bytes a character covers JSON's widest escape; the rest
+    # covers every allowed location and the structure around them.
+    cap = 6 * chars + 16_000_000
+    decoder = zlib.decompressobj()
+    try:
+        raw = decoder.decompress(packed, cap + 1)
+    except zlib.error:
+        return None
+    if len(raw) > cap or decoder.unconsumed_tail \
+            or not decoder.eof or decoder.unused_data:
+        return None
+    try:
+        segments = _sane_segments(json.loads(raw.decode("utf-8")))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None
+    if segments is None or sum(len(t) for _w, t in segments) != chars:
+        return None
+    return segments
 
 
 class FullTextIndex:
@@ -1345,13 +1435,26 @@ class FullTextIndex:
     dropped one by one: a persisted entry is trusted only when its
     HMAC verifies under this shelf's local index key, so cached text
     is text this shelf extracted, never text a copied index claims.
+
+    What stays resident is metadata and compressed blobs; a work's
+    plain segments are decoded when it is searched and kept only
+    inside MAX_INDEX_MEMORY_CHARS, least recently used out first.
+    Eviction past a declared cap is by real use in this session (a
+    search renews the works it reads), not arrival order alone; the
+    order reaches disk whenever the index is next saved for a real
+    change, never by rewriting the file just to record a reading.
     """
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else None
-        # Insertion order is eviction order (oldest first).
-        # work ID -> (format, segments, in_part)
+        # Order is use order, least recently used first.
+        # work ID -> (format, in_part, chars, blob, mac)
         self.entries: dict[str, tuple] = {}
+        # Decoded segments, same order, own memory cap.
+        self._plain: dict[str, list] = {}
+        # Works a cap pushed out this session: eviction is a fact
+        # the caller can read, not a silence.
+        self.evictions = 0
         self._dirty = False
         # A full-text search (reader thread) puts and evicts while
         # a sync's save serializes the same entries (network
@@ -1372,9 +1475,21 @@ class FullTextIndex:
     @property
     def total_chars(self) -> int:
         with self._lock:
-            return sum(len(text)
-                       for _, segments, _part in self.entries.values()
-                       for _, text in segments)
+            return sum(entry[2] for entry in self.entries.values())
+
+    def _blob_chars(self) -> int:
+        return sum(len(entry[3]) for entry in self.entries.values())
+
+    def _remember_plain(self, work_id: str, segments: list) -> None:
+        """Keep decoded segments inside the memory cap (lock held).
+        A work larger than the cap is served and not kept."""
+        self._plain.pop(work_id, None)
+        if self.entries[work_id][2] > MAX_INDEX_MEMORY_CHARS:
+            return
+        self._plain[work_id] = segments
+        while sum(self.entries[w][2] for w in self._plain) \
+                > MAX_INDEX_MEMORY_CHARS:
+            del self._plain[next(iter(self._plain))]
 
     def _file(self) -> Path:
         assert self.path is not None
@@ -1470,45 +1585,79 @@ class FullTextIndex:
             # Absent, oversized, corrupt, or nested past the parser:
             # start empty and re-extract, books unaffected.
             return
-        if not isinstance(data, dict) or data.get("format") != INDEX_FORMAT:
+        if not isinstance(data, dict) or data.get("format") not in (
+                INDEX_FORMAT, _LEGACY_INDEX_FORMAT):
             return
+        legacy = data["format"] == _LEGACY_INDEX_FORMAT
         raw_entries = data.get("entries")
         if not isinstance(raw_entries, list):
             return
-        total = 0
+        total = blobs = 0
         for item in raw_entries[:MAX_SCANNED_ENTRIES]:
             if len(self.entries) >= MAX_INDEX_WORKS:
                 break
-            if not isinstance(item, dict) \
-                    or set(item) != _ENTRY_FIELDS:
+            if not isinstance(item, dict) or set(item) != (
+                    _LEGACY_ENTRY_FIELDS if legacy else _ENTRY_FIELDS):
                 continue
             work_id, fmt = item.get("work_id"), item.get("format")
             if not is_valid_work_id(work_id) or fmt not in READABLE_FORMATS:
                 continue
-            if work_id in self.entries:
+            if work_id in self.entries \
+                    or not isinstance(item.get("in_part"), bool):
                 continue
-            segments = _sane_segments(item.get("segments"))
-            if segments is None or not isinstance(
-                    item.get("in_part"), bool):
-                continue
-            in_part = item["in_part"]
-            mac = item.get("mac")
+            in_part, mac = item["in_part"], item.get("mac")
+            if legacy:
+                segments = _sane_segments(item.get("segments"))
+                if segments is None:
+                    continue
+                expected = _entry_mac(self._key, work_id, fmt,
+                                      segments, in_part)
+                chars = sum(len(text) for _, text in segments)
+                blob = None  # packed only once authenticated
+            else:
+                chars, blob = item.get("chars"), item.get("blob")
+                if not isinstance(chars, int) \
+                        or isinstance(chars, bool) \
+                        or not 0 <= chars <= MAX_INDEX_WORK_CHARS \
+                        or not isinstance(blob, str) \
+                        or len(blob) > MAX_INDEX_BLOB_CHARS:
+                    continue
+                expected = _blob_mac(self._key, work_id, fmt, chars,
+                                     blob, in_part)
             # Compare as bytes: a planted/corrupt non-ASCII mac
             # must be refused like any other bad entry, not raise
             # TypeError out of compare_digest(str, str) and take
             # the whole node opening down with it.
             if not isinstance(mac, str) or not hmac.compare_digest(
                     mac.encode("utf-8", "surrogatepass"),
-                    _entry_mac(self._key, work_id, fmt,
-                               segments, in_part).encode("ascii")):
+                    expected.encode("ascii")):
                 # Planted, edited, or pre-authentication entry: the
                 # cached words are not proven to be the work's.
                 continue
-            chars = sum(len(text) for _, text in segments)
-            if total + chars > MAX_INDEX_CHARS:
+            if legacy:
+                # Migration, not re-extraction: the words /4 proved
+                # are packed and re-authenticated under /5, and the
+                # next real save writes the new file. A legacy shelf
+                # was capped at 20M characters, so it always fits
+                # the caps below unless its text will not compress
+                # at all -- then the excess simply re-extracts.
+                blob = _pack_segments(segments)
+                mac = _blob_mac(self._key, work_id, fmt, chars,
+                                blob, in_part)
+                self._dirty = True
+            if total + chars > MAX_INDEX_CHARS \
+                    or blobs + len(blob) > MAX_INDEX_BLOB_CHARS:
                 continue
             total += chars
-            self.entries[work_id] = (fmt, segments, in_part)
+            blobs += len(blob)
+            self.entries[work_id] = (fmt, in_part, chars, blob, mac)
+
+    def holds(self, work_id: str, fmt: str) -> bool:
+        """Whether the index holds this work, without decoding it:
+        asking must never cost what reading costs."""
+        with self._lock:
+            entry = self.entries.get(work_id)
+            return entry is not None and entry[0] == fmt
 
     def get(self, work_id: str, fmt: str) -> list[tuple[str, str]] | None:
         found = self.get_report(work_id, fmt)
@@ -1517,41 +1666,81 @@ class FullTextIndex:
     def get_report(self, work_id: str, fmt: str):
         """``(segments, in_part)`` for a cached work, or None: the
         cut travels with the words, so a cached book never searches
-        as whole again."""
+        as whole again. Decoding happens here, once per work per
+        memory-cap stay, outside the lock; a blob that does not
+        decode to exactly its claim loses its entry and the work
+        re-extracts, never a fatal error."""
         with self._lock:
             entry = self.entries.get(work_id)
-        if entry is None or entry[0] != fmt:
-            return None
-        return entry[1], entry[2]
+            if entry is None or entry[0] != fmt:
+                return None
+            # Real use renews the work: eviction takes the shelf's
+            # neglected books, not the ones read every search.
+            self.entries[work_id] = self.entries.pop(work_id)
+            plain = self._plain.get(work_id)
+            if plain is not None:
+                self._plain[work_id] = self._plain.pop(work_id)
+                return plain, entry[1]
+        segments = _unpack_segments(entry[3], entry[2])
+        with self._lock:
+            if self.entries.get(work_id) != entry:
+                # Discarded, retained away, or replaced while
+                # decoding: a work that left must not resurrect
+                # its text through a search already in flight.
+                return None
+            if segments is None:
+                del self.entries[work_id]
+                self._plain.pop(work_id, None)
+                self._dirty = True
+                self._generation += 1
+                return None
+            self._remember_plain(work_id, segments)
+        return segments, entry[1]
 
     def put(self, work_id: str, fmt: str,
             segments: list[tuple[str, str]],
-            in_part: bool = False) -> None:
-        """Cache one work's segments, evicting oldest entries to stay
-        inside the work/character budgets. A single work larger than
-        the whole budget is searched but not cached."""
+            in_part: bool = False) -> bool:
+        """Cache one work's segments, evicting least recently used
+        entries to stay inside the declared caps, and say whether
+        the work was cached. A single work past the per-work ceiling
+        (or one whose blob alone past the disk cap) is searched but
+        not cached, exactly the old giant's fate."""
         if fmt not in READABLE_FORMATS or not is_valid_work_id(work_id):
-            return
+            return False
         if len(segments) > MAX_SEGMENTS_PER_WORK:
-            return
+            return False
         chars = sum(len(text) for _, text in segments)
-        if chars > MAX_INDEX_CHARS:
-            return
+        if chars > MAX_INDEX_WORK_CHARS:
+            return False
+        segments = list(segments)
+        blob = _pack_segments(segments)
+        if len(blob) > MAX_INDEX_BLOB_CHARS:
+            return False
+        mac = _blob_mac(self._ensure_key(), work_id, fmt, chars,
+                        blob, bool(in_part)) if self.path else ""
         with self._lock:
             self.entries.pop(work_id, None)
-            self.entries[work_id] = (fmt, list(segments),
-                                     bool(in_part))
-            while len(self.entries) > MAX_INDEX_WORKS or \
-                    self.total_chars > MAX_INDEX_CHARS:
+            self._plain.pop(work_id, None)
+            self.entries[work_id] = (fmt, bool(in_part), chars,
+                                     blob, mac)
+            while len(self.entries) > MAX_INDEX_WORKS \
+                    or self.total_chars > MAX_INDEX_CHARS \
+                    or self._blob_chars() > MAX_INDEX_BLOB_CHARS:
                 oldest = next(iter(self.entries))
                 if oldest == work_id:
                     break
                 del self.entries[oldest]
+                self._plain.pop(oldest, None)
+                self.evictions += 1
+            if work_id in self.entries:
+                self._remember_plain(work_id, segments)
             self._dirty = True
             self._generation += 1
+            return work_id in self.entries
 
     def discard(self, work_id: str) -> None:
         with self._lock:
+            self._plain.pop(work_id, None)
             if self.entries.pop(work_id, None) is not None:
                 self._dirty = True
                 self._generation += 1
@@ -1564,6 +1753,7 @@ class FullTextIndex:
                      if w not in held_work_ids]
             for work_id in stale:
                 del self.entries[work_id]
+                self._plain.pop(work_id, None)
             if stale:
                 self._dirty = True
                 self._generation += 1
@@ -1575,18 +1765,16 @@ class FullTextIndex:
             entries = dict(self.entries)
             generation = self._generation
         # Disk work on the snapshot, lock released: a search
-        # putting entries meanwhile waits for nothing here.
+        # putting entries meanwhile waits for nothing here. Blobs
+        # and their MACs are already made, so saving is writing,
+        # never re-encoding the shelf.
         self.path.mkdir(parents=True, exist_ok=True)
-        key = self._ensure_key() if entries else None
         payload = json.dumps({
             "format": INDEX_FORMAT,
             "entries": [
-                {"work_id": work_id, "format": fmt,
-                 "segments": [list(segment) for segment in segments],
-                 "in_part": in_part,
-                 "mac": _entry_mac(key, work_id, fmt, segments,
-                                   in_part)}
-                for work_id, (fmt, segments, in_part)
+                {"work_id": work_id, "format": fmt, "chars": chars,
+                 "blob": blob, "in_part": in_part, "mac": mac}
+                for work_id, (fmt, in_part, chars, blob, mac)
                 in entries.items()
             ],
         }, ensure_ascii=False)
