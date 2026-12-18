@@ -55,7 +55,7 @@ from .fulltext import (
     FullTextHit,
     FullTextIndex,
     FullTextReport,
-    extract_segments,
+    extract_segments_report,
     fair_budgets,
     match_segments,
     truncate_segments,
@@ -4169,46 +4169,55 @@ class Node:
             except (IntegrityError, KeyError):
                 self.fulltext_index.discard(work_id)
                 return None
-            segments = self.fulltext_index.get(work_id, fmt)
-            if segments is None:
+            found = self.fulltext_index.get_report(work_id, fmt)
+            if found is None:
                 try:
-                    segments = extract_segments(fmt, data)
+                    found = extract_segments_report(fmt, data)
                 except ValueError:
                     return None
-                self.fulltext_index.put(work_id, fmt, segments)
-            return segments
+                self.fulltext_index.put(work_id, fmt, found[0],
+                                        found[1])
+            return found
 
         # Measure first. Segments stay in hand only while their
         # total is sane; past that a work is loaded again for its
         # turn (from the index when it was cached), so measuring a
         # shelf of giants never holds them all in memory at once.
-        measured = []  # (work_id, record, fmt, segments or None, length)
+        measured = []  # (work_id, record, fmt, segments or None,
+        #                 length, in_part)
         kept_chars = 0
         for _, work_id, manifest, record, fmt in held:
             if manifest.size > MAX_WORK_BYTES:
                 report.skipped += 1
                 continue
-            segments = load(work_id, fmt)
-            if segments is None:
+            found = load(work_id, fmt)
+            if found is None:
                 report.skipped += 1
                 continue
+            segments, in_part = found
             length = sum(len(text) for _where, text in segments)
             if kept_chars + length > MAX_TOTAL_TEXT_CHARS * 2:
                 segments = None
             else:
                 kept_chars += length
-            measured.append((work_id, record, fmt, segments, length))
+            measured.append((work_id, record, fmt, segments, length,
+                             in_part))
         budgets = fair_budgets([entry[4] for entry in measured],
                                MAX_TOTAL_TEXT_CHARS)
-        for (work_id, record, fmt, segments, length), budget \
-                in zip(measured, budgets):
+        for (work_id, record, fmt, segments, length,
+             in_part), budget in zip(measured, budgets):
             report.scanned += 1
             if budget < length:
                 report.partial.append(record)
+            if in_part:
+                # The book itself was read in part, budget or not:
+                # named apart, never counted as searched whole.
+                report.in_part.append(record)
             if segments is None:
-                segments = load(work_id, fmt)
-                if segments is None:
+                found = load(work_id, fmt)
+                if found is None:
                     continue  # verified a moment ago; never invent
+                segments = found[0]
             segments, _cut = truncate_segments(segments, budget)
             matched = match_segments(segments, query)
             if matched:
@@ -4216,7 +4225,8 @@ class Node:
                 report.hits.append(FullTextHit(
                     record=record, snippet=snippet, location=location,
                     occurrences=occurrences, rank=rank, kind=kind))
-        report.truncated = bool(report.partial or report.unsearched)
+        report.truncated = bool(report.partial or report.unsearched
+                                or report.in_part)
         # Adjacency first (see fulltext.match_segments): the book
         # where the remembered words stand together beats a book
         # repeating the common ones; title only breaks real ties.

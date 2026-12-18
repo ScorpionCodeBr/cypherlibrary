@@ -104,7 +104,11 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # renderer/7 would count LIV's words as the book's forever), so
 # it is rebuilt once; the cost is one re-render per book read.
 # Anchors never move.
-RENDERER_VERSION = "renderer/8"
+# renderer/9: a chapter extraction could not read is named in the
+# reader's language ("Capítulo 2", not the extractor's English
+# fallback) in the contents and the reading; a showing kept by
+# renderer/8 would serve the English name forever.
+RENDERER_VERSION = "renderer/9"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.

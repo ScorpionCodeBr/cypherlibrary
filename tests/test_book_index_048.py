@@ -349,9 +349,10 @@ def test_the_old_showing_is_never_served_again(tmp_path):
     # reads differently -- so the renderer stamp moved, and a
     # showing kept by the old renderer (or by a release that
     # rendered it) is rebuilt, never served with its wrong links.
-    assert rendercache.RENDERER_VERSION == "renderer/8"
+    assert rendercache.RENDERER_VERSION == "renderer/9"
     for stamp in ("renderer/1", "renderer/2", "renderer/3",
                   "renderer/4", "renderer/5", "renderer/6", "renderer/7",
+                  "renderer/8",
                   "0.4.4", "0.4.5", "0.4.6"):
         path = tmp_path / stamp.replace("/", "-")
         cache = RenderCache(path)

@@ -922,7 +922,17 @@ search deliberately does not fold, and some old forms still slip
 through (throno, jornaes, machina), said on the page. LIV's own
 chrome -- the folded extraction note, the book index, the source
 license -- is never part of the searchable text, and every search
-strip names the term searched. The last part of a book names its
+strip names the term searched. No search swears about what it
+did not read: in a book shown in part (a skipped chapter, a cut,
+a page that could not be read whole, damage, a file that does not
+read here, or the search's own budget) the zero, the count, and
+the occurrence list speak only of the text LIV can show and name
+what stayed out, and the shelf search counts works searched whole
+and only in part apart, names the in-part ones, and carries the
+limit on each in-part hit's count; the extracted-text index
+carries the in-part truth, authenticated with the segments, so a
+cached cut never searches as whole. A whole book keeps its full
+claim. The last part of a book names its
 end and offers one finish click, saying beforehand what saved
 place would be lost; a cut or partial showing never fakes a whole
 end. An EPUB chapter past 20,000 markup elements, or a book past

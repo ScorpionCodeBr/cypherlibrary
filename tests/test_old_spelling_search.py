@@ -261,10 +261,12 @@ def test_the_shelf_search_and_the_book_being_read_share_it():
 
 def test_the_persisted_index_still_holds_the_original_text(tmp_path):
     # Folding happens at query time, so the index keeps the
-    # extracted text itself: no version moves, no cache is thrown
-    # away, and a shelf indexed before this search existed is
-    # searched correctly by it.
-    assert INDEX_FORMAT == "cypherlibrary-fulltext-index/3"
+    # extracted text itself, and a shelf indexed before this
+    # search existed is searched correctly by it. (/4 moved for
+    # another truth entirely: an entry carries whether its book
+    # was read only in part, so a cached cut never searches as
+    # whole -- the words kept are still the edition's own.)
+    assert INDEX_FORMAT == "cypherlibrary-fulltext-index/4"
     work_id = "cl1-" + "0" * 63 + "1"
     segments = [("I", "A theoria e a janella da pharmacia.")]
     index = FullTextIndex(tmp_path)
