@@ -61,7 +61,18 @@ acceptance proves exactly that path.
 
 A like is a signed note of kind `like`, one per key per article;
 unliking signs an `unlike` retraction, and the latest vote from a
-key decides on every shelf the notes reach. Article cards are
+key decides on every shelf the notes reach. A like from a key that
+signed an article record for the work is refused when signing and
+never counted -- on the record, the card, or in relevance -- when
+an old one arrives by gossip: it is not a reader's like, the signed
+note is not rewritten, and undoing it stays allowed. That test
+cannot tell the author from whoever catalogued somebody else's
+article, so that key's like does not count either way; a second
+key minted on purpose is still possible, as below. A held text
+article also reads on its own record -- whole while short, its
+beginning said as a beginning when long -- while books and EPUB/PDF
+articles keep their reading in Read here, and a catalog-only
+article shows no invented text. Article cards are
 portal-style: the headline title is the link, with author, date,
 kind, and like/comment counters visible before clicking.
 

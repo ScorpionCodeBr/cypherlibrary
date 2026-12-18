@@ -157,7 +157,9 @@ def test_author_inbox_shows_comments_and_block_hides():
     assert "Comentário do leitor." in inbox
     assert "Nota minha, não é caixa." not in inbox
     assert "Meu artigo acadêmico" in inbox
-    assert "1 comentário de leitores" in inbox
+    # The card counts both comments, so the line reconciles it
+    # instead of standing beside it as a second, smaller truth.
+    assert "2 comentários no total: 1 de leitores, 1 seu." in inbox
     # Local moderation: blocking the commenter hides them here.
     node.block_curator(critic.public_key_hex)
     inbox = reader.my_articles_page().decode()

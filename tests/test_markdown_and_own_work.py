@@ -305,11 +305,15 @@ def test_an_imported_pdf_can_be_a_legal_article():
     record = reader.node.records_for(work_id)[0]
     assert record.kind == "legal" and record.language == "pt"
     assert record.title == "Meu artigo juridico"
-    # Its tab, its like, its comment box, the author's inbox --
-    # the same signed kind a written article carries.
+    # Its tab, its counters, its comment box, the author's inbox
+    # -- the same signed kind a written article carries. No like
+    # button for the key that signed it: that like would not be a
+    # reader's, and the page says so instead of offering it.
     assert "Meu artigo juridico" in reader.home(kind="legal").decode()
     work = reader.work_page(work_id).decode()
-    assert f'action="/like/{work_id}"' in work
+    assert f'action="/like/{work_id}"' not in work
+    assert "não há botão de curtir para você" in work
+    assert 'class="like-row"' in work
     assert "Comentários" in work
     assert "Meu artigo juridico" in reader.my_articles_page().decode()
     with pytest.raises(ValueError, match="escolha|choose|o que você"):
@@ -440,7 +444,9 @@ def test_the_kind_travels_the_real_add_form(tmp_path):
         assert record.kind == "legal" and record.language == "pt-BR"
         assert record.verify()
         _, _, work = request("GET", headers["Location"])
-        assert b'action="/like/' in work
+        # Counters and the reason, never a button to like your own.
+        assert b'action="/like/' not in work
+        assert "não há botão de curtir para você".encode() in work
     finally:
         server.shutdown()
 

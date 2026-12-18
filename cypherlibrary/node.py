@@ -2514,6 +2514,19 @@ class Node:
         form signs nothing twice (see ``_already_submitted``);
         the same id asking for the opposite vote is a new
         intention and signs fresh, ordered after the old one.
+
+        A like on an article your own key signed is refused, and
+        never counted when one was signed before this rule (see
+        ``likers_for``): it is not a reader's like. Retracting
+        such an old like stays allowed, so nobody is stuck with
+        one. "Your own" is the key that signed an article record
+        for the work -- the same test that puts it in My articles
+        -- because a signed record cannot tell the author from
+        whoever catalogued somebody else's article; that key's
+        like does not count either way. Books carry no like in
+        the interface, and a book record is often signed by the
+        shelf that stocked a classic, so the rule is the
+        article's, not every record's.
         """
         with self._publish_note_lock:
             return self._publish_like(identity, work_id, liked,
@@ -2527,6 +2540,12 @@ class Node:
             raise ValueError(
                 "this shelf does not know that work, so it cannot "
                 "keep a like for it")
+        if liked and identity.public_key_hex in \
+                self.article_signer_keys(work_id):
+            raise ValueError(
+                "this article was signed with your own key, so "
+                "your like would not be a reader's like; nothing "
+                "was signed, and the count stays what readers did")
         kind = "like" if liked else "unlike"
         already, nonce = self._already_submitted(
             identity.public_key_hex, submission_id, work_id, kind,
@@ -2555,8 +2574,18 @@ class Node:
                 "key, or the per-work note caps are full)")
         return note
 
-    def likers_for(self, work_id: str) -> set[str]:
-        """Keys whose latest vote on this work is a like."""
+    def article_signer_keys(self, work_id: str) -> set[str]:
+        """Keys that signed an article record for this work.
+
+        The one test for "your own article" a signed catalog can
+        honestly make: it is what puts the work in My articles,
+        and it cannot tell the author from whoever catalogued
+        somebody else's article.
+        """
+        return {r.curator for r in self.records_for(work_id)
+                if getattr(r, "is_article", False) and r.curator}
+
+    def _latest_votes(self, work_id: str) -> dict[str, SignedNote]:
         latest: dict[str, SignedNote] = {}
         for note in self.notes.values():
             if note.work_id != work_id \
@@ -2567,8 +2596,31 @@ class Node:
             if current is None or (note.created_at, note.note_id) > \
                     (current.created_at, current.note_id):
                 latest[note.curator] = note
-        return {key for key, note in latest.items()
-                if note.kind == "like"}
+        return latest
+
+    def likers_for(self, work_id: str) -> set[str]:
+        """Reader keys whose latest vote on this work is a like.
+
+        A key that signed an article record for the work never
+        counts, here or in relevance: a self-like signed before
+        the refusal existed, or arriving by gossip from a shelf
+        that still signs one, stays a signed note nobody
+        rewrites -- it simply is not a reader's like, on any
+        shelf that counts this way. Keys are still free to mint,
+        so this stops the honest accident, never a determined
+        second key; the reader says counts are what this shelf
+        has seen.
+        """
+        signers = self.article_signer_keys(work_id)
+        return {key for key, note in self._latest_votes(work_id).items()
+                if note.kind == "like" and key not in signers}
+
+    def signed_like(self, work_id: str, curator: str) -> bool:
+        """Whether this key's latest vote is a like, counted or
+        not -- so an old self-like can still be offered its undo
+        instead of being stranded by the rule that uncounts it."""
+        note = self._latest_votes(work_id).get(curator)
+        return note is not None and note.kind == "like"
 
     def comment_count(self, work_id: str) -> int:
         return sum(

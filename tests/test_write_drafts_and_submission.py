@@ -402,9 +402,14 @@ def test_double_click_signs_one_comment(shelf):
 
 def test_double_click_like_is_one_record(shelf):
     node, base, _ = shelf
-    _, page = get_write(base)
-    publish(base, token_of(page), kind="opinion")
-    work_id = work_id_for(TEXT.encode())
+    # Somebody else's article: your own offers no like button and
+    # the server refuses a self-like, so the double click that
+    # must sign once is a reader's.
+    record = node.add_work(
+        TEXT.encode(), Identity.generate(), title="Artigo de outra",
+        author="Outra Autora", format="md", kind="opinion",
+        license="CC BY 4.0")
+    work_id = record.work_id
     page = work_page(base, work_id)
     fields = {"token": token_of(page), "liked": "1",
               "submission_id": submission_of(page, f"/like/{work_id}")}
