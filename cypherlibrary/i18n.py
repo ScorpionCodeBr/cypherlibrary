@@ -868,6 +868,9 @@ _PT_BR: dict[str, str] = {
     '{0} must be a whole number, 1 or more': '{0} precisa ser um número inteiro, 1 ou mais',
     '{0} must be a year': '{0} precisa ser um ano',
     'Read here': 'Ler aqui',
+    'Read here, from the start': 'Ler aqui, do começo',
+    'Finished always saves 100% — even if you type another percent; typing 100% also marks the book finished.': 'Terminado guarda sempre 100% — mesmo que você digite outra porcentagem; digitar 100% também marca o livro como terminado.',
+    'The tag suggestions are the tags that exist on this shelf; a license code like cc0 also finds works through the license on their record, even with no such tag.': 'As sugestões de etiqueta são as etiquetas que existem nesta prateleira; um código de licença como cc0 também encontra obras pela licença da ficha, mesmo sem essa etiqueta.',
     "LIV is preparing this book for reading. The first opening takes longer; on a slow computer it can take a minute or more -- you do not need to do anything: this page moves on by itself and takes you to the book as soon as it is ready. After that, this book opens right away on this machine.":
         "O LIV está preparando este livro para a leitura. A primeira abertura demora mais; num computador lento, pode levar um minuto ou mais — você não precisa fazer nada: esta página avança sozinha e leva você ao livro assim que ele ficar pronto. Depois disso, este livro abre na hora nesta máquina.",
     "An update alone does not charge this again. A book can be prepared again if the way books are shown changes, if you switch language, or if its kept showing was cleared or made room for other books.":

@@ -869,7 +869,13 @@ público", "commons") still finds everything it names; a curator's own
 specific tags keep their prefixes, and the tag filter holds a value to
 these same rules, per tag. A license answers only the codes and names
 a person types (`cc0`, `cc-by`, "public domain"), never its sentence,
-so a death year in a rights note is not a publication year. Ordinary
+so a death year in a rights note is not a publication year; a whole
+license code typed into the tag filter (`tag=cc0`) meets that license
+field too, a filter synonym that rewrites no signed record and
+invents no tag (public domain stays LIV's own tag alone, so CC0
+dedications never silently join the classics' filter), and the
+reader's tag field suggests the tags that exist on the shelf,
+bounded and escaped. Ordinary
 typing is met where it is: an apostrophe may be typed away ("davila"
 finds d'Ávila) and an ordinal answers its bare number ("3" for
 "O 3º Ato"), whole word only. Among records of equal field weight a

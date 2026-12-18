@@ -150,6 +150,33 @@ def _license_words(license_text: str) -> list[str]:
             for word in _TOKEN.findall(match)]
 
 
+def license_filter_phrases(license_text: str) -> frozenset[str]:
+    """The license codes and names stated, as whole filter values.
+
+    The tag filter's honest synonym: ``cc0`` lives in a signed
+    record's license, not in any tag, so ``tag=cc0`` used to return
+    nothing on a shelf announcing CC0 texts. A whole code or name
+    typed as a tag now meets the license field it really names --
+    no record rewritten, no tag invented, and no bare word of the
+    license sentence ("died", "1908", "dedication") ever matches,
+    because only the codes and names above exist here. Public
+    domain is deliberately absent: LIV's own tag already answers
+    ``dominio-publico``/``public-domain`` in both languages, and
+    routing it through licenses too would silently pull every CC0
+    dedication into the classics' filter -- a changed denominator
+    nobody asked for.
+    """
+    folded = _fold(license_text or "")
+    phrases = set()
+    for pattern in _LICENSE_NAMES:
+        for match in pattern.findall(folded):
+            phrase = _fold_tag(match)
+            if phrase and phrase not in ("public domain",
+                                         "dominio publico"):
+                phrases.add(phrase)
+    return frozenset(phrases)
+
+
 class _RecordParts(NamedTuple):
     """One record prepared for searching: each weighted field as its
     distinct folded words joined by spaces and padded with a space
@@ -173,6 +200,9 @@ class _RecordParts(NamedTuple):
     # the tag filter can hold a value to one tag instead of letting
     # its words scatter across several.
     tags: tuple[tuple[str, str], ...] = ()
+    # Whole license codes/names, the tag filter's synonym (see
+    # license_filter_phrases); never a claim that a tag exists.
+    license_tags: frozenset[str] = frozenset()
 
 
 def _joined(words: list[str]) -> str:
@@ -267,12 +297,14 @@ def _build_parts(record: CatalogRecord) -> _RecordParts:
     folded_tags = frozenset(
         _fold_tag(words) for tag in record.tags
         for words in _tag_words(tag))
+    license_tags = license_filter_phrases(record.license)
     chars = (sum(len(text) for _, text in fields)
              + len(whole_tag_words) + len(license_words)
              + sum(len(a) + len(b) for a, b in tags)
-             + sum(len(tag) for tag in folded_tags))
+             + sum(len(tag) for tag in folded_tags)
+             + sum(len(tag) for tag in license_tags))
     return _RecordParts(fields, folded_tags, chars, whole_tag_words,
-                        license_words, tuple(tags))
+                        license_words, tuple(tags), license_tags)
 
 # Prepared records, keyed by the exact field values they were built
 # from, so a mutated or corrected record can never be searched as
@@ -478,7 +510,11 @@ class SearchFilters:
         flood on "dom" where free text no longer does. Held to one
         tag, never scattered across several: no tag says "domínio
         inicial", although free text honestly finds those works."""
-        if self._folded_tags & parts.folded_tags:
+        if self._folded_tags & (parts.folded_tags
+                                | parts.license_tags):
+            # A real tag in either form, or a whole license code
+            # or name ("cc0") meeting the
+            # signed license field -- see license_filter_phrases.
             return True
         for tokens in self._tag_tokens:
             if not tokens:
