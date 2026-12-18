@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 50 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 45,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 51 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 46,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -458,6 +458,18 @@
       "edition": "Original Portuguese text, the third edition, Leipzig, 1860 ('TERCEIRA EDICÇÃO.' on the title page), in the author's lifetime, dedicated to Dr. G. S. de Capanema; the card's 1860 is this edition's year, the only year the copy proves for it -- not a first edition and not the first gathering: it gathers Primeiros (prologue Rio, July 1846), Segundos, Novos and Ultimos Cantos (footnote [4]: printed in 1851), the gathering's 'Sirva de Prologo' is dated Dresden, 30 March 1857, so the gathering predates 1860, and the copy does not give the first gathering's year, not invented here; period spelling ('seo', 'meo', 'Deos', 'céo', 'Y-Juca-Pyrama', 'exilio' unaccented, 'sabiá' accented), with Herculano's 1847 article and the poet's own notes; the source transcription declares, in its NOTAS DE TRANSCRIÇÃO kept at the close, evident errors corrected and spelling, punctuation and hyphenization made consistent where a predominant preference was found -- untouched orthography is not claimed; the foreign epigraphs are the edition's, the marked translations the poet's; repeated headings stay repeated as printed ('PRIMEIROS CANTOS.', 'POESIAS AMERICANAS.', 'POESIAS DIVERSAS.' and 'HYMNOS.' twice each; 'TABYRA.', 'AOS PERNAMBUCANOS.' and 'TABYRA. (POESIA AMERICANA.)' where the index lists two), an untitled 'IV. ——' stays untitled, and the Ultimos dedication to A. T. de Carvalho Leal has no heading, so a generated index may miss it; the scanned real 1860 title page as cover and the portrait it announces; no printed FIM, and none invented; completeness by printed index, printed pagination (vii-xx and 3-422 in order, only blank leaves 114, 168 and 270 missing) and the close (last poem, notes, four paired footnotes, Leipzig colophon), not page by page against a facsimile; slips may exist ('nossas ores' in the dedication, likely truncated 'flores'), kept exactly; a verse per line, the stanzas separated, in program and site page, whose only cleanup is declared there; source eBook #74854",
       "file": "books/cantos.epub",
       "read": "read/cantos.html"
+    },
+    {
+      "title": "Marilia de Dirceo",
+      "author": "Tomás António Gonzaga",
+      "year": 1824,
+      "language": "pt",
+      "format": "epub",
+      "size": 138701,
+      "sha256": "02c37e86c08b76b4c4ff54b96b39e88847999480fb971f2f14746b5b463d9ec2",
+      "edition": "Original Portuguese text, the Lisbon copy proved on its own title pages: first and second parts 'POR T.A.G.', Lisbon, Typ. de J.F.M. de Campos, 1824, and a third part, Lisbon, Impressao Regia, 1812, 'Com licenca', bound in the same source copy; the card's 1824 is this copy's year for its first two parts, not a first edition and no earlier year claimed from outside the copy; period spelling as transcribed ('hum', 'Deos', 'Lyra', 'bella', 'ceo' with its accents as set), no modern apparatus, notes or introduction -- only the anonymous 1812 editor's 'AO LEITOR.', which warns that another third part then in print was by another hand; the third part's attribution is the 1812 edition's, its title page transcribed 'POR F.A.G.' exactly as the copy has it, and authenticity of every third-part poem, sonnet and ode is not asserted here; the marked 'Traduccao.' lira stays as printed in 1812; transcription marks stay visible ('[~q]', '[~u]', 'FIM DA 1.^a PARTE.'), no cleanup claimed; printed closes kept ('FIM DA 1.^a PARTE.', 'FIM.' after the second part, 'FIM' at the end), none invented; repeated 'LYRA' headings stay repeated by part, so a generated index must qualify them; no illustrations, only the source-generated cover, not a period cover; completeness by the three title pages, the part closes and the final ode, not page by page against a facsimile, and transcription slips may exist, kept exactly; a verse per line in the program; source eBook #18082",
+      "file": "books/marilia-de-dirceo.epub",
+      "read": "read/marilia-de-dirceo.html"
     },
     {
       "title": "Don Quijote de la Mancha",
