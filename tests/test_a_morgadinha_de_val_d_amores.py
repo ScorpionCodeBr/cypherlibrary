@@ -88,6 +88,7 @@ def test_morgadinha_declared_pinned_and_shelved():
 
 def test_morgadinha_opens_whole_in_the_reader():
     from cypherlibrary import Identity, Node, extract_epub_text
+    from cypherlibrary.display import DisplaySettings
     from cypherlibrary.reader import Reader
     data = (ROOT / f"site/books/{SLUG}.epub").read_bytes()
     result = extract_epub_text(data)
@@ -108,7 +109,9 @@ def test_morgadinha_opens_whole_in_the_reader():
         data, Identity.generate(), title=TITLE,
         author="Camilo Castelo Branco", format="epub",
         language="pt", license="Public domain")
-    reader = Reader(node)
+    settings = DisplaySettings()
+    settings.language = "pt-BR"
+    reader = Reader(node, display=settings)
     page = reader.read_page(record.work_id).decode()
     for part in ("ADVERTENCIA", "ACTO PRIMEIRO", "ACTO SEGUNDO",
                  "ACTO TERCEIRO", "SCENA ULTIMA", "ACTO UNICO",

@@ -11477,8 +11477,8 @@ class Reader:
                 "the single-file app, replace "
                 "<code>cypherlibrary</code> with <code>python3 "
                 "cypherlibrary.pyz</code> in both. The terminal "
-                "answers in English, even when this window speaks "
-                "Portuguese. The derived caches stay out of the copy, "
+                "answers in Portuguese first, with technical "
+                "detail in English after it. The derived caches stay out of the copy, "
                 "so the first opening of a book after restoring may "
                 "take a while again while its reading is prepared; "
                 "the book itself is whole, and later openings are "
@@ -11520,7 +11520,15 @@ class Reader:
                 "summary in the terminal is in Portuguese, naming "
                 "by title what came back whole and what did not. "
                 "Nothing unverified enters as a whole book, and "
-                "nothing is silently deleted.</p>"))
+                "nothing is silently deleted. A copy cut in the "
+                "middle also gives back what it can prove: new "
+                "copies keep the catalog at the start and each "
+                "book together, so the part that is present "
+                "brings back whole books first; a copy made by "
+                "an older version and cut before its catalog "
+                "cannot name its books, and restoring says so "
+                "in Portuguese instead of pretending. Exit "
+                "code 3 means it came back incomplete.</p>"))
         return self._render(self._t("Safety copy"), body)
 
     def backup_damage_page(self, report, filename: str) -> bytes:

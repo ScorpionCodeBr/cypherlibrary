@@ -4997,6 +4997,42 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.29.0 (2026-12-18): the shelf remembers its
+  words for the session, a damaged book stands labelled, and a
+  copy cut in the middle gives back what it can prove.
+  In-memory word index per work under declared caps (warm
+  whole-shelf search about 2.4 s CPU -> 0.05 s on a real 46-work
+  shelf, Capitú 345, equivalence with the old scan proved on
+  real works and a hostile corpus; budget-cut works, non-fixed
+  fold terms and over-cap works keep the scan; 16 common loose
+  words 12.4 -> 4.2 s CPU, identical results; per-work progress
+  callback and a cheap unprepared probe in the node, screen
+  sign-of-life named next, not claimed). Damaged books first on
+  the shelf under their own group, labelled in words, never
+  network/catalog-only, counters honest, real way back per card,
+  memory rescue offered when the copy check finds disk damage
+  and the healthy bytes still verify in memory; whole-word zero;
+  qualified occurrence bar. Truncated-copy salvage through the
+  same landing as a whole archive (hash-proved books only,
+  quarantine, unproved state/key named lost and never imported,
+  decompression capped at the manifest size, Portuguese first,
+  exit 0/3/1) plus survival order in new copies (catalog first,
+  books together); a pre-0.29 copy cut before its catalog cannot
+  name its books and says so. Book: A Morgadinha de
+  Val-D'Amores / Entre a Flauta e a Viola (Camilo Castelo
+  Branco, Porto 1871, comic theatre, declared slips, SCENA jump
+  and popular-verse residual, Portuguese license) -- 49
+  classics, 54 files, 50 cards, 41 Portuguese EPUBs
+  (10,832,213 B), starter 45; signed catalog still 51, three
+  newest books in the program and on the site only. Declared
+  limits: no living volunteer network (opt-in, off by default);
+  first whole-shelf search of a session still slow without a
+  sign of life on screen; restoring still terminal-only and the
+  restored shelf is not yet what the everyday icon opens; disk
+  damage with the app open detected on reopen or copy check; no
+  Android path yet; the author's Windows 11 retest is the
+  installer's final proof.
+
 - [x] Release 0.28.0 (2026-12-18): the safety copy checks the
   shelf, and search never swears about what it did not show.
   Backup checks every block against the hash that names it at no

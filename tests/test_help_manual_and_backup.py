@@ -169,8 +169,11 @@ def test_restore_page_says_the_next_step_and_the_repaid_preparation(
     assert "cypherlibrary --data restored-shelf read --open" in page
     # The caches stay out, so the first opening pays again.
     assert "primeira abertura" in page and "demorar de novo" in page
-    # The terminal answers in English; the page does not hide it.
-    assert "responde em inglês" in page
+    # Restoring answers in Portuguese first now; the page says so,
+    # and names the cut-copy salvage and its honest limit.
+    assert "responde em português primeiro" in page
+    assert "cortada no meio" in page
+    assert "Código de saída 3" in page
     assert "....zip" not in page
     assert "esse único comando" not in page
 

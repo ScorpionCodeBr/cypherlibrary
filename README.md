@@ -234,10 +234,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 40 Portuguese-language
+The starter shelf carries real books: 41 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), readable offline with no network. The curated list is
-48 classics / 53 works; *Os Sertões* (16 MB scan) and the
+49 classics / 54 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -707,6 +707,73 @@ re-extraction); restoring is still a terminal step; there is no
 Android path yet -- this site's books read in a phone browser,
 but the program and your shelf run on a computer; and the
 author's Windows 11 retest is the final proof of the installer.
+
+The shelf remembers its words for the session, a damaged book
+stands labelled where you look, and a copy cut in the middle
+gives back what it can prove. Whole-shelf full-text search used
+to re-split, re-count and re-fold every book on every search;
+now each work's words are indexed in memory once per session,
+under declared caps, and later searches answer from that index
+-- measured on a real 46-work shelf, a warm one-word search went
+from about 2.4 seconds of CPU to about 0.05, an absent word to
+0.03, and Capitú stays 345, with counts, spellings, snippets and
+in-part qualifications proved identical to the old scan on real
+works and a hostile synthetic corpus. Works cut by the search
+budget, terms the old-spelling fold does not leave fixed, and
+works above the caps still take the old scan, never a partial
+index. Sixteen common loose words went from 12.4 to 4.2 seconds
+of CPU with identical results. The first search of a session is
+still the expensive one -- about 3.2 seconds of CPU with the text
+on disk, about 6.3 fully cold on that shelf, more on a weak
+machine -- and it still has no sign of life on screen; the node
+now reports real per-work progress, and the screen for it is the
+named next slice, not claimed here. A book damaged on your disk
+no longer vanishes disguised: it stands first on the shelf under
+"Damaged on this disk", labelled in words, never moved to
+"available on the network", not counted as held and not hidden,
+with the real way back on its card -- a starter book returns
+from LIV itself, your own file repairs it when added again. If
+the healthy bytes are still in memory when the safety copy finds
+disk damage, the warning tells you not to close LIV yet and
+offers the verified downloads. The zero inside a book now says
+search is by whole word, and the occurrence bar in a book shown
+in part speaks only of the text LIV can show. A safety copy cut
+in the middle no longer restores zero: new copies keep the
+catalog at the start and each book together in assembly order,
+so the part present brings back whole, hash-proved books first,
+with the same checks as a whole archive -- traversal, unlisted
+or duplicate entries still refuse everything, unproved state or
+key files are named as lost and never imported, decompression
+stops at the size the manifest destined, and the terminal
+answers in Portuguese first (exit 3 means it came back
+incomplete; no one is sent to a volunteer network that does not
+exist). Honest edge: a copy made by 0.28.0 or earlier and cut
+before its catalog -- which those versions wrote last -- cannot
+name its books, and restoring says exactly that in Portuguese
+instead of pretending. New book: *A Morgadinha de Val-D'Amores /
+Entre a Flauta e a Viola*, Camilo Castelo Branco's comic
+theatre, the Porto edition of 1871 (no edition number stated,
+none claimed) -- a comedy in three acts with an Auto dos Três
+Reis Magos inside it, plus a one-act farce, the author's own
+advertisement and signed 1871 notice kept, period spelling and
+transcription slips declared and kept exactly, the SCENA X to
+XII numbering jump declared and never renumbered, and a declared
+residual: the popular verses the author says he made or copied
+from popular songs have no verse-by-verse proof. Its license
+reads in Portuguese on the record. Now 49 classics, 54 files,
+50 cards, 41 Portuguese EPUBs inside the program, starter 45.
+The signed new-books catalog still carries 51: the curation key
+lives outside the repository and was not available to this
+release, so the three newest books travel in the program and on
+the site, not yet through that channel. Honest limits: there is
+no living volunteer network -- the network is opt-in and off by
+default; the first whole-shelf search of a session is still
+slow without a sign of life; restoring is still a terminal step,
+and a restored shelf does not yet become the shelf the everyday
+icon opens; damage done on disk with the app open is still
+detected on reopening or by the copy check, not by a disk sweep
+on every page; there is no Android path yet; and the author's
+Windows 11 retest is the final proof of the installer.
 
 ## The honest limit
 

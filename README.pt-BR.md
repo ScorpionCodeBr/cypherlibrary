@@ -238,10 +238,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 40 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 41 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga), para ler
-offline, sem rede. A lista curada tem 48 clássicos / 53 obras;
+offline, sem rede. A lista curada tem 49 clássicos / 54 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -739,6 +739,78 @@ ainda não existe caminho Android — os livros deste site leem no
 navegador do celular, mas o programa e a sua prateleira rodam num
 computador; e o reteste do autor no Windows 11 é a prova final do
 instalador.
+
+A prateleira guarda as palavras dela durante a sessão, um livro
+danificado fica selado onde você olha, e uma cópia cortada no
+meio devolve o que dá para provar. A busca no texto de todos os
+livros repartia, recontava e redobrava cada livro a cada busca;
+agora as palavras de cada obra são indexadas na memória uma vez
+por sessão, sob tetos declarados, e as buscas seguintes
+respondem desse índice — medido numa prateleira real de 46
+obras, uma busca quente de uma palavra foi de cerca de 2,4
+segundos de processador para cerca de 0,05, palavra ausente para
+0,03, e a Capitú continua 345, com contagens, grafias, trechos e
+qualificações de parcial provados idênticos aos da varredura
+antiga em obras reais e num corpus sintético hostil. Obra
+cortada pelo limite da busca, termo que a dobra de grafia antiga
+não deixa fixo e obra acima dos tetos continuam na varredura
+antiga, nunca num índice em parte. Dezesseis palavras comuns
+soltas foram de 12,4 para 4,2 segundos de processador, com
+resultados idênticos. A primeira busca da sessão continua a
+cara — cerca de 3,2 segundos de processador com o texto em
+disco, cerca de 6,3 totalmente fria naquela prateleira, mais
+numa máquina fraca — e ainda sem sinal de vida na tela; o nó já
+relata progresso real obra a obra, e a tela disso é a fatia
+seguinte nomeada, não afirmada aqui. Um livro danificado no seu
+disco não some mais disfarçado: ele fica em primeiro na
+prateleira, em "Danificados neste disco", selado em palavras,
+nunca movido para "disponíveis na rede", não contado como
+guardado e não escondido, com o caminho de volta de verdade no
+cartão — livro inicial volta do próprio LIV, o seu arquivo
+conserta ao ser adicionado de novo. Se os bytes sãos ainda
+estiverem na memória quando a cópia de segurança achar o dano, o
+aviso diz para você não fechar o LIV ainda e oferece os
+downloads conferidos. O zero dentro do livro agora diz que a
+busca é por palavra inteira, e a barra de ocorrências num livro
+mostrado em parte fala só do texto que o LIV consegue mostrar.
+Uma cópia cortada no meio não restaura mais zero: as cópias
+novas guardam o catálogo no começo e cada livro junto, na ordem
+de montagem, então a parte presente traz primeiro os livros
+inteiros e provados por hash, com as mesmas conferências do
+arquivo inteiro — caminho que escapa, entrada não listada ou
+duplicada ainda recusam tudo, estado ou chave sem prova são
+nomeados como perdidos e nunca importados, a descompressão para
+no tamanho que o manifesto destinou, e o terminal responde em
+português primeiro (saída 3 quer dizer que voltou incompleta;
+ninguém é mandado para uma rede de voluntários que não existe).
+Borda honesta: uma cópia da 0.28.0 ou anterior cortada antes do
+catálogo — que aquelas versões escreviam por último — não
+consegue nomear os livros dela, e a restauração diz exatamente
+isso em português, em vez de fingir. Livro novo: *A Morgadinha
+de Val-D'Amores / Entre a Flauta e a Viola*, o teatro cômico de
+Camilo Castelo Branco, edição do Porto de 1871 (sem número de
+edição dito, nenhum afirmado) — comédia em três actos com um
+Auto dos Três Reis Magos dentro, mais um entremez em um acto, a
+advertência do próprio autor e o aviso assinado de 1871
+mantidos, ortografia da época e gralhas declaradas e mantidas
+exatamente, o salto de SCENA X para XII declarado e nunca
+renumerado, e um residual declarado: os versos populares que o
+autor diz ter feito ou copiado das canções populares não têm
+prova verso a verso. A licença dele lê em português na ficha.
+Agora são 49 clássicos, 54 arquivos, 50 cartões, 41 EPUBs em
+português no programa, 45 obras iniciais. O catálogo assinado de
+livros novos ainda carrega 51: a chave de curadoria mora fora do
+repositório e não estava disponível nesta versão, então os três
+livros mais novos viajam no programa e no site, ainda não por
+esse canal. Limites honestos: ainda não existe rede viva de
+voluntários — a rede é opcional e vem desligada; a primeira
+busca em todos os livros da sessão ainda é lenta sem sinal de
+vida; restaurar ainda é pelo terminal, e a prateleira restaurada
+ainda não vira a que o ícone de todo dia abre; dano feito em
+disco com o aplicativo aberto ainda é detectado ao reabrir ou
+pela conferência da cópia, não por varredura de disco a cada
+página; ainda não existe caminho Android; e o reteste do autor
+no Windows 11 é a prova final do instalador.
 
 ## O limite honesto
 
