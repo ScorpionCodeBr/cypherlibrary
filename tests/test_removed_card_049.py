@@ -89,7 +89,12 @@ def test_incomplete_bundled_classic_card(tmp_path):
     reader = Reader(reopened)
     reader.network.running = True  # the old card said "download"
     page = reader.search(classic.title).decode()
-    assert "vem com o LIV — a cópia aqui está incompleta" in page
+    # Held here once, a piece gone since: damage, named as such
+    # since the shelf learned to label it (2026-12-18), with the
+    # bundled way back on the card itself.
+    assert "danificado neste disco" in page
+    assert "Ele esteve aqui inteiro" in page
+    assert "vem com o próprio LIV" in page
     assert "Trazer de volta do próprio LIV" in page
     assert "disponível na rede — baixe para ler" not in page
     assert ">Baixar</a>" not in page
