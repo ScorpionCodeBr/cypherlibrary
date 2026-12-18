@@ -1013,6 +1013,10 @@ padding:.75rem 1rem;margin:1rem 0}
 background:var(--wash);border:1px solid var(--rule);border-radius:.9rem;
 padding:.65rem 1rem;margin:1rem 0}
 .reading-parts strong{color:var(--ink)}
+.book-end{background:var(--shelf);border:1px solid var(--rule);
+border-top:3px solid var(--gold);border-radius:.9rem;
+padding:1rem 1.1rem;margin:1.2rem 0}
+.book-end h2{margin-top:0}
 .reading-parts a{font-weight:600}
 progress{width:100%;height:1rem;accent-color:var(--gold)}
 figure{margin:1rem 0}
@@ -1123,6 +1127,7 @@ hyphenate-limit-lines:no-limit!important;
 hyphenate-limit-zone:0!important}
 header,footer,nav,.skip,form{display:none!important}
 .comments,.like-row,.reading-progress,.mark-here{display:none!important}
+.book-end{display:none!important}
 article,.work{border:none!important;box-shadow:none!important;
 padding:0!important}
 a{text-decoration:none}
@@ -8111,6 +8116,148 @@ class Reader:
                 "your progress could not be saved this time. "
                 "Nothing was changed; try again.")) from error
 
+    def finish_reading(self, work_id: str):
+        """Mark a book finished from its last part, one click.
+
+        The bookmark note is read back from the saved state here,
+        never from the form, so finishing cannot erase or rewrite
+        it -- a stale tab included. The exact marked chapter and
+        the saved part are let go by the state itself (finished
+        keeps no place); the end block says so before the click.
+        Local only, like every reading entry."""
+        saved = self.reading.get(work_id)
+        return self.reading.set(
+            work_id, "finished", 100,
+            saved.note if saved is not None else "")
+
+    def _showing_end(self, showing: str) -> str:
+        """``partial`` when a kept EPUB/PDF showing carries one of
+        this reader's own cut or skipped notes, else ``whole``.
+
+        The notes are matched as the exact chrome that wrote them
+        (a meta paragraph, in this language), never as loose words a book might contain in its
+        own paragraphs. A false ``partial`` only qualifies the
+        end; a false ``whole`` would call a cut book complete, so
+        every known cut note counts."""
+        # A kept showing is keyed by language, so only this
+        # language's notes can be in it, and the cut note is
+        # appended last: three bounded checks, never five full
+        # scans of a sixteen-million-character book per opening.
+        if self._t("<p class=\"meta\">Shown in part; "
+                   "download for the full verified book.</p>") \
+                in showing[-1000:]:
+            return "partial"
+        markers = (('<p class="meta">capítulo pulado:',
+                    '<p class="meta">parte desta página não '
+                    'pôde ser lida:')
+                   if self.lang == "pt-BR" else
+                   ('<p class="meta">chapter skipped:',
+                    '<p class="meta">part of this page could not '
+                    'be read:'))
+        return "partial" if any(m in showing for m in markers) \
+            else "whole"
+
+    def _book_end_html(self, work_id: str, records, chosen: int,
+                       total: int, end: str) -> str:
+        """The last part says the book ended, and offers the end.
+
+        Only the real last part carries it, and only for a showing
+        that really read: a broken or empty file gets no end at
+        all, and a cut, skipped, or damaged showing is qualified
+        in the heading itself -- never \"the end\" as if the book
+        had been shown whole. Finishing is one plain form (no
+        script), with what it keeps and what it lets go said
+        before the click; a book already finished says so instead
+        of offering the same button again."""
+        if not end or chosen != total or total < 1:
+            return ""
+        title = _esc(records[0].title)
+        if end == "partial":
+            heading = self._tf(
+                "This is the end of what LIV can show of {0} here",
+                title)
+            said = self._t(
+                "This showing is in part — a cut, a skipped "
+                "chapter, or a page that could not be read whole is "
+                "noted in the reading above, and the book itself "
+                "goes on. Download the verified copy for the full "
+                "book. Marking it finished is your call: it says "
+                "you finished the book, not that this page showed "
+                "it whole.")
+        elif end == "damaged":
+            heading = self._tf(
+                "You have reached the end of {0}, with places that "
+                "could not be read", title)
+            said = self._t(
+                "The places shown as � in the text did not "
+                "survive in this file, so this was the whole file, "
+                "damage included — not a promise that every "
+                "word of the book was here.")
+        else:
+            heading = self._tf(
+                "You have reached the end of {0}", title)
+            said = ""
+        entry = self.reading.get(work_id)
+        if entry is not None and entry.status == "finished":
+            action = ("<p>" + self._t(
+                "You already marked this book finished (100%). "
+                "It waits under Finished on your shelf; marking a "
+                "place or saving progress below starts it again "
+                "whenever you want.") + "</p>")
+        else:
+            keeps = []
+            if entry is not None and entry.percent:
+                keeps.append(self._tf(
+                    "Your saved progress ({0}%) becomes 100%.",
+                    entry.percent))
+            else:
+                keeps.append(self._t(
+                    "Marking it finished saves 100%, only on this "
+                    "machine."))
+            if entry is not None and entry.note:
+                keeps.append(self._t(
+                    "Your bookmark note stays exactly as it is."))
+            if entry is not None and entry.place_label:
+                keeps.append(self._tf(
+                    "The exact place you marked ({0}) is let go, "
+                    "because the book is over — Continue "
+                    "reading will no longer show this book.",
+                    _esc(entry.place_label)))
+            elif entry is not None and entry.part:
+                keeps.append(self._t(
+                    "The saved part is let go, because the book is "
+                    "over — Continue reading will no longer "
+                    "show this book."))
+            where = (
+                f'<input type="hidden" name="parte" value="{chosen}">'
+                f'<input type="hidden" name="partes" '
+                f'value="{total}">' if total > 1 else "")
+            action = (
+                '<p class="meta">' + " ".join(keeps) + "</p>"
+                + f'<form action="/progress/{quote(work_id)}" '
+                'method="post">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                '<input type="hidden" name="return_to" value="read">'
+                '<input type="hidden" name="finish" value="1">'
+                + where
+                + f'<button type="submit">'
+                + self._t("I finished this book")
+                + "</button></form>")
+        links = (
+            '<p class="meta">'
+            + f'<a href="/shelf">' + self._t("Back to your shelf")
+            + "</a> · "
+            + f'<a href="/read/{quote(work_id)}?parte=1">'
+            + self._t("Read it again from the beginning")
+            + "</a> · "
+            + f'<a href="/work/{quote(work_id)}">'
+            + self._t("About this work") + "</a></p>")
+        return ('<section class="book-end">'
+                f"<h2>{heading}</h2>"
+                + (f"<p>{said}</p>" if said else "")
+                + action + links + "</section>")
+
     def _parts_nav(self, work_id: str, part: int, total: int,
                    opening: bool = False) -> str:
         """Where you are in a long book, and the way on: part
@@ -10395,7 +10542,18 @@ class Reader:
                     "phrase's own count beside them. Accents and "
                     "capitals never matter, but old editions may "
                     "spell a word differently — theoria, "
-                    "pharmacia, bella.</p>"))
+                    "pharmacia, bella.</p>")
+                + self._t(
+                    "<p>When you reach the last part, the book "
+                    "says so: <em>You have reached the end</em>, "
+                    "with one <em>I finished this book</em> button "
+                    "and the way back to your shelf, to the "
+                    "beginning, or to the work's record. Finishing "
+                    "keeps your bookmark note and lets the marked "
+                    "place go, and the page says both before the "
+                    "click. A book LIV could only show in part "
+                    "never pretends to be whole there: its end is "
+                    "named as the end of what could be shown.</p>"))
             + self._help_section("comments-and-likes", self._t(
                 "<h2>Comments and likes</h2><p>On a work's record "
                 "page, an article has comments and a book has notes "
@@ -15310,7 +15468,7 @@ class Reader:
 
     def _reading_footer(self, work_id: str, records, size: int,
                         chosen: int, total: int,
-                        extra: str = "") -> str:
+                        extra: str = "", end: str = "") -> str:
         """The end of a reading: progress, and for an article the
         reaction itself.
 
@@ -15338,7 +15496,11 @@ class Reader:
         else:
             foot = self._t("<h2>Your reading</h2>") + progress
         if not article:
-            return foot
+            # The book says it ended before the manual form asks
+            # for a percent: the end block is the gesture, the
+            # form below stays for every other correction.
+            return (self._book_end_html(work_id, records, chosen,
+                                        total, end) + foot)
         if chosen < total:
             return (foot + '<p class="meta">'
                     f'<a href="/read/{quote(work_id)}'
@@ -15482,12 +15644,16 @@ class Reader:
 
             + self._book_search_form(work_id)
         )
-        def footer(chosen, total, extra=""):
+        def footer(chosen, total, extra="", end=""):
             return self._reading_footer(
-                work_id, records, len(data), chosen, total, extra)
+                work_id, records, len(data), chosen, total, extra,
+                end=end)
         entry = self.reading.get(work_id)
         if any(r.format == "epub" for r in records):
             epub, entries, total = self._epub_body(data, work_id)
+            # No characters read is no book read (broken or empty):
+            # that page explains itself and gets no end block.
+            epub_end = self._showing_end(epub) if total > 0 else ""
             named = _chapter_display_labels(entries, self.lang)
             target = None
             exact = False
@@ -15555,14 +15721,23 @@ class Reader:
                 # server-side percent; no script either way.
                 + footer(chosen, len(parts),
                          self._chapter_mark_form(
-                             work_id, entries, entry)))
+                             work_id, entries, entry),
+                         end=epub_end))
         if any(r.format == "pdf" for r in records):
             # A PDF already reads page by page inside the showing;
             # a long one now also splits into reading parts at its
             # own page boundaries, outline and page links leading
             # to the part that carries their page.
-            parts = _split_showing(self._pdf_body(data, work_id),
-                                   MAX_READ_CHARS)
+            showing = self._pdf_body(data, work_id)
+            # A PDF with no page shown, or only its outline, was
+            # not read here; its own note is the whole answer.
+            pdf_end = (self._showing_end(showing)
+                       if 'id="page-' in showing and self._t(
+                           "No text or page images could be "
+                           "extracted from this PDF — only its "
+                           "outline and internal links could be "
+                           "read here.") not in showing else "")
+            parts = _split_showing(showing, MAX_READ_CHARS)
             part_place = self._continue_part(parts, entry)
             chosen = self._choose_part(
                 parts, part, destination,
@@ -15582,7 +15757,7 @@ class Reader:
                     shown, work_id, chosen, _anchor_parts(parts))
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
-                + footer(chosen, len(parts)))
+                + footer(chosen, len(parts), end=pdf_end))
         # In the encoding it was saved in: a legacy Windows-1252
         # or BOM-marked UTF-16 text reads as its words, not as
         # replacement characters. Text keeps no kept showing, so
@@ -15598,6 +15773,9 @@ class Reader:
             "is the exact file, damage included.",
             self._num(unreadable)) + "</p>")
             if unreadable else "")
+        # An empty file was not read; a damaged one ends damaged.
+        text_end = ("" if not text.strip()
+                    else "damaged" if unreadable else "whole")
         if any(r.format == "md" for r in records) \
                 and len(text) <= MAX_MARKDOWN_CHARS:
             # Markdown reads as the article it is -- headings,
@@ -15632,7 +15810,7 @@ class Reader:
                     shown, work_id, chosen, _anchor_parts(parts))
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
-                + footer(chosen, len(parts)))
+                + footer(chosen, len(parts), end=text_end))
         oversized = ""
         if any(r.format == "md" for r in records):
             oversized = self._t(
@@ -15658,7 +15836,7 @@ class Reader:
                               opening=True)
             + f"<article{lang}><pre>{shown}</pre></article>"
             + self._parts_nav(work_id, chosen, len(parts))
-            + footer(chosen, len(parts))
+            + footer(chosen, len(parts), end=text_end)
         )
         return self._render(title, body)
 
@@ -19847,6 +20025,27 @@ def make_reader_server(
                     <= MAX_PARTS:
                 form_part, form_parts = int(asked_part), \
                     int(asked_parts)
+            if fields.get("finish", [""])[0] == "1":
+                # One click from the book's last part. The note is
+                # kept server-side (finish_reading), so this form
+                # carries no note, percent, or status to tamper
+                # with; the token above already guarded it.
+                try:
+                    reader.finish_reading(work_id)
+                except (ValueError, OSError):
+                    self._html(reader.progress_error_page(
+                        work_id, reader._t(
+                            "your progress could not be saved this "
+                            "time. Nothing was changed; try again."),
+                        return_to="read", part=form_part,
+                        part_total=form_parts), status=500)
+                    return
+                back = f"/read/{quote(work_id)}"
+                if form_part:
+                    back += f"?parte={form_part}"
+                self._send(b"", "text/plain; charset=utf-8", 303,
+                           extra={"Location": back})
+                return
             typed = {
                 "status": fields.get("status", ["reading"])[0],
                 "percent": (fields["percent"][0][:20]
