@@ -86,10 +86,16 @@ def test_proven_partial_classic_keeps_the_incomplete_words(tmp_path):
     assert classic.work_id in reopened.manifests  # it was held here
     reader = Reader(reopened)
     card = reader.search(classic.title).decode()
-    assert "vem com o LIV — a cópia aqui está incompleta" in card
+    # A held manifest with a piece gone is damage, not a copy
+    # that never finished arriving (2026-12-18): card and record
+    # say the same thing, and the bundled way back stays.
+    assert "danificado neste disco" in card
+    assert "Ele esteve aqui inteiro" in card
     assert "Trazer de volta do próprio LIV" in card
-    assert "Trazer de volta do próprio LIV" in (
-        reader.work_page(classic.work_id).decode())
+    page = reader.work_page(classic.work_id).decode()
+    assert "danificado neste disco" in page
+    assert "só no catálogo" not in page
+    assert "Trazer de volta do próprio LIV" in page
 
 
 def test_public_info_names_a_shelf_and_nothing_about_the_operator():

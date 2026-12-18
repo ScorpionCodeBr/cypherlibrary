@@ -7318,6 +7318,13 @@ def _filters_from_params(params: dict,
 
 
 SHELF_GROUPS = (
+    # Damage first, on purpose: a book the disk hurt used to
+    # leave its shelf and reappear under "Available on the
+    # network", dressed as a copy that had not arrived yet
+    # (hidden clients, 2026-12-18).  Whoever lost a book must
+    # meet that fact where they look, not only on the one record
+    # page they would have to guess at.
+    ("damaged", "Damaged on this disk"),
     ("classics", "Public-domain classics"),
     ("mine", "My shelf"),
     ("network", "Available on the network"),
@@ -7331,8 +7338,14 @@ def _shelf_group(node: Node, record: CatalogRecord) -> str:
     Classics are recognised by the signed tags every curated
     copy carries; anything else held here is the reader's own
     shelf; catalog-only works are what the network can bring.
-    Nothing is mixed without a label.
+    Nothing is mixed without a label.  A copy proven damaged
+    (a held manifest, a piece gone since -- presence only,
+    known at load, never a hash of the shelf per render) sits
+    under its own heading whatever it was: it is not held
+    whole, and it is certainly not waiting on a network.
     """
+    if _copy_damage(node, record.work_id):
+        return "damaged"
     if declared_non_book_kind(record.format):
         # Whatever its tags claim: a declared program sits under
         # its own label, never among the classics or the books.
@@ -7383,9 +7396,42 @@ def _copy_damage(node: Node, work_id: str):
     manifest = node.manifests.get(work_id)
     if manifest is None or work_id in node.declined:
         return None
+    # Healthy is the common case, and every shelf render asks
+    # now: presence straight over the manifest, no set built
+    # until a piece is actually gone and the count is owed.
+    chunks = node.chunks
+    if all(cid in chunks for cid in manifest.chunk_ids):
+        return None
     pieces = set(manifest.chunk_ids)
-    missing = sum(1 for cid in pieces if cid not in node.chunks)
-    return (missing, len(pieces)) if missing else None
+    missing = sum(1 for cid in pieces if cid not in chunks)
+    return (missing, len(pieces))
+
+
+def _damaged_works_counts(node: Node) -> tuple[int, int]:
+    """(damaged works named here, of those on the books shelf).
+
+    Presence only, the same check the cards make: the held count
+    beside it already excludes these (``has_work`` is false for
+    a missing piece), so this number is stated separately --
+    damaged works are neither counted whole nor made to vanish
+    from the arithmetic.  A manifest no record names has no
+    card to point at and is not counted here.  The second number
+    is what the books shelf really lists (a damaged article
+    lives in its own tab, sealed there), so the notice never
+    points at a shelf the work does not stand on.
+    """
+    named: dict[str, bool] = {}
+    for record in node.records.values():
+        on_books = (not (getattr(record, "kind", "") or "")
+                    or bool(declared_non_book_kind(record.format)))
+        named[record.work_id] = named.get(record.work_id, False) \
+            or on_books
+    total = books = 0
+    for wid in node.manifests:
+        if wid in named and _copy_damage(node, wid):
+            total += 1
+            books += 1 if named[wid] else 0
+    return total, books
 
 
 def _curator_link_html(curator, pseudonym: str, own_key: str,
@@ -7464,6 +7510,12 @@ def _record_line(node: Node, record: CatalogRecord,
     # asked only when the copy is missing and was not removed, so a
     # listing of held books never pays for it.
     removed = not held and record.work_id in node.declined
+    # Damage outranks every "not here yet" story below, bundled
+    # included: the copy was here whole.  Presence only (see
+    # ``_copy_damage``), asked only when the copy is not held
+    # whole, so a healthy shelf pays nothing for the label.
+    damage = (None if held or removed
+              else _copy_damage(node, record.work_id))
     bundled = (not held and not removed
                and is_bundled_starter_work(record.work_id))
     bundled_incomplete = bundled and _bundled_copy_incomplete(
@@ -7477,6 +7529,12 @@ def _record_line(node: Node, record: CatalogRecord,
         badges.append(t(
             "you removed this article" if kind in KIND_SINGULAR
             else "you removed this book"))
+    elif damage:
+        # Words, not only a color: the badge is plain text a
+        # screen reader reads in place, and no alert role --
+        # damage is a state of the shelf, not an interruption
+        # shouted once per card.
+        badges.append(t("damaged on this disk"))
     elif bundled:
         badges.append(t(
             "ships with the LIV — the copy here is incomplete"
@@ -7507,6 +7565,12 @@ def _record_line(node: Node, record: CatalogRecord,
     elif held:
         action_label, action_href = (
             t('Download verified copy'),
+            f"/work/{quote(record.work_id)}")
+    elif damage and not bundled:
+        # Never "Download", never the network: the record page
+        # carries the ways back that exist today.
+        action_label, action_href = (
+            t("See the way back"),
             f"/work/{quote(record.work_id)}")
     elif removed or bundled:
         # Never "Download": a removed work returns only when the
@@ -7587,6 +7651,27 @@ def _record_line(node: Node, record: CatalogRecord,
                     "_", "-").split("-")[0])
         language_badge = format_template(
             language, "in {0}", spelled)
+    damage_html = ""
+    if damage:
+        # The way back, named on the card itself, and only what
+        # the code really does: a bundled book returns from its
+        # record page with no network; the reader's own file,
+        # added again, repairs the same work (same bytes, same
+        # work), and a safety copy from before the damage holds
+        # it whole.  No peer is promised -- none may exist.
+        damage_html = (
+            '<div class="meta">' + t(
+                "It was here whole — this is not a book that "
+                "never arrived. It ships with the LIV itself, "
+                "so its record page brings the whole copy back, "
+                "with no network and nothing to download."
+                if bundled else
+                "It was here whole — this is not a book that "
+                "never arrived. If you still have the original "
+                "file, adding it again repairs this copy; a "
+                "safety copy from before the damage also holds "
+                "it whole. The record page says how.")
+            + "</div>")
     counters = ""
     if kind in KIND_SINGULAR and not declared_non_book_kind(record.format):
         likes = len(node.likers_for(record.work_id))
@@ -7625,6 +7710,7 @@ def _record_line(node: Node, record: CatalogRecord,
            if twins else "")
         + (f" <span class=\"badge\">{_esc(language_badge)}</span>"
            if language_badge else "")
+        + damage_html
         + f"<div class=\"meta\">{t('catalogued by ')}"
         + _curator_link_html(record.curator,
                              record.curator_pseudonym,
@@ -8689,6 +8775,15 @@ class Reader:
                  "in this book." if loose else
                  "“{0}” does not appear in this book's own text."),
                 _esc(find.strip() or find))
+            # Half a word is the natural hurried search, and
+            # the zero used to answer it with spelling advice
+            # (hidden clients, 2026-12-18): the rule that bit
+            # is named first, shortly.  Quoted phrases are held
+            # to whole words too, so the line is true for every
+            # zero this page can show.
+            note += " " + self._t(
+                "Search matches whole words only: the start of "
+                "a word finds nothing, so type the word whole.")
             note += " " + self._t(
                 "Accents, capitals, and old spelling do not "
                 "matter — teoria finds theoria, janela finds "
@@ -8888,7 +8983,15 @@ class Reader:
                 "Occurrence {0} of {1}")
             steps = ["<strong>" + self._tf(
                 place_words, self._num(target),
-                self._num(len(found))) + "</strong>"]
+                self._num(len(found)))
+                # Alone mid-book, "2 of 2" used to drop the
+                # qualification the strip at the top carries:
+                # a partial showing's total is a total of the
+                # text shown, and the bar says so where the
+                # reader actually is.
+                + (" " + self._t("in the text LIV can show")
+                   if shown_in_part else "")
+                + "</strong>"]
             if target > 1:
                 steps.append(
                     f'<a href="{link({"parte": found[target - 2][0], "achar": find, "trecho": target - 1}, f"#trecho-{target - 1}")}">'
@@ -9262,7 +9365,10 @@ class Reader:
         copy is not here never promises reading."""
         if not (self.node.has_work(entry.work_id)
                 and record.format in _READABLE_FORMATS):
-            label, href = (self._t('See the record'),
+            label, href = (self._t(
+                'See the way back'
+                if _copy_damage(self.node, entry.work_id)
+                else 'See the record'),
                            f"/work/{quote(entry.work_id)}")
         elif entry.place or entry.part or 0 < entry.percent < 100:
             label, href = (
@@ -9320,6 +9426,17 @@ class Reader:
             f"<div class=\"work-author\">"
             f"{_esc(record.author or self._t('unknown author'))}</div>"
             f"<span class=\"badge\">{badge}</span>"
+            # Mid-novel is exactly where damage must not hide:
+            # the reading card keeps its status and adds the
+            # plain-text seal, never a promise to continue.
+            + (f' <span class="badge">'
+               f'{_esc(self._t("damaged on this disk"))}</span>'
+               '<div class="meta">'
+               + self._t(
+                   "It was here whole; its record page says "
+                   "the way back.") + "</div>"
+               if _copy_damage(self.node, entry.work_id)
+               and not self.node.has_work(entry.work_id) else "")
             + (f'<div class="meta">'
                + self._tf("You stopped at: {0}",
                           _esc(entry.place_label)) + "</div>"
@@ -10276,6 +10393,55 @@ class Reader:
             "calling it back. Copies that already travelled "
             "earlier stay where they are. "
             "<a href=\"/network\">Network page</a></p>")
+
+    def _damage_strip(self, on_shelf: bool = False) -> str:
+        """Damage named where the reader looks, or nothing.
+
+        The showcase and the shelf used to mention no damage at
+        all, so the honest record page reached only whoever
+        guessed the right book (hidden clients, 2026-12-18).
+        One quiet line -- strong text, no alert role: a state
+        of the shelf, not an interruption -- counts the damaged
+        works separately from the held count, which already
+        excludes them, and points at the labelled group that
+        carries each card and its way back.  Presence only; a
+        healthy shelf renders exactly what it rendered before.
+        """
+        count, books = _damaged_works_counts(self.node)
+        if not count:
+            return ""
+        if books != count:
+            # A damaged article is sealed in its own tab, not on
+            # the books shelf: say what is true of all of them,
+            # and where the books among them stand.
+            where = ('<a href="/shelf">' + self._t("The shelf")
+                     + "</a> — " + self._t(
+                         "damaged books stand first there, and "
+                         "every damaged card, an article's in its "
+                         "own tab included, names the way back."))
+            return self._damage_line(count, where)
+        where = (self._tf(
+            "[[0:It stands|They stand]] first below, under "
+            "[[0:its|their]] own heading, each card naming "
+            "the way back.", count)
+            if on_shelf else
+            '<a href="/shelf">' + self._tf(
+                "See [[0:it|them]] on the shelf", count)
+            + "</a> — " + self._tf(
+                "[[0:it stands|they stand]] first there, under "
+                "[[0:its|their]] own heading, each card naming "
+                "the way back.", count))
+        return self._damage_line(count, where)
+
+    def _damage_line(self, count: int, where: str) -> str:
+        return ("<p><strong>" + self._tf(
+            "{0} [[0:work|works]] on this shelf [[0:is|are]] "
+            "damaged on this disk.", self._num(count))
+            + "</strong> " + self._tf(
+                "[[0:It was|They were]] here whole, and "
+                "[[0:it is|they are]] not counted among the "
+                "works held here.", count)
+            + " " + where + "</p>")
 
     def _network_strip(self) -> str:
         status = self.network.status()
@@ -11408,6 +11574,44 @@ class Reader:
                 "{0} [[0:damaged block|damaged blocks]] "
                 "[[0:belongs|belong]] to no work held here.",
                 report.unreferenced_corrupt_chunks) + "</p>"
+        # Damage found on disk while the app is open is not
+        # always loss yet: the copy in memory may still verify
+        # whole, and closing LIV is what makes the loss final
+        # (hidden clients, 2026-12-18 -- the download served
+        # the exact original bytes while this page advised
+        # re-adding a file the reader might not have).  No
+        # silent repair is attempted here; each named work is
+        # asked for through the same verification a download
+        # uses, and only one that checks out whole right now
+        # is offered, as the plain verified download.
+        in_memory = []
+        for work in report.damaged_works:
+            try:
+                self.node.get_work(work.work_id)
+            except (KeyError, IntegrityError):
+                continue
+            in_memory.append(work)
+        if in_memory:
+            body += (
+                self._t(
+                    "<p><strong>Do not close LIV yet.</strong> "
+                    "Among the works named above, these are "
+                    "damaged on the disk but still whole in the "
+                    "copy open right now — LIV just checked them "
+                    "against their fingerprints. Download each "
+                    "one now and keep the file somewhere safe: "
+                    "when LIV closes, the memory goes and only "
+                    "the damage remains. With the file kept, "
+                    "reopen LIV and add it again, and the copy "
+                    "here is repaired.</p>")
+                + "<ul>" + "".join(
+                    f'<li><a href="/download/'
+                    f'{quote(work.work_id)}">'
+                    + _esc(work.title or work.work_id)
+                    + "</a> — " + self._t(
+                        "download the verified copy now")
+                    + "</li>" for work in in_memory)
+                + "</ul>")
         body += (
             self._t(
                 "<p>The copy is still worth making — every healthy "
@@ -13878,14 +14082,19 @@ class Reader:
         if not records:
             return ""
         totals = {}
+        # One grouping per work per render: the damage check is
+        # presence only, but it is still not owed three times.
+        groups = {}
         for record in catalog:
             group = _shelf_group(self.node, record)
+            groups[record.work_id] = group
             totals[group] = totals.get(group, 0) + 1
         labels = dict(SHELF_GROUPS)
         parts = []
         current = None
         for record in records:
-            group = _shelf_group(self.node, record)
+            group = groups.get(record.work_id) or _shelf_group(
+                self.node, record)
             if group != current:
                 current = group
                 parts.append(
@@ -13921,6 +14130,7 @@ class Reader:
                 self._num(stats["works_held"]),
                 self._num(stats["records"]))
             + "</p>"
+            + self._damage_strip()
             + self._network_strip()
             + stocking
             + (self._first_run_guide()
@@ -14402,6 +14612,8 @@ class Reader:
                 self._num(stats["works_held"]),
                 self._num(stats["collections"]))
             + "</p>"
+            + self._damage_strip(on_shelf=not kind
+                                 and sort == "author")
             + self._network_strip()
             + self._search_form_if_works()
             + (self._t(
@@ -15215,7 +15427,19 @@ class Reader:
             # the reader's decision, undone only by the reader's
             # own explicit Bring it back.
             if _bundled_copy_incomplete(self.node, work_id):
+                # A held manifest with a piece gone is damage,
+                # and the card now says so; the record must not
+                # answer "catalog only" back.  A merely pending
+                # partial keeps its own, weaker words.
                 parts.append(self._t(
+                    "<p><span class=\"badge\">damaged on this "
+                    "disk</span> <strong>This book is on your "
+                    "shelf, but its copy here is damaged.</strong> "
+                    "It was here whole. This book ships with the "
+                    "LIV itself, so you can bring the whole copy "
+                    "back right now, with no network and nothing "
+                    "to download.</p>"
+                    if _copy_damage(self.node, work_id) else
                     "<p><span class=\"badge\">catalog only</span> This "
                     "shelf knows this book, but its copy is not complete "
                     "here. This book ships with the LIV itself, so you "
