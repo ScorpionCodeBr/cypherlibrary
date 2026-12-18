@@ -17,10 +17,14 @@ is the owner's own local backup, owner-only like reading progress:
 losing the draft in a restore would be the original failure
 again.
 
-One draft per context: the new work, and one per work a new
-edition is being written of, so revising a book never steps on an
-unrelated text. A list of many drafts is a later slice, not this
-one. There is no autosave here on purpose: the reader's pages run
+Many named drafts, each with its own identity: two texts in
+progress coexist, keeping the draft that is open updates that
+draft only, keeping as a new draft is an explicit other choice,
+and publishing clears the draft that was published -- never a
+different text that happened to share its context. A draft file
+from before identities existed loads whole, each entry minted an
+identity on the way in. There is no autosave here on purpose: the
+reader's pages run
 no script at all (the CSP forbids it), so saving is a button the
 writer presses; an autosave slice would have to pay for a script
 nonce on the Write page alone, and is named as such rather than
@@ -42,6 +46,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import secrets
 import tempfile
 import threading
 import time
@@ -58,8 +64,7 @@ FILENAME = "drafts.json"
 # draft can always hold everything the form can publish, whole.
 MAX_DRAFT_TEXT_CHARS = 1_000_000
 MAX_DRAFT_FIELD_CHARS = 500
-# Contexts, not drafts in a list: the new work plus editions being
-# revised. Fifty simultaneous revisions is generous; the cap only
+# Fifty simultaneous texts in progress is generous; the cap only
 # bounds what a planted file or a runaway client can pin.
 MAX_DRAFTS = 50
 # Fifty drafts at the text cap in the widest UTF-8, with room for
@@ -69,6 +74,13 @@ MAX_SCANNED_ENTRIES = 10_000
 MAX_FUTURE_SKEW_SECONDS = 24 * 60 * 60
 # Exactly the Write form's fields. A token, a key, or anything
 # else a form or a planted file carries is never kept.
+_DRAFT_ID = re.compile(r"[0-9a-f]{32}")
+
+
+def is_valid_draft_id(value: object) -> bool:
+    return isinstance(value, str) and bool(_DRAFT_ID.fullmatch(value))
+
+
 DRAFT_FIELDS = ("title", "kind", "author", "language",
                 "license_choice", "license_custom", "tags",
                 "edition_of", "text")
@@ -120,10 +132,11 @@ class Draft:
     context: str  # "" for the new work, else the edition's work ID
     values: dict = field(default_factory=dict)
     saved_at: int = 0
+    draft_id: str = ""
 
     def to_dict(self) -> dict:
         return {"context": self.context, "values": self.values,
-                "saved_at": self.saved_at}
+                "saved_at": self.saved_at, "draft_id": self.draft_id}
 
     @classmethod
     def from_dict(cls, data: object) -> "Draft | None":
@@ -145,7 +158,14 @@ class Draft:
         # draft would quietly publish into another.
         if values.get("edition_of", "").strip() != context:
             return None
-        return cls(context, values, saved_at)
+        draft_id = data.get("draft_id")
+        if draft_id is None:
+            # A file from before drafts had identities: the words
+            # are real, so they load, minted an identity here.
+            draft_id = secrets.token_hex(16)
+        elif not is_valid_draft_id(draft_id):
+            return None
+        return cls(context, values, saved_at, draft_id)
 
 
 class DraftState:
@@ -184,12 +204,12 @@ class DraftState:
             draft = Draft.from_dict(item)
             if draft is None:
                 continue
-            held = self.drafts.get(draft.context)
-            if held is not None:
-                if draft.saved_at > held.saved_at:
-                    self.drafts[draft.context] = draft
-            elif len(self.drafts) < MAX_DRAFTS:
-                self.drafts[draft.context] = draft
+            # One identity is one draft: a repeated id in a
+            # planted file never becomes two, and the first
+            # entry stands.
+            if draft.draft_id not in self.drafts \
+                    and len(self.drafts) < MAX_DRAFTS:
+                self.drafts[draft.draft_id] = draft
 
     def _save_file(self) -> None:
         if not self.path:
@@ -214,13 +234,34 @@ class DraftState:
             raise
         self.load_error = False
 
-    def get(self, context: str) -> Draft | None:
+    def all(self) -> list[Draft]:
+        """Every kept draft, most recently kept first."""
         with self._lock:
-            return self.drafts.get(context)
+            ordered = sorted(
+                enumerate(self.drafts.values()),
+                key=lambda pair: (pair[1].saved_at, pair[0]))
+            return [draft for _, draft in reversed(ordered)]
 
-    def save(self, values: dict) -> Draft:
+    def by_id(self, draft_id: str) -> Draft | None:
+        if not is_valid_draft_id(draft_id):
+            return None
+        with self._lock:
+            return self.drafts.get(draft_id)
+
+    def get(self, context: str) -> Draft | None:
+        """The most recently kept draft of one context, if any."""
+        return next((d for d in self.all() if d.context == context),
+                    None)
+
+    def save(self, values: dict, draft_id: str = "") -> Draft:
         """Keep one draft. Raises ValueError, keeping nothing, on
-        anything past the form's caps -- never a silent cut."""
+        anything past the form's caps -- never a silent cut.
+
+        A ``draft_id`` this machine really keeps updates that
+        draft, and only it; anything else -- blank, invented,
+        already discarded -- is a new draft, so a stale or forged
+        identity can never overwrite someone's other text.
+        """
         context = _context_of(values)
         text = values.get("text", "")
         if isinstance(text, str) and len(text) > MAX_DRAFT_TEXT_CHARS:
@@ -229,34 +270,62 @@ class DraftState:
         if clean is None:
             raise ValueError("draft fields over the cap")
         clean["edition_of"] = context
-        draft = Draft(context, clean, int(time.time()))
         with self._lock:
-            if context not in self.drafts \
-                    and len(self.drafts) >= MAX_DRAFTS:
+            previous = (self.drafts.get(draft_id)
+                        if is_valid_draft_id(draft_id) else None)
+            if previous is None and len(self.drafts) >= MAX_DRAFTS:
                 raise ValueError("too many drafts")
-            previous = self.drafts.get(context)
-            self.drafts[context] = draft
+            draft = Draft(context, clean, int(time.time()),
+                          previous.draft_id if previous
+                          else secrets.token_hex(16))
+            # Reinserted, so among drafts kept in the same second
+            # the one kept last still reads as the latest.
+            self.drafts.pop(draft.draft_id, None)
+            self.drafts[draft.draft_id] = draft
             try:
                 self._save_file()
             except BaseException:
                 if previous is None:
-                    del self.drafts[context]
+                    del self.drafts[draft.draft_id]
                 else:
-                    self.drafts[context] = previous
+                    self.drafts[draft.draft_id] = previous
                 raise
         return draft
 
-    def discard(self, context: str) -> bool:
-        """Forget one draft. True if there was one."""
-        if context and not is_valid_work_id(context):
+    def discard_id(self, draft_id: str) -> bool:
+        """Forget exactly one draft. True if there was one."""
+        if not is_valid_draft_id(draft_id):
             return False
         with self._lock:
-            previous = self.drafts.pop(context, None)
+            previous = self.drafts.pop(draft_id, None)
             if previous is None:
                 return False
             try:
                 self._save_file()
             except BaseException:
-                self.drafts[context] = previous
+                self.drafts[draft_id] = previous
                 raise
             return True
+
+    def discard(self, context: str) -> bool:
+        """Forget the latest draft of a context (older callers)."""
+        if context and not is_valid_work_id(context):
+            return False
+        draft = self.get(context)
+        return self.discard_id(draft.draft_id) if draft else False
+
+    def discard_published(self, context: str, text: str,
+                          draft_id: str = "") -> bool:
+        """Clear the draft that was published, and no other.
+
+        The open draft names itself; without a name (a form from
+        before identities, a direct call), only a draft of the
+        same context holding exactly the published words goes --
+        publishing one text never erases a different one.
+        """
+        if self.by_id(draft_id) is not None:
+            return self.discard_id(draft_id)
+        match = next(
+            (d for d in self.all() if d.context == context
+             and d.values.get("text", "") == text), None)
+        return self.discard_id(match.draft_id) if match else False

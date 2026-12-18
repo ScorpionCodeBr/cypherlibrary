@@ -217,19 +217,32 @@ showing bound reads as plain text in parts, said out loud.
 Publishing is not the only exit from that page. **Keep a draft on
 this machine** stores every field -- title or none, no publication
 check -- in `drafts.json` beside the shelf, atomically and
-owner-only, one draft for the new work and one per work a new
-edition is being written of. Reopening Write restores it with the
-day it was kept and a discard button; publishing (including the
-"already on your shelf" answer) clears that context's draft, and
-a refused publication keeps it. A draft is personal and local
-only, like reading progress: never signed, catalogued, synced,
-bundled, gossiped, or searched; it rides only the owner's local
-backup, owner-only, so a restore does not lose it. The form's caps
-bind and nothing is silently cut; a damaged file opens the page
-empty with a warning, books untouched. There is no autosave yet --
-the reader's pages run no script, and the page says nothing is kept
-until the button is pressed. An autosave slice would pay for a
-script nonce on the Write page alone.
+owner-only. Many named drafts coexist, each with its own identity:
+Write lists them by title and day (never a snippet), keeping the
+draft that is open updates that draft only, **Keep as a new draft**
+is the explicit other choice, and an invented identity opens a
+blank form and overwrites nothing. A draft file from before
+identities existed loads whole. **Preview** keeps the draft first,
+then renders it through the identical closed Markdown renderer a
+reader will see -- no second rendering path -- beside a short
+folded formatting help. Publishing (including the "already on
+your shelf" answer) clears only the draft that was published,
+never a different text; a refused publication keeps everything,
+and even a stale form's 403 gives the typed title and text back,
+escaped, to copy, with no live token riding along. A draft is
+personal and local only, like reading progress: never signed,
+catalogued, synced, bundled, gossiped, or searched; it rides only
+the owner's local backup, owner-only, so a restore does not lose
+it. The form's caps bind and nothing is silently cut; a damaged
+file opens the page empty with a warning, books untouched. There
+is still no autosave while typing -- the reader's pages run no
+script, and the page says words typed since the last Keep or
+Preview are not on disk yet. An autosave slice would pay for a
+script nonce on the Write page alone. A shelf with articles or
+drafts but no books is not greeted as empty: the books tab names
+and links what is already here, with the starter classics as a
+short invitation; the full first-run guide is only for a shelf
+that really has nothing.
 
 ## 5. Nodes, pinning, and sync
 

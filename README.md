@@ -230,15 +230,15 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 30 Portuguese-language
+The starter shelf carries real books: 31 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), readable offline with no network. The curated list is
-38 classics / 43 works; *Os Sertões* (16 MB scan) and the
+39 classics / 44 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
 
-Writing keeps an explicit local draft: **Keep a draft on this machine** stores your words only on this machine (never synced, no autosave yet, one draft per context), so closing the page does not lose them, and a double click never posts a comment or like twice. Backups now also carry comments, likes and follows, and deleting a trash copy for good asks first.
+Writing keeps explicit local drafts: **Keep a draft on this machine** stores your words only on this machine (never synced; many named drafts coexist, preview renders the same safe Markdown and keeps the draft too, publishing clears only the draft you published, and even a stale form gives your typed text back — but there is no autosave while you type, because the page runs no script), so closing the page does not lose what you kept, and a double click never posts a comment or like twice. Backups now also carry comments, likes and follows, and deleting a trash copy for good asks first.
 
 New books arrive through the **collection channel**: a signed
 catalog published with the site (`acervo.json`). **New books →

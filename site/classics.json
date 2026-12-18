@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 43 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 38,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 44 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 39,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -374,6 +374,18 @@
       "edition": "Original Portuguese text, the 1880 Livraria Internacional de Ernesto Chardron edition (Porto e Braga), in the author's lifetime -- the novella ran as a serial in July 1880 and came out enlarged in book form the same year; period spelling ('Theodoro', 'QUEIROZ' on the title page, 'phantasia'), the printer's colophon kept at the end; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's typographic ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #16384",
       "file": "books/o-mandarim.epub",
       "read": "read/o-mandarim.html"
+    },
+    {
+      "title": "A Ilustre Casa de Ramires",
+      "author": "Eça de Queirós",
+      "year": 1900,
+      "language": "pt",
+      "format": "epub",
+      "size": 384807,
+      "sha256": "787d5ff380a66aa6b47e891b76cd9b3a1be33c2ed2cdb3fe1110b317c73d9120",
+      "edition": "Original Portuguese text, the 1900 Livraria Chardron (Lello & Irmão, Porto) edition, semi-posthumous -- the serial ran unfinished in the Revista Moderna (1897-1899) and the book came out in 1900, shortly after the author's death, its own printed note stating that the proof revision from page 417 to the end was not his and followed the original strictly; period spelling ('A Illustre Casa de Ramires' and 'Queiroz' on the title page, 'aldêa'), the Brazil property notice and the publisher's catalogue kept as printed; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #23145",
+      "file": "books/a-ilustre-casa-de-ramires.epub",
+      "read": "read/a-ilustre-casa-de-ramires.html"
     },
     {
       "title": "Don Quijote de la Mancha",

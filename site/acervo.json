@@ -1,6 +1,6 @@
 {
   "format": "cypherlibrary-collection-channel/1",
-  "published_at": 1797580065,
+  "published_at": 1797581554,
   "books": [
     {
       "title": "Dom Casmurro",
@@ -406,6 +406,19 @@
       "file": "books/o-mandarim.epub"
     },
     {
+      "title": "A Ilustre Casa de Ramires",
+      "author": "Eça de Queirós",
+      "year": 1900,
+      "language": "pt",
+      "format": "epub",
+      "size": 384807,
+      "sha256": "787d5ff380a66aa6b47e891b76cd9b3a1be33c2ed2cdb3fe1110b317c73d9120",
+      "edition": "Original Portuguese text, the 1900 Livraria Chardron (Lello & Irmão, Porto) edition, semi-posthumous -- the serial ran unfinished in the Revista Moderna (1897-1899) and the book came out in 1900, shortly after the author's death, its own printed note stating that the proof revision from page 417 to the end was not his and followed the original strictly; period spelling ('A Illustre Casa de Ramires' and 'Queiroz' on the title page, 'aldêa'), the Brazil property notice and the publisher's catalogue kept as printed; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #23145",
+      "license": "Public domain: the author died in 1900, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy; Original Portuguese text, the 1900 Livraria Chardron (Lello & Irmão, Porto) edition, semi-posthumous -- the serial ran unfinished in the Revista Moderna (1897-1899) and the book came out in 1900, shortly after the author's death, its own printed note stating that the proof revision from page 417 to the end was not his and followed the original strictly; period spelling ('A Illustre Casa de Ramires' and 'Queiroz' on the title page, 'aldêa'), the Brazil property notice and the publisher's catalogue kept as printed; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #23145. Fetched from the stated address and checked by the operator before signing.",
+      "file": "books/a-ilustre-casa-de-ramires.epub"
+    },
+    {
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",
       "year": 1605,
@@ -563,5 +576,5 @@
     }
   ],
   "curator": "bd91bf7fa43842553abfabbb48a6575840bd5b2b5af0126689112b1be1c055b5",
-  "signature": "04bbc686e3abf30b4ec0a29a75f0e59084773ce98740f9e5d0e2c9d222f7104e96099ac0dcfffd76f2143fdb2b9d57c3949f2cb1f70fed8f542b99bcb31a410b"
+  "signature": "52dda4c95113762b99946229ac67bb98ba65eddfd123ba61451e8df2d8fa0c779a3e7cd7d5c9b1c909e5041eb3ad978865900eb84d3068c0df651d9ebf1c7500"
 }

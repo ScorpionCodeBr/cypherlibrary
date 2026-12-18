@@ -4997,6 +4997,34 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.14.0 (2026-12-18): writing with a
+  safety net, and someone who only writes is no longer greeted as
+  an empty shelf. Drafts are many and named, each with its own
+  identity, so keeping a second piece never silently overwrites
+  the first, a forged identity never overwrites anything, and an
+  older single draft still loads; the writing page lists the kept
+  drafts without snippets, starts a new one cleanly, and reopens
+  any of them. Preview renders the same closed, safe Markdown the
+  published article will use -- and keeping is part of previewing,
+  so looking never loses the words -- with formatting help on the
+  page; even a stale form refused for safety gives the typed text
+  back, escaped, with no live token in it. Publishing clears only
+  the draft that was published. Declared limit, on screen and in
+  the spec: there is no autosave while you type, because the page
+  runs no script at all; keeping a draft and previewing are the
+  explicit saves. A shelf holding only your own articles or drafts
+  is not an empty shelf and gets no empty-shelf onboarding. And
+  the shelf gains *A Ilustre Casa de Ramires* (1900) by Eca de
+  Queiros, the semi-posthumous novel of Goncalo Mendes Ramires and
+  the thousand-year-old house, in the 1900 Chardron edition,
+  period spelling, the edition's own note kept that the proof
+  revision from page 417 was not the author's; the old source copy
+  marks no paragraphs, so the site page separates them by the
+  copy's own double breaks without touching a word, transcription
+  slips and the missing title-page ornament declared on the book
+  page, no interior illustrations -- 39 classics, 44 works, 31
+  Portuguese EPUBs bundled.
+
 - [x] Release 0.13.0 (2026-12-18): your own
   collections in the window, a search that leads on, and the tag on
   screen searchable. Collections stops being a read-only showcase:

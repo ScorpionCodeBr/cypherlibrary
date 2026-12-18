@@ -314,6 +314,18 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "copy's limits declared on the book page.",
     ),
     _entry(
+        "A Ilustre Casa de Ramires", "Eça de Queirós", 1900,
+        1900, "pt",
+        "Goncalo Mendes Ramires, last of a thousand-year-old "
+        "house, writes a historical novella about his "
+        "ancestors while trying, through debts, elections "
+        "and imagination, to be someone again -- Eca's "
+        "semi-posthumous novel, and the friends' closing "
+        "verdict on whom he resembles. Shelved here in the "
+        "1900 Chardron edition, period spelling, the old "
+        "source copy's limits declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -700,6 +712,31 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "illustrations, only the source-generated cover), "
         "source eBook #16384",
         _source_license(1900), 16384, "3262e7b16c0e7c08e971b6532be35851a7196067f64fb3ad9f508bdead318735", 142837),
+    _epub_source(
+        "A Ilustre Casa de Ramires",
+        "A Ilustre Casa de Ramires",
+        "Eça de Queirós",
+        1900, "pt",
+        "Original Portuguese text, the 1900 Livraria Chardron "
+        "(Lello & Irmão, Porto) edition, semi-posthumous -- "
+        "the serial ran unfinished in the Revista Moderna "
+        "(1897-1899) and the book came out in 1900, shortly "
+        "after the author's death, its own printed note "
+        "stating that the proof revision from page 417 to "
+        "the end was not his and followed the original "
+        "strictly; period spelling ('A Illustre Casa de "
+        "Ramires' and 'Queiroz' on the title page, 'aldêa'), "
+        "the Brazil property notice and the publisher's "
+        "catalogue kept as printed; the source copy is old "
+        "HTML with no marked paragraphs, so the site page "
+        "separates them by the copy's own double breaks "
+        "without touching a word, transcription slips kept "
+        "exactly, and the title page's ornament did not come "
+        "as an image in the copy, only an empty marker (no "
+        "translator, no modern editorial apparatus, no "
+        "interior illustrations, only the source-generated "
+        "cover), source eBook #23145",
+        _source_license(1900), 23145, "787d5ff380a66aa6b47e891b76cd9b3a1be33c2ed2cdb3fe1110b317c73d9120", 384807),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

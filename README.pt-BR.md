@@ -234,16 +234,16 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 30 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 31 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 38 clássicos / 43 obras;
+offline, sem rede. A lista curada tem 39 clássicos / 44 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
 alfabética por autor e título.
 
-Escrever tem rascunho local explícito: **Guardar rascunho nesta máquina** guarda as suas palavras só nesta máquina (nunca sincronizado, sem salvamento automático ainda, um rascunho por contexto), então fechar a página não perde o texto, e clique duplo nunca posta comentário ou curtida duas vezes. O backup agora também leva comentários, curtidas e quem você segue, e apagar uma cópia da lixeira de vez pergunta antes.
+Escrever tem rascunhos locais explícitos: **Guardar rascunho nesta máquina** guarda as suas palavras só nesta máquina (nunca sincronizados; vários rascunhos nomeados coexistem, a pré-visualização mostra o mesmo Markdown seguro e também guarda o rascunho, publicar apaga só o rascunho que você publicou, e até um formulário velho devolve o seu texto digitado — mas não há salvamento automático enquanto você digita, porque a página não roda script nenhum), então fechar a página não perde o que você guardou, e clique duplo nunca posta comentário ou curtida duas vezes. O backup agora também leva comentários, curtidas e quem você segue, e apagar uma cópia da lixeira de vez pergunta antes.
 
 Livros novos chegam pelo **canal do acervo**: um catálogo assinado
 publicado junto do site (`acervo.json`). Em **Livros novos →

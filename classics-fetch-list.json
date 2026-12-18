@@ -560,6 +560,24 @@
       "size": 142837
     },
     {
+      "url": "https://www.gutenberg.org/cache/epub/23145/pg23145.epub",
+      "title": "A Ilustre Casa de Ramires",
+      "author": "Eça de Queirós",
+      "year": 1900,
+      "language": "pt",
+      "edition": "Original Portuguese text, the 1900 Livraria Chardron (Lello & Irmão, Porto) edition, semi-posthumous -- the serial ran unfinished in the Revista Moderna (1897-1899) and the book came out in 1900, shortly after the author's death, its own printed note stating that the proof revision from page 417 to the end was not his and followed the original strictly; period spelling ('A Illustre Casa de Ramires' and 'Queiroz' on the title page, 'aldêa'), the Brazil property notice and the publisher's catalogue kept as printed; the source copy is old HTML with no marked paragraphs, so the site page separates them by the copy's own double breaks without touching a word, transcription slips kept exactly, and the title page's ornament did not come as an image in the copy, only an empty marker (no translator, no modern editorial apparatus, no interior illustrations, only the source-generated cover), source eBook #23145",
+      "license": "Public domain: the author died in 1900, so a life-plus-70-years term has expired, and the source catalog states this copy is public domain in the USA. The operator checks the edition in hand before signing.",
+      "provenance": "Curated public-domain source copy, source eBook #23145 (catalog page https://www.gutenberg.org/ebooks/23145); fetched from the stated address and checked by the operator before signing.",
+      "tags": [
+        "classic",
+        "public-domain",
+        "starter-commons"
+      ],
+      "format": "epub",
+      "sha256": "787d5ff380a66aa6b47e891b76cd9b3a1be33c2ed2cdb3fe1110b317c73d9120",
+      "size": 384807
+    },
+    {
       "url": "https://www.gutenberg.org/cache/epub/2000/pg2000.epub",
       "title": "Don Quijote de la Mancha",
       "author": "Miguel de Cervantes",

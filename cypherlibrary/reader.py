@@ -8160,6 +8160,58 @@ class Reader:
             + "</div>"
         )
 
+    def _no_books_yet(self) -> str:
+        """The books tab with no books: onboarding only when true.
+
+        A person who only writes -- articles published, drafts in
+        progress, no classics -- used to be greeted with the
+        whole empty-shelf guide, "step 1 of 2", as if they had
+        never started. What is already here is named and linked
+        instead, and the starter classics stay a short invitation.
+        The full guide remains for a shelf that really has nothing.
+        """
+        counts = {kind: 0 for kind in ARTICLE_KINDS}
+        seen = set()
+        for record in self.node.records.values():
+            if record.work_id in seen \
+                    or record.work_id in self.node.declined:
+                continue
+            seen.add(record.work_id)
+            kind = getattr(record, "kind", "") or ""
+            if kind in counts and not declared_non_book_kind(
+                    record.format):
+                counts[kind] += 1
+        drafts = len(self.drafts.all())
+        if not any(counts.values()) and not drafts:
+            return self._first_run_guide()
+        here = "".join(
+            f'<li><a href="/shelf?kind={kind}">'
+            f'{_esc(_kind_label(kind, self.display.language))}</a>'
+            f': {self._num(count)}</li>'
+            for kind, count in counts.items() if count)
+        if drafts:
+            here += (
+                '<li><a href="/write">'
+                + self._tf(
+                    "{0} [[0:draft|drafts]] kept on this machine",
+                    self._num(drafts))
+                + "</a></li>")
+        return (
+            "<div class=\"empty-shelf\">"
+            + self._t(
+                "<h2>No books yet — but this shelf is not "
+                "empty</h2>")
+            + self._t("<p>What is already here:</p>")
+            + f"<ul>{here}</ul>"
+            + self._t(
+                "<p>If you want books too, the starter classics "
+                "that come with LIV are one click away — complete "
+                "public-domain works in Portuguese, ready to read "
+                "offline. Nothing is accessed on the network, "
+                "and your writing stays exactly as it is.</p>")
+            + self._starter_form()
+            + "</div>")
+
     def _operator_guide(self) -> str:
         """Terminal equivalents, help page only, off the common path.
 
@@ -9320,7 +9372,8 @@ class Reader:
                    values: dict | None = None,
                    notice: str = "",
                    draft_saved_at: int = 0,
-                   draft_corrupt: bool = False) -> bytes:
+                   draft_corrupt: bool = False,
+                   preview_html: str = "") -> bytes:
         """The Write form: publish your own text as a work.
 
         Stage 3 of the writing space the owner asked for: the text
@@ -9330,9 +9383,12 @@ class Reader:
         never eats someone's writing. Publishing is not the only
         exit: a second button keeps a draft on this machine only
         (see drafts.py), reopening this page brings it back with
-        the day it was kept, and discarding it is one press. No
-        script runs here, so there is no autosave yet, and the
-        page says so instead of implying one.
+        the day it was kept, and discarding it asks first. Many
+        named drafts coexist, previewing renders the identical
+        safe Markdown a reader will see and keeps the draft as
+        the same checkpoint, and no script runs here -- so there
+        is honestly no autosave while typing, and the page says
+        so instead of implying one.
         """
         v = dict(values or {})
         # The field is named "author" in every language; looking
@@ -9386,10 +9442,25 @@ class Reader:
                 f"value=\"{self.form_token}\">"
                 f"<input type=\"hidden\" name=\"edition_of\" "
                 f"value=\"{_esc(v.get('edition_of', ''))}\">"
+                f"<input type=\"hidden\" name=\"draft_id\" "
+                f"value=\"{_esc(v.get('draft_id', ''))}\">"
                 "<p><button type=\"submit\">"
                 + self._t("Discard draft")
                 + "</button></p></form>")
                if draft_saved_at else "")
+            + self._drafts_list()
+            + ((self._t(
+                    "<h2>Preview — this is how it will read</h2>")
+                + self._t(
+                    "<p class=\"meta\">Kept as a draft on this "
+                    "machine just now; nothing is published yet. "
+                    "Your words are still in the form below, to "
+                    "change or publish.</p>")
+                + (f"<h3>{_esc(v.get('title', '').strip())}</h3>"
+                   if str(v.get("title", "")).strip() else "")
+                + f'<article class="markdown">{preview_html}'
+                  "</article>")
+               if preview_html else "")
             + self._t(
                 "<p>Write a text and publish it onto your shelf. It "
                 "becomes a work like any book here: stored by its "
@@ -9414,6 +9485,8 @@ class Reader:
             + "<form action=\"/write\" method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
+            f"<input type=\"hidden\" name=\"draft_id\" "
+            f"value=\"{_esc(v.get('draft_id', ''))}\">"
             + field("title", self._t("Title"))
             + self._kind_select(v.get("kind", ""))
             + self._t(
@@ -9441,18 +9514,39 @@ class Reader:
                 "characters)", self._num(MAX_WRITE_TEXT_CHARS))
             + "<br><textarea name=\"text\" rows=\"24\" cols=\"72\">"
             f"{_esc(v.get('text', ''))}</textarea></label></p>"
+            + self._t(
+                "<details><summary>Formatting, if you want it"
+                "</summary><p class=\"meta\">Plain words are "
+                "fine. If you want formatting, these are enough: "
+                "<code>**bold**</code>, <code>*italic*</code>, "
+                "<code>## A heading</code> on its own line, "
+                "<code>&gt; a quotation</code>, "
+                "<code>- a list item</code>, and a blank line "
+                "between paragraphs. Preview shows exactly how "
+                "it will read before you publish.</p></details>")
             + "<p><button type=\"submit\">"
             + self._t("Publish on my shelf")
             + "</button> "
             "<button type=\"submit\" formaction=\"/write/draft\">"
             + self._t("Keep a draft on this machine")
-            + "</button></p></form>"
+            + "</button> "
+            "<button type=\"submit\" "
+            "formaction=\"/write/preview\">"
+            + self._t("Preview (also keeps the draft)")
+            + "</button>"
+            + ((" <button type=\"submit\" name=\"draft_mode\" "
+                "value=\"new\" formaction=\"/write/draft\">"
+                + self._t("Keep as a new draft") + "</button>")
+               if v.get("draft_id") else "")
+            + "</p></form>"
             + self._t(
-                "<p class=\"meta\">A draft stays only on this "
-                "machine — it is not published, signed, or shared, "
-                "and publishing clears it. Nothing is kept until "
-                "you press the button: there is no autosave "
-                "yet.</p>")
+                "<p class=\"meta\">Drafts stay only on this "
+                "machine — never published, signed, or shared — "
+                "and publishing clears only the draft you "
+                "published; there is no autosave while you type: "
+                "this page runs no script, so words typed since "
+                "your last Keep or Preview are not on disk yet. "
+                "Keep or preview whenever you pause.</p>")
             + self._t(
                 "<p class=\"meta\">The license is your signed "
                 "claim, and other shelves judge it for themselves. "
@@ -9461,6 +9555,33 @@ class Reader:
                 "domain, there too.</p>")
         )
         return self._render(self._t("Write"), body)
+
+    def _drafts_list(self) -> str:
+        """Every text in progress, by its title, one click away.
+
+        Titles and days only -- never a snippet -- so opening one
+        draft does not spill another draft's words onto the page.
+        """
+        drafts = self.drafts.all()
+        if not drafts:
+            return ""
+        items = ""
+        for draft in drafts:
+            title = draft.values.get("title", "").strip() \
+                or self._t("Untitled draft")
+            items += (
+                f'<li><a href="/write?draft={draft.draft_id}">'
+                f"{_esc(title)}</a>"
+                + (self._t(" (new edition)") if draft.context
+                   else "")
+                + f' <span class="meta">'
+                  f"{_esc(self._datetime(draft.saved_at))}</span>"
+                + "</li>")
+        return (
+            "<h2>" + self._t("Your drafts on this machine")
+            + "</h2><ul>" + items + "</ul>"
+            + '<p><a href="/write?new=1">'
+            + self._t("Start another text") + "</a></p>")
 
     def save_draft(self, fields: dict):
         """Keep the Write form as a local draft (see drafts.py).
@@ -9495,7 +9616,10 @@ class Reader:
                 "opinion, legal, or academic article"))
         values["kind"] = values.get("kind", "").strip()
         try:
-            return self.drafts.save(values)
+            return self.drafts.save(
+                values,
+                "" if fields.get("draft_mode") == "new"
+                else str(fields.get("draft_id", "")))
         except ValueError as error:
             if str(error) == "too many drafts":
                 raise ValueError(self._tf(
@@ -9510,7 +9634,8 @@ class Reader:
                     "again")) from error
             raise ValueError(self._t(str(error))) from error
 
-    def discard_draft_page(self, context: str) -> bytes | None:
+    def discard_draft_page(self, context: str,
+                           draft_id: str = "") -> bytes | None:
         """Confirmation before a draft goes: it is the only copy.
 
         A published work can be brought back; unpublished words
@@ -9518,9 +9643,11 @@ class Reader:
         one click beside the form -- this page shows what would
         go, and only its own button discards.
         """
-        draft = self.drafts.get(context)
+        draft = self.drafts.by_id(draft_id) or (
+            None if draft_id else self.drafts.get(context))
         if draft is None:
             return None
+        context = draft.context
         title = draft.values.get("title", "").strip()
         preview = draft.values.get("text", "")[:300]
         body = (
@@ -9543,6 +9670,8 @@ class Reader:
             f"value=\"{self.form_token}\">"
             f"<input type=\"hidden\" name=\"edition_of\" "
             f"value=\"{_esc(context)}\">"
+            f"<input type=\"hidden\" name=\"draft_id\" "
+            f"value=\"{draft.draft_id}\">"
             "<input type=\"hidden\" name=\"confirm\" value=\"1\">"
             "<p><button type=\"submit\">"
             + self._t("Yes, discard the draft")
@@ -9553,13 +9682,15 @@ class Reader:
         )
         return self._render(self._t("Discard draft"), body)
 
-    def _clear_draft(self, context: str) -> None:
-        """Publishing clears its draft, best-effort: the work is
-        already on the shelf, so a disk refusing the tidy-up must
-        not turn a publication into a failure -- the draft simply
-        shows again, to discard by hand."""
+    def _clear_draft(self, context: str, text: str = "",
+                     draft_id: str = "") -> None:
+        """Publishing clears the draft that was published, and no
+        other, best-effort: the work is already on the shelf, so
+        a disk refusing the tidy-up must not turn a publication
+        into a failure -- the draft simply shows again, to
+        discard by hand."""
         try:
-            self.drafts.discard(context)
+            self.drafts.discard_published(context, text, draft_id)
         except OSError:
             pass
 
@@ -9627,7 +9758,8 @@ class Reader:
                     "without the edition link"))
             if self.node.has_work(work_id) \
                     and self.node.records_for(work_id):
-                self._clear_draft(edition_of)
+                self._clear_draft(edition_of, text,
+                                  str(fields.get("draft_id", "")))
                 return work_id, True
             try:
                 record = self.node.add_work(
@@ -9643,7 +9775,8 @@ class Reader:
                     provenance="Written in the LIV reader")
             except (OSError, ValueError) as error:
                 raise ValueError(self._friendly(error)) from error
-        self._clear_draft(edition_of)
+        self._clear_draft(edition_of, text,
+                          str(fields.get("draft_id", "")))
         self.network.note_local_change()
         return record.work_id, False
 
@@ -10737,7 +10870,7 @@ class Reader:
                    "yet. <a href=\"/write\">Write the first "
                    "one</a>, or connect to the network and let "
                    "the catalog bring them.</p>")
-                   if kind else self._first_run_guide()))
+                   if kind else self._no_books_yet()))
             + pager
             + finished_shelf
             + self._removed_link()
@@ -14449,7 +14582,8 @@ def make_reader_server(
                            status=status,
                            extra={"Content-Security-Policy": _PAGE_CSP})
 
-        def _forbidden(self, form: bool = True):
+        def _forbidden(self, form: bool = True,
+                       typed: dict | None = None):
             """A refusal a person can act on, still a 403.
 
             The guard does not weaken by a word -- the token is
@@ -14458,7 +14592,12 @@ def make_reader_server(
             saying what happened, that nothing changed, and where
             to go, instead of two raw words with no way back. It
             is built from constants alone: no shelf data, no
-            token, nothing a foreign address could learn.
+            token, nothing a foreign address could learn. The one
+            exception is the writer's own words: a stale Write
+            form gets its title and text back, escaped, in a box
+            to copy -- they came in with this very request, so
+            echoing them teaches the sender nothing, and no live
+            token or form rides along.
             """
             if form:
                 title = reader._t("This form no longer counts")
@@ -14477,6 +14616,36 @@ def make_reader_server(
                     + reader._t("Back to your shelf") + "</a> · "
                     + '<a href="/add">'
                     + reader._t("Add a book") + "</a></p>")
+                if typed and (typed.get("text", "").strip()
+                              or typed.get("title", "").strip()):
+                    body = (
+                        reader._t(
+                            "<h1>This form no longer counts</h1>")
+                        + reader._t(
+                            "<p>LIV refused this form because it "
+                            "is not one this shelf handed out just "
+                            "now — the page may be old (LIV was "
+                            "closed and reopened since). Nothing "
+                            "was changed, published, or kept. What "
+                            "you had typed is below, whole: copy "
+                            "it, open Write again, and paste it "
+                            "there.</p>")
+                        + (f"<p><strong>"
+                           f"{_esc(typed.get('title', '').strip())}"
+                           "</strong></p>"
+                           if typed.get("title", "").strip()
+                           else "")
+                        + "<p><label>"
+                        + reader._t("Your text, whole")
+                        + "<br><textarea rows=\"24\" cols=\"72\" "
+                          "readonly>"
+                        + _esc(typed.get("text", ""))
+                        + "</textarea></label></p>"
+                        + '<p><a href="/write">'
+                        + reader._t("Write") + "</a> · "
+                        + '<a href="/shelf">'
+                        + reader._t("Back to your shelf")
+                        + "</a></p>")
             else:
                 title = reader._t("This address is not your shelf")
                 body = (
@@ -14898,7 +15067,7 @@ def make_reader_server(
                     return
                 self._finish_stocking("starter")
                 return
-            if path in ("/write", "/write/draft",
+            if path in ("/write", "/write/draft", "/write/preview",
                         "/write/draft-discard"):
                 # Publishing signs a work onto this shelf, and a
                 # draft is unpublished words on this machine, so
@@ -14934,7 +15103,39 @@ def make_reader_server(
                     return
                 if not _token_matches(
                         fields.get("token", ""), reader.form_token):
-                    self._forbidden()
+                    self._forbidden(typed=fields)
+                    return
+                if path == "/write/preview":
+                    # Preview is a checkpoint, not a peek that can
+                    # be lost: the draft is kept first, then the
+                    # identical closed Markdown renderer a reader
+                    # will see shows it -- no second rendering
+                    # path, no script, nothing published.
+                    try:
+                        draft = reader.save_draft(fields)
+                    except ValueError as error:
+                        self._html(reader.write_page(
+                            error=str(error), values=fields),
+                            status=400)
+                        return
+                    except OSError:
+                        self._html(reader.write_page(
+                            error=reader._t(
+                                "LIV could not keep the draft "
+                                "on this machine — copy your "
+                                "text somewhere safe and try "
+                                "again"),
+                            values=fields), status=500)
+                        return
+                    self._html(reader.write_page(
+                        values=dict(draft.values,
+                                    draft_id=draft.draft_id),
+                        draft_saved_at=draft.saved_at,
+                        preview_html=render_markdown(
+                            draft.values.get("text", ""),
+                            image_label=reader._t(
+                                "Image (not loaded)"),
+                            notes_label=reader._t("Footnotes"))))
                     return
                 if path != "/write":
                     edition = fields.get("edition_of", "").strip()
@@ -14956,13 +15157,19 @@ def make_reader_server(
                                 values=fields), status=500)
                             return
                     elif fields.get("confirm") != "1":
-                        page = reader.discard_draft_page(edition)
+                        page = reader.discard_draft_page(
+                            edition,
+                            str(fields.get("draft_id", "")))
                         if page is not None:
                             self._html(page)
                             return
                     else:
                         try:
-                            reader.drafts.discard(edition)
+                            if fields.get("draft_id"):
+                                reader.drafts.discard_id(
+                                    str(fields["draft_id"]))
+                            else:
+                                reader.drafts.discard(edition)
                         except OSError:
                             pass  # it shows again; nothing was lost
                     target = "/write" + (
@@ -15663,20 +15870,33 @@ def make_reader_server(
             elif path == "/add":
                 self._html(reader.add_page())
             elif path == "/write":
-                edition_of = parse_qs(parsed.query).get(
-                    "edition_of", [""])[0]
+                params = parse_qs(parsed.query)
+                edition_of = params.get("edition_of", [""])[0]
                 context = edition_of if is_valid_work_id(
                     edition_of) else ""
                 values, notice = {}, ""
                 if context:
                     values, notice = reader.edition_form_values(
                         context)
-                # A kept draft is the writer's own latest words
-                # for this context: it wins over the blank form
-                # and over prefilling from the earlier edition.
-                draft = reader.drafts.get(context)
+                # One named draft opens as itself; an invented
+                # identity opens a blank form, never somebody's
+                # other text. "Start another text" is blank on
+                # purpose. Otherwise the latest kept draft of
+                # this context wins over the blank form and over
+                # prefilling from the earlier edition.
+                wanted = params.get("draft", [None])[0]
+                if wanted is not None:
+                    draft = reader.drafts.by_id(wanted)
+                    if draft is None:
+                        values, notice = {}, ""
+                elif params.get("new", [""])[0] == "1":
+                    draft = None
+                else:
+                    draft = reader.drafts.get(context)
                 if draft is not None:
-                    values, notice = dict(draft.values), ""
+                    values = dict(draft.values,
+                                  draft_id=draft.draft_id)
+                    notice = ""
                 self._html(reader.write_page(
                     values=values, notice=notice,
                     draft_saved_at=draft.saved_at if draft else 0,
