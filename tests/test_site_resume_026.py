@@ -171,7 +171,9 @@ def test_portuguese_aliases_match_only_real_cards():
     for consulta, titulos in esperado.items():
         assert buscar(consulta) == titulos, consulta
     assert len(buscar("machado")) == 9  # Historias sem Data joined
-    assert len(buscar("guarani")) == 2
+    # The two volumes, plus Alencar's autobiography, whose
+    # card names O Guarani among the books it tells of.
+    assert len(buscar("guarani")) == 3
     assert 'p:not(.dls)' in HTML  # buttons stay out of the search
     # Aliases are search-only: the card still shows the real
     # edition and language, promising no Portuguese text.
@@ -182,19 +184,19 @@ def test_counters_are_real_and_explained():
     dados = json.loads((SITE / "classics.json").read_text(
         encoding="utf-8"))
     cards = _cards()
-    # 47 classics, 52 files (five tomes + two volumes), 48 cards.
-    assert dados["classics"] == 47
-    assert len(dados["works"]) == 52
-    assert len(list((SITE / "books").iterdir())) == 52
-    assert len(cards) == 48
+    # 48 classics, 53 files (five tomes + two volumes), 49 cards.
+    assert dados["classics"] == 48
+    assert len(dados["works"]) == 53
+    assert len(list((SITE / "books").iterdir())) == 53
+    assert len(cards) == 49
     assert sum(1 for c in cards if "Guarani" in c["title"]) == 2
     miseraveis = [c for c in cards if c["title"] == "Les Misérables"]
     assert len(miseraveis) == 1
     assert HTML.count('href="read/les-miserables-tome-') == 5
     assert HTML.count('href="books/les-miserables-tome-') == 5
-    for frase in ("<strong>47 clássicos</strong>",
-                  "<strong>52 arquivos</strong>",
-                  "<strong>48 cartões</strong>",
+    for frase in ("<strong>48 clássicos</strong>",
+                  "<strong>53 arquivos</strong>",
+                  "<strong>49 cartões</strong>",
                   "cinco\n  tomos", "dois volumes",
                   "um cartão por volume"):
         assert frase in HTML, frase

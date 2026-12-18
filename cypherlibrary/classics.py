@@ -438,6 +438,25 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "limits declared on the book page.",
     ),
     _entry(
+        "Como e porque sou romancista", "José de Alencar",
+        # 1893 is the year of this Rio de Janeiro edition; its
+        # title page states no edition number -- never a
+        # first-edition claim; see below.
+        1877, 1893, "pt",
+        "Alencar's literary autobiography in letter form, not a "
+        "novel: dated and signed May 1873, he tells how O "
+        "Guarani, Cinco minutos and Iracema, already on this "
+        "shelf, and Lucíola were born, and the edition's own "
+        "note "
+        "declares the final sentence left interrupted. Shelved "
+        "here in the Rio de Janeiro edition of 1893, with the "
+        "short presentation by his son Mário de Alencar -- the "
+        "title page states no edition number, so no "
+        "first-edition claim is made -- period spelling, "
+        "transcription slips kept exactly, and the copy's "
+        "limits declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1192,6 +1211,66 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "domain in the USA. The operator checks the edition "
         "in hand before signing.",
         26988, "f6f7e9e4f7407823c95a9184328a9542db39103fdb78d10d5cf91587135e7a76", 208850),
+    _epub_source(
+        "Como e porque sou romancista",
+        "Como e porque sou romancista", "José de Alencar",
+        1893, "pt",
+        "Original Portuguese text, the Rio de Janeiro edition "
+        "of 1893 proved on its own title page ('JOSÉ DE "
+        "ALENCAR / Como e porque sou romancista', Rio de "
+        "Janeiro, Typ. de G. Leuzinger & Filhos, Rua d'Ouvidor "
+        "31, 1893), the title standing twice at the front, "
+        "kept twice; the title page states no edition number, "
+        "so 1893 is this edition's year, not a first edition "
+        "and none claimed from outside the copy; a literary "
+        "autobiography in letter form, not a novel, dated and "
+        "signed May 1873, its final sentence left interrupted "
+        "as the edition's own note [3] declares, kept "
+        "interrupted; the short presentation is signed Mario "
+        "Alencar, Rio, April 1893 (Mário de Alencar, the "
+        "author's son, died 1925); period spelling as "
+        "transcribed ('litteraria', 'author', 'edictor', "
+        "'Guarany', 'Luciola'), no cleanup claimed, and "
+        "transcription slips observed and kept exactly "
+        "('trimphante', 'tom a rota asperrima' in chapter "
+        "VIII); the only quotations in guillemets are two "
+        "sentences by José da Silva Mendes Leal (died 1886), "
+        "from the introduction to Calabar, and a one-sentence "
+        "anonymous newspaper notice, all printed in 1893; "
+        "declared limit: that enumeration comes from directed "
+        "sweeps (the guillemets exhaustively, likely author "
+        "names, attribution verbs) plus sampling, not a "
+        "line-by-line reading -- an unnoticed short quotation "
+        "would still be text printed in this 1893 edition; no "
+        "translator, no illustrations and no modern editorial "
+        "apparatus; chapters I to VIII whole and in order and "
+        "the edition's three footnotes; only the "
+        "source-generated cover, not a period cover; "
+        "completeness by the title page, the chapter sequence "
+        "and the signature, not page by page against a "
+        "facsimile; source eBook #29040",
+        "Public domain, piece by piece: the author died in "
+        "1877, so under Brazilian Law 9.610/1998, article 41 "
+        "(life plus 70 years), his letter and his signed note "
+        "[1] have been public domain since 1948; the 1893 "
+        "presentation is by Mário de Alencar, the author's "
+        "son, who died in 1925, public domain since 1996; the "
+        "unsigned notes [2] and [3] were printed in this 1893 "
+        "edition, and even as anonymous work their term "
+        "(article 43, 70 years from publication) long expired; "
+        "the only quotations in guillemets are two sentences "
+        "by José da Silva Mendes Leal (died 1886) and a "
+        "one-sentence anonymous newspaper notice, all printed "
+        "in 1893; that enumeration is by directed sweeps plus "
+        "sampling, not a line-by-line reading, declared here "
+        "rather than hidden, and any unnoticed short quotation "
+        "was in any case printed in 1893; no modern edition, "
+        "translation, notes or apparatus; the source "
+        "transcription credits and license in the exact bytes "
+        "are the source's own, and the source catalog states "
+        "this copy is public domain in the USA. The operator "
+        "checks the edition in hand before signing.",
+        29040, "bdea5ed796db87b91445963d149105c7be18cc6996b593582d4b94e696a65703", 103218),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",
