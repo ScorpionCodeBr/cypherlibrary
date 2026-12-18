@@ -234,10 +234,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 35 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 36 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
-Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães), para ler
-offline, sem rede. A lista curada tem 43 clássicos / 48 obras;
+Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay), para ler
+offline, sem rede. A lista curada tem 44 clássicos / 49 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
