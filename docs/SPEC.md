@@ -858,12 +858,21 @@ start, never inside a word: "mach" finds Machado and "eca" finds only
 Eça, where matching inside words once returned the whole starter
 shelf for "Eça" because folded `eca` sits inside `colecao`. A
 one-character token matches only a whole word ("A Capital Federal",
-a lone initial), the signed codes behind LIV's own displayed tags
-(`starter-commons`) answer only their whole words so a hidden code's
-prefix cannot flood a search, a curator's own tags keep their
-prefixes, and among records of equal field weight a whole-word match
-ranks before a prefix-only one. The author filter matches word starts
-the same way. There is no stemming and no typo correction, and the
+a lone initial), and LIV's own tags — which sit on nearly every work
+and are not shown on the card — answer only whole words, in the
+displayed Portuguese words and in the signed code (`starter-commons`)
+alike, so "dom" is Dom Casmurro alone and never every public-domain
+tag, while a whole word typed on purpose ("clássico", "domínio
+público", "commons") still finds everything it names; a curator's own
+specific tags keep their prefixes, and the tag filter holds a value to
+these same rules, per tag. A license answers only the codes and names
+a person types (`cc0`, `cc-by`, "public domain"), never its sentence,
+so a death year in a rights note is not a publication year. Ordinary
+typing is met where it is: an apostrophe may be typed away ("davila"
+finds d'Ávila) and an ordinal answers its bare number ("3" for
+"O 3º Ato"), whole word only. Among records of equal field weight a
+whole-word match ranks before a prefix-only one. The author filter
+matches word starts the same way. There is no stemming and no typo correction, and the
 middle of an ISBN does not match — its start, or the whole number,
 does. There is no
 search server, so there is no one who can remove a work from
