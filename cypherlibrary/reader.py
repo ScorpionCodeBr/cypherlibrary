@@ -242,6 +242,11 @@ MAX_READ_CHARS = 1_000_000
 # the last line and reacting to it. The bookmark is still there,
 # one click open; a longer article keeps its progress open.
 SHORT_ARTICLE_BYTES = 32_768
+# A long text article on its record page shows its beginning,
+# said as a beginning, with the whole reading one link away:
+# enough to know what you published or found, never a whole
+# long work poured over the metadata, progress, and comments.
+RECORD_ARTICLE_EXCERPT_CHARS = 3_000
 # The whole showing one book may render before it is split into
 # parts: comfortably past the extractors' own text caps (headings
 # and notes ride along), still a hard bound on one rendering. A
@@ -11688,15 +11693,28 @@ class Reader:
             seen.add(record.work_id)
             count = sum(1 for n in comments
                         if n.work_id == record.work_id)
+            # The card above counts every comment, yours included;
+            # this line used to count readers only, so one screen
+            # said "1 comment" over "0 comments from readers" --
+            # both true, together a riddle. When some are yours,
+            # the line reconciles the card's total instead.
+            total = self.node.comment_count(record.work_id)
+            yours = max(0, total - count)
+            line = (
+                self._tf(
+                    "{0} [[0:comment|comments]] in all: "
+                    "{1} from readers, {2} yours.",
+                    self._num(total), self._num(count),
+                    self._num(yours))
+                if yours else
+                self._tf("{0} [[0:comment|comments]] from readers so far.",
+                         self._num(count)))
             parts.append(
                 _record_line(
                     self.node, record, self.lang,
                     available_on_network=self.network.running,
                     own_key=self._own_curator_key())
-                + '<p class="meta">'
-                + self._tf("{0} [[0:comment|comments]] from readers so far.",
-                           self._num(count))
-                + "</p>")
+                + '<p class="meta">' + line + "</p>")
         return self._render(self._t("My articles"), "".join(parts))
 
     def following_page(self) -> bytes:
@@ -11790,25 +11808,56 @@ class Reader:
         # create one behind the reader's back (liking will).
         mine = self._own_curator_key()
         liked = bool(mine) and mine in likers
+        # Your own article offers no like button, because the
+        # server would only refuse it: a like from the key that
+        # signed the article is not a reader's like and never
+        # counts. The counters stay, with the reason in plain
+        # words; the one button an own article may still show
+        # undoes a self-like signed before that rule, so it is
+        # never stranded.
+        own = bool(mine) and mine in \
+            self.node.article_signer_keys(work_id)
+        old_own_like = own and self.node.signed_like(work_id, mine)
+        form = ""
+        if not own or old_own_like:
+            form = (
+                f'<form action="/like/{quote(work_id)}" '
+                'method="post">'
+                f'<input type="hidden" name="token" '
+                f'value="{self.form_token}">'
+                f'<input type="hidden" name="liked" '
+                f'value="{"0" if liked or old_own_like else "1"}">'
+                f'<input type="hidden" name="submission_id" '
+                f'value="{secrets.token_hex(16)}">'
+                f'<input type="hidden" name="return_to" '
+                f'value="{_esc(return_to)}">'
+                f'<input type="hidden" name="return_part" '
+                f'value="{return_part}">'
+                '<button type="submit">'
+                + self._t("♥ Undo your old like" if old_own_like
+                          else "♥ Liked — undo" if liked
+                          else "♥ Like this article")
+                + "</button></form>")
+        own_note = ""
+        if own:
+            own_note = self._t(
+                "<p class=\"meta\">There is no like button for "
+                "you here: this article was signed with this "
+                "shelf's key, and a like from that key would not "
+                "be a reader's like, so it never counts. "
+                "The likes above are only readers'.</p>")
+            if old_own_like:
+                own_note += self._t(
+                    "<p class=\"meta\">A like of yours from "
+                    "before this rule is still signed on this "
+                    "shelf. It is not in the count, and no signed "
+                    "record is rewritten — undoing it above signs "
+                    "the retraction, which is the honest way "
+                    "back.</p>")
         return (
             '<div class="like-row">'
-            f'<form action="/like/{quote(work_id)}" '
-            'method="post">'
-            f'<input type="hidden" name="token" '
-            f'value="{self.form_token}">'
-            f'<input type="hidden" name="liked" '
-            f'value="{"0" if liked else "1"}">'
-            f'<input type="hidden" name="submission_id" '
-            f'value="{secrets.token_hex(16)}">'
-            f'<input type="hidden" name="return_to" '
-            f'value="{_esc(return_to)}">'
-            f'<input type="hidden" name="return_part" '
-            f'value="{return_part}">'
-            '<button type="submit">'
-            + self._t("♥ Liked — undo" if liked
-                      else "♥ Like this article")
-            + "</button></form>"
-            f'<span class="counters"><strong>{len(likers)}'
+            + form
+            + f'<span class="counters"><strong>{len(likers)}'
             "</strong> "
             + self._tf("[[0:like|likes]]", len(likers))
             + f" · <strong>{self.node.comment_count(work_id)}"
@@ -11816,6 +11865,7 @@ class Reader:
             + self._tf("[[0:comment|comments]]",
                        self.node.comment_count(work_id))
             + "</span></div>"
+            + own_note
             + self._t(
                 "<p class=\"meta\">A like is signed with "
                 "your shelf key, one per key, and travels by "
@@ -13154,6 +13204,99 @@ class Reader:
         )
         return self._render(self._t("Search"), body)
 
+    def _article_record_text_html(self, work_id: str,
+                                  records) -> str:
+        """The article itself on its record page, when that is
+        honest and cheap.
+
+        Whoever just published a 75-byte article used to land on
+        metadata, progress, and comments, with their own words
+        only behind Read here. A held text article (Markdown or
+        plain text, the formats writing here makes) now reads
+        where it lands: whole while it is short
+        (``SHORT_ARTICLE_BYTES``), and past that its beginning,
+        said as a beginning, with the whole reading one link
+        away. Markdown goes through the same closed renderer as
+        the reading -- every tag generated here, every word
+        escaped, no raw HTML, no remote image -- and plain text
+        is escaped in a ``pre``, so the page's escaping and CSP
+        are exactly what they were. Bytes come from ``get_work``,
+        hash-verified, and a copy that does not verify shows no
+        text here rather than breaking the record.
+
+        Nothing else is poured onto a record: a book, however
+        short, keeps its reading in Read here; an EPUB or PDF
+        article keeps the preparation its opening needs instead
+        of charging seconds of extraction to every record visit;
+        a catalog-only or removed article has no copy here, so
+        no text is invented for it; a work whose records claim
+        an EPUB or PDF beside the text is read as that format,
+        so this page never shows a second, different reading.
+        """
+        if not any(getattr(r, "is_article", False) for r in records):
+            return ""
+        formats = {r.format for r in records}
+        if formats & {"epub", "pdf"} or not formats & {"md", "txt"}:
+            return ""
+        if not self.node.has_work(work_id) \
+                or work_id in self.node.declined:
+            return ""
+        try:
+            data = self.node.get_work(work_id)
+        except (KeyError, IntegrityError):
+            return ""
+        text = decode_plain_text(data)
+        if not text.strip():
+            return ""
+        whole = len(data) <= SHORT_ARTICLE_BYTES
+        shown = text
+        if not whole:
+            cut = text[:RECORD_ARTICLE_EXCERPT_CHARS]
+            # End at a paragraph when one is near, else at a word:
+            # a beginning cut mid-word reads as damage, not as a
+            # beginning. One unbroken word past the cap is still
+            # cut at the cap, so the bound always holds.
+            paragraph = cut.rfind("\n\n")
+            if paragraph >= RECORD_ARTICLE_EXCERPT_CHARS // 3:
+                cut = cut[:paragraph]
+            else:
+                space = max(cut.rfind(" "), cut.rfind("\n"))
+                if space > 0:
+                    cut = cut[:space]
+            shown = cut.rstrip()
+        lang = _lang_attr(records)
+        if "md" in formats and len(shown) <= MAX_MARKDOWN_CHARS:
+            body = (f'<article class="markdown"{lang}>'
+                    + render_markdown(
+                        shown,
+                        image_label=self._t("Image (not loaded)"),
+                        notes_label=self._t("Footnotes"))
+                    + "</article>")
+            if not whole:
+                # A heading link in the beginning may point past
+                # the cut: it leads into the whole reading, where
+                # its anchor lives, never to a dead place here.
+                # Only the renderer's own hrefs can match; the
+                # article's words arrived escaped.
+                body = body.replace(
+                    'href="#', f'href="/read/{quote(work_id)}#')
+        else:
+            body = f"<article{lang}><pre>{_esc(shown)}</pre></article>"
+        note = ""
+        if not whole:
+            note = (
+                '<p class="meta">'
+                + self._t(
+                    "That is only the beginning — this article is "
+                    "long, so its record does not carry it whole.")
+                + f' <a href="/read/{quote(work_id)}">'
+                + self._t("Read the whole article here")
+                + "</a>.</p>")
+        return ('<section class="article-record-text">'
+                + self._t("<h2>The text</h2>" if whole
+                          else "<h2>The beginning of the text</h2>")
+                + body + note + "</section>")
+
     def work_page(self, work_id: str, page: int = 1,
                   error: str = "", editions_page: int = 1,
                   editions_error: str = "",
@@ -13467,6 +13610,10 @@ class Reader:
                 "<p><a href=\"/network\">"
                 + self._t("Connect to the network to download it")
                 + "</a></p>")
+        # The words before the paperwork: a held text article
+        # reads here (whole while short, its beginning when
+        # long), above the catalog records and progress.
+        parts.append(self._article_record_text_html(work_id, records))
         # Paged like every other listing: anyone can sign a record
         # for the same work, and rendering each full metadata block
         # made this page megabytes on every reload, so pages are

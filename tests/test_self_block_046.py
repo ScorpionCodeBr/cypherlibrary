@@ -26,6 +26,7 @@ import pytest
 from cypherlibrary import Identity, Node, serve_reader_in_thread
 from cypherlibrary.cli import main as cli_main
 from cypherlibrary.identity import pseudonym_for
+from cypherlibrary.notes import SignedNote
 from cypherlibrary.reader import Reader
 from cypherlibrary.work import Manifest
 
@@ -54,7 +55,13 @@ def _own_shelf(tmp_path):
                       title=title, format="txt").work_id
         for title in ("Livro próprio um", "Livro próprio dois")]
     node.publish_note(own, articles[0], "Meu comentário.")
-    node.publish_like(own, articles[0])
+    # A self-like signed before that was refused: planted as the
+    # signed note gossip could still bring, because publish_like
+    # no longer signs one. The block guard must protect it all
+    # the same, and no count may call it a reader's like.
+    old_like = SignedNote(work_id=articles[0], text="", kind="like")
+    old_like.sign_with(own)
+    assert node.add_note(old_like)
     return node, reader, own, articles, books
 
 
@@ -152,7 +159,9 @@ def test_self_block_post_refused_and_catalog_intact(tmp_path):
     assert (len(node.records), len(node.notes),
             sorted(r.title for r in node.records.values())) == before
     assert not node.trust_list.is_blocked(key)
-    assert node.likers_for(articles[0]) == {key}
+    # Still signed here, never counted as a reader's like.
+    assert node.signed_like(articles[0], key)
+    assert node.likers_for(articles[0]) == set()
     # The node guard itself, for every caller that knows the key.
     with pytest.raises(ValueError, match="own curator key"):
         node.block_curator(key, own_key=key)
