@@ -202,6 +202,11 @@ WRITE_LICENSES = (
 # cap bounds a page, never the book, so no ending is cut off and
 # the download is a choice, not the only way to finish reading.
 MAX_READ_CHARS = 1_000_000
+# An article this short is read in one sitting: its progress form
+# folds away at the end of the reading instead of standing between
+# the last line and reacting to it. The bookmark is still there,
+# one click open; a longer article keeps its progress open.
+SHORT_ARTICLE_BYTES = 32_768
 # The whole showing one book may render before it is split into
 # parts: comfortably past the extractors' own text caps (headings
 # and notes ride along), still a hard bound on one rendering. A
@@ -935,6 +940,7 @@ hyphenate-limit-chars:auto!important;
 hyphenate-limit-lines:no-limit!important;
 hyphenate-limit-zone:0!important}
 header,footer,nav,.skip,form{display:none!important}
+.comments,.like-row,.reading-progress{display:none!important}
 article,.work{border:none!important;box-shadow:none!important;
 padding:0!important}
 a{text-decoration:none}
@@ -10757,6 +10763,14 @@ class Reader:
         ValueError with a friendly reason."""
         kind = fields.get("kind", "comment").strip() or "comment"
         rating_text = fields.get("rating", "").strip()
+        if any(getattr(r, "is_article", False)
+               for r in self.node.records_for(work_id)):
+            # An article takes comments, not reviews with stars --
+            # that is book vocabulary, and the form no longer asks.
+            # A kind or rating that still arrives (an old tab, a
+            # forged form) is dropped, never signed, and never a
+            # refusal of words a person meant to post.
+            kind, rating_text = "comment", ""
         rating = None
         if rating_text:
             try:
@@ -10962,8 +10976,56 @@ class Reader:
                 f"{_esc(collection.curator_pseudonym)}</a></div></div>")
         return self._render(self._t("Curators you follow"), "".join(parts))
 
+    def _like_html(self, work_id: str, return_to: str = "work",
+                   return_part: int = 1) -> str:
+        """The article like row, one rendering for the record page
+        and the end of the reading alike: the same signed like, the
+        same form token, one submission identity per rendering, and
+        a return target the server allowlists (``work`` or
+        ``read``), so reacting where you finished reading lands you
+        back where you were."""
+        likers = self.node.likers_for(work_id)
+        # Asking never mints a key: reading an article must not
+        # create one behind the reader's back (liking will).
+        mine = self._own_curator_key()
+        liked = bool(mine) and mine in likers
+        return (
+            '<div class="like-row">'
+            f'<form action="/like/{quote(work_id)}" '
+            'method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="liked" '
+            f'value="{"0" if liked else "1"}">'
+            f'<input type="hidden" name="submission_id" '
+            f'value="{secrets.token_hex(16)}">'
+            f'<input type="hidden" name="return_to" '
+            f'value="{_esc(return_to)}">'
+            f'<input type="hidden" name="return_part" '
+            f'value="{return_part}">'
+            '<button type="submit">'
+            + self._t("♥ Liked — undo" if liked
+                      else "♥ Like this article")
+            + "</button></form>"
+            f'<span class="counters"><strong>{len(likers)}'
+            "</strong> "
+            + self._tf("[[0:like|likes]]", len(likers))
+            + f" · <strong>{self.node.comment_count(work_id)}"
+            + "</strong> "
+            + self._tf("[[0:comment|comments]]",
+                       self.node.comment_count(work_id))
+            + "</span></div>"
+            + self._t(
+                "<p class=\"meta\">A like is signed with "
+                "your shelf key, one per key, and travels by "
+                "gossip like comments. Counts are what this "
+                "shelf has seen — there is no global "
+                "ranking.</p>"))
+
     def _notes_html(self, work_id: str, error: str = "",
-                    values: dict | None = None) -> str:
+                    values: dict | None = None,
+                    return_to: str = "work", return_part: int = 1,
+                    form_only: bool = False) -> str:
         """Signed comments/reviews about this work, and the form
         to write one. Notes are signed records replicated between
         shelves; there is no central moderation — this shelf shows
@@ -10971,7 +11033,9 @@ class Reader:
         import time as _time
 
         v = values or {}
-        notes = self.node.notes_for(work_id)
+        # ``form_only`` is the refused-comment page: the error and
+        # the form are the page, not the tail of a long list.
+        notes = [] if form_only else self.node.notes_for(work_id)
         is_article = any(
             getattr(r, "is_article", False)
             for r in self.node.records_for(work_id))
@@ -10982,7 +11046,7 @@ class Reader:
         # person who just sent it is looking -- translated, an
         # alert, and the box focused again -- not at the top of a
         # long comment list they would have to hunt through.
-        if not notes:
+        if not notes and not form_only:
             parts.append(
                 self._t("<p class=\"meta\">No comments yet. "
                         "Yours can be the first — the author reads "
@@ -11034,6 +11098,13 @@ class Reader:
                 "the catalog. There is no central moderation: each "
                 "reader follows and blocks curators for "
                 "themselves.</p>")
+            + self._t(
+                "<p class=\"meta\"><strong>Before you sign:</strong> "
+                "once this has travelled to another shelf it cannot "
+                "be called back, so there is no delete or edit "
+                "button. With the network off it stays only here; "
+                "if you connect, shelves that sync with you may "
+                "copy it. Read it once more before posting.</p>")
             + (f'<p role="alert" id="notes-error"><strong>'
                f"{self._t('That note did not post:')}</strong> "
                f"{_esc(error)}</p>" if error else "")
@@ -11046,12 +11117,20 @@ class Reader:
             # server signs the submission once (node.py).
             f"<input type=\"hidden\" name=\"submission_id\" "
             f"value=\"{secrets.token_hex(16)}\">"
-            f"<p><label>{self._t('Kind')} "
-            f"<select name=\"kind\">{kind_options}"
-            "</select></label> "
-            f"<label>{self._t('Rating')} "
-            f"<select name=\"rating\">"
-            f"{rating_options}</select></label></p>"
+            f"<input type=\"hidden\" name=\"return_to\" "
+            f"value=\"{_esc(return_to)}\">"
+            f"<input type=\"hidden\" name=\"return_part\" "
+            f"value=\"{return_part}\">"
+            # An article comment is text and a button: kind, review
+            # and stars are book vocabulary, and they stay on books
+            # (the server drops them on an article either way).
+            + ("" if is_article else
+               f"<p><label>{self._t('Kind')} "
+               f"<select name=\"kind\">{kind_options}"
+               "</select></label> "
+               f"<label>{self._t('Rating')} "
+               f"<select name=\"rating\">"
+               f"{rating_options}</select></label></p>")
             + self._t("<p><label>Your comment<br>" if is_article
                       else "<p><label>Your note<br>")
             + f"<textarea name=\"text\" rows=\"6\" cols=\"60\" "
@@ -11065,6 +11144,38 @@ class Reader:
                       "note</button></p></form>")
             + "</div></section>")
         return "".join(parts)
+
+    def note_error_page(self, work_id: str, message: str,
+                        values: dict | None = None,
+                        return_to: str = "work",
+                        return_part: int = 1) -> bytes:
+        """A refused comment, as a page a person can use.
+
+        The error used to ride at the very end of the whole record
+        page -- record, progress, collections, every comment -- so
+        the person who just sent an empty comment landed at the top
+        of a long page with nothing saying what happened. Here the
+        error and its own form, words still in it, are the page,
+        with the way back beside them. Nothing was signed."""
+        records = self.node.records_for(work_id)
+        title = records[0].title if records else work_id
+        readable = (self.node.has_work(work_id) and any(
+            r.format in _READABLE_FORMATS for r in records))
+        back = (f'<a href="/read/{quote(work_id)}">'
+                + self._t("Back to the reading") + "</a> · "
+                if readable else "")
+        body = (
+            f"<h1>{_esc(title)}</h1>"
+            + self._notes_html(work_id, message, values,
+                               return_to=return_to,
+                               return_part=return_part,
+                               form_only=True)
+            + '<p class="meta">' + back
+            + f'<a href="/work/{quote(work_id)}">'
+            + self._t("About this work") + "</a> · "
+            + '<a href="/shelf">' + self._t("Back to your shelf")
+            + "</a></p>")
+        return self._render(title, body)
 
     def _block_link(self, curator: str, work_id: str) -> str:
         """The way to block one commenter's key, never the block
@@ -11578,6 +11689,43 @@ class Reader:
             "that book is not in the signed catalog this shelf "
             "checked; check again and pick from the list")
 
+    def _article_tab_theory(self, sort: str) -> str:
+        """One line on an article tab, the theory folded under it.
+
+        The tab used to open with two long paragraphs -- relevance,
+        free keys, how articles travel -- before the first card or
+        even the "none yet", with one article or with none. Honest,
+        but a manual where a shelf should be: the same words stay,
+        whole, one click open, and the line above them still says
+        the one thing a hurried reader needs."""
+        return (
+            self._t("<p class=\"meta\">Articles travel shelf to "
+                    "shelf, and this order is your shelf's view — "
+                    "there is no global ranking.</p>")
+            + "<details><summary>" + self._t("How this works")
+            + "</summary>"
+            + (self._t(
+                "<p class=\"meta\">Relevance counts likes "
+                "and comments this shelf has seen, with "
+                "curators you follow weighing more, older "
+                "pieces fading with time; pieces with no "
+                "likes or comments yet simply come newest "
+                "first. There is no global ranking: keys "
+                "are free to mint, so counts can be inflated "
+                "elsewhere — this order is your shelf's "
+                "view, not a verdict.</p>")
+               if sort == "relevance" else "")
+            + self._t(
+                "<p class=\"meta\">Articles travel like books: "
+                "the catalog record spreads by gossip so everyone "
+                "sees the article exists, and the text downloads "
+                "from whoever is online holding it. If only the "
+                "author holds it and goes offline, it waits in "
+                "the catalog until a copy returns — download or "
+                "follow the author and your shelf becomes a new "
+                "source.</p>")
+            + "</details>")
+
     def home(self, page: int = 1, error: str = "",
              reading_page: int = 1,
              reading_error: str = "",
@@ -11806,18 +11954,7 @@ class Reader:
                     for value, label in (
                         ("relevance", "Most relevant"),
                         ("recent", "Most recent")))
-                + "</p>"
-                + (self._t(
-                    "<p class=\"meta\">Relevance counts likes "
-                    "and comments this shelf has seen, with "
-                    "curators you follow weighing more, older "
-                    "pieces fading with time; pieces with no "
-                    "likes or comments yet simply come newest "
-                    "first. There is no global ranking: keys "
-                    "are free to mint, so counts can be inflated "
-                    "elsewhere — this order is your shelf's "
-                    "view, not a verdict.</p>")
-                 if sort == "relevance" else ""))
+                + "</p>")
                 if kind else
                 (("<p class=\"sort-links\">"
                   + self._t("Order by:") + " "
@@ -11830,15 +11967,7 @@ class Reader:
                           ("year", "Year"),
                           ("recent", "Most recent")))
                   + "</p>") if catalog else ""))
-            + (self._t(
-                "<p class=\"meta\">Articles travel like books: "
-                "the catalog record spreads by gossip so everyone "
-                "sees the article exists, and the text downloads "
-                "from whoever is online holding it. If only the "
-                "author holds it and goes offline, it waits in "
-                "the catalog until a copy returns — download or "
-                "follow the author and your shelf becomes a new "
-                "source.</p>") if kind else "")
+            + (self._article_tab_theory(sort) if kind else "")
             + order_note
             + note
             # Shelf headings only make sense in the grouped
@@ -12239,6 +12368,21 @@ class Reader:
                         "sources online now")
                 if self.network.running else
                 self._t("in the catalog, waiting for a source"))
+            # Your own article speaks to you, not about you in the
+            # third person: no "follow the author" on the page of
+            # the person who just published it, and the byline says
+            # whose key signed it even when a name was typed.
+            own_article = self._is_own_key(article.curator)
+            byline = (
+                _curator_link_html(article.curator,
+                                   article.curator_pseudonym,
+                                   self._own_curator_key(), self.lang)
+                if own_article and not article.author else
+                f'<a href="/curator/{quote(article.curator)}">'
+                f"{_esc(article.author or article.curator_pseudonym)}"
+                "</a>"
+                + (f" · {_esc(self._t('you (this shelf)'))}"
+                   if own_article else ""))
             parts.append(
                 "<p>"
                 f'<span class="kind-badge">'
@@ -12248,13 +12392,19 @@ class Reader:
                    if state else "")
                 + "</p>"
                 f'<p class="meta">{self._t("by ")}'
-                f'<a href="/curator/{quote(article.curator)}">'
-                f"{_esc(article.author or article.curator_pseudonym)}"
-                f"</a> · {when}"
+                + byline + f" · {when}"
                 + self._follow_form(article.curator,
                                     f"/work/{work_id}")
                 + "</p>"
                 + ("" if removed else self._t(
+                    "<p class=\"meta\">This article is yours, "
+                    "signed with this shelf's key. Everyone who "
+                    "syncs the catalog sees it exists, and the text "
+                    "itself downloads from whoever is online holding "
+                    "it — while your shelf is the only one holding "
+                    "it, other shelves wait when it goes offline, "
+                    "and every reader who downloads it becomes a "
+                    "new source.</p>" if own_article else
                     "<p class=\"meta\">Everyone who syncs the "
                     "catalog sees this article exists. The text "
                     "itself downloads from whoever is online "
@@ -12262,37 +12412,7 @@ class Reader:
                     "goes offline, it waits here until a copy "
                     "returns. Downloading it, or following the "
                     "author, makes your shelf a new source.</p>")))
-            likers = self.node.likers_for(work_id)
-            mine = self._curator_identity().public_key_hex
-            liked = mine in likers
-            parts.append(
-                '<div class="like-row">'
-                f'<form action="/like/{quote(work_id)}" '
-                'method="post">'
-                f'<input type="hidden" name="token" '
-                f'value="{self.form_token}">'
-                f'<input type="hidden" name="liked" '
-                f'value="{"0" if liked else "1"}">'
-                f'<input type="hidden" name="submission_id" '
-                f'value="{secrets.token_hex(16)}">'
-                '<button type="submit">'
-                + self._t("♥ Liked — undo" if liked
-                          else "♥ Like this article")
-                + "</button></form>"
-                f'<span class="counters"><strong>{len(likers)}'
-                f"</strong> "
-                + self._tf("[[0:like|likes]]", len(likers))
-                + f" · <strong>{self.node.comment_count(work_id)}"
-                + "</strong> "
-                + self._tf("[[0:comment|comments]]",
-                           self.node.comment_count(work_id))
-                + "</span></div>"
-                + self._t(
-                    "<p class=\"meta\">A like is signed with "
-                    "your shelf key, one per key, and travels by "
-                    "gossip like comments. Counts are what this "
-                    "shelf has seen — there is no global "
-                    "ranking.</p>"))
+            parts.append(self._like_html(work_id))
         if notice:
             parts.append(f"<p><strong>{_esc(self._t(notice))}</strong></p>")
         if network_error:
@@ -13106,6 +13226,49 @@ class Reader:
             + self._t("Open now") + "</a></p>")
         return self._render(title, body, refresh_url=opening)
 
+    def _reading_footer(self, work_id: str, records, size: int,
+                        chosen: int, total: int,
+                        extra: str = "") -> str:
+        """The end of a reading: progress, and for an article the
+        reaction itself.
+
+        Finishing an article and reacting to it is one gesture, so
+        the last part carries the same like row and the same
+        comments as the record page -- one rendering each, the same
+        tokens and submission identities, returning here -- instead
+        of sending the reader to discover that the social half
+        lives under "About this work". An earlier part only points
+        to the end, so a long article never repeats a comment list
+        per part. A short article's progress folds to one line (the
+        bookmark one click open, never lost); a long one, and every
+        book, keeps it open exactly as before. Books gain no social
+        block here: a book page can be a megabyte already, and its
+        notes keep their home on the record."""
+        progress = extra + self._progress_form(
+            work_id, return_to="read")
+        article = any(getattr(r, "is_article", False)
+                      for r in records)
+        if article and total == 1 and size <= SHORT_ARTICLE_BYTES:
+            foot = ('<details class="reading-progress"><summary>'
+                    + self._t("Your reading")
+                    + "</summary>" + progress + "</details>")
+        else:
+            foot = self._t("<h2>Your reading</h2>") + progress
+        if not article:
+            return foot
+        if chosen < total:
+            return (foot + '<p class="meta">'
+                    f'<a href="/read/{quote(work_id)}'
+                    f'?parte={total}#notes">'
+                    + self._t("Like and comments are at the end of "
+                              "the reading")
+                    + "</a></p>")
+        return (foot
+                + self._like_html(work_id, return_to="read",
+                                  return_part=chosen)
+                + self._notes_html(work_id, return_to="read",
+                                   return_part=chosen))
+
     def read_page(self, work_id: str, part: int | None = None,
                   destination: str = "", find: str = "") -> bytes | None:
         """TXT in place as plain text, MD rendered through the closed
@@ -13140,9 +13303,9 @@ class Reader:
             f"<p class=\"meta\"><a href=\"/work/{quote(work_id)}\">{self._t('About this work')}</a> · "
             f"<a href=\"/download/{quote(work_id)}\">{self._t('Download verified copy')}</a></p>"
         )
-        footer = self._t("<h2>Your reading</h2>") + self._progress_form(
-            work_id, return_to="read"
-        )
+        def footer(chosen, total, extra=""):
+            return self._reading_footer(
+                work_id, records, len(data), chosen, total, extra)
         entry = self.reading.get(work_id)
         if any(r.format == "epub" for r in records):
             epub, entries, total = self._epub_body(data, work_id)
@@ -13194,9 +13357,9 @@ class Reader:
                 # stops -- at the end -- not only back at the top
                 # of a whole book. The same form, the same
                 # server-side percent; no script either way.
-                + self._t("<h2>Your reading</h2>")
-                + self._chapter_mark_form(work_id, entries, entry)
-                + self._progress_form(work_id, return_to="read"))
+                + footer(chosen, len(parts),
+                         self._chapter_mark_form(
+                             work_id, entries, entry)))
         if any(r.format == "pdf" for r in records):
             # A PDF already reads page by page inside the showing;
             # a long one now also splits into reading parts at its
@@ -13218,7 +13381,7 @@ class Reader:
                     shown, work_id, chosen, _anchor_parts(parts))
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
-                + footer)
+                + footer(chosen, len(parts)))
         # In the encoding it was saved in: a legacy Windows-1252
         # or BOM-marked UTF-16 text reads as its words, not as
         # replacement characters. Text keeps no kept showing, so
@@ -13253,7 +13416,7 @@ class Reader:
                     shown, work_id, chosen, _anchor_parts(parts))
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
-                + footer)
+                + footer(chosen, len(parts)))
         oversized = ""
         if any(r.format == "md" for r in records):
             oversized = self._t(
@@ -13276,7 +13439,7 @@ class Reader:
                               opening=True)
             + f"<article{lang}><pre>{shown}</pre></article>"
             + self._parts_nav(work_id, chosen, len(parts))
-            + footer
+            + footer(chosen, len(parts))
         )
         return self._render(title, body)
 
@@ -15787,6 +15950,35 @@ def _host_header_is_loopback(header: str | None) -> bool:
 MAX_CONCURRENT_REQUESTS = 32
 
 
+def _social_place(reader, work_id: str, fields: dict) -> tuple[str, int]:
+    """Where a like or comment came from, allowlisted: the reading
+    only for an article this shelf actually holds and can open, at a
+    plain part number the reading itself clamps; anything else --
+    a forged target included -- is the record page. Never a path or
+    an address taken from the form."""
+    raw = str(fields.get("return_part", "1")).strip()
+    part = (min(int(raw), 10 ** 6)
+            if raw.isascii() and raw.isdigit() and len(raw) <= 9
+            else 1) or 1
+    records = reader.node.records_for(work_id)
+    if (fields.get("return_to") == "read"
+            and any(getattr(r, "is_article", False) for r in records)
+            and reader.node.has_work(work_id)
+            and any(r.format in _READABLE_FORMATS for r in records)):
+        return "read", part
+    return "work", 1
+
+
+def _social_return(reader, work_id: str, fields: dict) -> str:
+    """The redirect after a like or comment: back to the comments
+    at the end of the reading it came from, else the record."""
+    where, part = _social_place(reader, work_id, fields)
+    if where == "read":
+        return (f"/read/{quote(work_id)}"
+                + (f"?parte={part}" if part > 1 else "") + "#notes")
+    return f"/work/{quote(work_id)}"
+
+
 def make_reader_server(
     node: Node, host: str = "127.0.0.1", port: int = 0,
     max_concurrent_requests: int = MAX_CONCURRENT_REQUESTS,
@@ -17004,8 +17196,8 @@ def make_reader_server(
                 reader.network.note_local_change()
                 self._send(b"", "text/plain; charset=utf-8",
                            status=303,
-                           extra={"Location":
-                                  f"/work/{quote(work_id)}"})
+                           extra={"Location": _social_return(
+                               reader, work_id, fields)})
                 return
             if path.startswith("/note/"):
                 # Signing a note changes what this shelf publishes,
@@ -17038,15 +17230,21 @@ def make_reader_server(
                 try:
                     reader.add_note(work_id, fields)
                 except ValueError as error:
-                    body = reader.work_page(
-                        work_id,
-                        note_error=reader._friendly(error),
-                        note_values=fields)
-                    self._html(body, status=400)
+                    # The error and its form are the page, visible
+                    # without scrolling a whole record to its tail.
+                    where, part = _social_place(reader, work_id, fields)
+                    self._html(reader.note_error_page(
+                        work_id, reader._friendly(error), fields,
+                        return_to=where, return_part=part),
+                        status=400)
                     return
-                self._send(b"", "text/plain; charset=utf-8", status=303,
-                           extra={"Location":
-                                  f"/work/{quote(work_id)}?noted=1#notes"})
+                where, _part = _social_place(reader, work_id, fields)
+                self._send(
+                    b"", "text/plain; charset=utf-8", status=303,
+                    extra={"Location":
+                           _social_return(reader, work_id, fields)
+                           if where == "read" else
+                           f"/work/{quote(work_id)}?noted=1#notes"})
                 return
             if path != "/display" and not path.startswith("/progress/"):
                 self._html(None)
