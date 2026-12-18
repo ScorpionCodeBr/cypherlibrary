@@ -208,7 +208,7 @@ def test_restore_refuses_a_nonempty_target_and_leaves_it(tmp_path):
     assert (target / "records.json").exists()
 
 
-def test_tampered_bytes_abort_and_leave_no_target(tmp_path):
+def test_tampered_chunk_is_quarantined_never_imported(tmp_path):
     shelf, _, _ = make_shelf(tmp_path)
     archive = tmp_path / "shelf.zip"
     create_backup(shelf, archive)
@@ -223,9 +223,18 @@ def test_tampered_bytes_abort_and_leave_no_target(tmp_path):
 
     hostile = rewrite_archive(archive, tmp_path / "hostile.zip", tamper)
     target = tmp_path / "restored"
-    with pytest.raises(BackupError, match="does not match"):
-        restore_backup(hostile, target)
-    assert not target.exists()
+    # Contract changed 2026-12-18 (hidden clients): one unverified
+    # chunk no longer condemns the whole shelf, but it is never
+    # imported as a held work either — it lands in quarantine/,
+    # named, and the work it belonged to is not held. Structural
+    # hostility (traversal, unlisted entries, tampered state) still
+    # refuses the whole archive; see test_backup_damage_quarantine.
+    result = restore_backup(hostile, target)
+    assert result.quarantined_total == 1
+    assert result.quarantined[0].reason == "mismatch"
+    assert result.works_whole == 0
+    assert not list((target / "chunks").iterdir())
+    assert (target / "quarantine" / "README.txt").exists()
     assert not list(tmp_path.glob("restored.restore-*"))
 
 

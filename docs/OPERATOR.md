@@ -449,9 +449,14 @@ chunks, with a manifest of sizes and hashes. It reads the data
 directory directly and changes nothing on the shelf, and it
 refuses to overwrite an existing archive — date the file names
 and keep the old ones until the new one is verified. Run
-`doctor` first: a backup of a damaged shelf faithfully backs up
-the damage, and finding that out at restore time is the worst
-moment. Unknown files and symlinks in the data directory are
+`doctor` first is still good practice, but the backup no longer
+depends on it: every chunk is checked against the hash that is
+its name while the archive is made, and works already damaged or
+incomplete on disk are named by title (the window warns before
+the download and asks). The copy is still made — the healthy
+works deserve it — but it never pretends a damaged shelf is
+healthy, and it does not repair anything. Unknown files and
+symlinks in the data directory are
 skipped and listed in the output, not swept in (past a thousand,
 they are counted rather than named); the derived full-text index
 is left out and rebuilt after a restore.
@@ -476,9 +481,20 @@ let the built-in check speak.
 `restore` writes only into a fresh or empty `--data` directory:
 move the old shelf aside yourself first, because restore never
 merges or overwrites. The archive is checked like hostile input
-(paths, sizes, and every file's hash against the manifest)
-before anything lands, and a failed restore leaves the target
-untouched. When it succeeds it runs `doctor` on the restored
+(paths, sizes, and every file's hash against the manifest, chunks
+against their own name as well). Structural hostility — traversal,
+unlisted entries, damaged or missing state or key files — refuses
+the whole archive and leaves the target untouched. One rotten
+chunk no longer condemns the rest: everything that verifies comes
+back, unverified chunk bytes move to a named `quarantine/` folder
+inside the restored shelf with a plain-language `README.txt`
+(never imported as a held work, never silently deleted, and not
+carried into later backups), and the final terminal summary is in
+Portuguese, naming by title what came back whole and what did not.
+Recover a damaged work by adding its file again, restoring another
+copy, syncing it from a peer, or — for a book that came with LIV —
+bringing it back from its record page. When it succeeds it runs
+`doctor` on the restored
 shelf and exits 1 if the audit finds problems — the files stay
 restored, since they are what the backup held, but fix what
 doctor names (usually syncing the damaged works from a peer)
