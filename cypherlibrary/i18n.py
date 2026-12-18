@@ -354,6 +354,43 @@ def known_license(language: str, value: str) -> str | None:
                  "the work)"):
         return ("CC0 1.0 — dedicação ao domínio público, "
                 "declarada na própria obra")
+    # LIV's own piece-by-piece license for the 1871 comic
+    # theatre (source eBook #30461): a custom text, so no
+    # template above matches it, and the record showed the
+    # new book's license in English only.  Keyed to that one
+    # signed text by its opening and its source number; the
+    # declared limits travel into Portuguese with it, never
+    # dropped in translation.
+    if (value.startswith("Public domain, piece by piece "
+                         "(source eBook #30461):")):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1890, então, pela Lei 9.610/1998, art. 41 "
+            "(vida + 70 anos), as duas peças, a ADVERTENCIA e "
+            "o aviso assinado de 1871 estão em domínio "
+            "público desde 1961, e a reserva histórica de "
+            "direitos de representação desse aviso venceu com "
+            "o prazo do autor; o maestro nomeado na "
+            "ADVERTENCIA, Francisco de Sá Noronha (m. 1881), "
+            "acabou não colaborando, e nenhuma música ou "
+            "partitura dele está na cópia, só títulos de "
+            "músicas nas rubricas; as trovas populares e o "
+            "auto das aldeias do Minho são, pela declaração "
+            "do próprio autor, feitos ou copiados das canções "
+            "populares, sem autor nomeado, impressos em 1871 "
+            "— mesmo como obra anônima, o prazo (art. 43, 70 "
+            "anos da publicação) venceu há muito. Limite "
+            "declarado, aqui e não escondido: não se afirma "
+            "prova trova a trova de que cada verso popular "
+            "copiado era anônimo, e a enumeração das citações "
+            "veio de varredura dirigida e amostragem, não de "
+            "leitura linha a linha — uma citação curta não "
+            "notada foi, de todo modo, impressa em 1871. Sem "
+            "edição moderna, tradução, notas nem aparelho "
+            "moderno; os créditos de transcrição e a licença "
+            "da fonte, nos bytes exatos, são da própria "
+            "fonte, e o catálogo de origem declara esta cópia "
+            "em domínio público nos Estados Unidos.")
     if value in ("Public domain", "Public domain."):
         return "Domínio público"
     return None

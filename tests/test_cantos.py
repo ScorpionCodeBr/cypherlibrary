@@ -56,19 +56,19 @@ def test_cantos_is_declared_pinned_and_shelved():
     assert hashlib.sha256(data).hexdigest() == SHA
     assert len(data) == 600437
     # The counters this book moves, measured on the lists.
-    assert len(CLASSICS) == 48 and len(CLASSIC_SOURCES) == 53
+    assert len(CLASSICS) == 49 and len(CLASSIC_SOURCES) == 54
     pt_epub = [s for s in CLASSIC_SOURCES
                if s.language == "pt" and s.format == "epub"]
-    assert len(pt_epub) == 40
-    assert sum(s.size for s in pt_epub) == 10_697_705
+    assert len(pt_epub) == 41
+    assert sum(s.size for s in pt_epub) == 10_832_213
     acervo = json.loads((ROOT / "site/acervo.json").read_text(
         encoding="utf-8"))
     assert any(b["title"] == "Cantos" and b["sha256"] == SHA
                for b in acervo["books"])
     # 51 until the integrator re-signs the catalog with
-    # Amor de Salvação and Como e porque sou romancista
-    # (the curation key is outside the repo); that re-sign
-    # makes it 53 and this pin moves with it.
+    # Amor de Salvação, Como e porque sou romancista and
+    # A Morgadinha de Val-D'Amores (the curation key is
+    # outside the repo); that re-sign makes it 54 and this pin moves with it.
     assert len(acervo["books"]) == 51
 
 
