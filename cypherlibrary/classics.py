@@ -377,6 +377,18 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "on the book page.",
     ),
     _entry(
+        "Inocência", "Visconde de Taunay",
+        1899, 1872, "pt",
+        "The novel of the Mato Grosso sertao: Inocencia, "
+        "promised to Manecao, loves Cirino, the pharmacy "
+        "practitioner passing for a doctor, while the "
+        "naturalist Meyer hunts the butterfly that will carry "
+        "her name. Shelved here in the posthumous 1906 "
+        "N. Falcone edition, period spelling, its anonymous "
+        "1905 preface, Norfini's illustrations, the copy's "
+        "XXXVII slip and its limits declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -485,9 +497,14 @@ def _source_license(death_year: int) -> str:
 
 
 def _epub_source(classic, title, author, year, language,
-                 edition, license_text, ebook_no, sha256, size):
+                 edition, license_text, ebook_no, sha256, size,
+                 illustrated=False):
+    # The illustrated copy is a different file at the source,
+    # with different bytes: the address must name the copy
+    # the pin was taken from, or a fetch refuses its own book.
+    variant = "-images" if illustrated else ""
     url = (f"https://www.gutenberg.org/cache/epub/{ebook_no}"
-           f"/pg{ebook_no}.epub")
+           f"/pg{ebook_no}{variant}.epub")
     return ClassicSource(
         classic_title=classic, title=title, author=author,
         year=year, language=language, edition=edition,
@@ -907,6 +924,62 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "a period cover, source eBook #17927",
         _source_license(1890), 17927,
         "8686ba92a1dc56311818c65fc8e8db8b12029a0e35a4b842469f281c1a21b453", 212396),
+    _epub_source(
+        "Inocência",
+        "Inocência", "Visconde de Taunay",
+        1872, "pt",
+        "Original Portuguese text, the 1906 N. Falcone & Cia. "
+        "(S. Paulo) edition, 'Decimo Primeiro Milheiro' on "
+        "the title page, posthumous (the author died in 1899) "
+        "-- not a first edition, and only what the title page "
+        "says is claimed here; the card's 1872 is the "
+        "conventional year (the author's dedication is dated "
+        "8 July 1872) and this copy's own preface says the "
+        "novel 'appareceu em 1873'; period spelling "
+        "('INNOCENCIA', 'Matto-Grosso', 'hospedes', "
+        "'morphetico', 'IDYLLIO'); the apparatus is all of "
+        "the period, nothing modern: an unsigned preface "
+        "dated S. Paulo, December 1905, which declares slight "
+        "editorial touches ('ligeiros retoques') to the first "
+        "chapters from originals the author left, a quotation "
+        "from Francisco Octaviano (1825-1889), the chapter "
+        "epigraphs and their unnamed translations as printed "
+        "in the work and this edition, and 123 "
+        "sertao-glossary notes with paired anchors and no "
+        "modern signature; six period illustrations by "
+        "Alfredo Norfini (1867-1944) with their captions "
+        "(captions repeat a body sentence, as printed) and "
+        "the scanned 1906 title page as cover, a real title "
+        "page, not a generated or colour period cover; "
+        "chapter I carries its own subsections II and III "
+        "before chapter II, so a generated index shows them "
+        "between chapters I and II, as the edition sets them; "
+        "where the printed index asks XXVII the copy heads "
+        "the chapter 'CAPITULO XXXVII SCENAS INTIMAS' -- kept "
+        "exactly in the EPUB and on the site page, never "
+        "silently renumbered, declared there; the site page's "
+        "only cleanup is declared there; no page markers, "
+        "completeness checked by the printed index "
+        "(dedication, preface, chapters I-XXX with that one "
+        "slip, epilogue), the FIM and the 123 paired notes, "
+        "not by pagination; transcription slips beyond the "
+        "XXXVII may exist and were not audited page by page "
+        "against the printed edition; source eBook #68635",
+        "Public domain: the author died in 1899 and the "
+        "illustrator Alfredo Norfini in 1944, so "
+        "life-plus-70-years terms have expired; the unsigned "
+        "1905 preface, published in 1906, is anonymous on the "
+        "face of the copy, so under article 43 of Brazilian "
+        "Law 9.610/1998 (70 years from 1 January of the year "
+        "after first publication) its term ended in 1977 -- "
+        "residual risk declared: if its author were ever "
+        "shown to have made himself known and to have died "
+        "after 1955, that article's sole paragraph would "
+        "reopen the preface alone, and nothing in the copy or "
+        "the catalog points that way. The source catalog "
+        "states this copy is public domain in the USA. The "
+        "operator checks the edition in hand before signing.",
+        68635, "aae8733f55017efc1234d0846bbc6e91aadad2d0be812d65c9c2cf5b3b9590ed", 737915, illustrated=True),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

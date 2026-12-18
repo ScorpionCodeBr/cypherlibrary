@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 48 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 43,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 49 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 44,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -434,6 +434,18 @@
       "edition": "Original Portuguese text, the 1866 Livraria de Campos Junior (Lisboa) edition, in the author's lifetime -- only what the title page says is claimed here (no first-edition claim); period spelling ('A QUEDA D'UM ANJO' and 'Camillo Castello Branco' on the title page, 'heroe', 'pae', 'egreja', 'hontem'); the dedication to Antonio Rodrigues Sampaio and notes [1]-[21] are the work's own -- no translator, no preface or notes by anyone else; no page markers in the copy, completeness checked by the printed index (dedication, chapters I-XXXVI with their subtitles and Conclusão, matching exactly), the FIM and the paired notes, not by pagination; the source copy is an old plain-text transcription and keeps its marks in the exact bytes (asterisks around the chapter subtitles, 'v. ex.^a' superscripts, '[~q]' abbreviations in note [6]) -- the site page removes only the subtitle asterisks, joins each subtitle to its numeral as the printed index does, and renders the caret superscripts as superscripts, declared there, without rewriting a word; the notes carry no anchors, so they are not clickable; transcription slips may exist and were not audited page by page against the printed edition; no interior illustrations, only the source-generated cover, not a period cover, source eBook #17927",
       "file": "books/a-queda-dum-anjo.epub",
       "read": "read/a-queda-dum-anjo.html"
+    },
+    {
+      "title": "Inocência",
+      "author": "Visconde de Taunay",
+      "year": 1872,
+      "language": "pt",
+      "format": "epub",
+      "size": 737915,
+      "sha256": "aae8733f55017efc1234d0846bbc6e91aadad2d0be812d65c9c2cf5b3b9590ed",
+      "edition": "Original Portuguese text, the 1906 N. Falcone & Cia. (S. Paulo) edition, 'Decimo Primeiro Milheiro' on the title page, posthumous (the author died in 1899) -- not a first edition, and only what the title page says is claimed here; the card's 1872 is the conventional year (the author's dedication is dated 8 July 1872) and this copy's own preface says the novel 'appareceu em 1873'; period spelling ('INNOCENCIA', 'Matto-Grosso', 'hospedes', 'morphetico', 'IDYLLIO'); the apparatus is all of the period, nothing modern: an unsigned preface dated S. Paulo, December 1905, which declares slight editorial touches ('ligeiros retoques') to the first chapters from originals the author left, a quotation from Francisco Octaviano (1825-1889), the chapter epigraphs and their unnamed translations as printed in the work and this edition, and 123 sertao-glossary notes with paired anchors and no modern signature; six period illustrations by Alfredo Norfini (1867-1944) with their captions (captions repeat a body sentence, as printed) and the scanned 1906 title page as cover, a real title page, not a generated or colour period cover; chapter I carries its own subsections II and III before chapter II, so a generated index shows them between chapters I and II, as the edition sets them; where the printed index asks XXVII the copy heads the chapter 'CAPITULO XXXVII SCENAS INTIMAS' -- kept exactly in the EPUB and on the site page, never silently renumbered, declared there; the site page's only cleanup is declared there; no page markers, completeness checked by the printed index (dedication, preface, chapters I-XXX with that one slip, epilogue), the FIM and the 123 paired notes, not by pagination; transcription slips beyond the XXXVII may exist and were not audited page by page against the printed edition; source eBook #68635",
+      "file": "books/inocencia.epub",
+      "read": "read/inocencia.html"
     },
     {
       "title": "Don Quijote de la Mancha",
