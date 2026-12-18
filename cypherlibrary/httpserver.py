@@ -201,6 +201,13 @@ class CleanFailure:
 
     _headers_flushed = False
 
+    def version_string(self):
+        # The stock banner names the library and the exact Python
+        # ("BaseHTTP/0.6 Python/3.12.3") on every answer, refusals
+        # included -- internals nobody asking needs, and a version
+        # to aim at.  LIV is the whole truth a client can use.
+        return "LIV"
+
     def end_headers(self):
         self._headers_flushed = True
         super().end_headers()

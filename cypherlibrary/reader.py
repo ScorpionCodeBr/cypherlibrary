@@ -65,8 +65,10 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 from . import __version__
 from .catalog import (ARTICLE_KINDS, MAX_COLLECTION_DESCRIPTION,
                       MAX_COLLECTION_NAME, MAX_TAG_LENGTH, MAX_TAGS,
-                      MAX_TEXT_FIELD, CatalogRecord, Collection,
-                      is_valid_collection_id)
+                      MAX_TEXT_FIELD, MAX_YEAR, MIN_YEAR,
+                      CatalogRecord, Collection,
+                      is_valid_collection_id, parse_typed_year,
+                      year_words)
 from .channel import (DEFAULT_CHANNEL_URL, ChannelError,
                       check_channel, download_book,
                       new_books)
@@ -6659,10 +6661,14 @@ def _search_form(
         "author": raw.get("author", f.author),
         "year_from": raw.get(
             "year_from",
-            "" if f.year_from is None else str(f.year_from)),
+            "" if f.year_from is None
+            else _display_year(language, f.year_from)
+            or str(f.year_from)),
         "year_to": raw.get(
             "year_to",
-            "" if f.year_to is None else str(f.year_to)),
+            "" if f.year_to is None
+            else _display_year(language, f.year_to)
+            or str(f.year_to)),
     }
     active_count = sum(
         1 for value in values.values() if str(value).strip())
@@ -6828,6 +6834,11 @@ def _page_from_params(params: dict, name: str = "page",
     return page
 
 
+def _display_year(language: str, year: int | None) -> str:
+    """A signed year in the reader's language: 44 a.C., never -44."""
+    return year_words(year, "a.C." if language == "pt-BR" else "BC")
+
+
 def _filters_from_params(params: dict,
                          language: str = "pt-BR") -> SearchFilters:
     """Facet filters from the search form's query string. Comma-
@@ -6841,9 +6852,13 @@ def _filters_from_params(params: dict,
         raw = params.get(name, [""])[0].strip()
         if not raw:
             return None
-        try:
-            return int(raw)
-        except ValueError:
+        # "100 a.C." narrows like -100: the form's identical
+        # reading, so an ancient shelf can be filtered in the
+        # years its cards display.
+        parsed = parse_typed_year(raw)
+        if parsed is not None:
+            return parsed
+        else:
             # The parameter's own name is programmer English
             # ("year from"); the person is told which year, in
             # their language.
@@ -6986,7 +7001,8 @@ def _record_line(node: Node, record: CatalogRecord,
         badges.append(t(
             "in the catalog, waiting for a source" if kind else
             "catalog only — the copy is not here yet"))
-    year = f" ({record.year})" if record.year else ""
+    shown_year = _display_year(language, record.year)
+    year = f" ({shown_year})" if shown_year else ""
     fmt = f" · {_esc(_format_words(language, record.format))}"
     initials = "".join(
         word[0].upper() for word in record.title.split()[:2]
@@ -7048,7 +7064,7 @@ def _record_line(node: Node, record: CatalogRecord,
     if twins:
         def twin_link(twin):
             details = " · ".join(part for part in (
-                str(twin.year) if twin.year else "",
+                _display_year(language, twin.year),
                 _format_words(language, twin.format)) if part)
             label = twin.title + (f" ({details})" if details else "")
             return (f"<a href=\"/work/{quote(twin.work_id)}\">"
@@ -7374,6 +7390,34 @@ class Reader:
                 "like português — so the catalog can find the "
                 "work by language later"))
         return language
+
+    def _typed_year(self, raw: str) -> int | None:
+        """The year a form signs, or None for a blank field.
+
+        One reading with the terminal (catalog.parse_typed_year)
+        and the record's own bounds: the window used to refuse
+        "44 a.C." as not a whole number and -44 as outside
+        1-2100, so Aristotle could not enter through the window
+        of a public-domain library, and arrived another way he
+        was displayed "(-44)".  A range or a circa is refused
+        with the way out, never signed as an exact year.
+        """
+        text = (raw or "").strip()
+        if not text:
+            return None
+        year = parse_typed_year(text)
+        if year is None:
+            raise ValueError(self._t(
+                "the year must be one year, like 1881 or 44 BC — "
+                "a range or a circa cannot be signed as an exact "
+                "year; leave it blank if you do not know the year"))
+        if year == 0 or not MIN_YEAR <= year <= MAX_YEAR:
+            raise ValueError(self._tf(
+                "the year must be between {0} and {1} — there is "
+                "no year 0; leave it blank if you do not know "
+                "the year",
+                _display_year(self.lang, MIN_YEAR), MAX_YEAR))
+        return year
 
     def _date(self, timestamp: float) -> str:
         return format_date(self.lang, timestamp)
@@ -9702,8 +9746,9 @@ class Reader:
                 "but it does not open here inside yet — to read "
                 "it in LIV, export it as PDF or EPUB first.</p>")
             + field("author", self._t("Author (blank: read it from the EPUB/PDF)"))
-            + field("year", self._t("Year"), size=8, kind="number",
-                    extra=' min="1" max="2100"')
+            + field("year", self._t(
+                "Year (1881, or an ancient year like 44 BC)"),
+                size=12)
             + field("language", self._t("Language (pt, en, es, fr…)"), size=12)
             + field("license", self._t(
                 "License / rights (required — your signed claim)"),
@@ -9783,8 +9828,8 @@ class Reader:
             + field("author", self._t(
                 "Author of all these files (optional)"), kept=bv)
             + field("year", self._t(
-                "Year of all these files (optional)"), size=8,
-                kind="number", extra=' min="1" max="2100"', kept=bv)
+                "Year of all these files (optional, 1881 or "
+                "44 BC)"), size=12, kept=bv)
             + self._t(
                 "<p class=\"meta\">The author and year you type here "
                 "are for files that state none — every TXT or MD, "
@@ -9848,6 +9893,31 @@ class Reader:
         own = self._own_curator_key()
         return bool(own) and isinstance(curator, str) \
             and curator.strip().lower() == own
+
+    def _pen_name(self) -> str:
+        """The name this shelf already writes under, or "".
+
+        Read from the newest work this shelf itself wrote here --
+        never from a classic it merely catalogued, whose author
+        is not the reader, and never the raw curator-<hash> an
+        older prefill signed when a person just clicked.  Asking
+        mints no key: a shelf that has signed nothing has no pen
+        name yet, and the form simply asks.
+        """
+        own = self._own_curator_key()
+        if not own:
+            return ""
+        written = [
+            record for record in self.node.records.values()
+            if record.curator == own
+            and record.provenance == "Written in the LIV reader"
+            and record.author.strip()
+            and record.author.strip() != pseudonym_for(own)]
+        if not written:
+            return ""
+        return max(written,
+                   key=lambda r: (r.created_at, r.work_id)
+                   ).author.strip()
 
     def _wrong_file_words(self, error: ClaimedFormatError) -> str:
         """A refused file, in the reader's language and plain words:
@@ -9915,18 +9985,7 @@ class Reader:
         license_text = fields.get("license", "").strip()
         tags = [t.strip() for t in fields.get("tags", "").split(",")
                 if t.strip()]
-        year_text = fields.get("year", "").strip()
-        year = None
-        if year_text:
-            try:
-                year = int(year_text)
-            except ValueError:
-                raise ValueError(self._t("the year must be a whole number"))
-            if not 1 <= year <= 2100:
-                raise ValueError(self._t(
-                    "the year must be between 1 and 2100 — there "
-                    "is no year 0; leave it blank if you do not "
-                    "know the year"))
+        year = self._typed_year(fields.get("year", ""))
         # The name is a claim, checked before anything is signed,
         # title typed or not: a photo renamed .epub used to enter
         # whenever a title was typed, and never open again. Only a
@@ -10067,19 +10126,7 @@ class Reader:
                        in fields.get("tags", "").split(",")
                        if tag.strip()]
         shared_author = fields.get("author", "").strip()
-        shared_year = None
-        year_text = fields.get("year", "").strip()
-        if year_text:
-            try:
-                shared_year = int(year_text)
-            except ValueError:
-                raise ValueError(self._t(
-                    "the year must be a whole number"))
-            if not 1 <= shared_year <= 2100:
-                raise ValueError(self._t(
-                    "the year must be between 1 and 2100 — there "
-                    "is no year 0; leave it blank if you do not "
-                    "know the year"))
+        shared_year = self._typed_year(fields.get("year", ""))
         if len(shared_author) > MAX_ADD_FIELD_CHARS:
             raise ValueError(self._tf(
                 "the author of all these files is too long — at "
@@ -10552,9 +10599,17 @@ class Reader:
                     for name in DRAFT_FIELDS):
                 v["draft_stamp"] = kept.stamp
         # The field is named "author" in every language; looking
-        # it up translated left the Portuguese form blank.
+        # it up translated left the Portuguese form blank.  A fresh
+        # form carries the pen name this shelf already writes
+        # under, or nothing: it used to prefill the raw
+        # curator-<hash> pseudonym (minting a key on a mere page
+        # view, besides), so whoever just clicked Publish was
+        # signed onto every card as a hash.  "You (this shelf)" is
+        # no byline either -- the record travels, and those words
+        # mean nobody on another shelf.  A draft, an edition, or a
+        # refused form keeps what it carried, blank included.
         if "author" not in v:
-            v["author"] = self._curator_identity().pseudonym
+            v["author"] = self._pen_name()
         if "language" not in v:
             # A fresh form in a Portuguese interface starts in
             # Portuguese, visible and editable; a draft, an
@@ -10670,8 +10725,9 @@ class Reader:
                 "catalog record spreads by gossip; the text "
                 "downloads from whoever is online holding it, "
                 "so readers who download become new sources.</p>")
-            + field("author", self._t("Author (your shelf pseudonym, "
-                    "unless you sign another name)"))
+            + field("author", self._t(
+                "Author (your pen name — the name readers will "
+                "see; LIV remembers it from what you publish)"))
             + field("language", self._t("Language (pt, en, es, fr…)"), size=12)
             + self._t("<p><label>License / rights<br>")
             + f"<select name=\"license_choice\">{options}</select>"
@@ -11074,9 +11130,9 @@ class Reader:
         author = fields.get("author", "").strip()
         if not author:
             raise ValueError(self._t(
-                "say who the author is — your shelf pseudonym is "
-                "fine, but LIV will not sign a work by an unknown "
-                "author"))
+                "say who the author is — a pen name is fine, and "
+                "it is the name readers will see, but LIV will "
+                "not sign a work by an unknown author"))
         # Browsers submit textarea lines as CRLF; the work is the
         # text with plain LF lines, so the same writing hashes
         # the same from any browser.
@@ -12053,9 +12109,12 @@ class Reader:
                         'class="work-body">'
                         f'<div class="work-title">'
                         f'{_esc(book.title)}</div>'
-                        f'<div class="meta">{_esc(book.author)} · '
-                        f'{book.year} · {size} · '
-                        f'{_esc(book.format)}</div>'
+                        '<div class="meta">'
+                        + _esc(" · ".join(part for part in (
+                            book.author,
+                            _display_year(self.lang, book.year),
+                            size, book.format) if part))
+                        + '</div>'
                         '<form action="/channel/download" '
                         'method="post">'
                         f'<input type="hidden" name="token" '
@@ -12535,7 +12594,65 @@ class Reader:
                       + "</a></div>"
                 )
             if not hits:
-                parts.append(self._t("<p>No matches inside held works.</p>"))
+                # Zero inside the text is never a dead end either.
+                # The catalog zero was given its next steps and this
+                # one was forgotten: a person whose words are in a
+                # book this shelf does not keep, or one letter off,
+                # or inside quotes the text never joins, was left
+                # with a full stop.  Nothing is searched, stocked,
+                # or downloaded until they click.
+                parts.append(self._t(
+                    "<p>No matches inside held works.</p>"))
+                where_books_come_from = self._t(
+                    "New public-domain books arrive through "
+                    "<a href=\"/channel\">New books</a>, or "
+                    "<a href=\"/add\">add a book you already "
+                    "have</a>. There is no living network of "
+                    "volunteers yet, so the network is not where "
+                    "a missing book comes from today.")
+                if not any(self.node.has_work(work_id)
+                           for work_id in self.node.manifests):
+                    parts.append(
+                        "<p><strong>" + self._t(
+                            "This shelf keeps no books yet. The "
+                            "starter works already come with LIV — "
+                            "nothing is downloaded — and anything "
+                            "you removed stays removed.")
+                        + "</strong></p>" + self._starter_form()
+                        + "<p>" + where_books_come_from + "</p>")
+                else:
+                    parts.append("<p>" + self._t(
+                        "This search only reads the works kept "
+                        "here, whole word by whole word — a book "
+                        "this shelf does not keep cannot answer, "
+                        "and one different letter is a different "
+                        "word. Check the spelling, or try fewer "
+                        "words.") + "</p>")
+                    unquoted = " ".join(
+                        query.translate(
+                            {ord(mark): " "
+                             for mark in '\"“”«»'}).split())
+                    if unquoted and unquoted != query.strip():
+                        parts.append(
+                            '<p><a href="/search?'
+                            + _esc(urlencode(
+                                {"q": unquoted, "full": "1"}))
+                            + '">' + self._t(
+                                "Search the same words without "
+                                "the quotes") + "</a>"
+                            + self._t(
+                                " — they may all be in a book, "
+                                "just not side by side.") + "</p>")
+                    parts.append(
+                        '<p><a href="/search?'
+                        + _esc(urlencode({"q": query}))
+                        + '">' + self._t(
+                            "Search the catalog with the same "
+                            "words") + "</a>"
+                        + self._t(
+                            " — titles, authors, and tags, "
+                            "including works not kept here. ")
+                        + where_books_come_from + "</p>")
             if last_page > 1:
                 links = []
                 if page > 1:
@@ -13049,7 +13166,8 @@ class Reader:
                     self.lang, record.format or "")
                 tags_plain = display_tags(self.lang, record.tags)
                 rows = [
-                    ("Author", record.author), ("Year", record.year),
+                    ("Author", record.author),
+                    ("Year", _display_year(self.lang, record.year)),
                     ("Language", language_plain),
                     ("Edition", edition_plain or record.edition),
                     ("Format", format_plain),
@@ -13062,6 +13180,10 @@ class Reader:
                      if record.size else ""),
                 ]
                 detail_rows = [
+                    # An ancient year spelled out above; the exact
+                    # signed integer waits here, untouched.
+                    ("Year", record.year
+                     if record.year and record.year < 0 else ""),
                     ("Language", record.language
                      if language_plain != record.language else ""),
                     ("Edition", record.edition if edition_plain
@@ -16634,6 +16756,41 @@ def make_reader_server(
 
         def do_GET(self):
             self.run_guarded(self._get, self._send_500)
+
+        def _method_not_allowed(self):
+            self.run_guarded(self._refuse_method, self._send_500)
+
+        def _refuse_method(self):
+            # Answered by LIV itself, never the stock library's raw
+            # 501 with the Python version in the banner.  HEAD is
+            # a refusal on purpose, not a GET without a body:
+            # reader GETs claim one-time consented stocking steps,
+            # prepare whole books, and check the channel, so a
+            # probe, a prefetcher, or a health check must never run
+            # one.  Constants only, before any guard that would
+            # put a body on a HEAD: nothing about the shelf is
+            # shown and nothing is changed.
+            body = (b"" if self.command == "HEAD" else reader._t(
+                "This window only answers GET and POST. Nothing "
+                "was shown and nothing was changed.").encode(
+                    "utf-8"))
+            self.send_response(405)
+            self.send_header("Allow", "GET, POST")
+            self.send_header("Content-Type",
+                             "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            if body:
+                self.wfile.write(body)
+
+        do_HEAD = _method_not_allowed
+        do_PUT = _method_not_allowed
+        do_DELETE = _method_not_allowed
+        do_PATCH = _method_not_allowed
+        do_OPTIONS = _method_not_allowed
+        do_TRACE = _method_not_allowed
 
         def _post(self):
             if not self._host_ok():

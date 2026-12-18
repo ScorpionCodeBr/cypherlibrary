@@ -100,6 +100,7 @@ _LAZY_NAMES = {
     'MAX_YEAR': 'catalog',
     'year_signing_problem': 'catalog',
     'future_year_note': 'catalog',
+    'parse_typed_year': 'catalog',
     'DEFAULT_MAX_FETCH_BYTES_PER_SYNC': 'node',
     'DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC': 'node',
     'DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_SYNC': 'node',
@@ -241,6 +242,20 @@ def _year_words(year: int | None) -> str:
     if not year:
         return ""
     return f"{-year} BC" if year < 0 else str(year)
+
+
+def _typed_year_arg(text: str) -> int:
+    """One --year as a person types it: "44 a.C." and -44 alike,
+    the window's identical reading (catalog.parse_typed_year), so
+    the terminal and the window are one product.  Anything that is
+    not one year is refused by name, never guessed."""
+    _load_heavy()
+    year = parse_typed_year(text)
+    if year is None:
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not one year; write it like 1881, "
+            "44 BC, or -44")
+    return year
 
 
 def _read_input_file(path: str, cap: int | None = None) -> bytes:
@@ -699,10 +714,11 @@ def main(argv: list[str] | None = None) -> int:
         "from the PDF's XMP / Info metadata; any field given "
         "explicitly wins")
     add.add_argument("--author", default="")
-    add.add_argument("--year", type=int, default=None,
+    add.add_argument("--year", type=_typed_year_arg, default=None,
                      help=f"year the work is dated, {MIN_YEAR} to "
-                     f"{MAX_YEAR}; a negative year is BC (--year -44 "
-                     "is 44 BC), and there is no year 0")
+                     f"{MAX_YEAR}; an ancient year may be typed as "
+                     "a person writes it (--year '44 BC' or --year "
+                     "-44), and there is no year 0")
     add.add_argument("--language", default="")
     add.add_argument("--edition", default="")
     add.add_argument("--isbn", default="")
@@ -787,11 +803,11 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--author", default="",
                         help="only works whose author matches these "
                              "words (accent-insensitive)")
-    search.add_argument("--year-from", type=int, default=None,
+    search.add_argument("--year-from", type=_typed_year_arg, default=None,
                         help="only works dated this year or later "
                              "(a negative year is BC; works with no "
                              "stated year are excluded)")
-    search.add_argument("--year-to", type=int, default=None,
+    search.add_argument("--year-to", type=_typed_year_arg, default=None,
                         help="only works dated this year or earlier")
     search.add_argument("--curator", default="",
                         help="only records signed by this curator key "

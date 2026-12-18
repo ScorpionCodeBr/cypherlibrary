@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 import time
 import unicodedata
@@ -87,6 +88,55 @@ def year_signing_problem(year: int | None) -> str:
                 f"can state ({MIN_YEAR} to {MAX_YEAR}, a negative "
                 "year being BC); check it, or leave the year out")
     return ""
+
+
+# One year a person typed, whole field or nothing.  A file's date
+# field is read loosely elsewhere (metadata.py: "2020 reprint of a
+# 44 BC text" is dated 2020), but a person at a form can be asked
+# again, so here a range, a circa, or trailing words are refused
+# rather than guessed into a signed exact year.  The era marks are
+# the unequivocal ones the metadata reader already knows, plus
+# their AD counterparts; "a.C." keeps its dot, so no ordinary word
+# can flip a sign.
+_TYPED_YEAR = re.compile(
+    r"^\s*([+\-\u2212]?\d{1,6})\s*"
+    r"(?:(?P<bc>b\.?\s*c\.?(?:\s*e\.?)?|a\.\s*e\.\s*c\.?|a\.\s*c\.?"
+    r"|antes\s+de\s+cristo|before\s+christ)"
+    r"|(?P<ad>d\.\s*c\.?|a\.?\s*d\.?|c\.?\s*e\.?"
+    r"|depois\s+de\s+cristo))?\s*$",
+    re.I)
+
+
+def parse_typed_year(text: str) -> int | None:
+    """The signed year one typed field states, or None.
+
+    ``"44 a.C."``, ``"44 BC"`` and ``"-44"`` are the same -44 the
+    record has always carried; an already negative year is never
+    flipped back, and a negative year called AD contradicts itself
+    and states nothing.  Year 0 comes back as 0, so the door that
+    asked can say why there is none; bounds are likewise the
+    caller's to name (:func:`year_signing_problem`, a filter's own).
+    Blank is the caller's too -- it usually means "not stated".
+    """
+    match = _TYPED_YEAR.match(text or "")
+    if not match:
+        return None
+    year = int(match.group(1).replace("\u2212", "-"))
+    if match.group("bc") and year > 0:
+        year = -year
+    elif match.group("ad") and year < 0:
+        return None
+    return year
+
+
+def year_words(year: int | None, bc: str = "BC") -> str:
+    """A record's year as a person reads it: -44 is 44 BC (or, with
+    ``bc="a.C."``, 44 a.C.), never a bare minus sign a reader has
+    to decode.  No year (and the year 0 an older door let through)
+    says nothing."""
+    if not year:
+        return ""
+    return f"{-year} {bc}" if year < 0 else str(year)
 
 
 def future_year_note(year: int | None,
