@@ -68,9 +68,14 @@ _FIELDS = frozenset({"work_id", "status", "percent", "note", "updated",
 # that showing had. The total rides along so a showing split
 # differently one day is never trusted as the same numbering.
 MAX_PARTS = 100_000
-# A marked place is an index anchor this reader generated, never
-# free text: it lands in hrefs and ids, so its shape is the check.
-_PLACE = re.compile(r"titulo-[0-9]{1,6}")
+# A marked place is an anchor this reader generated, never free
+# text: it lands in hrefs and ids, so its shape is the check. An
+# EPUB chapter (``titulo-``), a reading place put through a TXT,
+# MD, or PDF (``ponto-``), a PDF's own page (``page-``), or a
+# Markdown heading's own generated slug (``md-``, letters, digits,
+# and hyphens only, however hostile the heading's words were).
+_PLACE = re.compile(
+    r"(?:titulo|ponto|page)-[0-9]{1,6}|md-[a-z0-9-]{1,100}")
 MAX_PLACE_LABEL = 200
 
 

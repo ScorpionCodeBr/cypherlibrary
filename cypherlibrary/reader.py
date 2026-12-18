@@ -59,6 +59,7 @@ import shlex
 import time
 import threading
 import unicodedata
+from bisect import bisect_left, bisect_right
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -303,6 +304,27 @@ RECORD_ARTICLE_EXCERPT_CHARS = 3_000
 # book past an extractor's cap keeps its honest "shown in part"
 # note at the end of its last part.
 MAX_SHOWING_CHARS = 16_000_000
+# Reading places in a book with no chapter index of its own -- the
+# TXT, MD, and PDF a person brings, where "Continue where you
+# stopped" used to land at the top of a one-page book whatever the
+# percent said, with nothing to mark (hidden clients, 2026-12-18).
+# A place stands about every few printed pages (the density a real
+# novel's chapters already have here), on the work's own headings
+# or pages when it carries them and at paragraph starts through a
+# long stretch without one, so a marked place is exact and a typed
+# percent lands at the last place at or before it, said as the
+# approximation it is. The bounds are declared and hard: a text
+# shorter than one interval reads in one sitting and keeps the
+# page it always had, and no book, however enormous or hostile
+# (a hundred thousand headings, two thousand pages), carries more
+# than ``MAX_READING_PLACES`` -- the interval grows and structural
+# places are spaced instead, never a select of ten thousand.
+PLACE_INTERVAL_CHARS = 6_000
+MAX_READING_PLACES = 1_000
+# Of that budget, what the work's own headings or pages may take
+# before they are spaced: the rest stays for the long stretches
+# between them, which are exactly where a reader gets lost.
+_MAX_STRUCTURAL_PLACES = 800
 
 _TAG_MARKUP = re.compile(r"<[^>]+>")
 _VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr",
@@ -709,7 +731,8 @@ def _chapter_marks(markup: str, chunks, labels) -> list:
     if labels:
         wanted = [(match.start(), labels[match.group(1)])
                   for match in re.finditer(
-                      r' id="(titulo-[0-9]+)"', markup)
+                      r' id="((?:titulo|ponto|page)-[0-9]+'
+                      r'|md-[a-z0-9-]+)"', markup)
                   if match.group(1) in labels]
     if not wanted:
         for match in re.finditer(
@@ -726,6 +749,240 @@ def _chapter_marks(markup: str, chunks, labels) -> list:
         marks.append((chunks[at][0] if at < len(chunks)
                       else chunks[-1][1], label))
     return marks
+
+
+def _place_interval(total: int) -> int:
+    """Characters between reading places: a few printed pages,
+    growing only so an enormous book stays inside the declared
+    place budget instead of carrying ten thousand buttons."""
+    return max(PLACE_INTERVAL_CHARS,
+               -(-total // MAX_READING_PLACES))
+
+
+def _place_label(language: str, offset: int, total: int,
+                 words: str) -> str:
+    """A place LIV put through the text, named honestly: where it
+    stands in the book and the book's own first words there, never
+    dressed as a chapter the work does not have. Plain text; the
+    caller escapes it like any other book words."""
+    percent = min(99, max(1, round(offset * 100 / total))) \
+        if total > 0 else 0
+    snippet = " ".join(words.split())
+    if len(snippet) > 48:
+        cut = snippet[:48]
+        if " " in cut[24:]:
+            cut = cut[:cut.rfind(" ")]
+        snippet = cut.rstrip() + "…"
+    if snippet:
+        return format_template(
+            language, "{0}% of the book · “{1}”", percent, snippet)
+    return format_template(language, "{0}% of the book", percent)
+
+
+_PARAGRAPH_START = re.compile(r"(?:\r?\n[ \t]*){2,}")
+_LINE_START = re.compile(r"\r?\n[ \t]*")
+
+
+def _text_place_offset(text: str, target: int, window: int) -> int:
+    """The start of the paragraph nearest ``target`` -- a line, a
+    word, and only for one unbroken run the target itself, so a
+    place never lands mid-word in a book that has words. Only the
+    window around the target is scanned, in C, however long the
+    book: the places cost a pass over it, not a scan per place."""
+    low = max(1, target - window)
+    high = min(len(text) - 1, target + window)
+    for pattern in (_PARAGRAPH_START, _LINE_START):
+        starts = [match.end() for match in
+                  pattern.finditer(text, low, high)
+                  if 0 < match.end() < len(text)]
+        if starts:
+            return min(starts,
+                       key=lambda start: (abs(start - target), start))
+    spaces = [place + 1 for place in
+              (text.rfind(" ", low, target),
+               text.find(" ", target, high)) if place >= 0]
+    offset = min(spaces, key=lambda start: abs(start - target)) \
+        if spaces else target
+    while offset < len(text) and text[offset] in "\r\n":
+        offset += 1
+    return offset
+
+
+def _text_places(text: str, language: str) -> list:
+    """``[(anchor, label, offset)]`` through a plain text: the
+    same shape an EPUB's chapter index has, so marking, Continue,
+    and the search's place names are one mechanism for every
+    format. Deterministic in the verified text alone -- the same
+    book earns the same anchors on every opening, which is what
+    makes a saved place still that place months later. A text too
+    short to get lost in earns none and keeps its old page."""
+    total = len(text)
+    if total < PLACE_INTERVAL_CHARS:
+        return []
+    interval = _place_interval(total)
+    offsets: list[int] = []
+    target = interval
+    while target < total - interval // 3 \
+            and len(offsets) < MAX_READING_PLACES:
+        offset = _text_place_offset(text, target, interval // 2)
+        if (offsets[-1] if offsets else 0) + interval // 4 \
+                < offset < total:
+            offsets.append(offset)
+        target += interval
+    return [(f"ponto-{number}",
+             _place_label(language, offset, total,
+                          text[offset:offset + 90]),
+             offset)
+            for number, offset in enumerate(offsets, 1)]
+
+
+# LIV's own words at the top of a showing, by the markup only this
+# reader generates (see _CHROME_BLOCK): they are not the book, so
+# they count nothing toward a place's percent and never carry one.
+_CHROME_ELEMENTS = ('<details class="reading-note"',
+                    '<h2 class="reading-contents"',
+                    '<ol class="reading-contents"',
+                    '<div class="reading-chrome"',
+                    '<p class="meta">')
+_MD_HEADING = re.compile(
+    r'<h([2-6]) id="(md-[a-z0-9-]+)">(.*)</h\1>$', re.DOTALL)
+_PDF_PAGE = re.compile(r'<h2 id="page-([0-9]{1,6})">')
+_PLAIN_BLOCK = re.compile(
+    r'<(p|pre)((?:\s[^>]*)?)>([^<]*)</\1>$', re.DOTALL)
+
+
+def _spaced(items: list, cap: int) -> list:
+    """``cap`` of ``items``, evenly through the book: a hostile or
+    enormous work's headings or pages are spaced, never truncated
+    to its first stretch and never carried whole."""
+    if len(items) <= cap:
+        return items
+    step = len(items) / cap
+    return [items[int(number * step)] for number in range(cap)]
+
+
+def _html_places(showing: str, kind: str, language: str):
+    """``(showing, entries, total)`` for a Markdown or PDF showing:
+    its own headings or pages as places, with a reading place at a
+    block start through every long stretch without one.
+
+    The showing comes back with only generated ``id`` attributes
+    added to blocks that carry a place (a heading and a page keep
+    the anchor they already had), so the book's words, its links,
+    and a search's counts are exactly what they were -- the anchor
+    rides the block itself, never an empty span a part boundary
+    could leave behind in the previous part. One plain paragraph
+    longer than two intervals (a PDF page's whole text, a Markdown
+    file with no blank lines) is read as blocks at word starts, so
+    it too can carry places; a giant block full of inline markup
+    is never cut, and Continue then lands at the last place before
+    it, said as approximate -- the honest edge. Offsets count the
+    characters a reader sees of the book alone, LIV's chrome
+    excluded. Deterministic in the showing, bounded by
+    ``MAX_READING_PLACES``: headings past their budget lose their
+    deepest level first, then are spaced, so a hundred thousand
+    headings cost a scan, not a hundred thousand buttons. A short
+    work earns no places and keeps its old page byte for byte; a
+    PDF of two pages or more always earns its pages, a scanned one
+    included, whose text is only its page headings."""
+    def scan(elements):
+        offsets, sizes, structural = [], [], []
+        total = 0
+        for index, element in enumerate(elements):
+            chrome = element.startswith(_CHROME_ELEMENTS)
+            size = 0 if chrome else _visible_chars(element)
+            offsets.append(total)
+            sizes.append(size)
+            total += size
+            if kind == "md":
+                heading = _MD_HEADING.match(element)
+                if heading:
+                    label = " ".join(html.unescape(_TAG_MARKUP.sub(
+                        " ", heading.group(3))).split())[:160]
+                    if label:
+                        structural.append(
+                            (index, heading.group(2), label,
+                             int(heading.group(1))))
+            else:
+                page = _PDF_PAGE.match(element)
+                if page:
+                    structural.append(
+                        (index, f"page-{page.group(1)}",
+                         format_template(language, "Page {0}",
+                                         int(page.group(1))), 2))
+        return offsets, sizes, structural, total
+
+    elements = _top_elements(showing)
+    offsets, sizes, structural, total = scan(elements)
+    if total < PLACE_INTERVAL_CHARS and not (
+            kind == "pdf" and len(structural) >= 2):
+        return showing, [], total
+    interval = _place_interval(total)
+    expanded = []
+    for element in elements:
+        plain = _PLAIN_BLOCK.match(element)
+        if plain is None or len(plain.group(3)) <= 2 * interval \
+                or element.startswith(_CHROME_ELEMENTS):
+            expanded.append(element)
+            continue
+        name, attrs, inner = plain.groups()
+        bare = re.sub(r'\s id="[^"]*"', "", attrs)
+        expanded.extend(
+            f"<{name}{attrs if number == 0 else bare}>{chunk}"
+            f"</{name}>"
+            for number, chunk in
+            enumerate(_split_text(inner, interval)))
+    if len(expanded) != len(elements):
+        elements = expanded
+        offsets, sizes, structural, total = scan(elements)
+    while len(structural) > _MAX_STRUCTURAL_PLACES \
+            and len({place[3] for place in structural}) > 1:
+        deepest = max(place[3] for place in structural)
+        structural = [place for place in structural
+                      if place[3] < deepest]
+    structural = _spaced(structural, _MAX_STRUCTURAL_PLACES)
+    chosen = {index: (anchor, label)
+              for index, anchor, label, _level in structural}
+    bounds = sorted({0, total}
+                    | {offsets[index] for index in chosen})
+    synthetic: list[int] = []
+    placed = set(chosen)
+    for start, finish in zip(bounds, bounds[1:]):
+        target = start + interval
+        while target < finish - interval // 3 \
+                and len(chosen) + len(synthetic) < MAX_READING_PLACES:
+            low = bisect_left(offsets, target - interval // 2)
+            high = bisect_right(offsets, target + interval // 2)
+            eligible = []
+            for index in range(low, min(high, len(elements))):
+                element = elements[index]
+                opening = re.match(
+                    r'<([a-z][\w-]*)((?:\s[^>]*)?)>', element)
+                if index not in placed \
+                        and sizes[index] > 0 and offsets[index] > 0 \
+                        and opening is not None \
+                        and ' id="' not in opening.group(2) \
+                        and not element.startswith(_CHROME_ELEMENTS):
+                    eligible.append(index)
+            if eligible:
+                nearest = min(
+                    eligible,
+                    key=lambda index: abs(offsets[index] - target))
+                synthetic.append(nearest)
+                placed.add(nearest)
+            target += interval
+    for number, index in enumerate(sorted(synthetic), 1):
+        anchor = f"ponto-{number}"
+        elements[index] = re.sub(
+            r'^<([a-z][\w-]*)', rf'<\1 id="{anchor}"',
+            elements[index], count=1)
+        chosen[index] = (anchor, _place_label(
+            language, offsets[index], total,
+            html.unescape(_TAG_MARKUP.sub(
+                " ", elements[index][:4_000]))))
+    entries = [(chosen[index][0], chosen[index][1], offsets[index])
+               for index in sorted(chosen)]
+    return "".join(elements), entries, total
 
 
 def _occurrence_snippet(text: str, start: int, end: int) -> str:
@@ -8220,6 +8477,13 @@ class Reader:
                 "the exact chapter is let go on purpose, and "
                 "Continue uses the new percent (and the part you "
                 "are on, when you save from the reading page) "
+                "instead."
+                if entry.place.startswith("titulo-") else
+                "Changing only the bookmark note keeps that exact "
+                "place. If you change the percent or the status, "
+                "the exact place is let go on purpose, and "
+                "Continue uses the new percent (and the part you "
+                "are on, when you save from the reading page) "
                 "instead.") + "</p>"
             if entry is not None and entry.place_label else "")
         # The part this form stands on, when the book reads in
@@ -9084,7 +9348,8 @@ class Reader:
             _split_showing(showing, MAX_READ_CHARS)).get(anchor)
 
     def _reading_strip(self, entry, target=None, exact=False,
-                       part_place=None) -> str:
+                       part_place=None, places=False,
+                       beginning=False) -> str:
         """Saved progress at the top of the reading page, where the
         reader lands, instead of only in the form at the bottom of
         a whole book. ``target`` is ``(anchor, heading)`` when the
@@ -9110,6 +9375,8 @@ class Reader:
                     + self._tf("Continue from where you stopped: {0}",
                                _esc(heading))
                     + "</a> " + self._t(
+                        "That is the place you marked; no scroll "
+                        "position is tracked." if places else
                         "That is the chapter you marked; no scroll "
                         "position is tracked."))
             else:
@@ -9120,6 +9387,12 @@ class Reader:
                         "(approximate): {0}", _esc(heading))
                     + "</a> "
                     + self._t(
+                        "No exact place was saved with this "
+                        "progress, so this jumps to the last "
+                        "reading place at or before the percent "
+                        "you typed, not a tracked scroll position. "
+                        "“Mark here” in the text keeps the exact "
+                        "place from now on." if places else
                         "The percent is the one you typed, not a tracked "
                         "scroll position, so this jumps to the last "
                         "chapter at or before it."))
@@ -9150,16 +9423,30 @@ class Reader:
                         "typed, not a tracked scroll position. "
                         "Saving your progress from the reading "
                         "page keeps the exact part."))
+        elif beginning:
+            # A typed percent still before the first reading
+            # place: the beginning is the nearest honest landing,
+            # and it says so instead of promising the top was
+            # where the person stopped.
+            strip += " " + self._t(
+                "Continue opens at the beginning (approximate): "
+                "the percent you typed still falls before the "
+                "first reading place in this book. “Mark here” "
+                "in the text keeps the exact place from now on.")
         return strip + "</p>"
 
-    def _chapter_mark_form(self, work_id, entries, entry) -> str:
-        """Mark the place by chapter name, not by typed percent.
+    def _chapter_mark_form(self, work_id, entries, entry,
+                           kind: str = "") -> str:
+        """Mark the place by name, not by typed percent.
 
         No script runs in this reader, so nothing can follow the
         scroll; the honest no-script way is one collapsed choice
-        of the book's own indexed chapters. The server recomputes
-        the percent from the verified book -- the form carries
-        only the anchor, never a claim about the book."""
+        of the book's own indexed chapters -- or, in a TXT, MD, or
+        PDF, of its reading places (``kind``), with what those
+        places are said plainly, never dressed as chapters the
+        work does not have. The server recomputes the percent
+        from the verified book -- the form carries only the
+        anchor, never a claim about the book."""
         if not entries:
             return ""
         current = entry.place if entry else ""
@@ -9169,24 +9456,85 @@ class Reader:
             f"{' selected' if anchor == current else ''}>"
             f"{_esc(named[anchor])}</option>"
             for anchor, _heading, _ in entries)
+        said = {
+            "text": self._t(
+                "This file has no chapters of its own, so LIV "
+                "puts reading places through the text, at "
+                "paragraph starts a few pages apart — nothing "
+                "in the text is changed. The percent is worked "
+                "out from the book itself; Continue reading then "
+                "opens right at that place. Kept only on this "
+                "machine."),
+            "md": self._t(
+                "The places are this work's own headings, with "
+                "a reading place added where a stretch runs "
+                "long without one — nothing in the text is "
+                "changed. The percent is worked out from the "
+                "book itself; Continue reading then opens right "
+                "at that place. Kept only on this machine."),
+            "pdf": self._t(
+                "The places are this PDF's own pages — spaced, "
+                "in a very long PDF — with a reading place "
+                "added where a page runs long. The percent is "
+                "worked out from the book itself; Continue "
+                "reading then opens right at that place. Kept "
+                "only on this machine."),
+        }.get(kind)
         return (
             '<details class="chapter-mark"><summary>'
             + self._t("Mark where you stopped")
             + "</summary>"
             f'<form action="/progress/{quote(work_id)}" method="post">'
             f'<input type="hidden" name="token" value="{self.form_token}">'
-            f"<label>{self._t('Chapter where you stopped')} "
+            "<label>" + self._t(
+                'Place where you stopped' if kind
+                else 'Chapter where you stopped') + " "
             f'<select name="chapter">{options}</select></label> '
             f"<button type=\"submit\">{self._t('Save this place')}"
             "</button></form><p class=\"meta\">"
-            + self._t(
+            + (said if said is not None else self._t(
                 "The percent is worked out from the book itself; "
                 "Continue reading then opens right at this chapter. "
-                "Kept only on this machine.")
+                "Kept only on this machine."))
             + " " + self._t(
-                "In the text itself, “Mark here” under a chapter "
-                "saves that chapter, with nothing to pick.")
+                "In the text itself, “Mark here” at a place "
+                "saves that place, with nothing to pick." if kind
+                else "In the text itself, “Mark here” under a "
+                "chapter saves that chapter, with nothing to "
+                "pick.")
             + "</p></details>")
+
+    def _mark_here_control(self, work_id: str, anchor: str,
+                           label: str, marked: str,
+                           places: bool = False) -> str:
+        """The one "Mark here" control, whatever the format: the
+        existing progress route with the one anchor already
+        chosen, or the plain word that this is already the saved
+        place. The anchor is one this reader generated and the
+        label is escaped, so a hostile heading names its button
+        and nothing more."""
+        if anchor == marked:
+            return ('<p class="mark-here">'
+                    + self._t(
+                        "You stopped here — your bookmark is "
+                        "saved at this place, only on this "
+                        "machine." if places else
+                        "You stopped here — your bookmark is "
+                        "saved at this chapter, only on this "
+                        "machine.")
+                    + "</p>")
+        return (
+            f'<form class="mark-here" '
+            f'action="/progress/{quote(work_id)}" '
+            'method="post">'
+            f'<input type="hidden" name="token" '
+            f'value="{self.form_token}">'
+            f'<input type="hidden" name="chapter" '
+            f'value="{anchor}">'
+            '<button type="submit" aria-label="'
+            + self._tf("Mark here: save your place at {0}",
+                       _esc(label))
+            + f'">{self._t("Mark here")}</button></form>')
 
     def _with_mark_here(self, shown: str, work_id: str, entries,
                         entry) -> str:
@@ -9223,26 +9571,8 @@ class Reader:
             anchor = match.group(2) or match.group(3)
             if anchor not in named:
                 return match.group(0)
-            if anchor == marked:
-                return (match.group(0) + '<p class="mark-here">'
-                        + self._t(
-                            "You stopped here — your bookmark is "
-                            "saved at this chapter, only on this "
-                            "machine.")
-                        + "</p>")
-            return (
-                match.group(0)
-                + f'<form class="mark-here" '
-                  f'action="/progress/{quote(work_id)}" '
-                  'method="post">'
-                f'<input type="hidden" name="token" '
-                f'value="{self.form_token}">'
-                f'<input type="hidden" name="chapter" '
-                f'value="{anchor}">'
-                '<button type="submit" aria-label="'
-                + self._tf("Mark here: save your place at {0}",
-                           _esc(named[anchor]))
-                + f'">{self._t("Mark here")}</button></form>')
+            return match.group(0) + self._mark_here_control(
+                work_id, anchor, named[anchor], marked)
 
         # A numeral and the title right under it are one chapter
         # opening (``LV`` / ``Olhos de ressaca``), so the control
@@ -9256,21 +9586,197 @@ class Reader:
             r'(?:<h[1-6][^>]*>.*?</h[1-6]>)?',
             control, shown, flags=re.DOTALL)
 
-    def mark_chapter(self, work_id: str, anchor: str):
-        """Save an indexed chapter as the reader's place.
+    def _with_place_marks(self, shown: str, work_id: str, entries,
+                          entry, named) -> str:
+        """One small "Mark here" at each reading place of the part
+        being read: under a heading or a page title, as an EPUB
+        chapter carries its own, and just before the paragraph a
+        place stands on, so the button is where the person stopped
+        and the anchor below it is the text itself. Put on the page
+        as it is assembled, never into a kept showing, exactly as
+        the EPUB control is; a place this part does not show gets
+        no button, and printing leaves them out."""
+        if not entries:
+            return shown
+        marked = entry.place if entry else ""
+        pieces = []
+        cursor = 0
+        for match in re.finditer(
+                r'<([a-z][\w-]*)\b[^>]*\sid="([^"]+)"[^>]*>', shown):
+            anchor = match.group(2)
+            if match.start() < cursor or anchor not in named:
+                continue
+            control = self._mark_here_control(
+                work_id, anchor, named[anchor], marked, places=True)
+            if re.fullmatch(r"h[2-6]", match.group(1)):
+                close = shown.find(f"</{match.group(1)}>",
+                                   match.end())
+                if close < 0:
+                    continue
+                end = close + len(match.group(1)) + 3
+                pieces.append(shown[cursor:end])
+                pieces.append(control)
+                cursor = end
+            else:
+                pieces.append(shown[cursor:match.start()])
+                pieces.append(control)
+                cursor = match.start()
+        pieces.append(shown[cursor:])
+        return "".join(pieces)
 
-        The anchor must be one this book's index really carries
-        right now; percent and label come from the verified book,
-        the reader's note is kept, and a book with no index (or no
-        such chapter) refuses instead of storing a guess."""
+    @staticmethod
+    def _continue_place(entry, entries, total: int, named):
+        """``((anchor, label), exact)`` for Continue in a book with
+        reading places, or ``(None, False)``. A marked place is
+        exact; progress saved before places existed, or a percent
+        typed by hand, lands at the last place at or before that
+        percent and is declared approximate wherever it is shown
+        -- a percent never dressed as a place that was kept, and
+        never the top of the book in silence again."""
+        if entry is None or not entries:
+            return None, False
+        if entry.place:
+            for anchor, _label, _offset in entries:
+                if anchor == entry.place:
+                    return (anchor, named[anchor]), True
+        if entry.status != "reading" \
+                or not 0 < entry.percent < 100 or total <= 0:
+            return None, False
+        wanted = entry.percent * total / 100
+        target = None
+        for anchor, _label, offset in entries:
+            if offset > wanted:
+                break
+            target = (anchor, named[anchor])
+        return target, False
+
+    def _placed_reading(self, work_id: str, showing: str, entries,
+                        total: int, kind: str, entry, *, before: str,
+                        after_strip: str = "", article: str,
+                        part, destination: str, find: str,
+                        passage: int, list_page: int, left_out: str,
+                        footer, end: str) -> str:
+        """One TXT, MD, or PDF reading page, with its places: the
+        EPUB page's own contract, in one place so the three formats
+        cannot drift apart. A marked place beats everything; a part
+        really saved from the reading page beats a typed percent
+        that lands in another part (inside that part, the percent's
+        place is the better landing, still said approximate); a
+        percent alone lands at its place; and a book with no places
+        keeps the part behaviour it always had. The ``continuar``
+        span is put on the part being shown, after the split, so a
+        part boundary can never leave it behind."""
+        named = _chapter_display_labels(entries, self.lang) \
+            if entries else {}
+        target, exact = self._continue_place(
+            entry, entries, total, named)
+        parts = _split_showing(showing, MAX_READ_CHARS) or [""]
+        anchors = _anchor_parts(parts)
+        if target is not None and target[0] not in anchors:
+            target, exact = None, False
+        saved = (entry.part if entry is not None and entry.part
+                 and entry.part_total == len(parts)
+                 and len(parts) > 1 else 0)
+        part_place = None
+        if target is not None and not exact and saved \
+                and anchors[target[0]] != saved:
+            target = None
+            part_place = (saved, len(parts), True)
+        elif target is not None and not exact and not saved:
+            # Never an earlier part than the percent itself falls
+            # in: where places run sparse (one giant block nobody
+            # may cut), the top of the percent's own part is the
+            # nearer honest landing, still said approximate.
+            percent_part = self._continue_part(parts, entry)
+            if percent_part is not None \
+                    and anchors[target[0]] < percent_part[0]:
+                target = None
+                part_place = percent_part
+        elif target is None:
+            part_place = self._continue_part(parts, entry)
+        chosen = self._choose_part(
+            parts, part, destination,
+            continue_part=(anchors[target[0]] if target
+                           else part_place[0] if part_place else 0))
+        chosen, shown, passage_strip = self._with_passages(
+            parts, chosen, find, work_id,
+            movable=part is None and destination != "continuar",
+            passage=passage, list_page=list_page,
+            chapter_labels=named or None, left_out=left_out)
+        if target is not None:
+            shown = re.sub(
+                rf'(<[a-z][\w-]*\b[^>]*\sid="{re.escape(target[0])}")',
+                r'<span id="continuar"></span>\1', shown, count=1)
+        strip = self._rewrite_anchor_links(
+            self._reading_strip(
+                entry, target, exact, part_place=part_place,
+                places=bool(entries),
+                beginning=bool(
+                    entries and target is None
+                    and part_place is None and entry is not None
+                    and entry.status == "reading"
+                    and 0 < entry.percent < 100)),
+            work_id, chosen, anchors)
+        form = self._chapter_mark_form(
+            work_id, entries, entry, kind=kind)
+        return (
+            before + strip + after_strip + passage_strip + form
+            + self._parts_nav(work_id, chosen, len(parts),
+                              opening=True)
+            + article
+            + self._with_place_marks(
+                self._rewrite_anchor_links(
+                    shown, work_id, chosen, anchors),
+                work_id, entries, entry, named)
+            + "</article>"
+            + self._parts_nav(work_id, chosen, len(parts))
+            + footer(chosen, len(parts), form, end=end))
+
+    def _places_of(self, records, data: bytes, work_id: str):
+        """``(entries, total)`` a held work's reading page carries,
+        recomputed from the verified bytes in the reading page's
+        own dispatch order -- an EPUB's chapters, a PDF's pages
+        and places, a Markdown work's headings and places (plain
+        text past the Markdown bound, as it reads), a text's
+        places -- so a place saved by anchor is checked against
+        the book itself, never against the form that asked."""
+        if any(r.format == "epub" for r in records):
+            _, entries, total = self._epub_body(data, work_id)
+            return entries, total
+        if any(r.format == "pdf" for r in records):
+            _, entries, total = _html_places(
+                self._pdf_body(data, work_id), "pdf", self.lang)
+            return entries, total
+        if not any(r.format in ("txt", "md") for r in records):
+            return [], 0
+        text, _unreadable = decode_plain_text_report(data)
+        if any(r.format == "md" for r in records) \
+                and len(text) <= MAX_MARKDOWN_CHARS:
+            _, entries, total = _html_places(
+                render_markdown(
+                    text,
+                    image_label=self._t("Image (not loaded)"),
+                    notes_label=self._t("Footnotes")),
+                "md", self.lang)
+            return entries, total
+        return _text_places(text, self.lang), len(text)
+
+    def mark_chapter(self, work_id: str, anchor: str):
+        """Save an indexed chapter or a reading place as the
+        reader's place.
+
+        The anchor must be one this book really carries right
+        now; percent and label come from the verified book, the
+        reader's note is kept, and a book with no places (or no
+        such place) refuses instead of storing a guess."""
         records = self.node.records_for(work_id)
-        if not any(r.format == "epub" for r in records):
+        if not any(r.format in _READABLE_FORMATS for r in records):
             raise ValueError("this work has no chapter index here")
         try:
             data = self.node.get_work(work_id)
         except (KeyError, IntegrityError) as error:
             raise ValueError("this work is not on your shelf") from error
-        _, entries, total = self._epub_body(data, work_id)
+        entries, total = self._places_of(records, data, work_id)
         named = _chapter_display_labels(entries, self.lang)
         for found, heading, offset in entries:
             if found == anchor:
@@ -11035,10 +11541,16 @@ class Reader:
                 "<h2>Continue reading</h2><p>Nothing here is tracked "
                 "by itself: opening a book remembers nothing, and no "
                 "scroll position is followed. <em>Continue "
-                "reading</em> shows only what you saved by hand. In "
-                "an EPUB with chapters, <em>Mark where you "
-                "stopped</em> on the reading page lets you pick the "
-                "chapter and save that place; or use the progress "
+                "reading</em> shows only what you saved by hand. "
+                "On the reading page, <em>Mark where you "
+                "stopped</em> and the small <em>Mark here</em> "
+                "buttons in the text save the exact place — an "
+                "EPUB's chapter, a Markdown work's heading, a "
+                "PDF's page, or a reading place LIV puts through "
+                "a plain text, a few pages apart; a percent typed "
+                "by hand instead lands at the last place at or "
+                "before it, said as approximate. Or use the "
+                "progress "
                 "form on the work — set the status to "
                 "<em>reading</em>, type a percent or a bookmark note, "
                 "and save. What is marked <em>reading</em> then "
@@ -16966,29 +17478,19 @@ class Reader:
                            "extracted from this PDF — only its "
                            "outline and internal links could be "
                            "read here.") not in showing else "")
-            parts = _split_showing(showing, MAX_READ_CHARS)
-            part_place = self._continue_part(parts, entry)
-            chosen = self._choose_part(
-                parts, part, destination,
-                continue_part=part_place[0] if part_place else 0)
-            chosen, shown, passage_strip = self._with_passages(
-                parts, chosen, find, work_id,
-                movable=part is None and destination != "continuar",
+            # Its pages are places to stop at, a scanned PDF's
+            # included; a PDF that did not read here earns none.
+            showing, entries, total = _html_places(
+                showing, "pdf", self.lang)
+            return self._render(title, self._placed_reading(
+                work_id, showing, entries if pdf_end else [],
+                total, "pdf", entry, before=header,
+                article=f"<article{lang}>", part=part,
+                destination=destination, find=find,
                 passage=passage, list_page=list_page,
                 left_out=(self._search_left_out(showing, pdf_end)
-                          if find else ""))
-            return self._render(
-                title, header
-                + self._reading_strip(entry, part_place=part_place)
-                + passage_strip
-                + self._parts_nav(work_id, chosen, len(parts),
-                                  opening=True)
-                + f"<article{lang}>"
-                + self._rewrite_anchor_links(
-                    shown, work_id, chosen, _anchor_parts(parts))
-                + "</article>"
-                + self._parts_nav(work_id, chosen, len(parts))
-                + footer(chosen, len(parts), end=pdf_end))
+                          if find else ""),
+                footer=footer, end=pdf_end))
         # In the encoding it was saved in: a legacy Windows-1252
         # or BOM-marked UTF-16 text reads as its words, not as
         # replacement characters. Text keeps no kept showing, so
@@ -17029,28 +17531,18 @@ class Reader:
                 text,
                 image_label=self._t("Image (not loaded)"),
                 notes_label=self._t("Footnotes"))
-            parts = _split_showing(showing, MAX_READ_CHARS) or [""]
-            part_place = self._continue_part(parts, entry)
-            chosen = self._choose_part(
-                parts, part, destination,
-                continue_part=part_place[0] if part_place else 0)
-            chosen, shown, passage_strip = self._with_passages(
-                parts, chosen, find, work_id,
-                movable=part is None and destination != "continuar",
+            # Its own headings are places to stop at, with a
+            # reading place through a long stretch without one.
+            showing, entries, total = _html_places(
+                showing, "md", self.lang)
+            return self._render(title, self._placed_reading(
+                work_id, showing, entries, total, "md", entry,
+                before=header + damage,
+                article=f'<article class="markdown"{lang}>',
+                part=part, destination=destination, find=find,
                 passage=passage, list_page=list_page,
-                left_out=text_left_out)
-            return self._render(
-                title, header + damage
-                + self._reading_strip(entry, part_place=part_place)
-                + passage_strip
-                + self._parts_nav(work_id, chosen, len(parts),
-                                  opening=True)
-                + f'<article class="markdown"{lang}>'
-                + self._rewrite_anchor_links(
-                    shown, work_id, chosen, _anchor_parts(parts))
-                + "</article>"
-                + self._parts_nav(work_id, chosen, len(parts))
-                + footer(chosen, len(parts), end=text_end))
+                left_out=text_left_out, footer=footer,
+                end=text_end))
         oversized = ""
         if any(r.format == "md" for r in records):
             oversized = self._t(
@@ -17058,6 +17550,31 @@ class Reader:
                 "large to show with formatting here, so it reads "
                 "as plain text, whole, in parts. The verified "
                 "download is the exact file.</p>")
+        entries = _text_places(text, self.lang)
+        if entries:
+            # The same plain text, whole and escaped, in one
+            # ``<pre>`` a stretch so each place's anchor rides the
+            # paragraph it stands on: the stretches join back to
+            # the file's words character for character, nothing
+            # reflowed, nothing cut, and a search counts the same
+            # words it always did. A text too short for places
+            # keeps the one plain block below, byte for byte.
+            cuts = [0] + [offset for _a, _l, offset in entries] \
+                + [len(text)]
+            showing = "".join(
+                (f'<pre id="{anchor}">' if anchor else "<pre>")
+                + _esc(text[start:finish]) + "</pre>"
+                for (start, finish), anchor in zip(
+                    zip(cuts, cuts[1:]),
+                    [None] + [a for a, _l, _o in entries]))
+            return self._render(title, self._placed_reading(
+                work_id, showing, entries, len(text), "text",
+                entry, before=header + damage,
+                after_strip=oversized, article=f"<article{lang}>",
+                part=part, destination=destination, find=find,
+                passage=passage, list_page=list_page,
+                left_out=text_left_out, footer=footer,
+                end=text_end))
         parts = _split_text(text, MAX_READ_CHARS) or [""]
         part_place = self._continue_part(parts, entry)
         chosen = self._choose_part(
@@ -21244,14 +21761,20 @@ def make_reader_server(
             if fields.get("chapter", [""])[0]:
                 try:
                     reader.mark_chapter(
-                        work_id, fields["chapter"][0][:32])
+                        work_id, fields["chapter"][0][:128])
                 except ValueError:
                     self._html(reader.progress_error_page(
                         work_id, reader._t(
                             "that chapter is not in this book's "
                             "index here, so nothing was changed. "
                             "Open the book and pick a chapter from "
-                            "its own list."),
+                            "its own list."
+                            if any(r.format == "epub" for r in
+                                   reader.node.records_for(work_id))
+                            else "that place is not in this book "
+                            "here, so nothing was changed. Open "
+                            "the book and pick a place from its "
+                            "own list."),
                         return_to="read"), status=400)
                     return
                 except OSError:
