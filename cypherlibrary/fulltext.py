@@ -187,6 +187,17 @@ class FullTextReport:
     # from ``partial``, which is this search's own character budget;
     # a giant cut book can honestly be in both.
     in_part: list[CatalogRecord] = field(default_factory=list)
+    # Held works no record describes in a format LIV opens here
+    # (a DOCX article, a saved HTML page): kept, catalogued, and
+    # never searched inside. Named, because an uncounted silence
+    # read as "the word is not in my article" (hidden clients,
+    # 2026-12-18). Catalog-only works are never in here -- this
+    # shelf kept nothing of them to leave unsearched.
+    does_not_open_here: list[CatalogRecord] = field(
+        default_factory=list)
+    # The skipped works themselves, beside their count above: a
+    # number says something stayed out, only a name says what.
+    skipped_works: list[CatalogRecord] = field(default_factory=list)
 
 
 def _clean(value: str) -> str:
@@ -198,6 +209,114 @@ def _clean(value: str) -> str:
     return " ".join(
         "".join(ch if ch.isprintable() else " " for ch in value).split()
     )
+
+
+# The public-domain source edition behind the bundled classics
+# wraps every EPUB in its own English header and full license,
+# between exact markers. The reading page moves that wrapper to a
+# collapsed "Source and rights" fold and its in-book search leaves
+# it out (reader._split_source_edition); the shelf search used to
+# index it whole, so the source's name answered 42 works at up to
+# 99 occurrences a book, an ordinary word's first passage was
+# often the header, and the two searches counted different corpora
+# for the same word in the same book (hidden clients, 2026-12-18).
+# The same strict detection, read off segments instead of blocks:
+# the source's own opening note, then its START marker early in
+# the book -- a book merely discussing that source, or quoting a
+# marker chapters in, keeps every word -- and its END marker when
+# there is one, exactly as the reading page trusts them. What
+# stands between the markers is the book, its own printed index
+# and any editor's note the edition carries included; nothing
+# inside is judged furniture here. EPUB only, like the reading
+# fold: a TXT or PDF of that edition is still searched whole by
+# both searches, wrapper and all -- consistent, and declared
+# rather than half-fixed in one search alone.
+_SOURCE_OPENING = "This eBook is for the use of anyone"
+_SOURCE_START_PREFIX = "*** START OF THE PROJECT GUTENBERG EBOOK "
+_SOURCE_END_PREFIX = "*** END OF THE PROJECT GUTENBERG EBOOK "
+# How early the START marker must sit, in characters of extracted
+# words: the real header (cover words, note, title and credit
+# lines) puts it inside the first 1,100 characters of every
+# bundled classic, measured, so this is generous for long credits
+# without reaching chapters into a book. The reading page bounds
+# the same trust in blocks.
+_SOURCE_EARLY_CHARS = 20_000
+# A marker is its prefix, the book's stated title, and the closing
+# stars; the title gets room, never a chapter.
+_SOURCE_MARKER_TITLE_CHARS = 320
+
+
+def _find_in_segments(segments, needle, at=(0, 0)):
+    """``(segment, character)`` of ``needle`` at or after ``at``,
+    or None. Literal scans only, each segment once: a hostile
+    book minting marker prefixes costs a C substring scan a
+    segment, never a pattern walked character by character."""
+    for index in range(at[0], len(segments)):
+        found = segments[index][1].find(
+            needle, at[1] if index == at[0] else 0)
+        if found >= 0:
+            return index, found
+    return None
+
+
+def _source_marker(segments, prefix, at):
+    """``(segment, start, end)`` of one whole source marker at or
+    after ``at`` -- the prefix with its closing stars a title's
+    room away -- or None. A prefix nobody closed is prose, and
+    the scan moves past it, as the reading page moves past a
+    block that is not the marker."""
+    while True:
+        found = _find_in_segments(segments, prefix, at)
+        if found is None:
+            return None
+        index, start = found
+        title_at = start + len(prefix)
+        closing = segments[index][1].find(
+            " ***", title_at,
+            title_at + _SOURCE_MARKER_TITLE_CHARS)
+        if closing > title_at:
+            return index, start, closing + len(" ***")
+        at = (index, title_at)
+
+
+def _without_source_wrapper(segments):
+    """One EPUB's segments with the source edition's header and
+    license left out, or the segments themselves when the strict
+    detection does not hold. Book words sharing a segment with a
+    marker survive (a prose opening under no heading, a printed
+    index in the license file's segment), and an edge segment
+    the wrapper labelled with its own heading loses that label,
+    never its words: a passage must not stand under the license
+    it was cut away from."""
+    opening = _find_in_segments(segments, _SOURCE_OPENING)
+    if opening is None:
+        return segments
+    start = _source_marker(
+        segments, _SOURCE_START_PREFIX,
+        (opening[0], opening[1] + len(_SOURCE_OPENING)))
+    if start is None:
+        return segments
+    before = sum(len(text) for _, text in segments[:start[0]])
+    if before + start[1] > _SOURCE_EARLY_CHARS:
+        return segments
+    end = _source_marker(segments, _SOURCE_END_PREFIX,
+                         (start[0], start[2]))
+    last = end[0] if end is not None else len(segments) - 1
+    kept = []
+    for index in range(start[0], last + 1):
+        location, text = segments[index]
+        low = start[2] if index == start[0] else 0
+        high = end[1] if end is not None and index == end[0] \
+            else len(text)
+        text = text[low:high].strip()
+        if not text:
+            continue
+        if (index == start[0]
+                or (end is not None and index == end[0])) \
+                and "gutenberg" in location.lower():
+            location = ""
+        kept.append((location, text))
+    return kept
 
 
 def extract_segments(fmt: str, data: bytes) -> list[tuple[str, str]]:
@@ -225,7 +344,12 @@ def extract_segments_report(
             # cascade, layout, images, links) for every held book
             # made the first search cost about a minute of CPU on
             # the bundled shelf alone.
-            return extract_epub_words_report(data)
+            segments, in_part = extract_epub_words_report(data)
+            # The book between the source edition's markers, the
+            # corpus the in-book search already reads; the wrapper
+            # is not the book in part, so the truth beside the
+            # segments is extraction's own, unchanged.
+            return _without_source_wrapper(segments), in_part
         except EpubTextError as error:
             raise ValueError(str(error)) from error
     if fmt == "pdf":
@@ -2056,6 +2180,15 @@ class FullTextIndex:
                 self._plain[work_id] = self._plain.pop(work_id)
                 return plain, entry[1]
         segments = _unpack_segments(entry[3], entry[2])
+        if segments is not None and fmt == "epub":
+            # An entry cached before the source wrapper left the
+            # shelf search holds the header and license whole.
+            # The cached words are still the book's own extracted
+            # words, so the boundary is applied on the way out --
+            # no format bump, no shelf re-extracted to stop
+            # searching a license, and a new entry, stored already
+            # trimmed, simply holds no markers to find.
+            segments = _without_source_wrapper(segments)
         with self._lock:
             if self.entries.get(work_id) != entry:
                 # Discarded, retained away, or replaced while

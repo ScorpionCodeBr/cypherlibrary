@@ -4234,20 +4234,42 @@ class Node:
         return search_records(list(self.records.values()), query,
                               limit=limit, filters=filters)
 
-    def _held_readable(self):
-        """Held works a full-text search may read, in title order:
-        (lowered title, work_id, manifest, record, format)."""
-        held = []
+    def _held_for_search(self):
+        """``(readable, does_not_open_here)`` for one full-text
+        search, each in title order. Readable entries are
+        (lowered title, work_id, manifest, record, format); the
+        rest are the held works no record describes in a format
+        LIV opens here -- a DOCX article, a saved HTML page --
+        one record each, a record stating a format first, so the
+        search can name what it kept and did not read instead of
+        letting it vanish from the count (hidden clients,
+        2026-12-18). Catalog-only works are in neither list:
+        nothing of them is kept here to leave unsearched."""
+        held, unopenable = [], []
         by_work = self.records_by_work()
         for work_id, manifest in self.manifests.items():
             records = by_work.get(work_id, [])
+            if not records or not self.has_work(work_id):
+                continue
             fmt = next((f for f in READABLE_FORMATS
                         if any(r.format == f for r in records)), "")
-            if records and fmt and self.has_work(work_id):
+            if fmt:
                 held.append((records[0].title.lower(), work_id, manifest,
                              records[0], fmt))
+            else:
+                record = next(
+                    (r for r in records
+                     if (r.format or "").strip()), records[0])
+                unopenable.append((record.title.lower(), work_id,
+                                   record))
         held.sort()
-        return held
+        unopenable.sort()
+        return held, [record for _, _, record in unopenable]
+
+    def _held_readable(self):
+        """Held works a full-text search may read, in title order:
+        (lowered title, work_id, manifest, record, format)."""
+        return self._held_for_search()[0]
 
     def full_text_unprepared(self) -> tuple[int, int]:
         """(works, bytes) a full-text search would still have to
@@ -4334,7 +4356,7 @@ class Node:
         real counts and the work's own title, never a percent:
         the slow first search can show it is working."""
         report = FullTextReport()
-        held = self._held_readable()
+        held, report.does_not_open_here = self._held_for_search()
         still_held = {wid for wid in self.manifests
                       if self.has_work(wid)}
         self.fulltext_index.retain(still_held)
@@ -4383,10 +4405,12 @@ class Node:
                 progress("reading", done, len(held), record.title)
             if manifest.size > MAX_WORK_BYTES:
                 report.skipped += 1
+                report.skipped_works.append(record)
                 continue
             found = load(work_id, fmt)
             if found is None:
                 report.skipped += 1
+                report.skipped_works.append(record)
                 continue
             segments, in_part = found
             length = sum(len(text) for _where, text in segments)

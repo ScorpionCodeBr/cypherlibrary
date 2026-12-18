@@ -16162,8 +16162,12 @@ class Reader:
                 + _esc(urlencode({"q": query, "full": "1"}))
                 + '">' + self._t("Search the shelf as it is now")
                 + "</a></p>")
-        def named(records):
-            titles = ", ".join(_esc(r.title) for r in records[:5])
+        def named(records, with_format=False):
+            titles = ", ".join(
+                _esc(r.title) + (
+                    " (" + _esc(_format_words(self.lang, r.format))
+                    + ")" if with_format else "")
+                for r in records[:5])
             if len(records) > 5:
                 titles += " " + self._tf(
                     "and {0} more", self._num(len(records) - 5))
@@ -16189,6 +16193,27 @@ class Reader:
                     "Not searched this time, past the limit of "
                     "books per search: {0}.",
                     named(report.unsearched)) + "</p>")
+        if report.does_not_open_here:
+            # Kept and catalogued, so their silence was the lie:
+            # a person searching a word of their own DOCX article
+            # concluded the word was not there (hidden clients,
+            # 2026-12-18). Named with the format on the record,
+            # five and a count like every other list here, and
+            # the way out in the same breath.
+            parts.append(
+                '<p class="meta">' + self._tf(
+                    "Kept here, but not searched inside — LIV "
+                    "does not open these formats here yet, so a "
+                    "word may be in them and not answer: {0}. To "
+                    "search one here, export it as EPUB, PDF, or "
+                    "plain text and add that copy.",
+                    named(report.does_not_open_here,
+                          with_format=True)) + "</p>")
+        if report.skipped_works:
+            parts.append(
+                '<p class="meta">' + self._tf(
+                    "Skipped, so not searched inside: {0}.",
+                    named(report.skipped_works)) + "</p>")
         for hit in hits:
             where = f" · {_esc(hit.location)}" if hit.location else ""
             # What the number is, or no number: common words
@@ -16238,9 +16263,12 @@ class Reader:
             # or downloaded until they click.
             parts.append(self._t(
                 "<p>No matches in the text searched. A work "
-                "searched only in part may still carry the "
-                "word in what stayed out.</p>"
-                if part_ids or report.unsearched else
+                "named above that was not searched inside, or "
+                "was searched only in part, may still carry "
+                "the word in what stayed out.</p>"
+                if part_ids or report.unsearched
+                or report.does_not_open_here
+                or report.skipped_works else
                 "<p>No matches inside held works.</p>"))
             where_books_come_from = self._t(
                 "New public-domain books arrive through "

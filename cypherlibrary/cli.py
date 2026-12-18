@@ -2920,9 +2920,12 @@ def main(argv: list[str] | None = None) -> int:
                     report.partial + report.in_part}
         if not report.hits:
             print("No matches in the text searched; a work "
-                  "searched only in part may still carry the word "
-                  "in what stayed out."
-                  if part_ids or report.unsearched else
+                  "named below that was not searched inside, or "
+                  "was searched only in part, may still carry "
+                  "the word in what stayed out."
+                  if part_ids or report.unsearched
+                  or report.does_not_open_here
+                  or report.skipped_works else
                   "No matches inside held works.")
         for hit in report.hits:
             record = hit.record
@@ -2960,17 +2963,30 @@ def main(argv: list[str] | None = None) -> int:
               end="")
         print(f"{f', skipped {report.skipped}' if report.skipped else ''}.")
         # Named, never a vague cap: which giants were searched in
-        # part (the budget is shared fairly, so they blind nobody)
-        # and which works the count cap left out this time.
-        for label, records in (
-                ("Searched only in part", report.partial),
+        # part (the budget is shared fairly, so they blind nobody),
+        # which works the count cap left out this time, which held
+        # works do not open here at all (a DOCX article used to
+        # vanish from the count unnamed), and which were skipped.
+        for label, records, with_format in (
+                ("Searched only in part", report.partial, False),
                 ("In part here (a skipped chapter, a cut, or "
                  "pages that could not be read stayed out)",
-                 report.in_part),
-                ("Not searched this time", report.unsearched)):
+                 report.in_part, False),
+                ("Not searched this time", report.unsearched, False),
+                ("Kept here, but not searched inside (LIV does "
+                 "not open these formats here yet; export one as "
+                 "EPUB, PDF, or plain text to search it)",
+                 report.does_not_open_here, True),
+                ("Skipped, so not searched inside",
+                 report.skipped_works, False)):
             if records:
-                titles = ", ".join(_printable(r.title)
-                                   for r in records[:5])
+                titles = ", ".join(
+                    _printable(r.title) + (
+                        " (" + (_printable(
+                            (r.format or "").strip().upper())
+                            or "no stated format") + ")"
+                        if with_format else "")
+                    for r in records[:5])
                 if len(records) > 5:
                     titles += f" and {len(records) - 5} more"
                 print(f"{label}: {titles}.")
