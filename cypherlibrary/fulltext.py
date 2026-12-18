@@ -63,7 +63,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .catalog import CatalogRecord
-from .formatcheck import decode_plain_text
+from .formatcheck import decode_plain_text_report
 from .search import _fold, _tokens
 from .statefile import read_state_json, write_state_text
 from .work import is_valid_work_id
@@ -89,13 +89,20 @@ INDEX_KEY_FILENAME = "fulltext_index.key"
 # first heading (the license, the author) instead of the chapter.
 # The index is derived data: an old file loads empty and every
 # work simply re-extracts on its next search.
-INDEX_FORMAT = "cypherlibrary-fulltext-index/3"
+# /4: an entry also carries whether its segments are only part of
+# the book (a skipped chapter, a cut, unreadable pages, damage),
+# authenticated with them -- /3 entries forgot the cut, so a cached
+# book searched as whole and a zero swore about a chapter nobody
+# read (hidden clients, 0.27.0). One re-extraction per book is the
+# price, paid on the next shelf search.
+INDEX_FORMAT = "cypherlibrary-fulltext-index/4"
 MAX_INDEX_WORKS = 2_000
 # Entries scanned on load: far more than MAX_INDEX_WORKS so a file
 # padded with junk (or unauthenticated) entries cannot crowd the
 # real ones out of the scan, still bounded so load work is finite.
 MAX_SCANNED_ENTRIES = 100_000
-_ENTRY_FIELDS = frozenset({"work_id", "format", "segments", "mac"})
+_ENTRY_FIELDS = frozenset(
+    {"work_id", "format", "segments", "in_part", "mac"})
 MAX_INDEX_CHARS = 20_000_000
 MAX_INDEX_FILE_BYTES = 64 * 1024 * 1024
 MAX_SEGMENTS_PER_WORK = 5_000
@@ -136,6 +143,14 @@ class FullTextReport:
     # instead of one vague "not everything was searched".
     partial: list[CatalogRecord] = field(default_factory=list)
     unsearched: list[CatalogRecord] = field(default_factory=list)
+    # Works whose extracted text is itself only part of the book --
+    # a skipped chapter, an extraction cut, pages that could not be
+    # read, a scanned PDF with no text, damaged plain text. Searched,
+    # but never counted as searched whole: a word may stand in what
+    # stayed out and not answer (hidden clients, 0.27.0). Distinct
+    # from ``partial``, which is this search's own character budget;
+    # a giant cut book can honestly be in both.
+    in_part: list[CatalogRecord] = field(default_factory=list)
 
 
 def _clean(value: str) -> str:
@@ -152,15 +167,29 @@ def _clean(value: str) -> str:
 def extract_segments(fmt: str, data: bytes) -> list[tuple[str, str]]:
     """(location, text) segments for one held work. Raises ValueError
     when the bytes do not parse as the claimed format."""
+    return extract_segments_report(fmt, data)[0]
+
+
+def extract_segments_report(
+        fmt: str, data: bytes) -> tuple[list[tuple[str, str]], bool]:
+    """The segments, and whether they are only part of the book.
+
+    A skipped EPUB chapter or an extraction cap, a PDF page that
+    could not be read whole (or no extractable text at all -- a
+    scanned book searches as images nobody read), plain text with
+    places that did not decode: each makes every count and every
+    zero a claim about the text read here, never about the book.
+    The segments are exactly :func:`extract_segments`'s.
+    """
     if fmt == "epub":
-        from .epub_text import EpubTextError, extract_epub_words
+        from .epub_text import EpubTextError, extract_epub_words_report
         try:
             # Words only, under the same hostile-input bounds as the
             # reading showing: building that showing (stylesheet
             # cascade, layout, images, links) for every held book
             # made the first search cost about a minute of CPU on
             # the bundled shelf alone.
-            return extract_epub_words(data)
+            return extract_epub_words_report(data)
         except EpubTextError as error:
             raise ValueError(str(error)) from error
     if fmt == "pdf":
@@ -172,13 +201,13 @@ def extract_segments(fmt: str, data: bytes) -> list[tuple[str, str]]:
         return [
             (f"page {page.number}", " ".join(page.lines))
             for page in book.pages if page.lines
-        ]
+        ], bool(book.truncated or book.skipped or not book.has_text)
     if fmt in ("txt", "md"):
         # The same decoding the reading page shows, so a legacy
         # text is found by the words the reader sees in it.
-        return [("", decode_plain_text(data))]
+        text, unreadable = decode_plain_text_report(data)
+        return [("", text)], bool(unreadable)
     raise ValueError(f"format {fmt!r} has no extractable text here")
-
 
 # Matching walks a segment in bounded chunks (split at whitespace,
 # never inside a word) and counts each chunk's distinct words with
@@ -1083,9 +1112,11 @@ def _sane_segments(raw: object) -> list[tuple[str, str]] | None:
 
 
 def _entry_mac(key: bytes, work_id: str, fmt: str,
-               segments: list[tuple[str, str]]) -> str:
+               segments: list[tuple[str, str]],
+               in_part: bool = False) -> str:
     canonical = json.dumps(
-        [INDEX_FORMAT, work_id, fmt, [list(s) for s in segments]],
+        [INDEX_FORMAT, work_id, fmt, [list(s) for s in segments],
+         bool(in_part)],
         ensure_ascii=False, separators=(",", ":"),
     ).encode("utf-8")
     return hmac.new(key, canonical, hashlib.sha256).hexdigest()
@@ -1106,7 +1137,8 @@ class FullTextIndex:
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else None
         # Insertion order is eviction order (oldest first).
-        self.entries: dict[str, tuple[str, list[tuple[str, str]]]] = {}
+        # work ID -> (format, segments, in_part)
+        self.entries: dict[str, tuple] = {}
         self._dirty = False
         # A full-text search (reader thread) puts and evicts while
         # a sync's save serializes the same entries (network
@@ -1128,7 +1160,7 @@ class FullTextIndex:
     def total_chars(self) -> int:
         with self._lock:
             return sum(len(text)
-                       for _, segments in self.entries.values()
+                       for _, segments, _part in self.entries.values()
                        for _, text in segments)
 
     def _file(self) -> Path:
@@ -1243,8 +1275,10 @@ class FullTextIndex:
             if work_id in self.entries:
                 continue
             segments = _sane_segments(item.get("segments"))
-            if segments is None:
+            if segments is None or not isinstance(
+                    item.get("in_part"), bool):
                 continue
+            in_part = item["in_part"]
             mac = item.get("mac")
             # Compare as bytes: a planted/corrupt non-ASCII mac
             # must be refused like any other bad entry, not raise
@@ -1253,7 +1287,7 @@ class FullTextIndex:
             if not isinstance(mac, str) or not hmac.compare_digest(
                     mac.encode("utf-8", "surrogatepass"),
                     _entry_mac(self._key, work_id, fmt,
-                               segments).encode("ascii")):
+                               segments, in_part).encode("ascii")):
                 # Planted, edited, or pre-authentication entry: the
                 # cached words are not proven to be the work's.
                 continue
@@ -1261,17 +1295,25 @@ class FullTextIndex:
             if total + chars > MAX_INDEX_CHARS:
                 continue
             total += chars
-            self.entries[work_id] = (fmt, segments)
+            self.entries[work_id] = (fmt, segments, in_part)
 
     def get(self, work_id: str, fmt: str) -> list[tuple[str, str]] | None:
+        found = self.get_report(work_id, fmt)
+        return found[0] if found is not None else None
+
+    def get_report(self, work_id: str, fmt: str):
+        """``(segments, in_part)`` for a cached work, or None: the
+        cut travels with the words, so a cached book never searches
+        as whole again."""
         with self._lock:
             entry = self.entries.get(work_id)
         if entry is None or entry[0] != fmt:
             return None
-        return entry[1]
+        return entry[1], entry[2]
 
     def put(self, work_id: str, fmt: str,
-            segments: list[tuple[str, str]]) -> None:
+            segments: list[tuple[str, str]],
+            in_part: bool = False) -> None:
         """Cache one work's segments, evicting oldest entries to stay
         inside the work/character budgets. A single work larger than
         the whole budget is searched but not cached."""
@@ -1284,7 +1326,8 @@ class FullTextIndex:
             return
         with self._lock:
             self.entries.pop(work_id, None)
-            self.entries[work_id] = (fmt, list(segments))
+            self.entries[work_id] = (fmt, list(segments),
+                                     bool(in_part))
             while len(self.entries) > MAX_INDEX_WORKS or \
                     self.total_chars > MAX_INDEX_CHARS:
                 oldest = next(iter(self.entries))
@@ -1327,8 +1370,11 @@ class FullTextIndex:
             "entries": [
                 {"work_id": work_id, "format": fmt,
                  "segments": [list(segment) for segment in segments],
-                 "mac": _entry_mac(key, work_id, fmt, segments)}
-                for work_id, (fmt, segments) in entries.items()
+                 "in_part": in_part,
+                 "mac": _entry_mac(key, work_id, fmt, segments,
+                                   in_part)}
+                for work_id, (fmt, segments, in_part)
+                in entries.items()
             ],
         }, ensure_ascii=False)
         # Write-then-replace through an exclusively created

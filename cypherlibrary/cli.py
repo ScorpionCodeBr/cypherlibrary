@@ -2723,8 +2723,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "search" and args.full_text:
         report = node.search_full_text(args.query, limit=args.limit)
+        part_ids = {r.work_id for r in
+                    report.partial + report.in_part}
         if not report.hits:
-            print("No matches inside held works.")
+            print("No matches in the text searched; a work "
+                  "searched only in part may still carry the word "
+                  "in what stayed out."
+                  if part_ids or report.unsearched else
+                  "No matches inside held works.")
         for hit in report.hits:
             record = hit.record
             where = f" ({hit.location})" if hit.location else ""
@@ -2738,7 +2744,10 @@ def main(argv: list[str] | None = None) -> int:
                      "scattered": "the words never together "
                                   "in one passage"}.get(
                          hit.kind,
-                         f"{hit.occurrences} occurrence(s)"))
+                         f"{hit.occurrences} occurrence(s)")
+                  + (" (in the text searched; this book is in "
+                     "part here)"
+                     if record.work_id in part_ids else ""))
             print(f"  {record.work_id}")
             print(f"  {hit.snippet}")
         if report.total_hits > len(report.hits):
@@ -2751,14 +2760,21 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Showing the first {len(report.hits)} of "
                   f"{report.total_hits} match(es) found inside held "
                   "works; raise --limit to see more.")
-        print(f"Searched {report.scanned} held work(s)"
-              f"{f', skipped {report.skipped}' if report.skipped else ''}.")
+        print(f"Searched {report.scanned - len(part_ids)} held "
+              f"work(s) whole, {len(part_ids)} only in part"
+              if part_ids else
+              f"Searched {report.scanned} held work(s)",
+              end="")
+        print(f"{f', skipped {report.skipped}' if report.skipped else ''}.")
         # Named, never a vague cap: which giants were searched in
         # part (the budget is shared fairly, so they blind nobody)
         # and which works the count cap left out this time.
-        for label, records in (("Searched only in part", report.partial),
-                               ("Not searched this time",
-                                report.unsearched)):
+        for label, records in (
+                ("Searched only in part", report.partial),
+                ("In part here (a skipped chapter, a cut, or "
+                 "pages that could not be read stayed out)",
+                 report.in_part),
+                ("Not searched this time", report.unsearched)):
             if records:
                 titles = ", ".join(_printable(r.title)
                                    for r in records[:5])

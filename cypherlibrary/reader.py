@@ -7959,6 +7959,22 @@ class Reader:
             out = out.replace(source, target)
         return out
 
+    def _chapter_title_shown(self, chapter) -> str:
+        """A chapter's title as shown: the edition's own words,
+        except LIV's own fallback.
+
+        A chapter extraction could not read carries the fallback
+        name the extractor minted ("Chapter 2") and a note saying
+        why; in Portuguese that read as the book suddenly speaking
+        English in the contents and the reading (hidden clients,
+        0.27.0). Only a noted chapter whose whole title is that
+        fallback is renamed -- a chapter an edition really titles
+        "Chapter 2" and LIV read keeps its own words."""
+        match = re.fullmatch(r"Chapter (\d+)", chapter.title or "")
+        if chapter.note and match:
+            return self._tf("Chapter {0}", match.group(1))
+        return chapter.title
+
     def _friendly(self, error: object) -> str:
         """A refusal reason from deeper layers, in the reader's
         language. Exact catalog entries cover the static reasons;
@@ -8274,8 +8290,98 @@ class Reader:
                    ('<p class="meta">chapter skipped:',
                     '<p class="meta">part of this page could not '
                     'be read:'))
-        return "partial" if any(m in showing for m in markers) \
-            else "whole"
+        if any(m in showing for m in markers):
+            return "partial"
+        # A PDF page nobody could read at all carries its raw
+        # problem, not the "part of this page" prefix -- a missing
+        # content stream used to end as a whole book. The note's
+        # exact place (the meta paragraph a page heading opens
+        # with, the links line apart) is the chrome that wrote it.
+        return "partial" if self._page_notes(showing) else "whole"
+
+    def _page_notes(self, showing: str) -> int:
+        """How many PDF pages carry an unreadable note, by the
+        note's exact chrome place; 0 for a showing with no pages."""
+        if 'id="page-' not in showing:
+            return 0
+        return len(re.findall(
+            r'<h2 id="page-\d+">[^<]*</h2><p class="meta">(?!'
+            + re.escape(self._t("Links on this page:")) + ")",
+            showing))
+
+    def _left_out_sentence(self, gaps: list[str],
+                           download: bool = True) -> str:
+        """What a search did not read, said beside its claim.
+
+        Hidden clients on 0.27.0: a word standing in a skipped
+        chapter got "does not appear in this book's own text" and
+        a readable word "1 occurrence in this book. All of them",
+        on a page whose reading admits the cut in so many words.
+        A count or a zero over part of a book speaks only of the
+        text shown, and names what stayed out -- never a verdict
+        about a book LIV knows it did not read whole."""
+        said = self._tf(
+            "The search did not read this book whole here; what "
+            "stayed out of the search: {0}. This speaks only of "
+            "the text LIV can show, not of the whole book.",
+            ", ".join(gaps))
+        if download:
+            said += " " + self._t(
+                "Download the verified copy to search the full "
+                "book.")
+        return said
+
+    def _search_left_out(self, showing: str, end: str) -> str:
+        """The qualification a search in this showing owes, or ""
+        for a book shown whole.
+
+        The gaps are counted from this reader's own chrome notes
+        (the same exact markers ``_showing_end`` trusts, never
+        loose words a book might print), and only when a search
+        asked -- opening a book pays none of it. A file that does
+        not read here at all, and a PDF with no extractable text,
+        examined no book text, which is said instead of a zero
+        dressed as knowledge."""
+        if any(self._t(note) in showing[:6000] for note in (
+                "No text could be extracted from this PDF — it "
+                "reads here as the page images it paints, without "
+                "layout.",
+                "No text or page images could be extracted from "
+                "this PDF — only its outline and internal links "
+                "could be read here.")):
+            end = ""
+        if end == "whole":
+            return ""
+        skipped = showing.count(
+            '<p class="meta">capítulo pulado:'
+            if self.lang == "pt-BR"
+            else '<p class="meta">chapter skipped:')
+        pages = self._page_notes(showing)
+        cut = self._t("<p class=\"meta\">Shown in part; "
+                      "download for the full verified book.</p>") \
+            in showing[-1000:]
+        gaps = []
+        if skipped:
+            gaps.append(self._tf(
+                "{0} [[0:skipped chapter|skipped chapters]]",
+                self._num(skipped)))
+        if pages:
+            gaps.append(self._tf(
+                "{0} [[0:page|pages]] that could not be read whole",
+                self._num(pages)))
+        if cut:
+            gaps.append(self._t(
+                "a part cut off at the limit of what is read here"))
+        if gaps:
+            return self._left_out_sentence(gaps)
+        if end == "partial":
+            return self._left_out_sentence([self._t(
+                "a part this showing notes as not read here")])
+        return self._t(
+            "This book could not be read here, so the search "
+            "examined no text of it — a word may be in the book "
+            "and not answer. Download the verified copy to open "
+            "it in a local reader app.")
 
     def _book_end_html(self, work_id: str, records, chosen: int,
                        total: int, end: str) -> str:
@@ -8491,7 +8597,8 @@ class Reader:
 
     def _with_passages(self, parts, chosen, find, work_id,
                        plain=False, movable=True, passage=0,
-                       list_page=0, chapter_labels=None):
+                       list_page=0, chapter_labels=None,
+                       left_out=""):
         """(chosen, shown, strip) for a search inside this book.
 
         Every occurrence in every part is listed, a page at a
@@ -8514,7 +8621,13 @@ class Reader:
         The query is searched for, carried in links, and named
         in the strip, escaped -- a count or a zero that does not
         say what it counted is a page a person returning to the
-        tab cannot read."""
+        tab cannot read. ``left_out`` is what this showing never
+        read (a skipped chapter, a cut, damage -- see
+        ``_search_left_out``): with it, or with the search's own
+        character budget spent, the zero, the count, and the list
+        speak only of the text shown and say what stayed out,
+        never "in this book" and never "all of them" unqualified.
+        A whole book keeps its full claim."""
         if not find:
             return chosen, (_esc(parts[chosen - 1]) if plain
                             else parts[chosen - 1]), ""
@@ -8558,16 +8671,23 @@ class Reader:
                 at += 1
             scanned += len(text)
         total_chars = max(scanned, 1)
+        shown_in_part = bool(left_out) or partial
         notes = ""
         if partial:
             notes += " " + self._t(
                 "This book is longer than one search examines, so "
                 "this covers only its first part.")
+        if left_out:
+            notes += " " + left_out
         if not found:
             note = self._tf(
-                "The words of “{0}” never appear close together "
-                "in this book." if loose else
-                "“{0}” does not appear in this book's own text.",
+                ("The words of “{0}” never appear close together "
+                 "in what LIV can show of this book." if loose else
+                 "“{0}” does not appear in what LIV can show of "
+                 "this book.") if shown_in_part else
+                ("The words of “{0}” never appear close together "
+                 "in this book." if loose else
+                 "“{0}” does not appear in this book's own text."),
                 _esc(find.strip() or find))
             note += " " + self._t(
                 "Accents, capitals, and old spelling do not "
@@ -8627,11 +8747,16 @@ class Reader:
                 "to reach the rest.", self._num(len(found)))
         elif loose:
             counted = self._tf(
+                "{0} [[0:place|places]] in the text LIV can show "
+                "of this book where all the words appear close "
+                "together." if shown_in_part else
                 "{0} [[0:place|places]] in this book where all "
                 "the words appear close together.",
                 self._num(len(found)))
         else:
             counted = self._tf(
+                "{0} [[0:occurrence|occurrences]] in the text "
+                "LIV can show of this book." if shown_in_part else
                 "{0} [[0:occurrence|occurrences]] in this book.",
                 self._num(len(found)))
         if loose:
@@ -8669,7 +8794,9 @@ class Reader:
                 found[low:low + OCCURRENCES_PER_LIST_PAGE],
                 low + 1):
             where = _esc(label) if label else self._tf(
-                "{0}% of the book", round(at * 100 / total_chars))
+                "{0}% of the text shown" if shown_in_part
+                else "{0}% of the book",
+                round(at * 100 / total_chars))
             if len(parts) > 1:
                 where += " · " + self._tf("part {0}", part)
             items += (
@@ -8721,7 +8848,9 @@ class Reader:
         listing = (
             '<details class="occurrences" id="ocorrencias"'
             + ("" if target else " open") + "><summary>"
-            + self._t("All of them, in book order — chapter and "
+            + self._t("All of them in the text shown, in book "
+                      "order — chapter and words" if shown_in_part else
+                      "All of them, in book order — chapter and "
                       "words")
             + '</summary><p class="meta">'
             + self._t(
@@ -10748,7 +10877,11 @@ class Reader:
                     "shows the edition's own words. Some old forms "
                     "still slip through (throno, jornaes, "
                     "machina), so try the edition's spelling if a "
-                    "word should be there.</p>")
+                    "word should be there. If the book is shown "
+                    "only in part here — a skipped chapter, a cut "
+                    "— the search says so beside its count or its "
+                    "zero, and speaks only of the text shown, "
+                    "never of the whole book.</p>")
                 + self._t(
                     "<p>When you reach the last part, the book "
                     "says so: <em>You have reached the end</em>, "
@@ -14283,13 +14416,28 @@ class Reader:
                 if last_page > 1 else
                 self._tf("{0} held [[0:work|works]] [[0:matches|match]] inside [[0:its|their]] text",
                          self._num(len(hits))))
+            # Whole and in part, counted apart: a book with a
+            # skipped chapter used to swell "47 held works
+            # searched" unqualified, and its zero swore about a
+            # word standing in that chapter (hidden clients,
+            # 0.27.0). The budget's giants and the books read in
+            # part are one set here -- a cut giant is one book,
+            # not two -- and each kind is named below.
+            part_ids = {r.work_id for r in
+                        report.partial + report.in_part}
+            searched = (
+                self._tf("{0} held [[0:work|works]] searched "
+                         "whole, {1} only in part",
+                         self._num(report.scanned - len(part_ids)),
+                         self._num(len(part_ids)))
+                if part_ids else
+                self._tf("{0} held [[0:work|works]] searched",
+                         self._num(report.scanned)))
             parts = [
                 self._t("<h1>Search</h1>")
                 + _search_form(query, full_text=True,
                                language=self.lang, node=self.node),
-                f"<p class=\"meta\">{matched}; "
-                + self._tf("{0} held [[0:work|works]] searched",
-                           self._num(report.scanned))
+                f"<p class=\"meta\">{matched}; " + searched
                 + (self._tf(
                     ", {0} skipped (unparseable as claimed, "
                     "oversized, or unverifiable)",
@@ -14315,6 +14463,14 @@ class Reader:
                         "one giant book never blinds the rest. "
                         "Searched only in part: {0}.",
                         named(report.partial)) + "</p>")
+            if report.in_part:
+                parts.append(
+                    '<p class="meta">' + self._tf(
+                        "In part here — a skipped chapter, a cut, "
+                        "or pages that could not be read stayed "
+                        "out, so a word may be in the book and not "
+                        "answer: {0}.",
+                        named(report.in_part)) + "</p>")
             if report.unsearched:
                 parts.append(
                     '<p class="meta">' + self._tf(
@@ -14340,6 +14496,12 @@ class Reader:
                 }.get(hit.kind) or self._tf(
                     "{0} [[0:occurrence|occurrences]]",
                     self._num(hit.occurrences))
+                if hit.record.work_id in part_ids:
+                    # The count itself carries its limit, where the
+                    # number is read -- not only in a note above.
+                    how += " " + self._t(
+                        "(in the text searched; this book is in "
+                        "part here)")
                 parts.append(
                     _record_line(self.node, hit.record, self.display.language,
                              available_on_network=self.network.running,
@@ -14363,6 +14525,10 @@ class Reader:
                 # with a full stop.  Nothing is searched, stocked,
                 # or downloaded until they click.
                 parts.append(self._t(
+                    "<p>No matches in the text searched. A work "
+                    "searched only in part may still carry the "
+                    "word in what stayed out.</p>"
+                    if part_ids or report.unsearched else
                     "<p>No matches inside held works.</p>"))
                 where_books_come_from = self._t(
                     "New public-domain books arrive through "
@@ -15992,7 +16158,9 @@ class Reader:
                 parts, chosen, find, work_id,
                 movable=part is None and destination != "continuar",
                 passage=passage, list_page=list_page,
-                chapter_labels=named)
+                chapter_labels=named,
+                left_out=(self._search_left_out(epub, epub_end)
+                          if find else ""))
             anchors = _anchor_parts(parts)
             strip = self._rewrite_anchor_links(
                 self._reading_strip(entry, target, exact,
@@ -16040,7 +16208,9 @@ class Reader:
             chosen, shown, passage_strip = self._with_passages(
                 parts, chosen, find, work_id,
                 movable=part is None and destination != "continuar",
-                passage=passage, list_page=list_page)
+                passage=passage, list_page=list_page,
+                left_out=(self._search_left_out(showing, pdf_end)
+                          if find else ""))
             return self._render(
                 title, header
                 + self._reading_strip(entry, part_place=part_place)
@@ -16071,6 +16241,14 @@ class Reader:
         # An empty file was not read; a damaged one ends damaged.
         text_end = ("" if not text.strip()
                     else "damaged" if unreadable else "whole")
+        # Damage is a cut of its own kind: the places shown as �
+        # were not read, so a search over them swears nothing
+        # about the whole file. No download promise -- the exact
+        # file carries the same damage, as the note above says.
+        text_left_out = (self._left_out_sentence([self._tf(
+            "{0} [[0:place|places]] that could not be read, "
+            "shown as �", self._num(unreadable))], download=False)
+            if unreadable and find else "")
         if any(r.format == "md" for r in records) \
                 and len(text) <= MAX_MARKDOWN_CHARS:
             # Markdown reads as the article it is -- headings,
@@ -16093,7 +16271,8 @@ class Reader:
             chosen, shown, passage_strip = self._with_passages(
                 parts, chosen, find, work_id,
                 movable=part is None and destination != "continuar",
-                passage=passage, list_page=list_page)
+                passage=passage, list_page=list_page,
+                left_out=text_left_out)
             return self._render(
                 title, header + damage
                 + self._reading_strip(entry, part_place=part_place)
@@ -16121,7 +16300,8 @@ class Reader:
         chosen, shown, passage_strip = self._with_passages(
             parts, chosen, find, work_id, plain=True,
             movable=part is None and destination != "continuar",
-            passage=passage, list_page=list_page)
+            passage=passage, list_page=list_page,
+            left_out=text_left_out)
         body = (
             header + damage
             + self._reading_strip(entry, part_place=part_place)
@@ -16959,7 +17139,7 @@ class Reader:
         elif len(book.chapters) > 1 and not source_edition:
             items = "".join(
                 f'<li><a href="#chapter-{position}">'
-                f"{_esc(chapter.title)}</a></li>"
+                f"{_esc(self._chapter_title_shown(chapter))}</a></li>"
                 for position, chapter in enumerate(book.chapters)
             )
             parts.append(
@@ -16994,7 +17174,7 @@ class Reader:
                     parts.append(f'<span id="{landed}"></span>')
                 parts.append(
                     f'<h2 id="chapter-{position}">'
-                    f"{_esc(chapter.title)}</h2>")
+                    f"{_esc(self._chapter_title_shown(chapter))}</h2>")
             if chapter.note:
                 parts.append(f"<p class=\"meta\">{_esc(self._note_text(chapter.note))}</p>")
             # The flow in order: figures where the chapter places

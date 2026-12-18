@@ -42710,6 +42710,24 @@ def extract_epub_words(data: bytes) -> list[tuple[str, str]]:
     states no reading order; individual bad chapters contribute
     nothing. See the section note above for the honest differences
     from the reading showing."""
+    return extract_epub_words_report(data)[0]
+
+
+def extract_epub_words_report(
+        data: bytes) -> tuple[list[tuple[str, str]], bool]:
+    """The search segments, and whether they are only part of the
+    book.
+
+    ``in_part`` is True when a readable chapter was skipped or a
+    cap stopped the walk -- the same chapters and cuts the reading
+    showing notes, which the segments alone used to forget, so a
+    shelf search counted a book with a skipped chapter as searched
+    whole and swore a zero about a word standing in that chapter
+    (hidden clients, 0.27.0). Navigation and other non-reading
+    spine items are not a cut: they carry no chapter words in the
+    reading either. The segments are exactly
+    :func:`extract_epub_words`'s; only the truth about them is new.
+    """
     try:
         return _extract_epub_words(data)
     except RecursionError as error:
@@ -42717,7 +42735,8 @@ def extract_epub_words(data: bytes) -> list[tuple[str, str]]:
             "EPUB markup nests too deeply to read here") from error
 
 
-def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
+def _extract_epub_words(
+        data: bytes) -> tuple[list[tuple[str, str]], bool]:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except (zipfile.BadZipFile, zipfile.LargeZipFile,
@@ -42728,6 +42747,7 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
     total_bytes = 0
     total_chars = 0
     total_elements = 0
+    in_part = False
     with archive:
         names = archive.namelist()
         if len(names) > MAX_ZIP_MEMBERS:
@@ -42760,10 +42780,12 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
             raise EpubTextError("EPUB states no reading order (empty spine)")
         for index, idref in enumerate(spine):
             if chapters >= MAX_CHAPTERS:
+                in_part = True
                 break
             entry = manifest.get(idref)
             if entry is None:
                 chapters += 1
+                in_part = True
                 continue
             href, media_type = entry
             if media_type and media_type not in _READABLE_MEDIA_TYPES:
@@ -42774,13 +42796,17 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
             chapters += 1
             resolved = _resolve_href(package, href)
             if resolved is None or resolved not in name_set:
+                in_part = True
                 continue
             if total_bytes > MAX_TOTAL_CHAPTER_BYTES:
+                in_part = True
                 break
             if total_elements >= MAX_ELEMENTS_PER_BOOK:
+                in_part = True
                 break
             raw = _read_chapter(archive, resolved)
             if raw is None:
+                in_part = True
                 continue
             total_bytes += len(raw)
             try:
@@ -42789,12 +42815,15 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
                     MAX_ELEMENTS_PER_BOOK - total_elements)
             except _ChapterTooManyElements as refused:
                 total_elements += refused.counted
+                in_part = True
                 if refused.book:
                     break
                 continue
             except RecursionError:
+                in_part = True
                 continue
             if found is None:
+                in_part = True
                 continue
             chapter, spent = found
             total_elements += spent
@@ -42818,7 +42847,8 @@ def _extract_epub_words(data: bytes) -> list[tuple[str, str]]:
                 segments.append((title, words))
                 total_chars += len(words)
             if spent:
+                in_part = True
                 break
     if not chapters:
         raise EpubTextError("EPUB reading order lists no readable chapters")
-    return segments
+    return segments, in_part
