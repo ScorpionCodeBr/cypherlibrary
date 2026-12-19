@@ -465,8 +465,10 @@ def _docx_main_part(archive: zipfile.ZipFile,
             RuntimeError, OSError, EOFError, NotImplementedError,
             zlib.error):
         return ""
-    if len(raw) > _DOCX_RELS_BYTES or b"<!DOCTYPE" in raw \
-            or b"<!ENTITY" in raw:
+    upper = raw.upper()
+    if (len(raw) > _DOCX_RELS_BYTES
+            or raw.startswith((b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00"))
+            or b"<!DOCTYPE" in upper or b"<!ENTITY" in upper):
         return ""
     try:
         root = ElementTree.fromstring(raw)
