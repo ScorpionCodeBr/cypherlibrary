@@ -34,8 +34,143 @@ import unicodedata
 import urllib.error
 import urllib.parse
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import __version__
+
+if TYPE_CHECKING:
+    from .backup import BackupError, create_backup, restore_backup
+    from .bulk import BulkError, apply_bulk_import, plan_bulk_import
+    from .bundle import (
+        BundleError,
+        DEFAULT_MAX_ITEMS_PER_CURATOR_PER_IMPORT,
+        DEFAULT_MAX_NEW_CURATORS_PER_IMPORT,
+        DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_IMPORT,
+        DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT,
+        MAX_BUNDLE_BYTES,
+        export_bundle,
+        import_bundle,
+    )
+    from .catalog import (
+        MAX_YEAR,
+        MIN_YEAR,
+        future_year_note,
+        parse_typed_year,
+        year_signing_problem,
+    )
+    from .classics import (
+        LANGUAGE_NAMES,
+        check_classics,
+        classics_as_dicts,
+        publish_classics,
+    )
+    from .commons import (
+        CommonsError,
+        MAX_COMMONS_BYTES,
+        adopt_commons,
+        build_commons,
+        verify_commons,
+    )
+    from .doctor import audit_shelf, format_report
+    from .drill import KNOWN_SCENARIOS, format_drill_report, run_drills
+    from .fetchlist import (
+        FetchListError,
+        MAX_LIST_BYTES,
+        apply_fetch_list,
+        parse_fetch_list,
+    )
+    from .formatcheck import ClaimedFormatError, check_claimed_format, non_book_kind
+    from .holepunch import PunchError, run_punch_probe
+    from .httpserver import display_url
+    from .identity import (
+        Identity,
+        load_identity_file,
+        load_or_create_identity_file,
+        pseudonym_for,
+    )
+    from .keystatements import (
+        KIND_REVOKE,
+        MAX_REASON_LENGTH,
+        revoke_statement,
+        rotate_statement,
+    )
+    from .metadata import (
+        MetadataError,
+        extract_epub_metadata,
+        extract_pdf_metadata,
+        placeholder_words,
+    )
+    from .node import (
+        DEFAULT_MAX_FETCH_BYTES_PER_SYNC,
+        DEFAULT_MAX_ITEMS_PER_CURATOR_PER_SYNC,
+        DEFAULT_MAX_NEW_CURATORS_PER_SYNC,
+        DEFAULT_MAX_NEW_CURATOR_ITEMS_PER_SYNC,
+        DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC,
+        Node,
+    )
+    from .peers import (
+        DirectoryError,
+        MAX_DIRECTORY_BYTES,
+        announce,
+        import_directory,
+        is_valid_peer_address,
+        publish_directory,
+        serialize_directory,
+    )
+    from .policy import PinPolicy
+    from .portmap import (
+        PortMapError,
+        gateway_from_description,
+        map_port,
+        map_port_natpmp,
+        map_port_pcp,
+        unmap_port,
+        unmap_port_natpmp,
+        unmap_port_pcp,
+    )
+    from .punchinvite import (
+        MAX_INVITE_BYTES,
+        PunchInviteError,
+        counterpart_expiry,
+        create_invite,
+        create_reply_invite,
+        parse_invite,
+        write_invite_file,
+    )
+    from .punchtransport import PunchTransportError, run_punch_serve, run_punch_sync
+    from .ratelimit import RateLimiter
+    from .reachability import assess_address, probe_address
+    from .relay import Relay, RelayClient, RelayError, make_relay_server
+    from .rendezvous import (
+        RendezvousError,
+        RendezvousStore,
+        create_presence,
+        fetch_introductions_report,
+        lookup_presence,
+        make_rendezvous_server,
+        post_introduction,
+        post_presence,
+        seal_introduction,
+    )
+    from .repair import format_repair_report, repair_shelf
+    from .search import MIN_CURATOR_PREFIX, SearchFilters, partial_search
+    from .socks import parse_proxy
+    from .starter import seed_starter
+    from .stun import StunError, discover_reflexive_address
+    from .tls import (
+        TlsConfigError,
+        certificate_fingerprint,
+        client_context,
+        ensure_self_signed,
+    )
+    from .trust import (
+        BlocklistError,
+        MAX_BLOCKLIST_BYTES,
+        normalize_curator_key,
+        parse_blocklist,
+        sign_blocklist,
+    )
+    from .work import IntegrityError
 
 def serve_reader(node, host, port, **kwargs):
     """Lazy wrapper: the reader (and its book extractors) loads only
