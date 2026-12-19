@@ -10276,7 +10276,7 @@ class Reader:
                if entry.place_label else
                f'<div class="meta">{self._stopped_part(entry)}</div>'
                if self._stopped_part(entry) else "")
-            + f"{'<div class=\"meta\">' + _esc(entry.note) + '</div>' if entry.note else ''}"
+            + (f'<div class="meta">{_esc(entry.note)}</div>' if entry.note else "")
             + self._continue_action(entry, record)
             + "</div></div>")
 
@@ -11404,8 +11404,8 @@ class Reader:
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">{extra}"
             f"<button type=\"submit\""
-            f"{' class=\"primary\"' if action in ('connect', 'disconnect', 'sync') else ''}"
-            f">{self._t(label)}</button></form>")
+            + (' class="primary"' if action in ("connect", "disconnect", "sync") else "")
+            + f">{self._t(label)}</button></form>")
 
     def network_page(self, error: str = "",
                      notice: str = "") -> bytes:
