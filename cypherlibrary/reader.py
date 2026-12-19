@@ -146,7 +146,8 @@ from .starter import (STARTER_COLLECTION_NAME,
                        starter_stocking_needed,
                        starter_work_id_for_title)
 from .search import (SearchFilters, _tokens,
-                     license_filter_phrases, suggest_query)
+                     license_filter_phrases, partial_search,
+                     suggest_query)
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
                        portrait_bytes)
@@ -154,6 +155,11 @@ from .work import IntegrityError, is_hex, is_valid_work_id, work_id_for
 
 MAX_QUERY_LENGTH = 500
 MAX_RESULTS = 100
+# Cards shown for a named partial result before the link to the
+# whole partial search: the ordinary partial is a book or a
+# handful, and a shelf-wide word must not pour a hundred cards
+# under an empty search.
+MAX_PARTIAL_SHOWN = 20
 # A stocking step the reader already consented to, waiting for the
 # waiting page's refresh to claim it: long enough for a slow disk
 # or a person reading the page, short enough that a forgotten step
@@ -16456,6 +16462,7 @@ class Reader:
         # seconds, and stocking signs with this shelf's key.
         next_steps = ""
         did_you_mean = ""
+        partial_html = ""
         if total == 0:
             held_any = any(self.node.has_work(work_id)
                            for work_id in self.node.manifests)
@@ -16466,13 +16473,60 @@ class Reader:
             # nothing is searched until the reader clicks. Only on
             # zero: a search that found works already answered
             # every word typed, so there is no typo to correct.
+            held_ids = frozenset(
+                work_id for work_id in self.node.manifests
+                if self.node.has_work(work_id)) if f.held_only else None
             suggestion = suggest_query(
                 list(self.node.records.values()), query,
-                filters=filters,
-                held_work_ids=frozenset(
-                    work_id for work_id in self.node.manifests
-                    if self.node.has_work(work_id))
-                if f.held_only else None)
+                filters=filters, held_work_ids=held_ids)
+            # A word too many is not a missing book. The strict AND
+            # found nothing, so the closest this shelf has is shown
+            # named -- which words had to go, how many works the
+            # rest really find under these same filters, and plainly
+            # not the search that was asked for (search.partial_search;
+            # only function words left, or nothing answered at all,
+            # shows nothing rather than the whole shelf dressed up).
+            # When a partial stands here the generic empty text
+            # below, pointing at new books and the network, is not
+            # printed: the book may be the one on this page.
+            partial = partial_search(
+                list(self.node.records.values()), query,
+                filters=filters, held_work_ids=held_ids)
+            if partial is not None:
+                partial_works = _dedupe_by_work(partial.records)
+                shown = partial_works[:MAX_PARTIAL_SHOWN]
+                dropped = ", ".join("“" + _esc(word) + "”"
+                                    for word in partial.dropped)
+                partial_html = (
+                    self._t("<h2>Closest on this shelf</h2>")
+                    + "<p>" + self._tf(
+                        "No work has all those words. Without the "
+                        "word {0}: {1} [[1:work|works]] — this is "
+                        "not the search you asked for, it is the "
+                        "closest this shelf has."
+                        if len(partial.dropped) == 1 else
+                        "No work has all those words. Without the "
+                        "words {0}: {1} [[1:work|works]] — this is "
+                        "not the search you asked for, it is the "
+                        "closest this shelf has.",
+                        dropped, self._num(len(partial_works)))
+                    + "</p>"
+                    + "".join(_record_line(
+                        self.node, r, self.lang,
+                        available_on_network=self.network.running,
+                        own_key=self._own_curator_key(),
+                        heading_level=3) for r in shown)
+                    + ('<p class="meta">' + self._tf(
+                        "Showing the first {0} of {1} works.",
+                        self._num(len(shown)),
+                        self._num(len(partial_works))) + "</p>"
+                       if len(shown) < len(partial_works) else "")
+                    + '<p><a href="/search?'
+                    + _esc(urlencode({**params, "q": partial.query}))
+                    + '">' + self._tf(
+                        "Search the catalog for {0} alone",
+                        "“" + _esc(partial.query) + "”")
+                    + "</a></p>")
             if suggestion:
                 did_you_mean = (
                     "<p><strong>" + self._tf(
@@ -16520,13 +16574,14 @@ class Reader:
                            language=self.lang, node=self.node)
             + f"<p class=\"meta\">{header}</p>"
             + did_you_mean
+            + partial_html
             + next_steps
             + ("".join(_record_line(self.node, r, self.lang,
                              available_on_network=self.network.running,
                              own_key=self._own_curator_key(),
                              heading_level=2)
                        for r in results)
-               or self._t(
+               or ("" if partial_html else self._t(
                    "<p>No matches with these filters. The filters "
                    "above may be hiding works this shelf already "
                    "knows — clear the filters to see everything "
@@ -16547,7 +16602,7 @@ class Reader:
                    "have</a>. There is no living network of "
                    "volunteers yet, so the opt-in "
                    "<a href=\"/network\">network</a> is not where "
-                   "a missing book comes from today.</p>"))
+                   "a missing book comes from today.</p>")))
             + pager
         )
         return self._render(self._t("Search"), body)

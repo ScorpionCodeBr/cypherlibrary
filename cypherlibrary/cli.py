@@ -131,6 +131,7 @@ _LAZY_NAMES = {
     'make_relay_server': 'relay',
     'MIN_CURATOR_PREFIX': 'search',
     'SearchFilters': 'search',
+    'partial_search': 'search',
     'seed_starter': 'starter',
     'parse_proxy': 'socks',
     'PunchError': 'holepunch',
@@ -3008,6 +3009,41 @@ def main(argv: list[str] | None = None) -> int:
         results = matches[:args.limit]
         if not results:
             print("No matches in the local catalog.")
+            # The window's named partial, in the terminal too: a
+            # word too many ("livro dom casmurro") is not a missing
+            # book. Which words had to go is said first, the same
+            # filters hold, and what follows is what the kept words
+            # really find -- never presented as the search asked
+            # for (search.partial_search).
+            partial = partial_search(
+                list(node.records.values()), args.query,
+                filters=filters,
+                held_work_ids=frozenset(
+                    work_id for work_id in node.manifests
+                    if node.has_work(work_id))
+                if filters is not None and filters.held_only else None)
+            if partial is not None:
+                dropped = ", ".join(
+                    '"' + _printable(word) + '"'
+                    for word in partial.dropped)
+                print(f"No work has all those words. Without "
+                      f"{'the word' if len(partial.dropped) == 1 else 'the words'} "
+                      f"{dropped}: {len(partial.records)} "
+                      f"record(s) -- not the search you asked for, "
+                      f"the closest this shelf has:")
+                for record in partial.records[:args.limit]:
+                    held = ("held here" if node.has_work(record.work_id)
+                            else "catalog only")
+                    print(f"{_printable(record.title)} — "
+                          f"{_printable(record.author) or 'unknown author'}"
+                          f"{f' ({_year_words(record.year)})' if record.year else ''} "
+                          f"[{_printable(record.format) or '?'}] ({held})")
+                    print(f"  {record.work_id}")
+                if len(partial.records) > args.limit:
+                    print(f"Showing {args.limit} of "
+                          f"{len(partial.records)}; raise --limit "
+                          f"or search for "
+                          f"{_printable(partial.query)!r} alone.")
             return 0
         for record in results:
             held = "held here" if node.has_work(record.work_id) else "catalog only"
