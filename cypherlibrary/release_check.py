@@ -1,0 +1,91 @@
+"""Verificador offline-first de versão e integridade de release do CypherLibrary (LIV).
+
+Nunca acessa a rede: compara a versão instalada com um manifesto JSON local
+(fornecido pelo usuário ou espelho) e, quando informado, confere o ``SHA-256``
+do artefato baixado em modo *fail-closed*.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from . import __version__
+
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def parse_version(raw: str) -> tuple[int, ...]:
+    """Converte string SemVer simples (ex.: ``'0.33.0'``) em tupla numérica."""
+    if not isinstance(raw, str):
+        raise ValueError(f"versão deve ser string, obtido {raw!r}")
+    cleaned = raw.strip().lstrip("vV")
+    parts = cleaned.split(".")
+    if not parts or any(not p.isdigit() for p in parts):
+        raise ValueError(f"versão inválida: {raw!r}")
+    return tuple(int(p) for p in parts)
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_release_manifest(
+    manifest: dict[str, Any],
+    *,
+    installed_version: str = __version__,
+    artifact_path: Path | None = None,
+    artifact_name: str | None = None,
+) -> dict[str, Any]:
+    """Compara ``installed_version`` com ``manifest`` e valida SHA-256 se fornecido."""
+    if not isinstance(manifest, dict):
+        raise ValueError("manifesto deve ser um objeto dict")
+    latest_raw = manifest.get("version")
+    if not isinstance(latest_raw, str):
+        raise ValueError("manifesto deve conter campo string 'version'")
+
+    inst_tuple = parse_version(installed_version)
+    latest_tuple = parse_version(latest_raw)
+    update_available = latest_tuple > inst_tuple
+
+    artifact_ok: bool | None = None
+    expected_sha: str | None = None
+    actual_sha: str | None = None
+    if artifact_path is not None:
+        p = Path(artifact_path)
+        name = artifact_name or p.name
+        artifacts = manifest.get("artifacts")
+        if not isinstance(artifacts, dict) or name not in artifacts:
+            raise ValueError(f"artefato {name!r} não declarado no manifesto")
+        expected_sha = str(artifacts[name]).strip().lower()
+        if not _HEX64.match(expected_sha):
+            raise ValueError(f"SHA-256 inválido no manifesto para {name!r}")
+        if not p.is_file():
+            raise ValueError(f"arquivo não encontrado: {p}")
+        actual_sha = sha256_file(p)
+        artifact_ok = actual_sha == expected_sha
+
+    return {
+        "installed_version": installed_version,
+        "manifest_version": latest_raw.strip().lstrip("vV"),
+        "update_available": update_available,
+        "artifact_checked": artifact_path is not None,
+        "artifact_ok": artifact_ok,
+        "expected_sha256": expected_sha,
+        "actual_sha256": actual_sha,
+        "note": (
+            "Verificação 100% offline sobre manifesto local. Confere corrupção "
+            "ou troca em trânsito; autenticidade do publicador exige assinatura "
+            "independente."
+        ),
+    }
+
+
+def load_manifest_file(path: Path) -> dict[str, Any]:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
