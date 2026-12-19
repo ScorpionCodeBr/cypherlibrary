@@ -6910,12 +6910,12 @@ _PLAY_ORDINALS = frozenset({
     "terceira", "quarto", "quarta", "quinto", "quinta", "sexto",
     "sexta", "setimo", "setima", "oitavo", "oitava", "nono",
     "nona", "decimo", "decima", "unico", "unica", "ultimo",
-    "ultima", "final", "primero", "tercero", "cuarto", "quinto",
+    "ultima", "final", "primero", "tercero", "cuarto",
     "first", "second", "third", "fourth", "fifth", "sixth",
     "seventh", "eighth", "ninth", "tenth", "last", "premier",
     "premiere", "deuxieme", "troisieme", "quatrieme",
     "cinquieme", "dernier", "derniere", "unique", "primo",
-    "secondo", "terzo", "quarto", "unico", "ultimo"})
+    "secondo", "terzo"})
 # What a play states at the speakers' own level and an index
 # still owes the reader: its endings, its front and back matter,
 # and the genre line a second play in the volume opens with. A

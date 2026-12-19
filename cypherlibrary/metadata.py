@@ -228,7 +228,9 @@ def _parse_xml(data: bytes, name: str) -> ElementTree.Element:
     # Refuse DTDs entirely: internal entities are an expansion
     # (billion-laughs) vector and external ones must never be fetched.
     # Legitimate container/OPF documents do not need a DTD.
-    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+    upper = data.upper()
+    if (data.startswith((b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00"))
+            or b"<!DOCTYPE" in upper or b"<!ENTITY" in upper):
         raise MetadataError(f"{name} in EPUB declares a DTD; refusing to parse it")
     try:
         return ElementTree.fromstring(data)
@@ -526,7 +528,9 @@ def _apply_xmp(metadata: ExtractedMetadata, data: bytes) -> bool:
             "or unterminated; refusing to parse it"
         )
     packet = data[start:end + len(end_marker)]
-    if b"<!DOCTYPE" in packet or b"<!ENTITY" in packet:
+    upper = packet.upper()
+    if (packet.startswith((b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00"))
+            or b"<!DOCTYPE" in upper or b"<!ENTITY" in upper):
         raise MetadataError("XMP metadata declares a DTD; refusing to parse it")
     try:
         root = ElementTree.fromstring(packet)

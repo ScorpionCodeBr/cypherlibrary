@@ -229,7 +229,9 @@ def _http(opener, request, timeout: float, cap: int, what: str) -> bytes:
 
 
 def _parse_xml(body: bytes, what: str) -> ET.Element:
-    if b"<!DOCTYPE" in body or b"<!ENTITY" in body:
+    upper = body.upper()
+    if (body.startswith((b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00"))
+            or b"<!DOCTYPE" in upper or b"<!ENTITY" in upper):
         raise PortMapError(f"{what} carries a DTD; refused "
                            "(entity expansion is not parsed)")
     try:
