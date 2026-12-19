@@ -367,13 +367,17 @@ def test_discovery_table_announce_and_lookup():
 
 # -- invite files ----------------------------------------------------------
 
-def test_invite_file_teaches_a_shelf_where_to_find_another(tmp_path):
+def test_invite_file_teaches_a_shelf_where_to_find_another(tmp_path, monkeypatch):
     a, b = shelf(tmp_path, "a"), shelf(tmp_path, "b")
     add_work(a)
     sa, sb = make_service(a), make_service(b)
     try:
         sa.set_enabled(True)
         sb.set_enabled(True)
+        monkeypatch.setattr(
+            sa, "own_addresses",
+            lambda: {"local": f"http://127.0.0.1:{sa.actual_port}", "lan": ""},
+        )
         invite = sa.invite_bytes()
         report = sb.import_invite(invite)
         assert report["learned"] == 1
@@ -667,9 +671,13 @@ def test_options_reject_nan_with_a_plain_error(tmp_path):
             {"serve_port": "8788", "download_cap_gb": "nan"})
 
 
-def test_invite_omits_loopback_when_a_real_address_exists(tmp_path):
+def test_invite_omits_loopback_when_a_real_address_exists(tmp_path, monkeypatch):
     service = make_service(shelf(tmp_path, "b"))
     service.public_address = "http://203.0.113.10:8788"
+    monkeypatch.setattr(
+        service, "own_addresses",
+        lambda: {"local": "http://127.0.0.1:8788", "lan": ""},
+    )
     addresses = service._announce_addresses(for_invite=True)
     assert addresses == ["http://203.0.113.10:8788"]
 
