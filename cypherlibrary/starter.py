@@ -310,10 +310,17 @@ _SEED_WORKS: tuple[StarterWork, ...] = (
 
 def _bundled_classic_works() -> tuple[StarterWork, ...]:
     from .classics_bundled import BUNDLED_CLASSICS
+    from .curated_tags import curated_tags
     return tuple(
         StarterWork(
             title=entry[0], language=entry[3],
-            tags=("classic", "public-domain", "starter-commons"),
+            # The three tags every curated copy carries, plus the
+            # genre and subject this book really is (see
+            # curated_tags): without them "romance", "poesia" and
+            # "escravidão" found nothing on a shelf full of all
+            # three (hidden clients, 2026-12-18).
+            tags=("classic", "public-domain", "starter-commons")
+            + curated_tags(entry[0], entry[1]),
             author=entry[1], format="epub", license=entry[5],
             provenance=entry[6], year=entry[2],
             bundled_entry=entry)
@@ -340,7 +347,17 @@ def __getattr__(name: str):
 
 
 def _starter_record_matches(record, work) -> bool:
-    """The fields a commons package copies from the record."""
+    """The fields a commons package copies from the record.
+
+    Tags ride along, so a shelf stocked before the classics
+    carried their genre and subject is not waved through as
+    current: the next stocking click -- the reader's own
+    consent, never a silent re-signing -- repairs its starter
+    records to the words that ship now, the same way it already
+    repaired a changed rights line.  Only this shelf's own
+    starter records are ever touched; a record another curator
+    signed, and every work the reader brought, are theirs.
+    """
     return (
         record.title == work.title
         and record.author == work.record_author
@@ -348,6 +365,8 @@ def _starter_record_matches(record, work) -> bool:
         and record.format == work.format
         and record.license == work.record_license
         and record.provenance == work.record_provenance
+        and list(getattr(record, "tags", ()) or ())
+        == list(work.tags)
     )
 
 

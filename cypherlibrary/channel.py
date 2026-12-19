@@ -253,11 +253,20 @@ def download_book(node, identity: Identity, book: ChannelBook,
             f"the downloaded copy of {book.title!r} does not "
             "match the signed hash in the catalog; refusing it, "
             "nothing was shelved")
+    from .curated_tags import curated_tags
     record = node.add_work(
         data, identity, title=book.title, author=book.author,
         language=book.language, format=book.format,
         year=book.year or None, license=book.license,
         provenance=book.provenance,
-        tags=["classic", "public-domain", "collection-channel"])
+        # The curated genre and subject are assigned here, on
+        # this machine, from the same map the starter shelf
+        # reads -- so a channel book downloaded from now on
+        # arrives findable by "sertão" or "teatro" with no
+        # catalog re-signed.  A title the map does not know, or
+        # knows under another author, keeps the plain three:
+        # never a guessed genre.
+        tags=["classic", "public-domain", "collection-channel",
+              *curated_tags(book.title, book.author)])
     return {"title": book.title, "work_id": record.work_id,
             "size": len(data)}
