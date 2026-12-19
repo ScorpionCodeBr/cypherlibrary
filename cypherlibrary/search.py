@@ -882,3 +882,161 @@ def suggest_query(
     if not search_records(pool, suggestion, limit=1):
         return None
     return suggestion
+
+
+# Bounds for the named partial result below. It runs only on a
+# catalog search that found nothing, but the query and the catalog
+# are both someone else's to size: distinct words and records
+# examined are capped before any record is read, so two hundred
+# typed terms cost a tokenising and a refusal, never a combinatorial
+# walk of subsets (there is no such walk at any size -- see
+# partial_search). Past the records bound the partial is chosen
+# from the part examined, in the order given, and the chosen words
+# are then searched over the whole catalog, so the count a reader
+# sees is the shelf's, never the examined part's.
+MAX_PARTIAL_TOKENS = 12
+MAX_PARTIAL_RECORDS = 10_000
+# Words that carry no book by themselves: articles, prepositions,
+# and conjunctions of the languages this shelf is read in, folded.
+# Deliberately only function words -- "como", "mais", "livro", and
+# "romance" are real title words here and stay significant. A
+# partial must keep at least one word outside this set, so dropping
+# everything but "de" can never dress the whole shelf up as an
+# answer.
+_PARTIAL_STOPWORDS = frozenset(
+    "a o as os um uma uns umas de do da dos das em no na nos nas "
+    "ao aos pelo pela pelos pelas por para com sem e ou que se "
+    "the an of in on at to for by and or with from "
+    "el la los las un del y en il le les des du et".split())
+
+
+def _significant(token: str) -> bool:
+    """Whether a word can carry a partial result by itself: not a
+    function word, and more than one letter -- a year or a bare
+    number ("1899", the "3" of ``3º``) counts, a lone initial or
+    article does not."""
+    return (token not in _PARTIAL_STOPWORDS
+            and (len(token) >= 2 or token.isdigit()))
+
+
+class PartialSearch(NamedTuple):
+    """The closest honest answer to a search that found nothing:
+    the words kept and the words dropped, each as the reader typed
+    it, the kept words as a query that can be linked, and every
+    record that query really finds under the same filters."""
+
+    kept: tuple[str, ...]
+    dropped: tuple[str, ...]
+    query: str
+    records: list
+
+
+def partial_search(
+    records: list[CatalogRecord],
+    query: str,
+    filters: SearchFilters | None = None,
+    held_work_ids: frozenset[str] | None = None,
+) -> PartialSearch | None:
+    """The best named partial for an empty catalog search, or None.
+
+    Measured by the hidden clients on the exact published 0.32.0:
+    the catalog is a strict AND, so ``livro dom casmurro``,
+    ``machado casmurro capitu``, ``cortiço machado`` (the author
+    misremembered), and ``sonetos portugueses`` each found nothing
+    and said nothing partial -- with the empty page still pointing
+    at new books and the network, as if a book on the shelf were
+    missing. A reader who remembers too much is the ordinary case,
+    not an error. When a search of two or more distinct words finds
+    nothing, this names the words that have to go and hands back
+    what the rest really find, under these same filters; the caller
+    says plainly that it is not the search that was asked for.
+
+    No subsets are enumerated. One pass reads which of the typed
+    words each examined record answers, exactly as the search
+    matches them (:func:`_token_answers`), and a record's own
+    answered set is the most any partial through that record could
+    keep -- so the candidates are those sets, at most one per
+    record, and two hundred terms are refused at the token bound
+    before even that. The winner keeps the most significant words
+    (function words never outvote a title word), then the most
+    words altogether, then -- among equals -- the one finding the
+    fewest works, because the specific word is the useful one
+    (``cortiço`` alone is one book, ``machado`` alone is nine), and
+    a last tie keeps the words typed first. Every step is a
+    function of the query and the shelf, never of catalog order.
+
+    Nothing is dressed up: a search that finds something, one word
+    alone, words no record answers at all, and a partial that
+    would keep only function words (``de xyz``) each return None,
+    and the kept words are run through :func:`search_records` over
+    the whole catalog before they are returned, so what is shown
+    is what that search really finds. The search itself is
+    untouched -- still a strict AND -- and full-text search gets
+    no partial here: proving one inside the books would mean
+    scanning them again per dropped word.
+    """
+    tokens = list(dict.fromkeys(_tokens(query)))
+    if not 2 <= len(tokens) <= MAX_PARTIAL_TOKENS:
+        return None
+    if filters is not None and filters.held_only \
+            and held_work_ids is not None:
+        filters = _replace(filters, held_work_ids=held_work_ids)
+    pool = []
+    for record in records:
+        if filters is not None and not filters.matches(record):
+            continue
+        pool.append(record)
+        if len(pool) >= MAX_PARTIAL_RECORDS:
+            break
+    if not pool:
+        return None
+    significant = sum(1 << index for index, token in enumerate(tokens)
+                      if _significant(token))
+    full = (1 << len(tokens)) - 1
+    # Which typed words each distinct answered set holds, and the
+    # works answering exactly that set: at most 2**12 sets however
+    # large the catalog, so counting a candidate's works walks
+    # sets, never records times candidates.
+    works_by_mask: dict[int, set[str]] = {}
+    for record in pool:
+        parts = _record_parts(record)
+        mask = sum(1 << index for index, token in enumerate(tokens)
+                   if _token_answers(token, parts))
+        if mask == full:
+            return None  # the search itself already answered
+        if mask:
+            works_by_mask.setdefault(mask, set()).add(record.work_id)
+    candidates = [mask for mask in works_by_mask if mask & significant]
+    if not candidates:
+        return None
+    best_kept = max(((mask & significant).bit_count(),
+                     mask.bit_count()) for mask in candidates)
+    candidates = [mask for mask in candidates
+                  if ((mask & significant).bit_count(),
+                      mask.bit_count()) == best_kept]
+
+    def rank(mask: int):
+        works: set[str] = set()
+        for answered, held in works_by_mask.items():
+            if answered & mask == mask:
+                works |= held
+        return (len(works),
+                tuple(index for index in range(len(tokens))
+                      if mask >> index & 1))
+
+    winner = min(candidates, key=rank)
+    typed: dict[str, str] = {}
+    for word in _TOKEN.findall(query):
+        for token in _tokens(word):
+            typed.setdefault(token, word)
+    kept = tuple(typed.get(tokens[index], tokens[index])
+                 for index in range(len(tokens)) if winner >> index & 1)
+    dropped = tuple(typed.get(tokens[index], tokens[index])
+                    for index in range(len(tokens))
+                    if not winner >> index & 1)
+    kept_query = " ".join(kept)
+    found = search_records(records, kept_query,
+                           limit=max(1, len(records)), filters=filters)
+    if not found:
+        return None
+    return PartialSearch(kept, dropped, kept_query, found)
