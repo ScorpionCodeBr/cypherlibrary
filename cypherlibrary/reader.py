@@ -1314,7 +1314,7 @@ box-shadow:0 .2rem .8rem rgba(8,26,18,.12);font-size:1.06em}
 article h1{font-size:2.03em} article h2{font-size:1.27em}
 article h3,article h4,article h5,article h6{font-size:1.06em}
 article .meta{font-size:.88em}
-article>p:first-of-type::first-letter{font-size:2.7em;float:left;
+article>p:first-of-type:not(:has(>a:first-child))::first-letter{font-size:2.7em;float:left;
 line-height:.88;padding:.05em .14em 0 0;color:var(--link)}
 article>p.meta:first-of-type::first-letter{font-size:inherit;
 float:none;line-height:inherit;padding:0;color:inherit}
@@ -1348,7 +1348,18 @@ max-height:60vh;overflow:auto}
 .mark-here button{background:transparent;color:var(--muted);
 border:1px solid var(--rule);padding:.2rem .85rem;font-size:.88rem}
 .mark-here button:hover{color:var(--link)}
-form.book-search{margin:.6rem 0 1rem}
+form.book-search{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end;margin:.6rem 0 1rem}
+form.book-search label{display:flex;flex-direction:column;gap:.25rem;flex:1 1 22rem;min-width:14rem;font-size:.92rem;color:var(--muted)}
+form.book-search input[type=text]{width:100%}
+form.display-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.5rem,1fr));gap:.85rem 1rem;align-items:end;margin:1rem 0 1.4rem}
+form.display-form label{display:flex;flex-direction:column;gap:.3rem;font-size:.92rem;color:var(--muted)}
+form.display-form select{width:100%}
+form.display-form button{grid-column:1 / -1;justify-self:start;margin-top:.25rem}
+form button{margin-top:.35rem}
+form p button{margin:.25rem .35rem .25rem 0}
+button.btn-secondary{background:transparent;color:var(--link);border:1px solid var(--border)}
+button.btn-secondary:hover{border-color:var(--gold);background:var(--shelf)}
+.back-top{display:inline-block;margin-left:.6rem;font-style:normal}
 details.occurrences{background:var(--wash);border:1px solid var(--rule);
 border-radius:.9rem;padding:.85rem 1.05rem;margin:1rem 0}
 details.occurrences summary{color:var(--link);font-weight:600}
@@ -7323,7 +7334,7 @@ def _page(title: str, body: str, body_class: str = "",
         f"<style>{_STYLE}</style></head>"
         f"<body{class_attr}><a class=\"skip\" href=\"#main\">"
         f"{t('Skip to content')}</a>"
-        "<header class=\"masthead\">"
+        "<header id=\"top\" class=\"masthead\">"
         "<p class=\"brand\"><a href=\"/\">CypherLibrary "
         "<span class=\"liv\">(LIV)</span></a></p>"
         f"<p class=\"tagline\">{t('A library no one can burn.')}</p>"
@@ -7350,6 +7361,8 @@ def _page(title: str, body: str, body_class: str = "",
         # names the newest version, and a person who installed
         # the program could not say what they were running.
         f" · LIV {__version__}"
+        ' · <a class="back-top" href="#top">'
+        f"{'↑ Topo' if language.startswith('pt') else '↑ Top'}</a>"
         "</footer></body></html>"
     ).encode("utf-8")
 
@@ -12155,7 +12168,7 @@ class Reader:
                 "reader. The choice is kept only on this machine and "
                 "is never synced or shared; it belongs to the shelf, "
                 "not to a person, because there are no accounts.</p>")
-            + "<form action=\"/display\" method=\"post\">"
+            + "<form class=\"display-form\" action=\"/display\" method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" "
             f"value=\"{self.form_token}\">"
             + self._t("<label>Interface language "
@@ -14081,14 +14094,14 @@ class Reader:
             # changed the words below before choosing.
             + (("<p>" + self._keep_as_new_button() + "</p>")
                if conflict is not None else
-               ("<p><button type=\"submit\" "
+               ("<p><button class=\"btn-secondary\" type=\"submit\" "
                 "formaction=\"/write/draft\">"
                 + self._t("Keep a draft on this machine")
                 + "</button> "
                 "<button type=\"submit\" formaction=\"/write\">"
                 + self._t("Publish on my shelf")
                 + "</button> "
-                "<button type=\"submit\" "
+                "<button class=\"btn-secondary\" type=\"submit\" "
                 "formaction=\"/write/preview\">"
                 + self._t("Preview (also keeps the draft)")
                 + "</button>"
