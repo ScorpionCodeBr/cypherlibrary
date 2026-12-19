@@ -52,7 +52,10 @@ In scope for review:
 Module inventory, so a new module cannot silently fall outside
 this package: `__init__.py`, `__main__.py`, `_ed25519.py`,
 `backup.py`, `bulk.py`, `bundle.py`, `catalog.py`, `ccitt.py`,
-`classics.py`, `cli.py`, `commons.py`, `debpackage.py`, `display.py`, `doctor.py`,
+`classics.py`, `cli.py`, `commons.py`, `curated_tags.py` (static
+Portuguese genre/subject curation data for the classics; no
+input, no I/O, tags signed only by the existing starter/fetch/
+channel paths), `debpackage.py`, `display.py`, `doctor.py`,
 `drafts.py` (unpublished writing drafts: personal and local
 only like reading progress -- never signed, catalogued, synced,
 bundled, gossiped, or searched; travels only in the owner's own

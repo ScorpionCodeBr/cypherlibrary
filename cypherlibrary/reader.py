@@ -7579,11 +7579,11 @@ def _shelf_vocabulary(node, language: str):
                          < MAX_TAG_SUGGESTION_KINDS)):
                 authors[author] = authors.get(author, 0) + 1
     tags = [tag for tag, _ in sorted(
-        counts.items(), key=lambda item: (-item[1], item[0].lower()))
+        counts.items(), key=lambda item: (-item[1], _fold_for_find(item[0])))
     ][:MAX_TAG_SUGGESTIONS]
     names = [name for name, _ in sorted(
         authors.items(),
-        key=lambda item: (-item[1], item[0].lower()))
+        key=lambda item: (-item[1], _fold_for_find(item[0])))
     ][:MAX_AUTHOR_SUGGESTIONS]
     return tags, names, {tag: len(genre_works[tag])
                          for tag in GENRE_TAGS

@@ -4997,6 +4997,36 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.33.0 (2026-12-18): genre discovery and the
+  named partial. All 57 curated records carry Portuguese genre
+  and subject tags (settled literary facts only, one map feeding
+  starter shelf, fetch list and channel downloads, so no catalog
+  needs re-signing for a book shelved from now on), "Explorar por
+  gênero" shortcuts whose counts are the filter's own answers,
+  author suggestions from the shelf itself; measured on the
+  stocked shelf, romance 30, ficção 38 (was 1), conto 7, poesia
+  3, escravidão 2, where romance/poesia/teatro/escravidão were
+  all zero. A catalog search zeroed by a word too many shows the
+  best partial, named -- which words had to go, the real count
+  under the same filters, never the network pointed at for a
+  book already held; strict AND kept, stopwords alone never win,
+  caps 12 words / 10,000 records, one pass per mask, reader and
+  terminal. The six long-English rights statements now read in
+  Portuguese, census test at zero. No new book: 52 classics, 57
+  files, 44 Portuguese EPUBs, starter 48, signed catalog still
+  51. Declared limits: an already-stocked shelf gains genres
+  only on the reader's own stocking click (nothing re-signs
+  silently), an earlier channel book keeps its three tags;
+  "poemas"/"peça"/"índio" still find nothing; the English
+  interface shows the signed Portuguese tags; above 12 words no
+  partial, and no partial in the whole-shelf text search yet;
+  the Fidalgos XV/XXV numbering is the source's own, no chapter
+  lost, but the declaration is not yet on the served record
+  (queued); cold EPUB extraction around 4 s of CPU queued as a
+  defect; no living volunteer network (opt-in, off by default);
+  no Android path yet; the author's Windows 11 retest is the
+  installer's final proof.
+
 - [x] Release 0.32.0 (2026-12-18): a shared signature-
   verification budget, the shelf search reading the book and not
   the source license, unopenable works named. One budget per

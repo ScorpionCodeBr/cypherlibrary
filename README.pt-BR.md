@@ -974,6 +974,49 @@ prateleira enorme do disco ainda têm caminhos caros ou sem teto
 nomeados na fila; ainda não existe caminho Android; e o reteste do
 autor no Windows 11 é a prova final do instalador.
 
+Quem sabe o que quer ler agora tem uma porta, e uma palavra a
+mais não zera mais uma busca em silêncio. Todo clássico carregava
+as mesmas três etiquetas, então "romance", "poesia", "teatro" ou
+"escravidão" não achavam nada e "ficção" respondia com o único
+conto em inglês. Os 57 registros curados agora carregam etiquetas
+de gênero e assunto em português — só fato literário assentado,
+nunca chute nem palavra que só aparece no texto —, a prateleira
+oferece atalhos "Explorar por gênero" cujas contagens são as
+respostas do próprio filtro, e o campo de autor sugere os autores
+que de verdade estão na prateleira. Medido na prateleira
+abastecida: romance 30 obras, ficção 38 (era 1), conto 7, poesia
+3, escravidão 2. Uma busca de catálogo que não acha nada por causa
+de uma palavra a mais — "livro dom casmurro", um autor lembrado
+errado — agora mostra a melhor resposta parcial, nomeada como
+tal: quais palavras tiveram que sair, quantas obras o resto de
+verdade acha sob os mesmos filtros, dito em voz alta que não é a
+busca pedida, e sem apontar para a rede por um livro que já está
+na prateleira; a busca em si continua um E estrito, palavras
+vazias sozinhas nunca vestem a prateleira inteira de resposta, e
+o custo tem teto antes de qualquer registro ser lido (no máximo
+12 palavras e 10.000 registros, uma passada por máscara), no
+leitor e no terminal. Os seis registros cujos direitos ainda
+liam como inglês comprido agora dizem isso em português, com um
+teste-censo mantendo essa contagem em zero. Nenhum livro novo
+nesta versão: continuam 52 clássicos, 57 arquivos, 44 EPUBs em
+português no programa, 48 obras iniciais, e o catálogo assinado
+de livros novos ainda carrega 51. Limites honestos: uma
+prateleira já abastecida só ganha as etiquetas de gênero quando
+quem lê clica de novo em abastecer — nada reassina um registro
+pelas costas de ninguém — e um livro de canal baixado antes
+mantém as três etiquetas com que chegou até ser guardado de
+novo; alguns plurais ("poemas", "peça", "índio") ainda não acham
+nada; a interface em inglês mostra essas etiquetas assinadas em
+português, porque foi isso que a curadoria assinou; busca acima
+de 12 palavras não ganha parcial, e a busca dentro dos livros
+ainda não tem parcial; o XV duplicado e o XXV ausente de *Os
+Fidalgos da Casa Mourisca* foram conferidos e são a numeração da
+própria fonte, nenhum capítulo perdido, mas essa declaração
+ainda não está na ficha servida — está na fila, não é afirmada
+como feita; ainda não existe rede viva de voluntários — a rede é
+opcional e vem desligada; ainda não existe caminho Android; e o
+reteste do autor no Windows 11 é a prova final do instalador.
+
 ## O limite honesto
 
 "Incensurável" é uma direção, não um feitiço. **Se nenhum nó guardar

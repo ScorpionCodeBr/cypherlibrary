@@ -405,7 +405,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.32.0</strong> — vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.33.0</strong> — vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público; cada atualização sobe o número da
   versão, para você saber se o seu arquivo é o mais recente.
@@ -433,9 +433,27 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.32.0.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.33.0.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,0 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, conferir assinaturas ganha um orçamento, a
+  <p>Nesta versão, quem sabe o que quer ler ganha uma porta: todo
+  clássico carregava as mesmas três etiquetas, então "romance",
+  "poesia" ou "escravidão" não achavam nada e "ficção" respondia
+  com o único conto em inglês. Os 57 registros curados agora têm
+  gênero e assunto em português — só fato literário assentado —,
+  com atalhos "Explorar por gênero" e sugestões de autor da sua
+  prateleira. Medido: romance 30, ficção 38 (era 1), conto 7,
+  poesia 3, escravidão 2. Uma palavra a mais ("livro dom
+  casmurro") não zera mais a busca em silêncio: a melhor resposta
+  parcial aparece nomeada, sem apontar para a rede por livro que
+  já está aqui. Os seis registros com direitos em inglês comprido
+  agora dizem isso em português. Sem livro novo: 52 clássicos, 57
+  arquivos, 44 em português, 48 iniciais, catálogo assinado ainda
+  51. Limites: prateleira já abastecida só ganha gêneros ao
+  abastecer de novo (nada assinado pelas suas costas), alguns
+  plurais ("poemas", "índio") ainda não acham nada, sem parcial
+  na busca dentro dos livros, sem Android, sem rede viva de
+  voluntários — a rede é opcional e vem desligada.</p>
+  <p>Na versão anterior, conferir assinaturas ganha um orçamento, a
   busca lê o livro e não a licença da fonte, e obra que não abre é
   nomeada. Um pacote de catálogo hostil podia decidir por quanto
   tempo a sua prateleira ficava ocupada conferindo falsificações —
@@ -444,27 +462,24 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   verifica no máximo 2.000 assinaturas novas, declarações de chave
   primeiro, e o excesso é adiado sem verificação e contado no
   relatório, nunca guardado nem chamado de rejeitado: repetir
-  confere a fatia seguinte. Medido, o pacote hostil caiu de uns 590
-  segundos projetados para 19,38, com nada guardado, e o caminho
-  legítimo não mudou. A busca em todos os livros para de achar o
-  cabeçalho e a licença da fonte dentro de cada EPUB — buscar o
-  nome da própria fonte foi de 55 obras e 5.394 ocorrências de
-  texto de licença para as 3 que de verdade mencionam ela, com as
-  respostas legítimas provadas idênticas. E uma obra guardada em
-  DOCX ou HTML, que a busca não abre, agora aparece nomeada com o
-  formato e a saída, em vez de sumir em silêncio: um zero passa a
-  falar só do texto de verdade buscado. Livro novo: <em>Os Fidalgos
+  confere a fatia seguinte. Medido: uns 590 segundos projetados
+  viraram 19,38, nada guardado. A busca nos livros para de achar
+  o cabeçalho e a licença da fonte (55 obras e 5.394 ocorrências
+  viraram as 3 reais), e obra em DOCX/HTML que ela não abre
+  aparece nomeada, não some. Livro novo: <em>Os Fidalgos
   da Casa Mourisca</em>, o romance rural de Júlio Dinis, os dois
   volumes do Porto de 1871 — os rostos não dizem número de edição
   nem mês, então nenhuma primeira edição é afirmada; ortografia da
-  época, gralhas, o XV duplicado e o XXV saltado declarados na
-  página do livro. Agora são 52 clássicos, 57 arquivos, 44 obras em
+  época e as gralhas mantidas; o XV duplicado e o XXV saltado
+  foram conferidos depois e são a numeração da própria fonte,
+  nenhum capítulo perdido — essa declaração ainda não está na
+  ficha do livro, está na fila. Agora são 52 clássicos, 57 arquivos, 44 obras em
   português no programa, 48 obras iniciais. O catálogo assinado de
   livros novos ainda carrega 51: os seis livros mais novos viajam
   no programa e neste site até a próxima assinatura. Ainda não
   existe caminho Android, e ainda não existe uma rede viva de
   voluntários — a rede é opcional e vem desligada. Na versão
-  anterior, restaurar uma cópia de segurança acontece na
+  anterior àquela, restaurar uma cópia de segurança acontece na
   própria janela, sem terminal: a página da cópia — também numa
   prateleira vazia, que é o momento do computador novo — recebe o
   arquivo, confere ele inteiro antes de aplicar qualquer coisa,
@@ -854,11 +869,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   mesmo"</strong>. Não prometemos que o aviso vá sumir — ele tende
   a diminuir conforme mais pessoas instalam, mas isso é decisão do
   Windows, não nossa. Para quem quiser conferir antes de executar,
-  a impressão digital (SHA-256) do instalador 0.32.0 é
-  <code>fad13ca5d3991d63c737f240ef9705f0c958b4ea3c4d78db2490545c4904fdec</code>:
+  a impressão digital (SHA-256) do instalador 0.33.0 é
+  <code>7d32d478e5b3b7ddec582ae306013ddf14cee735589b0608b07a318d4b81db53</code>:
   se o arquivo baixado tiver essa impressão, é exatamente o arquivo
   publicado aqui. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.32.0-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.33.0-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -874,11 +889,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>fad13ca5d3991d63c737f240ef9705f0c958b4ea3c4d78db2490545c4904fdec</code>;
+  <code>7d32d478e5b3b7ddec582ae306013ddf14cee735589b0608b07a318d4b81db53</code>;
   pacote compactado
-  <code>07ffd166c200c208f368002c347d753ce4b1cf29933de920cebed6b568f887ea</code>;
+  <code>d3a56726358e5e3a064f609f985cbd8dc82f9988d4ea65b399aac40d7093a0a1</code>;
   arquivo único
-  <code>2d7a8e11e7cd36e03a0d764eac2319760a05bf3c22b409b5c43cc1050f5cd8b2</code>.</p>
+  <code>170806941897f5fb9bfc5a7d77027793ac1bc9347d51350015227a51ca218586</code>.</p>
 </section>
 
 <section id="guardar">

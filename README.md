@@ -926,6 +926,49 @@ have named unbounded or expensive paths in the queue; there is no
 Android path yet; and the author's Windows 11 retest is the final
 proof of the installer.
 
+A reader who knows what they want to read now gets a door, and
+a word too many no longer zeroes a search in silence. Every
+classic used to carry the same three tags, so "romance",
+"poesia", "teatro" or "escravidão" found nothing and "ficção"
+answered with the one short story in English. All 57 curated
+records now carry Portuguese genre and subject tags -- settled
+literary facts only, never a guess or a word that merely occurs
+in the text -- the shelf offers "Explorar por gênero" shortcuts
+whose counts are the filter's own answers, and the author field
+suggests the authors actually on the shelf. Measured on the
+stocked shelf: romance 30 works, ficção 38 (it was 1), conto 7,
+poesia 3, escravidão 2. A catalog search that finds nothing
+because of one word too many -- "livro dom casmurro", an author
+misremembered -- now shows the best partial answer, named as
+such: which words had to go, how many works the rest really
+find under the same filters, plainly not the search that was
+asked for, and no pointing at the network for a book already
+on the shelf; the search itself stays a strict AND, function
+words alone never dress the whole shelf up as an answer, and
+the cost is capped before any record is read (at most 12 words
+and 10,000 records considered, one pass per mask), in the
+reader and the terminal. The six records whose rights still
+read as long English now state them in Portuguese, with a
+census test keeping that count at zero. No new book this
+release: still 52 classics, 57 files, 44 Portuguese EPUBs
+inside the program, starter 48, and the signed new-books
+catalog still carries 51. Honest limits: a shelf already
+stocked gains the genre tags only when its reader clicks to
+stock again -- nothing re-signs a record behind a reader's
+back -- and a channel book downloaded earlier keeps the three
+tags it arrived with until shelved afresh; some plurals
+("poemas", "peça", "índio") still find nothing; the English
+interface shows these signed tags in Portuguese, because that
+is what the curator signed; a search above 12 words gets no
+partial, and the whole-shelf text search has no partial yet;
+the duplicated XV and absent XXV in *Os Fidalgos da Casa
+Mourisca* were checked and are the source's own numbering, no
+chapter lost, but that declaration is not yet on the served
+record -- it is queued, not claimed; there is no living
+volunteer network -- the network is opt-in and off by default;
+there is no Android path yet; and the author's Windows 11
+retest is the final proof of the installer.
+
 ## The honest limit
 
 "Uncensorable" is a direction, not a spell. **If no node keeps a work,
