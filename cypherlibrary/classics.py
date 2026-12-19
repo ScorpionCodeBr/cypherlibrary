@@ -623,6 +623,7 @@ class ClassicSource:
     size: int = 0
 
     def to_fetch_entry(self) -> dict:
+        from .curated_tags import curated_tags
         return {
             "url": self.url,
             "title": self.title,
@@ -632,8 +633,12 @@ class ClassicSource:
             "edition": self.edition,
             "license": self.license,
             "provenance": self.provenance,
+            # Genre and subject from the one curated map the
+            # starter shelf and the channel also read, so the
+            # three doors can never tag the same book three ways.
             "tags": ["classic", "public-domain",
-                     "starter-commons"],
+                     "starter-commons",
+                     *curated_tags(self.title, self.author)],
             "format": self.format,
             "sha256": self.sha256,
             "size": self.size,

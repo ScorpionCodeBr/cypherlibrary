@@ -477,6 +477,142 @@ def known_license(language: str, value: str) -> str | None:
             "exatos, são da própria fonte, e o catálogo de "
             "origem declara esta cópia em domínio público nos "
             "Estados Unidos.")
+    # The six custom licenses the 0.32.0 hidden clients still
+    # found in long English on the main record -- Cantos, Amor
+    # de Salvação, Prosas Bárbaras, Como e porque sou
+    # romancista, Marilia de Dirceo, Inocência (6 of 51
+    # measured) -- while every other classic read in
+    # Portuguese.  Each signed text carries no source number
+    # in its opening, so each is keyed to its own distinctive
+    # opening, name and date included; the declared limits
+    # and residual risks travel into Portuguese whole, never
+    # dropped in translation.  A census test now holds every
+    # curated and starter license to a Portuguese line, so
+    # the next custom license cannot leak the same way.
+    if value.startswith(
+            "Public domain: the author died in 1900 and the "
+            "introduction author, Jaime Batalha Reis, in 1935,"):
+        return (
+            "Domínio público — o autor morreu em 1900 e o autor "
+            "da introdução, Jaime Batalha Reis, em 1935, então "
+            "os prazos de vida + 70 anos venceram (o da "
+            "introdução, no Brasil, desde 2006), e o catálogo "
+            "de origem declara esta cópia em domínio público "
+            "nos Estados Unidos.")
+    if value.startswith(
+            "Public domain: the author died in 1899 and the "
+            "illustrator Alfredo Norfini in 1944,"):
+        return (
+            "Domínio público — o autor morreu em 1899 e o "
+            "ilustrador Alfredo Norfini em 1944, então os "
+            "prazos de vida + 70 anos venceram; o prefácio sem "
+            "assinatura, de 1905, publicado em 1906, é anônimo "
+            "na face da cópia, então, pelo art. 43 da Lei "
+            "9.610/1998 (70 anos de 1º de janeiro do ano "
+            "seguinte à primeira publicação), o prazo dele "
+            "terminou em 1977. Risco residual declarado, aqui "
+            "e não escondido: se um dia se mostrasse que o "
+            "autor do prefácio se fez conhecer e morreu depois "
+            "de 1955, o parágrafo único desse artigo reabriria "
+            "só o prefácio — e nada na cópia nem no catálogo "
+            "aponta para isso. O catálogo de origem declara "
+            "esta cópia em domínio público nos Estados Unidos.")
+    if value.startswith(
+            "Public domain, piece by piece: the author died in "
+            "1864, Alexandre Herculano,"):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1864, Alexandre Herculano, de quem a edição "
+            "traz o artigo de 1847, em 1877, e Carlos Guido, "
+            "citado em parte na nota 'Retractação' do próprio "
+            "poeta, em 1918, então os prazos de vida + 70 anos "
+            "venceram; as epígrafes e as citações das notas "
+            "foram todas impressas nesta edição de 1860, com "
+            "os autores identificáveis mortos no século XIX (o "
+            "mais recente identificado, Zorrilla, em 1893). "
+            "Honestidade residual declarada, aqui e não "
+            "escondida: duas ou três atribuições abreviadas de "
+            "epígrafe não foram identificadas nome a nome — "
+            "citações curtas impressas em 1860, de autores já "
+            "adultos e publicados então, sem aparelho moderno; "
+            "a gravura do retrato é anônima na face da cópia "
+            "(só a assinatura em fac-símile do poeta), "
+            "publicada em 1860, então, pelo art. 43 da Lei "
+            "9.610/1998, o prazo dela terminou em 1931. O "
+            "catálogo de origem declara esta cópia em domínio "
+            "público nos Estados Unidos.")
+    if value.startswith(
+            "Public domain, piece by piece: the author died in "
+            "1810 (the source catalog's dates),"):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1810 (as datas do catálogo de origem), então o "
+            "prazo de vida + 70 anos venceu há muito; toda "
+            "outra peça da cópia foi impressa em 1812 ou 1824 "
+            "— o 'AO LEITOR.' anônimo do editor de 1812 "
+            "(anônimo na face da cópia, prazo do art. 43 da "
+            "Lei 9.610/1998 terminado em 1883), a tradução "
+            "marcada e qualquer poema da terceira parte de mão "
+            "disputada, todos de autores já publicados, no "
+            "mais tardar, no começo do século XIX, sem edição "
+            "moderna, tradução, notas nem aparelho moderno; os "
+            "créditos de transcrição e a licença da fonte, nos "
+            "bytes exatos, são da própria fonte, e o catálogo "
+            "de origem declara esta cópia em domínio público "
+            "nos Estados Unidos.")
+    if value.startswith(
+            "Public domain, piece by piece: the author died in "
+            "1890, so under Brazilian Law 9.610/1998, article "
+            "41 (life plus 70 years), his text -- novel, "
+            "dedication and OBSERVAÇÃO,"):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1890, então, pela Lei 9.610/1998, art. 41 "
+            "(vida + 70 anos), o texto dele — romance, "
+            "dedicatória e OBSERVAÇÃO, numa edição do tempo "
+            "dele — está em domínio público desde 1961; as "
+            "epígrafes do rosto são de Byron (m. 1824) e "
+            "Victor Hugo (m. 1885), e as citações curtas "
+            "achadas dentro são de Almeida Garrett (m. 1854) e "
+            "António Feliciano de Castilho (m. 1875), todos os "
+            "prazos vencidos há muito. Limite declarado, aqui "
+            "e não escondido: essa enumeração veio de varredura "
+            "dirigida e amostragem, não de leitura linha a "
+            "linha — uma citação curta não notada foi, de todo "
+            "modo, impressa em 1864. Sem edição moderna, "
+            "tradução, notas nem aparelho moderno; os créditos "
+            "de transcrição e a licença da fonte, nos bytes "
+            "exatos, são da própria fonte, e o catálogo de "
+            "origem declara esta cópia em domínio público nos "
+            "Estados Unidos.")
+    if value.startswith(
+            "Public domain, piece by piece: the author died in "
+            "1877, so under Brazilian Law 9.610/1998, article "
+            "41 (life plus 70 years), his letter"):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1877, então, pela Lei 9.610/1998, art. 41 "
+            "(vida + 70 anos), a carta dele e a nota assinada "
+            "[1] estão em domínio público desde 1948; a "
+            "apresentação de 1893 é de Mário de Alencar, filho "
+            "do autor, que morreu em 1925, em domínio público "
+            "desde 1996; as notas sem assinatura [2] e [3] "
+            "foram impressas nesta edição de 1893 e, mesmo "
+            "como obra anônima, o prazo (art. 43, 70 anos da "
+            "publicação) venceu há muito; as únicas citações "
+            "entre aspas angulares são duas frases de José da "
+            "Silva Mendes Leal (m. 1886) e um aviso anônimo de "
+            "jornal, de uma frase, todos impressos em 1893. "
+            "Limite declarado, aqui e não escondido: essa "
+            "enumeração veio de varredura dirigida e "
+            "amostragem, não de leitura linha a linha — uma "
+            "citação curta não notada foi, de todo modo, "
+            "impressa em 1893. Sem edição moderna, tradução, "
+            "notas nem aparelho moderno; os créditos de "
+            "transcrição e a licença da fonte, nos bytes "
+            "exatos, são da própria fonte, e o catálogo de "
+            "origem declara esta cópia em domínio público nos "
+            "Estados Unidos.")
     if value in ("Public domain", "Public domain."):
         return "Domínio público"
     return None
@@ -750,6 +886,7 @@ _PT_BR: dict[str, str] = {
     "Search": "Buscar",
     "Filters": "Filtros",
     "Clear filters": "Limpar filtros",
+    "Browse by genre:": "Explorar por gênero:",
     "year range is backwards: year_from is after year_to":
         "os anos estão invertidos: o ano inicial é depois do ano final",
     '<p>No matches with these filters. The filters above may be hiding works this shelf already knows — clear the filters to see everything here. Search only sees what this shelf already knows; new public-domain books arrive through <a href="/channel">New books</a>, so check there first, or <a href="/add">add a book you already have</a>. There is no living network of volunteers yet, so the opt-in <a href="/network">network</a> is not where a missing book comes from today.</p>':

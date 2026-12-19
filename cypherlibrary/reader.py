@@ -90,7 +90,7 @@ from .i18n import (display_format, display_language, display_size,
                    format_number,
                    format_template, known_edition, known_license,
                    known_provenance, normalize_language,
-                   translate)
+                   own_tag_display, translate)
 from .markdown import MAX_MARKDOWN_CHARS, render_markdown
 from .httpserver import (
     HANDLER_TIMEOUT_SECONDS,
@@ -145,6 +145,7 @@ from .starter import (STARTER_COLLECTION_NAME,
                        restore_starter_work, seed_starter,
                        starter_stocking_needed,
                        starter_work_id_for_title)
+from .curated_tags import GENRE_TAGS
 from .search import (SearchFilters, _tokens,
                      license_filter_phrases, partial_search,
                      suggest_query)
@@ -7453,6 +7454,16 @@ MAX_TAG_SUGGESTIONS = 60
 MAX_TAG_SUGGESTION_SCAN = 10_000
 MAX_TAG_SUGGESTION_LENGTH = 80
 MAX_TAG_SUGGESTION_KINDS = 1_000
+MAX_AUTHOR_SUGGESTIONS = 120
+MAX_AUTHOR_SUGGESTION_LENGTH = 120
+# The curated genres by their first three folded letters (all
+# distinct), and those letters as one pattern: an ASCII tag
+# showing none of them cannot carry a genre, so a catalog at
+# the scan cap is not tokenized tag by tag to learn that.
+_GENRE_BY_START = {_tokens(tag)[0][:3]: (tag, _tokens(tag)[0])
+                   for tag in GENRE_TAGS}
+_GENRE_START = re.compile(
+    "|".join(_GENRE_BY_START), re.IGNORECASE)
 
 
 def _tag_suggestions(node, language: str) -> list[str]:
@@ -7468,7 +7479,70 @@ def _tag_suggestions(node, language: str) -> list[str]:
     than suggested in a form that could not filter; the caller
     escapes every suggestion, hostile markup included.
     """
+    return _shelf_vocabulary(node, language)[0]
+
+
+def _shelf_vocabulary(node, language: str):
+    """``(tag suggestions, author suggestions, genre counts)``
+    from one bounded scan of what this shelf really holds.
+
+    The tag field had suggestions while the author field stayed
+    a blind box and no genre was visible anywhere (hidden
+    clients, 2026-12-18: discovering a book without its exact
+    title had no door).  Authors are the names records here
+    really state, commonest first; genre counts are distinct
+    works carrying each curated genre tag, met the way the tag
+    filter meets it (folded), so a shortcut's number is the
+    works here carrying that tag, never records counted
+    twice for one book or a genre nobody here claimed.  One
+    scan for all three, bounded exactly as the tag suggestions
+    always were: hostile catalog metadata can neither grow the
+    page nor slow the shelf past the same caps.
+    """
     counts: dict[str, int] = {}
+    authors: dict[str, int] = {}
+    # Each genre is one word; a work counts for it exactly when
+    # the tag filter would show it -- a curator tag by word
+    # starts ("conto" meets "conto de fadas"), LIV's own tags
+    # by whole words in either form ("conto" meets the English
+    # story's "short-story") -- so a shortcut's number never
+    # disagrees with its click.  A test holds the counts to the
+    # filter itself on the starter shelf.
+    # One lookup per word, never every genre against every tag:
+    # the genres' first three letters are all distinct, and a
+    # tag met again is answered from a bounded cache -- a
+    # synced catalog at the scan cap, 64 tags a record, must
+    # not turn the shelf's shortcuts into seconds of work.
+    genre_works: dict[str, set] = {}
+    tag_genres: dict[str, tuple] = {}
+
+    def genres_of(tag: str) -> tuple:
+        found = tag_genres.get(tag)
+        if found is not None:
+            return found
+        own = own_tag_display(tag.strip())
+        if not own and tag.isascii() \
+                and not _GENRE_START.search(tag):
+            # Exact, not a guess: an ASCII tag folds to its own
+            # lowercase, so a genre beginning one of its words
+            # would show its first three letters here.  Anything
+            # accented is tokenized whole below.
+            if len(tag_genres) < 20_000:
+                tag_genres[tag] = ()
+            return ()
+        words = _tokens(tag) + (_tokens(own) if own else [])
+        matched = []
+        for word in words:
+            genre = _GENRE_BY_START.get(word[:3])
+            if genre and (word == genre[1] if own
+                          else word.startswith(genre[1])) \
+                    and genre[0] not in matched:
+                matched.append(genre[0])
+        found = tuple(matched)
+        if len(tag_genres) < 20_000:
+            tag_genres[tag] = found
+        return found
+
     for record in list(node.records.values())[:MAX_TAG_SUGGESTION_SCAN]:
         shown = set()
         for tag in getattr(record, "tags", ()) or ():
@@ -7479,6 +7553,9 @@ def _tag_suggestions(node, language: str) -> list[str]:
             # and a curator's own tag is still as written.
             display = display_tag(language, tag.strip())
             shown.add(display)
+            for genre in genres_of(tag):
+                genre_works.setdefault(genre, set()).add(
+                    getattr(record, "work_id", ""))
         for phrase in license_filter_phrases(
                 getattr(record, "license", "") or ""):
             shown.add(phrase)
@@ -7491,9 +7568,26 @@ def _tag_suggestions(node, language: str) -> list[str]:
                     and len(counts) >= MAX_TAG_SUGGESTION_KINDS):
                 continue
             counts[display] = counts.get(display, 0) + 1
-    return [tag for tag, _ in sorted(
+        author = getattr(record, "author", "")
+        if isinstance(author, str):
+            author = author.strip()
+            if (author
+                    and len(author) <= MAX_AUTHOR_SUGGESTION_LENGTH
+                    and author.isprintable()
+                    and (author in authors
+                         or len(authors)
+                         < MAX_TAG_SUGGESTION_KINDS)):
+                authors[author] = authors.get(author, 0) + 1
+    tags = [tag for tag, _ in sorted(
         counts.items(), key=lambda item: (-item[1], item[0].lower()))
     ][:MAX_TAG_SUGGESTIONS]
+    names = [name for name, _ in sorted(
+        authors.items(),
+        key=lambda item: (-item[1], item[0].lower()))
+    ][:MAX_AUTHOR_SUGGESTIONS]
+    return tags, names, {tag: len(genre_works[tag])
+                         for tag in GENRE_TAGS
+                         if genre_works.get(tag)}
 
 
 def _search_form(
@@ -7502,6 +7596,7 @@ def _search_form(
     language: str = "pt-BR",
     raw_filters: dict | None = None,
     node=None,
+    genre_shortcuts: bool = False,
 ) -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     checked = " checked" if full_text else ""
@@ -7550,12 +7645,32 @@ def _search_form(
                 f"{listing} "
                 f"value=\"{_esc(value)}\"></label>")
 
-    suggestions = _tag_suggestions(node, language) if node else []
+    suggestions, author_names, genre_counts = (
+        _shelf_vocabulary(node, language) if node
+        else ([], [], {}))
     datalist = (
         '<datalist id="liv-tags">'
         + "".join(f'<option value="{_esc(tag)}"></option>'
                   for tag in suggestions)
         + "</datalist>" if suggestions else "")
+    author_datalist = (
+        '<datalist id="liv-authors">'
+        + "".join(f'<option value="{_esc(name)}"></option>'
+                  for name in author_names)
+        + "</datalist>" if author_names else "")
+    # The door for a reader who knows what they want to read
+    # but not a title: only genres really on this shelf, each
+    # with its real count of works, one click to the tag filter
+    # that shows them.  Nothing is offered on a shelf whose
+    # records claim no genre.
+    shortcuts = (
+        '<p class="meta">' + t("Browse by genre:") + " "
+        + " · ".join(
+            '<a href="/search?'
+            + _esc(urlencode({"tag": tag})) + '">'
+            + f"{_esc(tag)} ({count})</a>"
+            for tag, count in genre_counts.items())
+        + "</p>" if genre_shortcuts and genre_counts else "")
     tag_note = (
         '<p class="meta">' + t(
             "The tag suggestions are the tags that exist on this "
@@ -7573,6 +7688,7 @@ def _search_form(
         f"aria-label=\"{t('Search title, author, tags')}\" "
         f"placeholder=\"{t('Search title, author, tags…')}\">"
         f"<button type=\"submit\">{t('Search')}</button></div>"
+        + shortcuts
         # Filters start folded away: the books are the first
         # screen, not six empty boxes. They unfold on their own
         # when a filter is actually narrowing the results, so a
@@ -7591,7 +7707,9 @@ def _search_form(
         + field("tag", t("Tag"), values["tag"],
                 list_name="liv-tags" if suggestions else "")
         + datalist
-        + field("author", t("Author"), values["author"])
+        + field("author", t("Author"), values["author"],
+                list_name="liv-authors" if author_names else "")
+        + author_datalist
         + field("year_from", t("Year from"), values["year_from"],
                 t("e.g. 1900"))
         + field("year_to", t("Year to"), values["year_to"],
@@ -10830,7 +10948,7 @@ class Reader:
         if not self.node.records:
             return ""
         return _search_form(language=self.display.language,
-                            node=self.node)
+                            node=self.node, genre_shortcuts=True)
 
     def _first_run_guide(self, help_link: bool = True) -> str:
         """What an empty shelf shows instead of a dead end.

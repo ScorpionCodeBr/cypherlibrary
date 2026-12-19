@@ -13,7 +13,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "ciúme",
+        "Rio de Janeiro",
+        "realismo"
       ],
       "format": "epub",
       "sha256": "f829e8a0f8bae2d3072929c8c337d7771a919ab3756521e717d82e510fe82b48",
@@ -31,7 +36,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "indianismo",
+        "indígena",
+        "Ceará"
       ],
       "format": "epub",
       "sha256": "85e31def78c9fabcae19ea56f1cfd6969a70c1145e5eea45927a41d027bbb8de",
@@ -49,7 +59,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "história",
+        "reportagem",
+        "sertão",
+        "Canudos",
+        "Bahia"
       ],
       "format": "pdf",
       "sha256": "1d9161bd687b5c57464a8f1f68bd9d74260ea4797f1fb93afd5260edb33099e3",
@@ -67,7 +82,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "sátira",
+        "Rio de Janeiro"
       ],
       "format": "epub",
       "sha256": "15ab0aba93bbedcb45d1128becd3c9fc8419b8e9efaa0909bd23fa40cac785f0",
@@ -85,7 +104,13 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Lisboa",
+        "Portugal",
+        "realismo",
+        "família"
       ],
       "format": "epub",
       "sha256": "2ce710fe2255186a9b8c1fcb944b234a972d66a0baf4cb89f6b52c92ac01f450",
@@ -103,7 +128,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro",
+        "realismo"
       ],
       "format": "epub",
       "sha256": "a7f5d0fd047b90cb7464862eb674129ef0ba058111ff257b2ae914cfe14ff4e4",
@@ -121,7 +150,9 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "conto",
+        "ficção"
       ],
       "format": "epub",
       "sha256": "3d537f19319678fd5f8cdc82f0d193307d8ae537111a42e1ca2a3208c4924e39",
@@ -139,7 +170,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro",
+        "realismo"
       ],
       "format": "epub",
       "sha256": "31bbd56b8ff0651a264e1fe7955819c7f2ee2f9d4a4d0c47194434485ba4cbf6",
@@ -157,7 +192,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "diário",
+        "Rio de Janeiro"
       ],
       "format": "epub",
       "sha256": "b7a3b1a8cfdf8c744af7ea609f65632c816ea8a8c500ec893974fc04b4680832",
@@ -175,7 +214,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro"
       ],
       "format": "epub",
       "sha256": "2991b7f6e5ecca9daccb6a05059ab5b00f19e55f295988acbede0045e4c55713",
@@ -193,7 +235,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "indianismo",
+        "indígena",
+        "aventura"
       ],
       "format": "epub",
       "sha256": "54fcaac89defc937d364487aab4f6eeabbe14e609b3f21a9d92d881c346cba22",
@@ -211,7 +258,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "indianismo",
+        "indígena",
+        "aventura"
       ],
       "format": "epub",
       "sha256": "b6f9a56debcae8fed60401acf22986231d21de741669c9367226203b67df6536",
@@ -229,7 +281,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro"
       ],
       "format": "epub",
       "sha256": "48da895cd73e86ba68c6401f3d6918e9efc14c6542f7a1e6ed02fc58d8c8f65e",
@@ -247,7 +302,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "indianismo",
+        "indígena"
       ],
       "format": "epub",
       "sha256": "c2f3b14396da62efda65e04398d9caf6d9b66b5c18459d6338218a29531e8639",
@@ -265,7 +324,13 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Lisboa",
+        "Portugal",
+        "adultério",
+        "realismo"
       ],
       "format": "epub",
       "sha256": "58d54f5d9994adb52e349a8cd09d612d8a13a2e3d81fd87ff44ffbed7c3c278b",
@@ -283,7 +348,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Paris",
+        "Portugal"
       ],
       "format": "epub",
       "sha256": "c793b25a51c213365f5196b3459dda7e48ae0f66f38c59c7046a95392874f0a7",
@@ -301,7 +370,9 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "conto",
+        "ficção"
       ],
       "format": "epub",
       "sha256": "fb3db62978cabf2241609a305827d07991dfb6dfbdd337453b7037af9045139d",
@@ -319,7 +390,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro"
       ],
       "format": "epub",
       "sha256": "3e7b21d6429a0d4572c9eb14875db42f3ddb5e4be467f7478e9c2f17dfca38f2",
@@ -337,7 +411,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "conto",
+        "ficção",
+        "Natal"
       ],
       "format": "epub",
       "sha256": "38c2645f65b015ea17f3721b447ae1166d1655c67f9a4f2fa1cb0ebf32c6febb",
@@ -355,7 +432,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro",
+        "naturalismo"
       ],
       "format": "epub",
       "sha256": "26705e9badb4eebfdb2f28633bdace2e73f0f689e214cbcc25474e3b020ee54a",
@@ -373,7 +454,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "escola",
+        "internato",
+        "Rio de Janeiro"
       ],
       "format": "epub",
       "sha256": "ab11ca06741c73a586d41017176b840da56bd4a73e712828200340200838e6eb",
@@ -391,7 +477,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro",
+        "família"
       ],
       "format": "epub",
       "sha256": "8a63e91cb2f39c0030c466b1ebe51902794686ff78777693282a215f13a1bd6a",
@@ -409,7 +499,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "amor",
+        "Portugal"
       ],
       "format": "epub",
       "sha256": "a7aacc7332296867b8263b0fdb0d2c2ba48730719b164ff0b78a85921d2a19c3",
@@ -427,7 +521,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "infantil",
+        "conto de fadas",
+        "ficção"
       ],
       "format": "epub",
       "sha256": "5284d2c831a2c1411fe4411d5184d6be24e88550ff44e95bfb4eeb8d116f9ece",
@@ -445,7 +542,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "família"
       ],
       "format": "epub",
       "sha256": "4a3e72e6e89a9c6bf13155dc75822e557fda11d59303c74f0c99b55de974aaea",
@@ -463,7 +563,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "escravidão",
+        "abolicionismo",
+        "amor"
       ],
       "format": "epub",
       "sha256": "c25d379521577093bd3ec9957a0a97491b50fb7c397595587449b682f9decdf4",
@@ -481,7 +586,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro",
+        "família"
       ],
       "format": "epub",
       "sha256": "b6265299a1d2c7de9186f4a3867509307cc06b4e0bc7d96a28d29512993fda6b",
@@ -499,7 +608,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Rio de Janeiro",
+        "família",
+        "Guerra do Paraguai"
       ],
       "format": "epub",
       "sha256": "e0d483e3e64cbe715e842898428b5c629d4a2ea5b94df003db6f6e55375c2a52",
@@ -517,7 +631,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "conto",
+        "teatro",
+        "comédia",
+        "escravidão"
       ],
       "format": "epub",
       "sha256": "76ba5c1bd802823674e8307acfa86dc96ba29709fc145ae7bdc1d788dac99c24",
@@ -535,7 +653,9 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "conto",
+        "ficção"
       ],
       "format": "epub",
       "sha256": "2520939c677fb93bf8bf274187affc16f951d35aac7213488d2190f7bcec2b2c",
@@ -553,7 +673,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "novela",
+        "ficção",
+        "Lisboa",
+        "fantástico"
       ],
       "format": "epub",
       "sha256": "3262e7b16c0e7c08e971b6532be35851a7196067f64fb3ad9f508bdead318735",
@@ -571,7 +695,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Portugal",
+        "família"
       ],
       "format": "epub",
       "sha256": "787d5ff380a66aa6b47e891b76cd9b3a1be33c2ed2cdb3fe1110b317c73d9120",
@@ -589,7 +717,9 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "crônica",
+        "prosa"
       ],
       "format": "epub",
       "sha256": "adb83ee9da8e25755652f4ccb2263672df13ed11d0707f1152f20fbb140ca4ca",
@@ -607,7 +737,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "amor",
+        "Minho",
+        "Portugal"
       ],
       "format": "epub",
       "sha256": "6f21d5dba2067ffea8e80cb97a46c36e1842b78ed94afe5e88ac66c99ca80a9e",
@@ -625,7 +760,9 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "cartas",
+        "ficção"
       ],
       "format": "epub",
       "sha256": "8f2a69e9ee9a59d2773b7dfe3075c0c10eed76136b8b2544806534af29d1ff70",
@@ -643,7 +780,13 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "sátira",
+        "política",
+        "Lisboa",
+        "Portugal"
       ],
       "format": "epub",
       "sha256": "8686ba92a1dc56311818c65fc8e8db8b12029a0e35a4b842469f281c1a21b453",
@@ -661,7 +804,13 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "sertão",
+        "Mato Grosso",
+        "amor",
+        "regionalismo"
       ],
       "format": "epub",
       "sha256": "aae8733f55017efc1234d0846bbc6e91aadad2d0be812d65c9c2cf5b3b9590ed",
@@ -679,7 +828,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "poesia",
+        "indianismo",
+        "indígena",
+        "romantismo"
       ],
       "format": "epub",
       "sha256": "76d884cae9fffc1b3a0f5f939132ce41781c83ee7903ba254a3caadc396ca7fe",
@@ -697,7 +850,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "poesia",
+        "amor",
+        "Inconfidência Mineira",
+        "arcadismo",
+        "Minas Gerais"
       ],
       "format": "epub",
       "sha256": "02c37e86c08b76b4c4ff54b96b39e88847999480fb971f2f14746b5b463d9ec2",
@@ -715,7 +873,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "amor",
+        "Portugal"
       ],
       "format": "epub",
       "sha256": "f6f7e9e4f7407823c95a9184328a9542db39103fdb78d10d5cf91587135e7a76",
@@ -733,7 +895,9 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "autobiografia",
+        "literatura"
       ],
       "format": "epub",
       "sha256": "bdea5ed796db87b91445963d149105c7be18cc6996b593582d4b94e696a65703",
@@ -751,7 +915,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "teatro",
+        "comédia",
+        "Minho",
+        "Portugal"
       ],
       "format": "epub",
       "sha256": "cc297e687a3d0053ee87e19b06f39b5c86e9cd1851eb747c300224b329466e5b",
@@ -769,7 +937,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "poesia",
+        "soneto",
+        "filosofia"
       ],
       "format": "epub",
       "sha256": "61d1e5d32760f5369587d4a0e341c4e56947248f8aed1999f89cd117d1bf622f",
@@ -787,7 +958,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Porto",
+        "Portugal",
+        "família"
       ],
       "format": "epub",
       "sha256": "ad809ea02aaf903effd26e665da927328168c326af68c2aa461b4e0e8e53408d",
@@ -805,7 +981,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Portugal",
+        "família"
       ],
       "format": "epub",
       "sha256": "17834c8038a90539725e9d01989f922be264a6155d37e3285e7286329ae88e46",
@@ -823,7 +1003,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "aventura",
+        "sátira",
+        "Espanha"
       ],
       "format": "epub",
       "sha256": "0609e0b6ca462bfcf7d0c3798f67e542664198c10b403ed3764fb0ba8213c8b9",
@@ -841,7 +1026,10 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "teatro",
+        "tragédia",
+        "Dinamarca"
       ],
       "format": "epub",
       "sha256": "d792610dc371e61f6b4514565a958bc96d417a0ca3dd896dd87b01e2fbe58d99",
@@ -859,7 +1047,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "amor",
+        "comédia",
+        "Inglaterra"
       ],
       "format": "epub",
       "sha256": "cb0d439ee71c4a14f18249759ad5bf1f753b201a298ccb0b10b53536bf5818b6",
@@ -877,7 +1070,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "ficção científica",
+        "terror",
+        "gótico"
       ],
       "format": "epub",
       "sha256": "4af39abf2fce568360b493c01d3d1a1be8cdf01ab2d819cac58c32b9320af4d6",
@@ -895,7 +1093,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Paris",
+        "França",
+        "pobreza"
       ],
       "format": "epub",
       "sha256": "72d637f17434491184c483d8f426d787a2eea82f4697946a6bacc964443e3666",
@@ -913,7 +1116,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Paris",
+        "França",
+        "pobreza"
       ],
       "format": "epub",
       "sha256": "937b99bc39be3b4da6af37046eca7877293e3486488b996e933c9dfeb664af86",
@@ -931,7 +1139,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Paris",
+        "França",
+        "pobreza"
       ],
       "format": "epub",
       "sha256": "fe1e74a7e559c2341de80b947d1e02076276ee31c058c26ce92a4ea4dafb8a92",
@@ -949,7 +1162,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Paris",
+        "França",
+        "pobreza"
       ],
       "format": "epub",
       "sha256": "e60bda3a603a4a5973614374ff47721cc89b0a901a930ae1c062262ffb1d8945",
@@ -967,7 +1185,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "Paris",
+        "França",
+        "pobreza"
       ],
       "format": "epub",
       "sha256": "a1ad1d652d88a1da3d59354c592cb17095b86b00e9e25f94635baa8158af13a8",
@@ -985,7 +1208,12 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "crime",
+        "São Petersburgo",
+        "Rússia"
       ],
       "format": "epub",
       "sha256": "1cde50fdc6b23cb0733380078d2a0f9fd01d62126284dcdd90fdc21d2bf5c1b0",
@@ -1003,7 +1231,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "guerra",
+        "Rússia"
       ],
       "format": "epub",
       "sha256": "5d361cf994b5846958aed0f0ee3edcaa732dfc26670a483545b8129aceadc19e",
@@ -1021,7 +1253,11 @@
       "tags": [
         "classic",
         "public-domain",
-        "starter-commons"
+        "starter-commons",
+        "romance",
+        "ficção",
+        "aventura",
+        "escravidão"
       ],
       "format": "epub",
       "sha256": "86dfe26d0b6e3adff51ead29456157e7b4a552d0129314fd1195c03b499008ef",
