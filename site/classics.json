@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 56 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 51,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 57 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 52,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -530,6 +530,18 @@
       "edition": "Original Portuguese text, the third edition, Porto, 1875, proved on its own title page ('UMA FAMILIA INGLEZA / SCENAS DA VIDA DO PORTO / POR / JULIO DINIZ / Terceira Edição'), four years after the author's death, so not a printing he revised and never a first-edition claim; the card's title uses today's spelling, the copy's own is INGLEZA; no preface, introduction, illustrator or modern editorial apparatus -- the title page goes straight to chapter I, and the only note is the author's own ('[1] Paul Feval.'); the English songs and the Breton legend quoted inside the novel appear in the author's own Portuguese versions, their named authors long in the public domain (Mackay died 1889, Morris 1864, Féval 1887), no music or score in the copy, and a few short unattributed fragments of the period remain unattributed; declared limit: that enumeration is by verse blocks, quotation marks and likely names, not a line-by-line reading, and three fragments have no identified author -- period inference, not name-by-name dating; period spelling as transcribed, no cleanup claimed, transcription slips observed and kept exactly; the body numbers 'Revista da noite' VI a second time where the printed index says VII, kept as found and never renumbered; only the source-generated cover, not a period cover; completeness by title page, the 39 titled chapters against the printed index and the printed ending, not page by page against a facsimile; source eBook #16443",
       "file": "books/uma-familia-inglesa.epub",
       "read": "read/uma-familia-inglesa.html"
+    },
+    {
+      "title": "Os Fidalgos da Casa Mourisca",
+      "author": "Júlio Dinis",
+      "year": 1871,
+      "language": "pt",
+      "format": "epub",
+      "size": 459362,
+      "sha256": "17834c8038a90539725e9d01989f922be264a6155d37e3285e7286329ae88e46",
+      "edition": "Original Portuguese text, both volumes of the Porto printing of 1871, proved on their own title pages ('OS FIDALGOS / DA / CASA MOURISCA / CHRONICA DA ALDEIA / POR / JULIO DINIZ / VOLUME I', volume II opening at chapter XIX); the title pages state no edition number, so no first-edition claim is made, and 1871 is the year of the author's death -- the copy states no month, so neither 'in his lifetime' nor 'posthumous' is claimed from it; no preface, introduction, notes, illustrator or modern editorial apparatus, and no printed index in this copy; the only quoted matter found is two French verses of Victor Hugo (died 1885) and one phrase the dialogue itself credits to Almeida Garrett (died 1854), the indented blocks otherwise the characters' own fictional letters, no music or score; declared limit: that enumeration is by indented blocks, quotation marks and likely names, not a line-by-line reading; period spelling as transcribed, no cleanup claimed, transcription slips observed and kept exactly ('pupular' in the last sentence); the body numbers XV a second time and skips the label XXV, the two lapses cancelling to the 37 chapters plus conclusion an outside contents list also counts, kept as found and never renumbered, whether the lapse is the 1871 printing's or the transcription's not proved; only the source-generated cover, not a period cover; completeness by both title pages, the 37 numbered chapters, the conclusion and the printed ending, not page by page against a facsimile; source eBook #16428",
+      "file": "books/os-fidalgos-da-casa-mourisca.epub",
+      "read": "read/os-fidalgos-da-casa-mourisca.html"
     },
     {
       "title": "Don Quijote de la Mancha",

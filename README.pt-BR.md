@@ -238,10 +238,10 @@ sobre o autor, retrato em domínio público, resumo curto e botões
 vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 (1881).
 
-A prateleira inicial traz livros de verdade: 43 clássicos em EPUB
+A prateleira inicial traz livros de verdade: 44 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental, Júlio Dinis), para ler
-offline, sem rede. A lista curada tem 51 clássicos / 56 obras;
+offline, sem rede. A lista curada tem 52 clássicos / 57 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem
@@ -919,6 +919,60 @@ verificação de assinaturas ao importar um pacote de catálogo
 hostil grande ainda não tem orçamento declarado, defeito nomeado na
 fila; ainda não existe caminho Android; e o reteste do autor no
 Windows 11 é a prova final do instalador.
+
+Conferir assinaturas agora tem orçamento, a busca na prateleira
+lê o livro e não a licença da fonte, e uma obra que ela não abre é
+nomeada em vez de pulada em silêncio. Cada orçamento de admissão
+só era consultado sobre material que já tinha verificado, então um
+pacote de catálogo hostil nos tetos declarados decidia por quanto
+tempo a prateleira ficava ocupada: umas 90.000 falsificações
+pequenas, cerca de dez minutos de processador sem admitir nada,
+com o mesmo buraco na sincronização, nos anúncios, no sync-known
+e na rodada automática. Um orçamento compartilhado por importação,
+rodada de sincronização e rodada automática agora verifica no
+máximo 2.000 assinaturas novas — declarações de chave primeiro,
+para uma revogação nunca ser adiada enquanto o material da chave
+revogada entra; recusas baratas e duplicados exatos não gastam
+nada; o excesso é adiado sem verificação e contado no relatório,
+nunca guardado, buscado nem chamado de rejeitado, e repetir a
+operação confere a fatia seguinte. Medido: o pacote hostil de
+90.000 falsificações custa 19,38 segundos de processador em vez
+de uns 590 projetados, 88.000 adiadas, nada guardado; importações
+e sincronizações legítimas sem mudança, e um orçamento que cobre
+tudo produz relatório e estado idênticos a nenhum orçamento. Um
+pacote commons, verificado inteiro antes e limitado pela única
+coleção dele, não ganha orçamento na segunda passagem, declarado.
+A busca em todos os livros agora lê um EPUB da fonte de domínio
+público entre as mesmas marcas estritas em que a página de leitura
+já confiava, então o cabeçalho e a licença da fonte não geram
+resultados — buscar o nome da própria fonte foi de 55 obras e
+5.394 ocorrências de texto de licença para as 3 obras e 3
+ocorrências que de verdade mencionam ela —, as duas buscas contam
+o mesmo corpus, um livro que só fala da fonte mantém cada palavra,
+um índice guardado antes da correção é corrigido na saída, e as
+respostas legítimas foram provadas idênticas. Uma obra guardada
+cujo formato não abre aqui (DOCX, HTML e afins) agora é nomeada
+com o formato e a saída, obras puladas são nomeadas ao lado da
+contagem sob um teto declarado, e um zero ao lado de qualquer uma
+delas fala só do texto de verdade buscado, no leitor e no
+terminal. Livro novo: *Os Fidalgos da Casa Mourisca*, o romance
+rural de Júlio Dinis, os dois volumes da impressão do Porto de
+1871, provada nos dois rostos — eles não dizem número de edição
+nem mês, então nenhuma primeira edição, nem "em vida", nem
+"póstuma" é afirmada; ortografia da época, gralhas, o XV duplicado
+e o XXV saltado mantidos e declarados. Agora são 52 clássicos, 57
+arquivos, 53 cartões, 44 EPUBs em português no programa, 48 obras
+iniciais. O catálogo assinado de livros novos ainda carrega 51: a
+chave de curadoria mora fora do repositório e não estava
+disponível nesta versão, então os seis livros mais novos viajam no
+programa e no site, ainda não por esse canal. Limites honestos:
+ainda não existe rede viva de voluntários — a rede é opcional e
+vem desligada; uma busca feita só de palavras vazias ainda pode
+ser cara, e obra acima dos tetos do índice é varrida a cada busca;
+o diretório de pares, os tetos do commons e a carga de uma
+prateleira enorme do disco ainda têm caminhos caros ou sem teto
+nomeados na fila; ainda não existe caminho Android; e o reteste do
+autor no Windows 11 é a prova final do instalador.
 
 ## O limite honesto
 

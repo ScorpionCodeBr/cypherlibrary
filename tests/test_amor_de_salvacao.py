@@ -52,14 +52,14 @@ def test_amor_de_salvacao_declared_pinned_and_shelved():
     data = (ROOT / "site/books/amor-de-salvacao.epub").read_bytes()
     assert hashlib.sha256(data).hexdigest() == SHA
     assert len(data) == 208850
-    assert len(CLASSICS) == 51 and len(CLASSIC_SOURCES) == 56
+    assert len(CLASSICS) == 52 and len(CLASSIC_SOURCES) == 57
     pt = [s for s in CLASSIC_SOURCES if s.language == "pt"]
     pt_epub = [s for s in pt if s.format == "epub"]
-    assert len(pt) == 44 and len(pt_epub) == 43
-    assert sum(s.size for s in pt_epub) == 11_389_629
+    assert len(pt) == 45 and len(pt_epub) == 44
+    assert sum(s.size for s in pt_epub) == 11_848_991
     works = json.loads((ROOT / "site/classics.json").read_text(
         encoding="utf-8"))
-    assert works["classics"] == 51 and len(works["works"]) == 56
+    assert works["classics"] == 52 and len(works["works"]) == 57
     assert any(w["title"] == "Amor de Salvação"
                and w["sha256"] == SHA for w in works["works"])
 

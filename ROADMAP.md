@@ -4997,6 +4997,39 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.32.0 (2026-12-18): a shared signature-
+  verification budget, the shelf search reading the book and not
+  the source license, unopenable works named. One budget per
+  import, sync round and automatic round verifies at most 2,000
+  new signatures across key statements (first, so a revocation is
+  never deferred behind the revoked key's material), records,
+  collections, notes, announcements and holder statements; cheap
+  refusals and exact duplicates spend nothing, the excess is
+  deferred unverified and counted, never stored or called
+  rejected, and repeating checks the next slice; sync-known and
+  the automatic round share it, a commons package's second pass
+  declared exempt. Measured: a hostile 90,000-forgery bundle
+  19.38 s CPU against a projected ~590 s, 88,000 deferred,
+  nothing stored; legitimate paths and covering-budget reports
+  identical. The whole-shelf search reads a source EPUB between
+  the reading page's strict markers (the source's own name: 55
+  works / 5,394 boilerplate hits -> 3 / 3, legitimate answers
+  identical, stale cached indexes corrected on the way out), and
+  a held DOCX/HTML work is named with its format and the way out,
+  a zero speaking only of the text searched. Book: Os Fidalgos da
+  Casa Mourisca (Júlio Dinis, both volumes, Porto 1871, no edition
+  number or month on the title pages, so no first-edition,
+  lifetime or posthumous claim; slips, duplicated XV and skipped
+  XXV kept and declared) -- 52 classics, 57 files, 53 cards, 44
+  Portuguese EPUBs (11,848,991 B), starter 48; signed catalog
+  still 51, six newest books in the program and on the site only.
+  Declared limits: no living volunteer network (opt-in, off by
+  default); stopwords-only search can still be expensive; a work
+  above the index caps is scanned per search; peer directory,
+  commons caps and huge on-disk shelf load still have named
+  expensive paths queued; no Android path yet; the author's
+  Windows 11 retest is the installer's final proof.
+
 - [x] Release 0.31.0 (2026-12-18): restoring in the window, a
   play indexed by its acts and scenes, common words searched
   together without walking every character. The safety-copy page

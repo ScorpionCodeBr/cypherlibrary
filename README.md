@@ -234,10 +234,10 @@ and **Read now** / **Download EPUB** buttons that work offline.
 The first showcase is Machado de Assis, *Memórias Póstumas de
 Brás Cubas* (1881).
 
-The starter shelf carries real books: 43 Portuguese-language
+The starter shelf carries real books: 44 Portuguese-language
 public-domain EPUB classics are bundled inside the software
 (Machado, Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental, Júlio Dinis), readable offline with no network. The curated list is
-51 classics / 56 works; *Os Sertões* (16 MB scan) and the
+52 classics / 57 works; *Os Sertões* (16 MB scan) and the
 non-Portuguese classics live on the site. Books sit on labelled
 shelves — public-domain classics, my shelf, available on the
 network — alphabetical by author and title.
@@ -872,6 +872,57 @@ search made only of stopwords can still be expensive, and a work
 above the index caps is scanned on every search; signature
 verification when importing a large hostile catalog bundle has no
 declared budget yet, a named defect in the queue; there is no
+Android path yet; and the author's Windows 11 retest is the final
+proof of the installer.
+
+Checking signatures now has a budget, the shelf search reads the
+book and not the source license, and a work it cannot open is
+named instead of silently skipped. Every intake budget used to be
+consulted only about material that had already verified, so a
+hostile catalog bundle at the declared caps decided how long the
+shelf stayed busy: about 90,000 small forgeries, roughly ten
+minutes of CPU admitting nothing, with the same hole in sync,
+gossip announcements, sync-known and the automatic round. One
+shared budget per import, sync round and automatic round now
+verifies at most 2,000 new signatures -- key statements first, so
+a revocation is never deferred while the revoked key's material is
+admitted; cheap refusals and exact duplicates spend nothing; the
+excess is deferred unverified and counted in the report, never
+stored, fetched for or called rejected, and repeating the
+operation checks the next slice. Measured: the hostile 90,000-
+forgery bundle costs 19.38 seconds of CPU instead of a projected
+590, 88,000 deferred, nothing stored; legitimate imports and
+syncs unchanged, and a covering budget produces the identical
+report and state as none. A commons package, verified whole first
+and capped by its one collection, keeps no budget on its second
+pass, declared. The whole-shelf search now reads a public-domain
+source EPUB between the same strict markers the reading page
+already trusts, so the source header and license generate no hits
+-- searching the source's own name went from 55 works and 5,394
+hits of license boilerplate to the 3 works and 3 hits that really
+mention it -- both searches count the same corpus, a book merely
+discussing the source keeps every word, an index cached before the
+fix is corrected on the way out, and legitimate answers were
+proved identical. A held work whose format does not open here
+(DOCX, HTML and the like) is now named with its format and the way
+out, skipped works are named beside their count under a declared
+cap, and a zero beside either speaks only of the text actually
+searched, in the reader and the terminal. New book: *Os Fidalgos
+da Casa Mourisca*, Júlio Dinis's rural novel, both volumes of the
+Porto printing of 1871, proved on both title pages -- they state
+no edition number and no month, so no first-edition, lifetime or
+posthumous claim is made; period spelling, slips, the duplicated
+XV and the skipped XXV kept and declared. Now 52 classics, 57
+files, 53 cards, 44 Portuguese EPUBs inside the program, starter
+48. The signed new-books catalog still carries 51: the curation
+key lives outside the repository and was not available to this
+release, so the six newest books travel in the program and on the
+site, not yet through that channel. Honest limits: there is no
+living volunteer network -- the network is opt-in and off by
+default; a search made only of stopwords can still be expensive,
+and a work above the index caps is scanned on every search; the
+peer directory, commons caps and a huge on-disk shelf load still
+have named unbounded or expensive paths in the queue; there is no
 Android path yet; and the author's Windows 11 retest is the final
 proof of the installer.
 

@@ -517,6 +517,31 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "declared on the book page.",
     ),
     _entry(
+        "Os Fidalgos da Casa Mourisca",
+        "Júlio Dinis",
+        # 1871 is the Porto printing, both volumes, proved on
+        # both title pages; no edition number and no month is
+        # stated, so neither first edition nor lifetime nor
+        # posthumous is claimed; see below.
+        1871, 1871, "pt",
+        "The rural novel of Júlio Dinis: the Negrões of "
+        "Villar de Corvos -- D. Luiz and his sons Jorge and "
+        "Mauricio -- in the indebted manor everyone calls the "
+        "Casa Mourisca, against Thomé da Povoa, Bertha and "
+        "the baroness Gabriella: fidalga decay against work "
+        "and agricultural reform, 37 chapters and a "
+        "conclusion across both volumes. Shelved here in the "
+        "Porto printing of 1871, proved on both title pages "
+        "-- they state no edition number, so no first-edition "
+        "claim is made, and 1871 is the year of the author's "
+        "death, the copy saying no month; no preface or "
+        "apparatus, period spelling ('CHRONICA' on the title "
+        "page), transcription slips kept exactly, the body's "
+        "duplicated XV and skipped XXV declared and never "
+        "renumbered, and the copy's limits declared on the "
+        "book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1528,6 +1553,62 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "domain in the USA. The operator checks the edition "
         "in hand before signing.",
         16443, "ad809ea02aaf903effd26e665da927328168c326af68c2aa461b4e0e8e53408d", 421388),
+    _epub_source(
+        "Os Fidalgos da Casa Mourisca",
+        "Os Fidalgos da Casa Mourisca",
+        "Júlio Dinis",
+        1871, "pt",
+        "Original Portuguese text, both volumes of the Porto "
+        "printing of 1871, proved on their own title pages "
+        "('OS FIDALGOS / DA / CASA MOURISCA / CHRONICA DA "
+        "ALDEIA / POR / JULIO DINIZ / VOLUME I', volume II "
+        "opening at chapter XIX); the title pages state no "
+        "edition number, so no first-edition claim is made, "
+        "and 1871 is the year of the author's death -- the "
+        "copy states no month, so neither 'in his lifetime' "
+        "nor 'posthumous' is claimed from it; no preface, "
+        "introduction, notes, illustrator or modern editorial "
+        "apparatus, and no printed index in this copy; the "
+        "only quoted matter found is two French verses of "
+        "Victor Hugo (died 1885) and one phrase the dialogue "
+        "itself credits to Almeida Garrett (died 1854), the "
+        "indented blocks otherwise the characters' own "
+        "fictional letters, no music or score; declared "
+        "limit: that enumeration is by indented blocks, "
+        "quotation marks and likely names, not a line-by-line "
+        "reading; period spelling as transcribed, no cleanup "
+        "claimed, transcription slips observed and kept "
+        "exactly ('pupular' in the last sentence); the body "
+        "numbers XV a second time and skips the label XXV, "
+        "the two lapses cancelling to the 37 chapters plus "
+        "conclusion an outside contents list also counts, "
+        "kept as found and never renumbered, whether the "
+        "lapse is the 1871 printing's or the transcription's "
+        "not proved; only the source-generated cover, not a "
+        "period cover; completeness by both title pages, the "
+        "37 numbered chapters, the conclusion and the printed "
+        "ending, not page by page against a facsimile; source "
+        "eBook #16428",
+        "Public domain, piece by piece (source eBook #16428): "
+        "the author died in 1871, so under Brazilian Law "
+        "9.610/1998, article 41 (life plus 70 years), the "
+        "novel has been public domain since 1942; this Porto "
+        "printing of 1871, both volumes, carries no preface, "
+        "introduction, editor's note, notes or illustrator -- "
+        "nothing editorial to date beyond the 1871 printing "
+        "itself; the quoted verses are Victor Hugo's (died "
+        "1885) and the one credited phrase Almeida Garrett's "
+        "(died 1854), both public domain under the same "
+        "article; declared limit, here rather than hidden: "
+        "the enumeration is by indented blocks and quotation "
+        "sweeps, not a line-by-line reading -- everything in "
+        "any case printed in 1871; no modern edition, "
+        "translation, notes or apparatus; the source "
+        "transcription credits and license in the exact bytes "
+        "are the source's own, and the source catalog states "
+        "this copy is public domain in the USA. The operator "
+        "checks the edition in hand before signing.",
+        16428, "17834c8038a90539725e9d01989f922be264a6155d37e3285e7286329ae88e46", 459362),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

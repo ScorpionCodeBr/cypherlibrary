@@ -450,6 +450,33 @@ def known_license(language: str, value: str) -> str | None:
             "nos bytes exatos, são da própria fonte, e o "
             "catálogo de origem declara esta cópia em domínio "
             "público nos Estados Unidos.")
+    # LIV's own piece-by-piece license for the 1871 Porto novel
+    # (source eBook #16428), keyed to that one signed text as
+    # above; the declared limits travel into Portuguese with
+    # it, never dropped in translation.
+    if (value.startswith("Public domain, piece by piece "
+                         "(source eBook #16428):")):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1871, então, pela Lei 9.610/1998, art. 41 "
+            "(vida + 70 anos), o romance está em domínio "
+            "público desde 1942; esta impressão do Porto de "
+            "1871, os dois volumes, não traz prefácio, "
+            "introdução, nota de editor, notas nem ilustrador "
+            "— nada editorial a datar além da própria "
+            "impressão de 1871; os versos citados são de "
+            "Victor Hugo (m. 1885) e a única frase creditada "
+            "é de Almeida Garrett (m. 1854), ambos em domínio "
+            "público pelo mesmo artigo. Limite declarado, "
+            "aqui e não escondido: a enumeração veio de "
+            "blocos indentados e varredura de citações, não "
+            "de leitura linha a linha — tudo, de todo modo, "
+            "impresso em 1871. Sem edição moderna, tradução, "
+            "notas nem aparelho moderno; os créditos de "
+            "transcrição e a licença da fonte, nos bytes "
+            "exatos, são da própria fonte, e o catálogo de "
+            "origem declara esta cópia em domínio público nos "
+            "Estados Unidos.")
     if value in ("Public domain", "Public domain."):
         return "Domínio público"
     return None
