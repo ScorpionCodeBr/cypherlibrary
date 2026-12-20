@@ -7334,7 +7334,7 @@ def _page(title: str, body: str, body_class: str = "",
         # an emerald book with a brass spine, no external request.
         '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
         f"<style>{_STYLE}</style></head>"
-        f"<body{class_attr}><a class=\"skip\" href=\"#main\">"
+        f"<body{class_attr} id=\"top\"><a class=\"skip\" href=\"#main\">"
         f"{t('Skip to content')}</a>"
         "<header class=\"masthead\">"
         "<p class=\"brand\"><a href=\"/\">CypherLibrary "
