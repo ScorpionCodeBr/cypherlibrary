@@ -45,9 +45,9 @@ def test_irregular_forms_are_written_out():
         "Sync done: reached 2 shelves, 0 new works in the catalog.")
     verb = "{0} [[0:work|works]] [[0:matches|match]] in the local catalog."
     assert format_template("pt-BR", verb, 1) == (
-        "1 obra combina no catálogo local.")
+        "1 obra encontrada no catálogo local.")
     assert format_template("pt-BR", verb, 0) == (
-        "0 obras combinam no catálogo local.")
+        "0 obras encontradas no catálogo local.")
 
 
 def test_counts_already_written_for_the_reader_still_agree():

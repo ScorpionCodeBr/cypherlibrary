@@ -81,7 +81,7 @@ def test_common_path_pages_in_portuguese():
         "help": "Encontrar e ler",
         "work": "Notas dos leitores",
         "read": "Sobre esta obra",
-        "search": "obra combina no catálogo local",
+        "search": "obra encontrada no catálogo local",
         "curator": "Obras catalogadas",
     }
     for name, words in expected.items():
