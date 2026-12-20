@@ -1314,9 +1314,11 @@ box-shadow:0 .2rem .8rem rgba(8,26,18,.12);font-size:1.06em}
 article h1{font-size:2.03em} article h2{font-size:1.27em}
 article h3,article h4,article h5,article h6{font-size:1.06em}
 article .meta{font-size:.88em}
-article>p:first-of-type:not(:has(>a:first-child))::first-letter{font-size:2.7em;float:left;
+article>p:first-of-type::first-letter{font-size:2.7em;float:left;
 line-height:.88;padding:.05em .14em 0 0;color:var(--link)}
 article>p.meta:first-of-type::first-letter{font-size:inherit;
+float:none;line-height:inherit;padding:0;color:inherit}
+article>p:first-of-type:has(>a:first-child)::first-letter{font-size:inherit;
 float:none;line-height:inherit;padding:0;color:inherit}
 blockquote{margin:1rem 0 1rem 1rem;padding-left:1rem;
 border-left:3px solid var(--gold);color:var(--quote-ink)}
@@ -7332,9 +7334,9 @@ def _page(title: str, body: str, body_class: str = "",
         # an emerald book with a brass spine, no external request.
         '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
         f"<style>{_STYLE}</style></head>"
-        f"<body{class_attr}><a class=\"skip\" href=\"#main\">"
+        f"<body{class_attr} id=\"top\"><a class=\"skip\" href=\"#main\">"
         f"{t('Skip to content')}</a>"
-        "<header id=\"top\" class=\"masthead\">"
+        "<header class=\"masthead\">"
         "<p class=\"brand\"><a href=\"/\">CypherLibrary "
         "<span class=\"liv\">(LIV)</span></a></p>"
         f"<p class=\"tagline\">{t('A library no one can burn.')}</p>"

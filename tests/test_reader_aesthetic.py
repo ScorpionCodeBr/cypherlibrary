@@ -70,7 +70,8 @@ def test_every_page_wears_the_masthead_and_footer():
         # page sells the number as how to know you are current,
         # and the installed program said it nowhere.
         assert ("<footer>LIV keeps, VOX speaks — copies live on "
-                f"volunteers' shelves. · LIV {__version__}</footer>"
+                f"volunteers' shelves. · LIV {__version__}"
+                ' · <a class="back-top" href="#top">↑ Top</a></footer>'
                 ) in page, name
         # The masthead frames the page; it never replaces the
         # landmarks: skip link first, then navigation, then main.

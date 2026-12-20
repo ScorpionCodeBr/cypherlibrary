@@ -52,7 +52,10 @@ In scope for review:
 Module inventory, so a new module cannot silently fall outside
 this package: `__init__.py`, `__main__.py`, `_ed25519.py`,
 `backup.py`, `bulk.py`, `bundle.py`, `catalog.py`, `ccitt.py`,
-`classics.py`, `cli.py`, `commons.py`, `curated_tags.py` (static
+`classics.py`, `cli.py`, `collections_export.py` (offline signed
+thematic collection envelopes `cypherlibrary-collection-v1` with
+domain-separated Ed25519 signatures, bounded JSON read, and
+symlink refusal; `test_collections_export.py`), `commons.py`, `curated_tags.py` (static
 Portuguese genre/subject curation data for the classics; no
 input, no I/O, tags signed only by the existing starter/fetch/
 channel paths), `debpackage.py`, `display.py`, `doctor.py`,
@@ -105,7 +108,7 @@ the local network), `node.py`, `notes.py`, `pdf_text.py`, `peers.py`, `pledges.p
 owner-only, each entry HMAC-authenticated under a key that never
 travels with it, keyed by content hash, language, record context,
 and software version, consulted only after the bytes re-verify,
-dropped with the book; `test_fast_open_044.py`), `relay.py`, `release.py`, `rendezvous.py`, `repair.py`,
+dropped with the book; `test_fast_open_044.py`), `relay.py`, `release.py`, `release_check.py` (offline release version and SHA-256 sidecar inspector refusing symlinks; `test_release_check.py`), `rendezvous.py`, `repair.py`,
 `reputation.py`,
 `restorewindow.py` (restoring a safety copy in the window: the
 upload streams to disk under a declared cap with the form token
