@@ -154,7 +154,8 @@ if TYPE_CHECKING:
     )
     from .release_check import check_release_manifest, load_manifest_file
     from .repair import format_repair_report, repair_shelf
-    from .search import MIN_CURATOR_PREFIX, SearchFilters, partial_search
+    from .search import (MIN_CURATOR_PREFIX, SearchFilters, partial_search,
+                         query_expansions)
     from .socks import parse_proxy
     from .starter import seed_starter
     from .stun import StunError, discover_reflexive_address
@@ -270,6 +271,7 @@ _LAZY_NAMES = {
     'MIN_CURATOR_PREFIX': 'search',
     'SearchFilters': 'search',
     'partial_search': 'search',
+    'query_expansions': 'search',
     'seed_starter': 'starter',
     'parse_proxy': 'socks',
     'PunchError': 'holepunch',
@@ -3232,6 +3234,17 @@ def main(argv: list[str] | None = None) -> int:
             limit=max(len(node.records), args.limit),
             filters=filters)
         results = matches[:args.limit]
+        if results:
+            # A plural or a synonym is a different word from the
+            # one typed, so the search names what else it looked
+            # for, in the terminal too (search.query_expansions);
+            # accent and old spelling are the same word and stay
+            # silent, as they always have.
+            expansions = query_expansions(args.query)
+            if expansions:
+                print("Also searched for: " + ", ".join(
+                    f"{typed} -> {derived}"
+                    for typed, derived in expansions) + ".")
         if not results:
             print("No matches in the local catalog.")
             # The window's named partial, in the terminal too: a

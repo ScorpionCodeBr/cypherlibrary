@@ -867,6 +867,13 @@ the author and tag filters) answers in both spellings, so
 "dirceu" finds the record printed "Dirceo" and "theoria" a
 modern "Teoria", while every previous match still matches.
 Tokens carrying a digit (ISBN, DOI, year, codes) never expand.
+A plural also answers through its conservative singular and three
+measured synonyms through theirs (`poemas` through `poesia`,
+`peça` through `teatro`, `índio` through `indigena`): a derived
+form matches whole words only, never earns the whole-word
+ranking bonus, never applies in the author filter or in
+full-text search, and is named to the reader ("also searched
+for") because it is a different word, not another spelling.
 A one-character token matches only a whole word ("A Capital Federal",
 a lone initial), and LIV's own tags — which sit on nearly every work
 and are not shown on the card — answer only whole words, in the
@@ -888,7 +895,7 @@ typing is met where it is: an apostrophe may be typed away ("davila"
 finds d'Ávila) and an ordinal answers its bare number ("3" for
 "O 3º Ato"), whole word only. Among records of equal field weight a
 whole-word match ranks before a prefix-only one. The author filter
-matches word starts the same way. There is no stemming and no typo
+matches word starts the same way. There is no general stemming and no typo
 correction inside the search itself; on an empty catalog result the
 reader may offer "did you mean" -- the nearest real title, author,
 or shown-tag word of this shelf by edit distance, accent-insensitive,

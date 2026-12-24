@@ -1195,6 +1195,7 @@ _PT_BR: dict[str, str] = {
     '{0} must be a whole number, 1 or more': '{0} precisa ser um número inteiro, 1 ou mais',
     '{0} must be a year, like 1881 or 44 BC': '{0} precisa ser um ano, como 1881 ou 44 a.C.',
     'Did you mean: {0}?': 'Você quis dizer: {0}?',
+    'Also searched for: {0}.': 'Também procurei: {0}.',
     '<h2>Closest on this shelf</h2>': '<h2>O mais perto nesta prateleira</h2>',
     'No work has all those words. Without the word {0}: {1} [[1:work|works]] — this is not the search you asked for, it is the closest this shelf has.': 'Nenhuma obra tem todas essas palavras. Sem a palavra {0}: {1} [[1:obra|obras]] — não é a busca que você pediu, é o mais perto que esta prateleira tem.',
     'No work has all those words. Without the words {0}: {1} [[1:work|works]] — this is not the search you asked for, it is the closest this shelf has.': 'Nenhuma obra tem todas essas palavras. Sem as palavras {0}: {1} [[1:obra|obras]] — não é a busca que você pediu, é o mais perto que esta prateleira tem.',

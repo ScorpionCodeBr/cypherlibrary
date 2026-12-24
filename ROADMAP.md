@@ -4997,6 +4997,26 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.0 (2026-12-24): plurals and three measured
+  synonyms have a door in the catalog. Hidden clients had
+  measured the gap: "poemas", "peça" and "índio" found nothing
+  (the curated words are poesia, teatro, indígena), and no
+  plural found its singular ("contos" missed the conto tag).
+  A query token now also answers through one conservative
+  singular (a closed table of endings with length guards --
+  mães, pais, francês and inglês derive nothing) and, after
+  it, the closed synonym list poema->poesia, peça->teatro,
+  índio->indígena. A derived form matches whole words only
+  ("contos" never reaches "Contorno"), never earns the
+  whole-word ranking bonus (an exact title still ranks first:
+  "sertões" shows Os Sertões before the work tagged sertão),
+  never applies in the author filter or inside books, and is
+  named to the reader -- "Também procurei: poemas → poesia" --
+  because it is a different word, not another spelling.
+  Declared limits stay declared: no general stemming, no
+  gender or verb forms, and each new synonym needs a measured
+  case and a test.
+
 - [x] Release 0.39.0 (2026-12-24): the catalog folds old
   Portuguese spelling, the way full-text search always did.
   Hidden clients on the published 0.38.0 (common 7.5,

@@ -267,9 +267,118 @@ def _match_kind(token: str, text: str) -> int:
     return 0
 
 
-def _token_forms(token: str) -> tuple[str, ...]:
-    """The forms one query token answers to: itself, plus its
-    old-spelling folding when that differs.
+# The three search-only synonyms, measured by the hidden clients
+# before they existed: ``poemas`` found nothing because the
+# curated tag is ``poesia``, ``peça`` nothing because the tag is
+# ``teatro``, ``índio`` nothing because the tags are ``indígena``
+# and ``indianismo``. No rule of the language closes those three;
+# only this closed list does, and every entry in it needs a
+# measured case and a test -- candidates refused for lack of one
+# stay out (``escravo`` -> ``escravidão``, ``verso`` ->
+# ``poesia``, ``sertanejo`` -> ``sertão``, the last a trap: the
+# curation refused that tag to one work on purpose). The word the
+# reader types is never signed as a tag anywhere; the synonym
+# lives in the search only, and it is named to the reader (see
+# :func:`query_expansions`) because it is a different word, not
+# the same word in another spelling.
+_SEARCH_ALIASES = {
+    "poema": "poesia",
+    "peca": "teatro",
+    "indio": "indigena",
+}
+
+
+def _singular_form(token: str) -> str | None:
+    """The conservative singular of one folded token, or None.
+
+    A closed table of endings, first match wins, each with the
+    length guard that keeps the words it must never touch out:
+    ``mães``/``pães`` (aes under 7), ``mais``/``pais`` -- pais is
+    país -- (ais under 6), ``leis``/``reis`` (eis under 6),
+    ``dois`` (ois under 6), ``bens`` (ns under 5), ``deus``,
+    ``três``, ``país``, ``rios``, ``reis`` (a vowel plus s under
+    5), and the singulars in -ês (``francês``, ``inglês``,
+    ``japonês``: the es rule needs 8 letters, so no ``france`` is
+    ever born). Declared misses, harmless because a derived form
+    only ever matches a whole word (see :func:`_token_forms`):
+    ``meses``, ``cores``, ``luzes`` derive nothing, ``lápis``,
+    ``ônibus`` and ``vírus`` would derive a dead form no record
+    carries, and names (``Assis``, ``Queirós``, ``Dinis``) derive
+    dead forms too -- and the author filter never derives at all.
+    One real collision, chosen with open eyes: ``sertões``
+    derives ``sertão``, so it also shows a work tagged ``sertão``
+    that is not Os Sertões; the expansion is named to the reader
+    and the exact title still ranks first, because a derived form
+    never earns the whole-word bonus. There is no general
+    stemming, no gender, no verbs: unmeasured, and the risk is
+    not this table's to take."""
+    if len(token) >= 5 and token.endswith("oes"):
+        return token[:-3] + "ao"
+    if len(token) >= 7 and token.endswith("aes"):
+        return token[:-3] + "ao"
+    if len(token) >= 6 and token.endswith("ais"):
+        return token[:-3] + "al"
+    if len(token) >= 6 and token.endswith("eis"):
+        return token[:-3] + "el"
+    if len(token) >= 6 and token.endswith("ois"):
+        return token[:-3] + "ol"
+    if len(token) >= 5 and token.endswith("ns"):
+        return token[:-2] + "m"
+    if len(token) >= 6 and token.endswith(("res", "zes")):
+        return token[:-2]
+    if len(token) >= 8 and token.endswith("es"):
+        return token[:-1]
+    if len(token) >= 5 and token[-1] == "s" and token[-2] in "aiou":
+        return token[:-1]
+    return None
+
+
+def _derived_form(token: str) -> str | None:
+    """One token's semantic derivation, or None: its conservative
+    singular, then the closed synonym list applied to that
+    singular (``poemas`` -> ``poema`` -> ``poesia``,
+    ``peças`` -> ``peça`` -> ``teatro``, ``índios`` ->
+    ``índio`` -> ``indígena``). A token that already is a synonym
+    key derives directly (``peça`` -> ``teatro``). At most one
+    derived form per token, ever."""
+    singular = _singular_form(token)
+    base = singular if singular is not None else token
+    derived = _SEARCH_ALIASES.get(base, singular)
+    if derived is None or derived == token:
+        return None
+    return derived
+
+
+def query_expansions(query: str) -> tuple[tuple[str, str], ...]:
+    """The semantic expansions a catalog search for ``query``
+    will also try, as (typed token, derived form) pairs, in the
+    order typed, each token once.
+
+    Accent and old spelling are the same word and stay silent, as
+    they always have; a plural or a synonym is a different word,
+    so it is named, never a silent guess: the reader and the CLI
+    print these pairs as an "also searched for" line. The line
+    says what was searched, which is true and cheap -- not that
+    the expansion was needed for the results shown, which only a
+    second strict search could know."""
+    expansions: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for token in _tokens(query):
+        if token in seen:
+            continue
+        seen.add(token)
+        derived = _derived_form(token)
+        if derived is not None:
+            expansions.append((token, derived))
+    return tuple(expansions)
+
+
+def _token_forms(token: str, *, semantic: bool = True
+                 ) -> tuple[tuple[str, bool], ...]:
+    """The forms one query token answers to, each with whether it
+    may match by word start: itself, plus its old-spelling folding
+    when that differs, plus -- unless ``semantic`` is off -- its
+    one semantic derivation (singular, then synonym).
 
     Old spelling is the same word, not a different one (the
     full-text search has folded it since its first slice), so the
@@ -282,19 +391,47 @@ def _token_forms(token: str) -> tuple[str, ...]:
     one letter already matches whole words only. Declared limit:
     a short old prefix against a modern record still misses
     (``theo``, ``athe``: the th rule needs six letters in the
-    whole word, and loosening it would merge English words)."""
+    whole word, and loosening it would merge English words).
+
+    A derived form is a different word, so it is held to whole
+    words only -- ``contos`` deriving ``conto`` must not find
+    "Contorno", nor ``casas`` "Casaco" -- and it never earns the
+    whole-word ranking bonus (see :func:`_match_kind_forms`), so
+    an exact match always ranks ahead of a derived one. The
+    author filter passes ``semantic=False``: a name is not
+    pluralised and has no synonym, so ``machados`` still finds
+    nothing there. Full-text search derives nothing at all: a
+    plural inside a book is a different occurrence, and its count
+    must not lie."""
+    forms: list[tuple[str, bool]] = [(token, True)]
     if token == "y" or (token.isalpha() and 2 <= len(token) <= 32):
         folded = _old_spelling(token)
-        if folded != token:
-            return (token, folded)
-    return (token,)
+        if folded != token and folded not in dict(forms):
+            forms.append((folded, True))
+        if semantic:
+            derived = _derived_form(token)
+            if derived is not None and derived not in dict(forms):
+                forms.append((derived, False))
+    return tuple(forms)
 
 
-def _match_kind_forms(forms: tuple[str, ...], text: str) -> int:
-    """The best :func:`_match_kind` over a token's forms."""
+def _match_kind_forms(forms: tuple[tuple[str, bool], ...],
+                      text: str) -> int:
+    """The best :func:`_match_kind` over a token's forms.
+
+    A form that may match by word start answers exactly as
+    :func:`_match_kind` does. A derived form (word start off)
+    answers 1 when it is a whole word of ``text`` and 0 otherwise:
+    it matches, so the record counts, but it is never the 2 of a
+    whole-word match, so it earns no whole-word bonus in the
+    ranking and an exact match is never dethroned by a derived
+    one."""
     best = 0
-    for form in forms:
-        kind = _match_kind(form, text)
+    for form, word_start in forms:
+        if word_start:
+            kind = _match_kind(form, text)
+        else:
+            kind = 1 if f" {form} " in text else 0
         if kind > best:
             best = kind
             if best == 2:
@@ -607,14 +744,19 @@ class SearchFilters:
             if not tokens:
                 continue
             # Quick reject on the combined tag words before walking
-            # the tags one by one over a whole catalog.
+            # the tags one by one over a whole catalog. A form of
+            # the token as a whole word of the shelf-wide tags also
+            # answers -- the same forms free text answers to, so
+            # the filter and the search cannot split.
             if not all(_match_kind_forms(_token_forms(token),
                                          parts.fields[2][1])
-                       or f" {token} " in parts.whole_tag_words
+                       or any(f" {form} " in parts.whole_tag_words
+                              for form, _ in _token_forms(token))
                        for token in tokens):
                 continue
             if any(all(_match_kind_forms(_token_forms(token), prefix)
-                       or f" {token} " in whole
+                       or any(f" {form} " in whole
+                              for form, _ in _token_forms(token))
                        for token in tokens)
                    for prefix, whole in parts.tags):
                 return True
@@ -635,8 +777,8 @@ class SearchFilters:
             # does, so author "ado" no longer finds Machado from
             # inside his name and "mach" still does.
             author_text = _record_parts(record).fields[1][1]
-            if not all(_match_kind_forms(_token_forms(token),
-                                         author_text)
+            if not all(_match_kind_forms(
+                    _token_forms(token, semantic=False), author_text)
                        for token in self._author_tokens):
                 return False
         if self.year_from is not None or self.year_to is not None:
@@ -689,8 +831,14 @@ def search_records(
     ``Dirceo``, ``theatro`` a modern ``teatro``), additively, so
     every match above still matches. Field weight ranks first;
     among records of equal weight, the one matching more tokens as
-    whole words comes before a prefix-only match. There is no
-    stemming and no typo correction inside the search itself
+    whole words comes before a prefix-only match. A plural also
+    answers through its conservative singular and three measured
+    synonyms answer through theirs (see :func:`_singular_form` and
+    :data:`_SEARCH_ALIASES`): a derived form matches whole words
+    only and never earns the whole-word bonus, and the expansion
+    is named to the reader (:func:`query_expansions`) instead of
+    passing as the word typed. There is no general stemming and
+    no typo correction inside the search itself
     (:func:`suggest_query` only offers a corrected query on an
     empty result), and the middle of an ISBN no longer matches: its
     start, or the whole number, does. With no query tokens, active
@@ -740,6 +888,20 @@ def search_records(
                 # sentence (see _LICENSE_NAMES).
                 best = max(best, 1)
                 exact = True
+            for form, word_start in forms:
+                if word_start:
+                    continue
+                # A derived form (a plural's singular, a synonym)
+                # also answers as a whole shelf-wide tag or license
+                # word -- "clássicos" finds the ``clássico`` tag --
+                # at the same weights but never as an exact match:
+                # the whole-word bonus belongs to the word typed.
+                if parts.whole_tag_words \
+                        and f" {form} " in parts.whole_tag_words:
+                    best = max(best, 2)
+                if parts.license_words \
+                        and f" {form} " in parts.license_words:
+                    best = max(best, 1)
             if best == 0:
                 matched_all = False
                 break
@@ -822,7 +984,10 @@ def _token_answers(token: str, parts: _RecordParts) -> bool:
     forms = _token_forms(token)
     return (any(_match_kind_forms(forms, text) for _, text in parts.fields)
             or f" {token} " in parts.whole_tag_words
-            or f" {token} " in parts.license_words)
+            or f" {token} " in parts.license_words
+            or any(f" {form} " in parts.whole_tag_words
+                   or f" {form} " in parts.license_words
+                   for form, word_start in forms if not word_start))
 
 
 def suggest_query(

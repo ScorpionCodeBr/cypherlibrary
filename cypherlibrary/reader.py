@@ -148,7 +148,7 @@ from .starter import (STARTER_COLLECTION_NAME,
 from .curated_tags import GENRE_TAGS
 from .search import (SearchFilters, _tokens,
                      license_filter_phrases, partial_search,
-                     suggest_query)
+                     query_expansions, suggest_query)
 from .spelling import _old_spelling
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
@@ -16595,6 +16595,19 @@ class Reader:
                     + "\">" + self._t("Next page") + "</a>")
             pager = ("<p class=\"meta\">" + " · ".join(links)
                      + "</p>")
+        # A plural or a synonym is a different word from the one
+        # typed, so the search names what else it looked for --
+        # accent and old spelling are the same word and stay
+        # silent, as they always have (search.query_expansions).
+        expansions = query_expansions(query)
+        expansions_html = ""
+        if expansions:
+            expansions_html = (
+                "<p class=\"meta\">" + self._tf(
+                    "Also searched for: {0}.",
+                    ", ".join(_esc(typed) + " → " + _esc(derived)
+                              for typed, derived in expansions))
+                + "</p>")
         # Zero in the catalog is never a dead end. Words (above
         # all a quoted phrase) may live inside a book already
         # held here, where the catalog search never looks, so the
@@ -16717,6 +16730,7 @@ class Reader:
             + _search_form(query, filters=filters,
                            language=self.lang, node=self.node)
             + f"<p class=\"meta\">{header}</p>"
+            + expansions_html
             + did_you_mean
             + partial_html
             + next_steps
