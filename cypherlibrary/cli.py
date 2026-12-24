@@ -817,7 +817,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"cypherlibrary {__version__}")
         raise SystemExit(0)  # same contract as argparse --version
     _load_heavy()
-    parser = _Parser(prog="cypherlibrary", description="CypherLibrary — a library no one can burn.")
+    parser = _Parser(
+        prog="cypherlibrary",
+        description="CypherLibrary — a library no one can burn.",
+        epilog="Para ler seus livros: rode o programa sem nenhum comando "
+               "(ou com o comando read) e ele abre o leitor no seu "
+               "navegador, no endereço http://127.0.0.1:8789. Os demais "
+               "comandos são ferramentas avançadas, para quem cuida da "
+               "prateleira; quem só quer ler não precisa de nenhum deles.",
+    )
     parser.add_argument("--version", action="version", version=f"cypherlibrary {__version__}")
     parser.add_argument("--data", default="./cypherlibrary-data", help="node data directory")
     parser.add_argument("--name", default="my-shelf", help="node name")
@@ -877,7 +885,7 @@ def main(argv: list[str] | None = None) -> int:
              "shelf busy for minutes and a legitimate one continues "
              "over successive syncs",
     )
-    sub = parser.add_subparsers(parser_class=_Parser, dest="command", required=True)
+    sub = parser.add_subparsers(parser_class=_Parser, dest="command", required=False)
 
     add = sub.add_parser("add", help="add a work (PDF/EPUB/TXT/MD/...) with catalog metadata")
     add.add_argument("file")
@@ -2217,6 +2225,20 @@ def main(argv: list[str] | None = None) -> int:
              "network only)")
 
     args = parser.parse_args(argv)
+    if args.command is None:
+        # The front door for a reader who just runs the program: no
+        # command means "open my library". Dumping fifty advanced
+        # subcommands at that person (the old argparse required-command
+        # error) made the program look broken to exactly the reader it
+        # exists for. Default to the reader, opening the browser, with
+        # any global options (--data/--name/budgets) honoured as given.
+        args.command = "read"
+        args.host = "127.0.0.1"
+        args.port = 8789
+        args.open_browser = True
+        print("Abrindo o leitor da sua biblioteca — se o navegador não "
+              "abrir sozinho, abra o endereço "
+              "http://127.0.0.1:8789", flush=True)
     data_dir = Path(args.data)
     if args.max_storage_mb is not None and args.max_storage_mb <= 0:
         print("--max-storage-mb must be positive", file=sys.stderr)

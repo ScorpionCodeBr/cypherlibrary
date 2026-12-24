@@ -65,6 +65,44 @@ def test_read_open_schedules_browser(tmp_path, monkeypatch):
     assert opened == ["http://127.0.0.1:8789"]
 
 
+def test_no_command_opens_the_reader(tmp_path, monkeypatch, capsys):
+    # The front door: running the program with no command at all must
+    # open the reader (with the browser), not dump the advanced
+    # subcommand list as a usage error at a plain reader.
+    opened = []
+    timers = []
+
+    class FakeTimer:
+        def __init__(self, delay, function, args=()):
+            timers.append((delay, function, args))
+
+        def start(self):
+            delay, function, args = timers[-1]
+            function(*args)
+
+    monkeypatch.setattr(cli.threading, "Timer", FakeTimer)
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    served = []
+    monkeypatch.setattr(
+        cli, "serve_reader",
+        lambda node, host, port, **kwargs: served.append((host, port)))
+    assert cli.main(["--data", str(tmp_path / "shelf")]) == 0
+    assert served == [("127.0.0.1", 8789)]
+    assert opened == ["http://127.0.0.1:8789"]
+    out = capsys.readouterr().out
+    assert "Abrindo o leitor da sua biblioteca" in out
+    assert "punch-probe" not in out
+
+
+def test_help_names_the_simple_reader_path(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["--help"])
+    assert exit_info.value.code == 0
+    out = capsys.readouterr().out
+    assert "Para ler seus livros" in out
+    assert "read" in out
+
+
 def test_read_without_open_never_opens_browser(tmp_path, monkeypatch):
     monkeypatch.setattr(
         cli.webbrowser, "open",
