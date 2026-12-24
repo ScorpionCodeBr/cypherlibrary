@@ -720,6 +720,17 @@ def known_edition(language: str, value: str) -> str | None:
 _PT_BR: dict[str, str] = {
     # Page chrome (_page)
     "Skip to content": "Pular para o conteúdo",
+    "Your catalog file is damaged.":
+        "O arquivo do seu catálogo está danificado.",
+    "Some catalog records could not be read, so this shelf may "
+    "look emptier than it is. Your books were not deleted. Make "
+    "a safety copy, then ask for help or restore from a safety "
+    "copy (Safety copy page).":
+        "Algumas fichas do catálogo não puderam ser lidas, então "
+        "esta prateleira pode parecer mais vazia do que está. "
+        "Seus livros não foram apagados. Faça uma cópia de "
+        "segurança e depois peça ajuda ou restaure de uma cópia "
+        "de segurança (página Cópia de segurança).",
     "A library no one can burn.":
         "Uma biblioteca que ninguém pode queimar.",
     "Library": "Biblioteca",

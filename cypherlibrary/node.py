@@ -1454,6 +1454,14 @@ class Node:
         state = self._state_lock
         self.records: dict[str, CatalogRecord] = _RecordsByWork(
             lock=state)
+        # What the records.json load could not use, in plain terms
+        # for the operator (hidden clients, 2026-12-24): a damaged
+        # catalog file used to load as an empty shelf in silence,
+        # and the next save overwrote the damaged bytes. Set by
+        # _load; ``records_load_unreadable`` is the hard case (the
+        # file exists but is not a readable catalog list at all).
+        self.records_load_problem: str | None = None
+        self.records_load_unreadable: bool = False
         self.collections: dict[str, Collection] = \
             _CollectionsByCurator(lock=state)
         # Signed comments/reviews by note ID (see notes.py).
@@ -1694,15 +1702,18 @@ class Node:
             | {"record_id"}
         entries, stamp, digest = load_list("records.json")
         clean = digest is not None
+        invalid_records = 0
         for data in entries:
             if not isinstance(data, dict):
                 clean = False
+                invalid_records += 1
                 continue
             try:
                 record = CatalogRecord.from_dict(data)
                 verified = record.verify()
             except (TypeError, ValueError, AttributeError):
                 clean = False
+                invalid_records += 1
                 continue
             if verified and not self.trust_list.is_blocked(
                 record.curator
@@ -1716,6 +1727,30 @@ class Node:
                 self.records[record_id] = record
             else:
                 clean = False
+                if not verified:
+                    invalid_records += 1
+        # A planted symlink or other non-regular file is not
+        # damaged catalog bytes to preserve: _save replaces it
+        # over its own name, as it always has (statefile
+        # hardening). Only a regular file that failed to parse
+        # counts as unreadable here.
+        if stamp is not None and digest is None \
+                and not (isinstance(stamp, tuple)
+                         and stamp[:1] == ("not-regular",)):
+            self.records_load_unreadable = True
+            self.records_load_problem = (
+                "records.json is damaged: it could not be read as "
+                "a catalog list, so this shelf is showing no "
+                "catalog records. The damaged file was left "
+                "untouched. Run 'doctor' on this shelf to see the "
+                "damage, and restore from a safety copy if you "
+                "have one.")
+        elif invalid_records:
+            self.records_load_problem = (
+                f"records.json is damaged: {invalid_records} "
+                "catalog record(s) could not be verified or read "
+                "and were skipped. Run 'doctor' on this shelf to "
+                "see what was skipped.")
         if clean:
             self._saved_state["records.json"] = (
                 stamp, None, self.records.version, digest)
@@ -2137,6 +2172,15 @@ class Node:
                        version: int | None = None) -> None:
             # ``payload`` is a callable so a version-matched file
             # is skipped without building its payload at all.
+            if filename == "records.json" \
+                    and self.records_load_unreadable:
+                # The damaged catalog bytes are the only copy of
+                # whatever they still hold: no save in this process
+                # may replace them with the empty in-memory
+                # catalog. The operator fixes or deletes the file
+                # (doctor names it) and restarts; then saves
+                # resume. Other state files save normally.
+                return
             path = self.path / filename
             cached = self._saved_state.get(filename)
             if cached is not None and version is not None \
@@ -4485,7 +4529,7 @@ class Node:
         return report
 
     def stats(self) -> dict:
-        return {
+        result = {
             "name": self.name,
             "records": len(self.records),
             "collections": len(self.collections),
@@ -4516,6 +4560,9 @@ class Node:
                 else "pin everything offered (no policy set)"
             ),
         }
+        if self.records_load_problem:
+            result["records_file_problem"] = self.records_load_problem
+        return result
 
     # -- replication health ----------------------------------------------
     def _prune_holdings(self, when: int) -> bool:

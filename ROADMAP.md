@@ -4997,6 +4997,21 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.1 (2026-12-24): a damaged catalog file is
+  named, never an empty shelf. Hidden clients on the published
+  0.40.0 (common 9.0, hurried 7.5, technical 5.0) found the
+  technical persona's high findings: with records.json
+  corrupted, list/search/stats and the reader presented the
+  shelf as new and empty with no warning, and an add overwrote
+  the damaged bytes in silence. Now the node records what the
+  load could not use: read commands warn on stderr and stats
+  carries records_file_problem, every reader page carries a
+  plain banner ("your books were not deleted"), a save in the
+  process never replaces an unreadable regular records.json,
+  and catalog-writing commands refuse until the operator fixes
+  or deletes the file. A planted symlink is not damaged bytes:
+  saves still replace it over its own name, as before.
+
 - [x] Release 0.40.0 (2026-12-24): plurals and three measured
   synonyms have a door in the catalog. Hidden clients had
   measured the gap: "poemas", "peça" and "índio" found nothing

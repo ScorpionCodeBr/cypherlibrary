@@ -2855,6 +2855,22 @@ def main(argv: list[str] | None = None) -> int:
         print(str(error), file=sys.stderr)
         return 1
 
+    # A damaged catalog file must never read as an empty shelf
+    # (hidden clients, 2026-12-24): read commands say so on
+    # stderr, and a command that would save the catalog refuses
+    # while the damaged bytes are unreadable, so an add cannot
+    # overwrite the only copy of what they still hold.
+    if node.records_load_problem:
+        print(f"Warning: {node.records_load_problem}",
+              file=sys.stderr)
+        if node.records_load_unreadable and args.command in (
+                "add", "add-many", "fetch-list", "import-catalog",
+                "sync", "sync-known"):
+            print("Refused: fix or delete records.json first "
+                  "(make a copy of it if you may need it), then "
+                  "run this command again.", file=sys.stderr)
+            return 1
+
     if args.command == "add":
         path = Path(args.file)
         try:

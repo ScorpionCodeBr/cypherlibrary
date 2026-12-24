@@ -305,8 +305,15 @@ def test_corrupt_and_symlinked_files_at_load_are_rewritten(tmp_path):
     loaded = Node(path=shelf)
     assert loaded.records == {}
     loaded._save()
-    assert json.loads(
-        (shelf / "records.json").read_text(encoding="utf-8")) == []
+    # Since 0.40.1 a damaged regular records.json is preserved,
+    # never rewritten: its bytes are the only copy of whatever
+    # they still hold, and the load names the damage instead
+    # (tests/test_records_damage_notice.py). The symlinked
+    # peers.json below is not damaged bytes -- a save still
+    # replaces it over its own name, as before.
+    assert (shelf / "records.json").read_text(
+        encoding="utf-8") == "{not json"
+    assert loaded.records_load_unreadable is True
     assert victim.read_text(encoding="utf-8") == "IMPORTANT"
     assert not (shelf / "peers.json").is_symlink()
     assert json.loads(

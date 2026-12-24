@@ -8737,6 +8737,21 @@ class Reader:
     def _render(self, title: str, body: str,
                 refresh_url: str = "",
                 refresh_seconds: int = 0) -> bytes:
+        if getattr(self.node, "records_load_problem", None):
+            # A damaged catalog file is not an empty shelf: every
+            # page says so, with the way onward, until the file is
+            # fixed (hidden clients, 2026-12-24).
+            body = (
+                '<p role="alert"><strong>'
+                + self._t("Your catalog file is damaged.")
+                + "</strong> "
+                + self._t(
+                    "Some catalog records could not be read, so "
+                    "this shelf may look emptier than it is. Your "
+                    "books were not deleted. Make a safety copy, "
+                    "then ask for help or restore from a safety "
+                    "copy (Safety copy page).")
+                + "</p>") + body
         return _page(title, body, self.display.body_class(),
                      self.lang, refresh_url=refresh_url,
                      refresh_seconds=refresh_seconds)
