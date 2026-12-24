@@ -475,7 +475,8 @@ def _info_dict_bytes(data: bytes) -> bytes | None:
     Info reference — e.g. the dictionary lives in a compressed
     object stream, which is never decompressed here."""
     match = None
-    for match in re.finditer(rb"/Info\s+(\d+)\s+(\d+)\s+R\b", data):
+    for match in re.finditer(
+            rb"/Info\s+(?<!\d)(\d{1,10})\s+(\d{1,10})\s+R\b", data):
         pass  # keep the last reference: newest trailer wins
     if match is None:
         return None

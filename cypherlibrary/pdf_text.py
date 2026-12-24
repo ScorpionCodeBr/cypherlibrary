@@ -114,7 +114,16 @@ MAX_OUTLINE_DEPTH = 20
 MAX_OUTLINE_TITLE = 500
 MAX_NAMED_DESTINATIONS = 10_000
 
-_OBJECT_RE = re.compile(rb"(\d+)\s+(\d+)\s+obj\b")
+# Object and generation numbers are bounded to the digits
+# ``_bounded_int`` accepts (10): a header stating more was always
+# skipped, and the bound keeps the scan linear — with unbounded
+# ``\d+`` a tail of nothing but digits (a hostile ``%PDF-`` file
+# of 100,000 nines) made the engine retry every split of the run
+# at every position, ~O(n^2), hanging the whole reader at 100%
+# CPU (hidden clients, 2026-12-24). The lookbehind keeps a longer
+# run from matching by its tail, exactly as the unbounded match
+# plus ``_bounded_int`` refused it whole.
+_OBJECT_RE = re.compile(rb"(?<!\d)(\d{1,10})\s+(\d{1,10})\s+obj\b")
 _REF_RE = re.compile(rb"(\d+)\s+\d+\s+R\b")
 _NAME_RE = re.compile(rb"/([^\s/<>\[\](){}%]+)")
 _NUMBER_RE = re.compile(rb"[+-]?(?:\d+\.?\d*|\.\d+)")

@@ -9334,7 +9334,8 @@ class Reader:
                 return found
         return 1
 
-    def _part_notice(self, part: int | None, total: int) -> str:
+    def _part_notice(self, part: int | None, total: int,
+                     part_ask: str = "") -> str:
         """A part asked for outside the book, named on the page.
 
         The clamp in ``_choose_part`` keeps a mistyped or stale
@@ -9344,7 +9345,17 @@ class Reader:
         clients, 2026-12-24). When the asked part is outside
         1..total, the page says which part was asked for, how
         many parts the book really has, and which part is being
-        shown; an in-range ask (or no ask) says nothing."""
+        shown; an in-range ask (or no ask) says nothing. An ask
+        that is not a number at all (``parte=abc``, ``parte=-1``)
+        used to fall through ``part is None`` and land silently
+        on the first part; it is named too, in the asker's own
+        words (escaped, bounded), with the book's part count."""
+        if part_ask:
+            return ("<p class=\"meta\">" + self._tf(
+                "You asked for part “{0}”, but a book's parts "
+                "are numbered from 1 — you are on the first "
+                "part (part 1 of {1}).",
+                _esc(part_ask[:50]), self._num(total)) + "</p>")
         if part is None or total < 1 or 1 <= part <= total:
             return ""
         if part > total:
@@ -9355,8 +9366,8 @@ class Reader:
                 self._num(total)) + "</p>")
         return ("<p class=\"meta\">" + self._tf(
             "You asked for part {0}, but a book's parts start "
-            "at 1 — you are on the first part.",
-            self._num(part)) + "</p>")
+            "at 1 — you are on the first part (part 1 of {1}).",
+            self._num(part), self._num(total)) + "</p>")
 
     def _book_search_form(self, work_id: str,
                           find: str = "") -> str:
@@ -10051,7 +10062,7 @@ class Reader:
                         after_strip: str = "", article: str,
                         part, destination: str, find: str,
                         passage: int, list_page: int, left_out: str,
-                        footer, end: str) -> str:
+                        footer, end: str, part_ask: str = "") -> str:
         """One TXT, MD, or PDF reading page, with its places: the
         EPUB page's own contract, in one place so the three formats
         cannot drift apart. A marked place beats everything; a part
@@ -10116,7 +10127,7 @@ class Reader:
         form = self._chapter_mark_form(
             work_id, entries, entry, kind=kind)
         return (
-            before + self._part_notice(part, len(parts))
+            before + self._part_notice(part, len(parts), part_ask)
             + strip + after_strip + passage_strip + form
             + self._parts_nav(work_id, chosen, len(parts),
                               opening=True)
@@ -17903,7 +17914,8 @@ class Reader:
                          destination: str = "",
                          part: int | None = None,
                          find: str = "", passage: int = 0,
-                         list_page: int = 0) -> bytes | None:
+                         list_page: int = 0,
+                         part_ask: str = "") -> bytes | None:
         """An honest page at once, when opening would be slow.
 
         A first opening rebuilds a whole EPUB/PDF showing --
@@ -17966,7 +17978,7 @@ class Reader:
                     while name in self._preparing_jobs:
                         name = secrets.token_urlsafe(32)
                     job = {"key": key, "work_id": work_id,
-                           "part": part,
+                           "part": part, "part_ask": part_ask,
                            "destination": key[4], "find": key[6],
                            "passage": passage,
                            "list_page": list_page, "page": None,
@@ -18032,7 +18044,8 @@ class Reader:
                 page = self.read_page(
                     job["work_id"], job["part"], job["destination"],
                     job["find"], passage=job["passage"],
-                    list_page=job["list_page"])
+                    list_page=job["list_page"],
+                    part_ask=job.get("part_ask", ""))
             except Exception as error:  # a plain answer, never
                 # a page reloading for ever
                 try:
@@ -18294,7 +18307,8 @@ class Reader:
     def read_page(self, work_id: str, part: int | None = None,
                   destination: str = "", find: str = "",
                   passage: int = 0,
-                  list_page: int = 0) -> bytes | None:
+                  list_page: int = 0,
+                  part_ask: str = "") -> bytes | None:
         """TXT in place as plain text, MD rendered through the closed
         subset in ``markdown.py``, EPUB/PDF in place as extracted
         plain text. Returns None when the work is not held or no
@@ -18420,7 +18434,7 @@ class Reader:
                                     part_place=part_place),
                 work_id, chosen, anchors)
             return self._render(
-                title, header + self._part_notice(part, len(parts))
+                title, header + self._part_notice(part, len(parts), part_ask)
                 + strip + passage_strip
                 + self._chapter_mark_form(work_id, entries, entry)
                 + self._parts_nav(work_id, chosen, len(parts),
@@ -18466,7 +18480,7 @@ class Reader:
                 passage=passage, list_page=list_page,
                 left_out=(self._search_left_out(showing, pdf_end)
                           if find else ""),
-                footer=footer, end=pdf_end))
+                footer=footer, end=pdf_end, part_ask=part_ask))
         # In the encoding it was saved in: a legacy Windows-1252
         # or BOM-marked UTF-16 text reads as its words, not as
         # replacement characters. Text keeps no kept showing, so
@@ -18518,7 +18532,7 @@ class Reader:
                 part=part, destination=destination, find=find,
                 passage=passage, list_page=list_page,
                 left_out=text_left_out, footer=footer,
-                end=text_end))
+                end=text_end, part_ask=part_ask))
         oversized = ""
         if any(r.format == "md" for r in records):
             oversized = self._t(
@@ -18550,7 +18564,7 @@ class Reader:
                 part=part, destination=destination, find=find,
                 passage=passage, list_page=list_page,
                 left_out=text_left_out, footer=footer,
-                end=text_end))
+                end=text_end, part_ask=part_ask))
         parts = _split_text(text, MAX_READ_CHARS) or [""]
         part_place = self._continue_part(parts, entry)
         chosen = self._choose_part(
@@ -18563,7 +18577,7 @@ class Reader:
             left_out=text_left_out)
         body = (
             header + damage
-            + self._part_notice(part, len(parts))
+            + self._part_notice(part, len(parts), part_ask)
             + self._reading_strip(entry, part_place=part_place)
             + oversized
             + passage_strip
@@ -23431,9 +23445,16 @@ def make_reader_server(
                     # number.
                     raw_part = params.get("parte", [""])[0].strip()
                     part = None
+                    part_ask = ""
                     if raw_part.isascii() and raw_part.isdigit():
                         part = (10 ** 9 if len(raw_part) > 9
                                 else int(raw_part))
+                    elif raw_part:
+                        # Not a number at all (words, -1, 2.5):
+                        # the book still opens at the first part,
+                        # but the page names what was asked for
+                        # instead of landing there in silence.
+                        part_ask = raw_part[:50]
                     find = params.get("achar", [""])[0][:MAX_QUERY_LENGTH]
                     def _counted(name):
                         raw = params.get(name, [""])[0].strip()
@@ -23444,12 +23465,14 @@ def make_reader_server(
                                  else reader.preparation_page(
                                      work_id, destination, part, find,
                                      _counted("trecho"),
-                                     _counted("lista")))
+                                     _counted("lista"),
+                                     part_ask=part_ask))
                     self._html(preparing if preparing is not None
                                else reader.read_page(
                                    work_id, part, destination, find,
                                    passage=_counted("trecho"),
-                                   list_page=_counted("lista")))
+                                   list_page=_counted("lista"),
+                                   part_ask=part_ask))
             elif path.startswith("/download/"):
                 work_id = path.removeprefix("/download/")
                 result = reader.download(work_id) if is_valid_work_id(work_id) else None

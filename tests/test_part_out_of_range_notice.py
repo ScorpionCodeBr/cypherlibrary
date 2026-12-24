@@ -56,7 +56,29 @@ def test_part_zero_names_the_first_part():
     page = reader.read_page(record.work_id, part=0).decode()
     assert f"Part 1 of {total}" in page
     assert ("You asked for part 0, but a book's parts start "
-            "at 1 — you are on the first part.") in page
+            f"at 1 — you are on the first part (part 1 of "
+            f"{total}).") in page
+
+
+def test_a_part_ask_that_is_not_a_number_is_named():
+    reader, record = shelf(long_text().encode())
+    total = total_parts(reader.read_page(record.work_id).decode())
+    for ask in ("abc", "-1", "2.5"):
+        page = reader.read_page(
+            record.work_id, part_ask=ask).decode()
+        assert f"Part 1 of {total}" in page
+        assert (f"You asked for part “{ask}”, but a book's "
+                f"parts are numbered from 1 — you are on the "
+                f"first part (part 1 of {total}).") in page
+
+
+def test_a_part_ask_is_escaped_and_bounded():
+    reader, record = shelf(long_text().encode())
+    page = reader.read_page(
+        record.work_id, part_ask="<script>" + "x" * 100).decode()
+    assert "<script>" not in page
+    assert "&lt;script&gt;" in page
+    assert "x" * 60 not in page
 
 
 def test_an_in_range_part_says_nothing():
@@ -130,4 +152,10 @@ def test_the_notice_speaks_portuguese(monkeypatch):
             f"(parte {total}).") in page
     zero = reader.read_page(record.work_id, part=0).decode()
     assert ("Você pediu a parte 0, mas as partes de um livro "
-            "começam em 1 — você está na primeira parte.") in zero
+            "começam em 1 — você está na primeira parte "
+            f"(parte 1 de {total}).") in zero
+    words = reader.read_page(
+        record.work_id, part_ask="abc").decode()
+    assert ("Você pediu a parte “abc”, mas as partes de um "
+            "livro são numeradas a partir de 1 — você está na "
+            f"primeira parte (parte 1 de {total}).") in words

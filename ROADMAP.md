@@ -4997,6 +4997,25 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.7 (2026-12-24): a PDF whose tail is a
+  long run of digits no longer hangs the reader, and a
+  part asked for in words is named too. Hidden clients on
+  the published 0.40.6 (common 7.5, hurried 6, technical
+  6) found that a file starting ``%PDF-`` followed by a
+  hundred thousand digits held ``add`` for over 45 s and
+  left the reader at 100% CPU for minutes: the object
+  header pattern accepted an unbounded run of digits, at
+  roughly quadratic cost. Object numbers are now capped
+  at ten digits, the same bound the parser already
+  enforced on their value, in both the text extractor
+  and the metadata reader; a longer number is refused
+  whole, never read by its tail. Measured on the same
+  path: a 100k-digit tail went from over 10 s (killed)
+  to 0.002 s, and 2 MB of digits to 0.035 s. The part
+  notice from 0.40.6 is also complete: a non-numeric ask
+  (``parte=abc``, ``-1``, ``2.5``) is now named on the
+  page, escaped and length-capped, with the book's real
+  part count, and part 0 says the total as well.
 - [x] Release 0.40.6 (2026-12-24): a part asked for outside
   the book is named on the page. Hidden clients on the
   published 0.40.4 noted that ``?parte=999`` on a book with a
