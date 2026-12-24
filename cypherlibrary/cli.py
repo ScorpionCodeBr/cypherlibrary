@@ -152,6 +152,7 @@ if TYPE_CHECKING:
         post_presence,
         seal_introduction,
     )
+    from .release_check import check_release_manifest, load_manifest_file
     from .repair import format_repair_report, repair_shelf
     from .search import MIN_CURATOR_PREFIX, SearchFilters, partial_search
     from .socks import parse_proxy
@@ -216,6 +217,8 @@ _LAZY_NAMES = {
     'KNOWN_SCENARIOS': 'drill',
     'format_drill_report': 'drill',
     'run_drills': 'drill',
+    'check_release_manifest': 'release_check',
+    'load_manifest_file': 'release_check',
     'display_url': 'httpserver',
     'Identity': 'identity',
     'load_identity_file': 'identity',
@@ -1315,6 +1318,35 @@ def main(argv: list[str] | None = None) -> int:
         help="print the report as JSON (for scripts and release "
         "checks); the exit code means the same")
 
+    check_release = sub.add_parser(
+        "check-release",
+        help="offline check of a local release manifest: compare "
+        "the installed version with the version a manifest file "
+        "declares and, with --artifact, verify a downloaded file's "
+        "SHA-256 against the manifest (fail-closed: an undeclared "
+        "artifact, a bad hash in the manifest, or an unreadable / "
+        "oversized / symlinked manifest is an error, never a pass). "
+        "Dials nothing, and your shelf (--data) is never opened, "
+        "read, or created. Exit code 0 when the manifest is usable "
+        "and any checked artifact matches (an available update is "
+        "reported, not an error), 1 on any mismatch or refusal. "
+        "The check proves integrity against the manifest, not who "
+        "published it",
+    )
+    check_release.add_argument(
+        "manifest",
+        help="local JSON manifest file, at most 1 MiB, never a "
+        "symlink: {\"version\": \"X.Y.Z\", \"artifacts\": "
+        "{\"file name\": \"<sha256>\"}}")
+    check_release.add_argument(
+        "--artifact", default=None, metavar="FILE",
+        help="also verify this downloaded file's SHA-256 against "
+        "the manifest entry under its file name")
+    check_release.add_argument(
+        "--json", action="store_true",
+        help="print the result as JSON (for scripts); the exit "
+        "code means the same")
+
     backup = sub.add_parser(
         "backup",
         help="write a full backup archive of this shelf (state "
@@ -2317,6 +2349,42 @@ def main(argv: list[str] | None = None) -> int:
               "shelf's own signed claim and may still be stale "
               "or behind endpoint-dependent/CGNAT NAT, where a "
               "relay remains the fallback.")
+        return 0
+    if args.command == "check-release":
+        # Dispatched before any Node is constructed, like drill:
+        # checking a release manifest is offline and must never
+        # open, read, or create the operator's shelf — a nonexistent
+        # --data directory stays nonexistent.
+        try:
+            manifest = load_manifest_file(Path(args.manifest))
+            result = check_release_manifest(
+                manifest,
+                artifact_path=Path(args.artifact) if args.artifact else None,
+            )
+        except ValueError as error:
+            print(f"Verificação de release recusada: {error}",
+                  file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=1))
+        else:
+            print(f"Versão instalada: {result['installed_version']}")
+            print(f"Versão do manifesto: {result['manifest_version']}")
+            if result["update_available"]:
+                print("Há uma versão mais nova no manifesto. "
+                      "Isto só compara números: nada foi baixado.")
+            else:
+                print("Nenhuma versão mais nova no manifesto.")
+            if result["artifact_checked"]:
+                print(f"SHA-256 esperado: {result['expected_sha256']}")
+                print(f"SHA-256 do arquivo: {result['actual_sha256']}")
+                print("Artefato confere com o manifesto."
+                      if result["artifact_ok"] else
+                      "ARTEFATO NÃO CONFERE com o manifesto — "
+                      "não use este arquivo.")
+            print(result["note"])
+        if result["artifact_checked"] and not result["artifact_ok"]:
+            return 1
         return 0
     if args.command == "drill":
         # Dispatched before any Node is constructed, like doctor:

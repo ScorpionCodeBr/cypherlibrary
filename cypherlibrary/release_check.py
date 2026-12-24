@@ -8,13 +8,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 from pathlib import Path
 from typing import Any
 
 from . import __version__
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+#: A release manifest is a small JSON document (a version plus one
+#: SHA-256 per artifact). Anything larger is not a manifest; the cap
+#: keeps a hostile or mistaken file from being parsed whole.
+MAX_MANIFEST_BYTES = 1 * 1024 * 1024
 
 
 def parse_version(raw: str) -> tuple[int, ...]:
@@ -88,4 +95,36 @@ def check_release_manifest(
 
 
 def load_manifest_file(path: Path) -> dict[str, Any]:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    """Load a local release manifest, fail-closed.
+
+    The file must be a regular file (never a symlink, FIFO, or
+    device), at most ``MAX_MANIFEST_BYTES``, valid UTF-8 JSON, and a
+    JSON object at the top level. Every violation raises ValueError
+    with a plain reason; nothing is followed or partially parsed.
+    """
+    p = Path(path)
+    try:
+        info = os.lstat(p)
+    except OSError as error:
+        raise ValueError(f"manifesto não encontrado: {p}") from error
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"manifesto não pode ser um link simbólico: {p}")
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"manifesto deve ser um arquivo comum: {p}")
+    if info.st_size > MAX_MANIFEST_BYTES:
+        raise ValueError(
+            f"manifesto excede o teto de {MAX_MANIFEST_BYTES} bytes: {p}")
+    try:
+        raw = p.read_bytes()
+    except OSError as error:
+        raise ValueError(f"manifesto ilegível: {p}: {error}") from error
+    if len(raw) > MAX_MANIFEST_BYTES:  # grew between lstat and read
+        raise ValueError(
+            f"manifesto excede o teto de {MAX_MANIFEST_BYTES} bytes: {p}")
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"manifesto não é JSON UTF-8 válido: {error}") from error
+    if not isinstance(parsed, dict):
+        raise ValueError("manifesto deve ser um objeto JSON")
+    return parsed

@@ -108,7 +108,7 @@ the local network), `node.py`, `notes.py`, `pdf_text.py`, `peers.py`, `pledges.p
 owner-only, each entry HMAC-authenticated under a key that never
 travels with it, keyed by content hash, language, record context,
 and software version, consulted only after the bytes re-verify,
-dropped with the book; `test_fast_open_044.py`), `relay.py`, `release.py`, `release_check.py` (offline release version and SHA-256 sidecar inspector refusing symlinks; `test_release_check.py`), `rendezvous.py`, `repair.py`,
+dropped with the book; `test_fast_open_044.py`), `relay.py`, `release.py`, `release_check.py` (offline release version and SHA-256 inspector refusing symlinks, oversized and non-regular manifests, exposed to the user as the `check-release` CLI command; `test_release_check.py`, `test_release_check_cli.py`), `rendezvous.py`, `repair.py`,
 `reputation.py`,
 `restorewindow.py` (restoring a safety copy in the window: the
 upload streams to disk under a declared cap with the form token

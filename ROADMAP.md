@@ -4997,6 +4997,19 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.34.0 (2026-12-24): a checkable release.
+  check-release exposed in the CLI (was library-only),
+  manifest loading bounded and fail-closed. Download page
+  teaches SHA-256 verification step by step. No new book.
+  The reading-part cap (MAX_READ_CHARS 1,000,000 -> 60,000,
+  hidden clients 2026-12-24: Os Maias part 1 was 1,050,643
+  bytes, Dom Casmurro 731,854 bytes unsplit) was tried and
+  reverted in-cycle: 16 existing tests encode one-page
+  whole-book/places/index behaviour -- the smaller cap is
+  a named slice with that reconciliation, not a rush job.
+  Named defects left open: collections CLI messages partly
+  in English, import-catalog exit 0 when everything is
+  rejected, modern-spelling catalog matching (grafia 1).
 - [x] Release 0.33.0 (2026-12-18): genre discovery and the
   named partial. All 57 curated records carry Portuguese genre
   and subject tags (settled literary facts only, one map feeding
