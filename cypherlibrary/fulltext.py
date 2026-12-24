@@ -110,7 +110,19 @@ INDEX_KEY_FILENAME = "fulltext_index.key"
 # text in memory keeps its own declared cap below. A readable /4
 # file is migrated in place (its entries re-authenticated under /5,
 # nothing re-extracted); an unreadable one loads empty, as always.
-INDEX_FORMAT = "cypherlibrary-fulltext-index/5"
+# /6: an entry may also carry its word index (build_word_index's
+# counts and spellings) as a second compressed, authenticated blob,
+# so a new session's first full-text search is a dictionary load,
+# not a re-tokenization of the whole shelf (measured 3.5s CPU warm /
+# 8.1s cold on the 48-work starter, cycle 2026-12-24 11:22). The
+# word blob rides under the same MAC as the text blob: a planted or
+# edited word index verifies nowhere, and the work falls back to
+# building it from its verified text exactly as before. A readable
+# /5 (or /4) file is migrated in place -- entries re-authenticated
+# under /6 with no word blob yet, nothing re-extracted; the word
+# blob is earned on the next search that builds it.
+INDEX_FORMAT = "cypherlibrary-fulltext-index/6"
+_V5_INDEX_FORMAT = "cypherlibrary-fulltext-index/5"
 _LEGACY_INDEX_FORMAT = "cypherlibrary-fulltext-index/4"
 MAX_INDEX_WORKS = 2_000
 # Entries scanned on load: far more than MAX_INDEX_WORKS so a file
@@ -118,6 +130,8 @@ MAX_INDEX_WORKS = 2_000
 # real ones out of the scan, still bounded so load work is finite.
 MAX_SCANNED_ENTRIES = 100_000
 _ENTRY_FIELDS = frozenset(
+    {"work_id", "format", "chars", "blob", "in_part", "mac", "words"})
+_V5_ENTRY_FIELDS = frozenset(
     {"work_id", "format", "chars", "blob", "in_part", "mac"})
 _LEGACY_ENTRY_FIELDS = frozenset(
     {"work_id", "format", "segments", "in_part", "mac"})
@@ -1872,13 +1886,27 @@ def _entry_mac(key: bytes, work_id: str, fmt: str,
 
 
 def _blob_mac(key: bytes, work_id: str, fmt: str, chars: int,
-              blob: str, in_part: bool) -> str:
+              blob: str, in_part: bool, words: str = "") -> str:
     """MAC over the compressed blob and every fact claimed beside
     it, so reopening authenticates the shelf without decoding it,
     and a blob replayed under another work, format, size, or cut
-    verifies nowhere."""
+    verifies nowhere. Under /6 the word blob is inside the MAC
+    too: a word index swapped in from another work, or edited,
+    verifies nowhere and is simply rebuilt."""
     canonical = json.dumps(
-        [INDEX_FORMAT, work_id, fmt, chars, bool(in_part), blob],
+        [INDEX_FORMAT, work_id, fmt, chars, bool(in_part), blob,
+         words],
+        ensure_ascii=False, separators=(",", ":"),
+    ).encode("utf-8")
+    return hmac.new(key, canonical, hashlib.sha256).hexdigest()
+
+
+def _blob_mac_v5(key: bytes, work_id: str, fmt: str, chars: int,
+                 blob: str, in_part: bool) -> str:
+    """The /5 blob MAC, kept only to authenticate a /5 file on its
+    way into /6: migration trusts exactly what /5 trusted."""
+    canonical = json.dumps(
+        [_V5_INDEX_FORMAT, work_id, fmt, chars, bool(in_part), blob],
         ensure_ascii=False, separators=(",", ":"),
     ).encode("utf-8")
     return hmac.new(key, canonical, hashlib.sha256).hexdigest()
@@ -1923,6 +1951,80 @@ def _unpack_segments(blob: str, chars: int):
     return segments
 
 
+# Decompressed ceiling for one work's packed word index, derived
+# from the word-index caps themselves: every token's JSON row
+# carries its spelling surfaces, and the surface-character cap is
+# the bulk; the rest is per-row structure at the token cap.
+MAX_WORD_BLOB_RAW_CHARS = 6 * MAX_WORD_INDEX_SURFACE_CHARS_PER_WORK \
+    + 512 * MAX_WORD_INDEX_TOKENS_PER_WORK
+
+
+def _pack_word_index(index: dict) -> str:
+    raw = json.dumps(
+        [[token, count, list(surfaces)]
+         for token, (count, surfaces) in index.items()],
+        ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.b64encode(zlib.compress(raw, 6)).decode("ascii")
+
+
+def _unpack_word_index(blob: str):
+    """One work's word index back, or None when the blob is not
+    exactly a word index inside the declared caps. The MAC already
+    vouched for the blob; this still bounds the decoding itself and
+    re-judges every row by the same caps build_word_index declares,
+    so a hand-made blob that somehow verified could still never
+    hand a search an index the builder would have refused."""
+    try:
+        packed = base64.b64decode(blob, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    decoder = zlib.decompressobj()
+    try:
+        raw = decoder.decompress(packed, MAX_WORD_BLOB_RAW_CHARS + 1)
+    except zlib.error:
+        return None
+    if len(raw) > MAX_WORD_BLOB_RAW_CHARS or decoder.unconsumed_tail \
+            or not decoder.eof or decoder.unused_data:
+        return None
+    try:
+        rows = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None
+    if not isinstance(rows, list) \
+            or len(rows) > MAX_WORD_INDEX_TOKENS_PER_WORK:
+        return None
+    index: dict[str, tuple] = {}
+    surfaces_total = 0
+    surface_chars = 0
+    for row in rows:
+        if not isinstance(row, list) or len(row) != 3:
+            return None
+        token, count, surfaces = row
+        if not isinstance(token, str) or not token \
+                or len(token) > MAX_QUERY_CHARS or token in index:
+            return None
+        if not isinstance(count, int) or isinstance(count, bool) \
+                or not 1 <= count <= MAX_WORD_INDEX_RAW_WORDS_PER_WORK:
+            return None
+        if not isinstance(surfaces, list) \
+                or len(surfaces) > MAX_SURFACES_PER_TOKEN:
+            return None
+        seen: set[str] = set()
+        for surface in surfaces:
+            if not isinstance(surface, str) or not surface \
+                    or surface in seen:
+                return None
+            seen.add(surface)
+            surfaces_total += 1
+            surface_chars += len(surface)
+            if surfaces_total > MAX_WORD_INDEX_SURFACES_PER_WORK \
+                    or surface_chars \
+                    > MAX_WORD_INDEX_SURFACE_CHARS_PER_WORK:
+                return None
+        index[token] = (count, tuple(surfaces))
+    return index
+
+
 class FullTextIndex:
     """Extracted-text cache for held works, persisted beside the node.
 
@@ -1946,10 +2048,13 @@ class FullTextIndex:
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else None
         # Order is use order, least recently used first.
-        # work ID -> (format, in_part, chars, blob, mac)
+        # work ID -> (format, in_part, chars, blob, mac, words)
+        # where words is the packed word index blob or None.
         self.entries: dict[str, tuple] = {}
         # Decoded segments, same order, own memory cap.
         self._plain: dict[str, list] = {}
+        # Decoded word indexes, dropped with their entry.
+        self._words_plain: dict[str, dict] = {}
         # Works a cap pushed out this session: eviction is a fact
         # the caller can read, not a silence.
         self.evictions = 0
@@ -1976,7 +2081,8 @@ class FullTextIndex:
             return sum(entry[2] for entry in self.entries.values())
 
     def _blob_chars(self) -> int:
-        return sum(len(entry[3]) for entry in self.entries.values())
+        return sum(len(entry[3]) + len(entry[5] or "")
+                   for entry in self.entries.values())
 
     def _remember_plain(self, work_id: str, segments: list) -> None:
         """Keep decoded segments inside the memory cap (lock held).
@@ -2084,9 +2190,10 @@ class FullTextIndex:
             # start empty and re-extract, books unaffected.
             return
         if not isinstance(data, dict) or data.get("format") not in (
-                INDEX_FORMAT, _LEGACY_INDEX_FORMAT):
+                INDEX_FORMAT, _V5_INDEX_FORMAT, _LEGACY_INDEX_FORMAT):
             return
         legacy = data["format"] == _LEGACY_INDEX_FORMAT
+        v5 = data["format"] == _V5_INDEX_FORMAT
         raw_entries = data.get("entries")
         if not isinstance(raw_entries, list):
             return
@@ -2095,7 +2202,8 @@ class FullTextIndex:
             if len(self.entries) >= MAX_INDEX_WORKS:
                 break
             if not isinstance(item, dict) or set(item) != (
-                    _LEGACY_ENTRY_FIELDS if legacy else _ENTRY_FIELDS):
+                    _LEGACY_ENTRY_FIELDS if legacy else
+                    _V5_ENTRY_FIELDS if v5 else _ENTRY_FIELDS):
                 continue
             work_id, fmt = item.get("work_id"), item.get("format")
             if not is_valid_work_id(work_id) or fmt not in READABLE_FORMATS:
@@ -2104,6 +2212,7 @@ class FullTextIndex:
                     or not isinstance(item.get("in_part"), bool):
                 continue
             in_part, mac = item["in_part"], item.get("mac")
+            words = None
             if legacy:
                 segments = _sane_segments(item.get("segments"))
                 if segments is None:
@@ -2120,8 +2229,18 @@ class FullTextIndex:
                         or not isinstance(blob, str) \
                         or len(blob) > MAX_INDEX_BLOB_CHARS:
                     continue
-                expected = _blob_mac(self._key, work_id, fmt, chars,
-                                     blob, in_part)
+                if v5:
+                    expected = _blob_mac_v5(self._key, work_id, fmt,
+                                            chars, blob, in_part)
+                else:
+                    words = item.get("words")
+                    if words is not None and (
+                            not isinstance(words, str)
+                            or len(words) > MAX_INDEX_BLOB_CHARS):
+                        continue
+                    expected = _blob_mac(self._key, work_id, fmt,
+                                         chars, blob, in_part,
+                                         words or "")
             # Compare as bytes: a planted/corrupt non-ASCII mac
             # must be refused like any other bad entry, not raise
             # TypeError out of compare_digest(str, str) and take
@@ -2132,23 +2251,27 @@ class FullTextIndex:
                 # Planted, edited, or pre-authentication entry: the
                 # cached words are not proven to be the work's.
                 continue
-            if legacy:
-                # Migration, not re-extraction: the words /4 proved
-                # are packed and re-authenticated under /5, and the
-                # next real save writes the new file. A legacy shelf
-                # was capped at 20M characters, so it always fits
-                # the caps below unless its text will not compress
-                # at all -- then the excess simply re-extracts.
-                blob = _pack_segments(segments)
+            if legacy or v5:
+                # Migration, not re-extraction: the words the old
+                # format proved are packed (from /4) and
+                # re-authenticated under /6, and the next real save
+                # writes the new file. A legacy shelf was capped at
+                # 20M characters, so it always fits the caps below
+                # unless its text will not compress at all -- then
+                # the excess simply re-extracts.
+                if legacy:
+                    blob = _pack_segments(segments)
                 mac = _blob_mac(self._key, work_id, fmt, chars,
                                 blob, in_part)
                 self._dirty = True
             if total + chars > MAX_INDEX_CHARS \
-                    or blobs + len(blob) > MAX_INDEX_BLOB_CHARS:
+                    or blobs + len(blob) + len(words or "") \
+                    > MAX_INDEX_BLOB_CHARS:
                 continue
             total += chars
-            blobs += len(blob)
-            self.entries[work_id] = (fmt, in_part, chars, blob, mac)
+            blobs += len(blob) + len(words or "")
+            self.entries[work_id] = (fmt, in_part, chars, blob, mac,
+                                     words)
 
     def holds(self, work_id: str, fmt: str) -> bool:
         """Whether the index holds this work, without decoding it:
@@ -2198,11 +2321,118 @@ class FullTextIndex:
             if segments is None:
                 del self.entries[work_id]
                 self._plain.pop(work_id, None)
+                self._words_plain.pop(work_id, None)
                 self._dirty = True
                 self._generation += 1
                 return None
             self._remember_plain(work_id, segments)
         return segments, entry[1]
+
+    def has_word_index(self, work_id: str, fmt: str) -> bool:
+        """Whether a persisted word index rides with this work,
+        without decoding it: asking must never cost what reading
+        costs."""
+        with self._lock:
+            entry = self.entries.get(work_id)
+            return entry is not None and entry[0] == fmt \
+                and entry[5] is not None
+
+    def get_word_index(self, work_id: str, fmt: str):
+        """The persisted word index for a cached work, or None.
+        Decoding happens outside the lock, once per work per
+        session; a blob that does not decode to a word index
+        inside the declared caps loses only its word blob -- the
+        text entry stays and the index is rebuilt from it, never
+        a fatal error and never a trusted answer."""
+        with self._lock:
+            entry = self.entries.get(work_id)
+            if entry is None or entry[0] != fmt or entry[5] is None:
+                return None
+            known = self._words_plain.get(work_id)
+            if known is not None:
+                return known
+        index = _unpack_word_index(entry[5])
+        with self._lock:
+            if self.entries.get(work_id) != entry:
+                return None
+            if index is None:
+                fmt0, in_part, chars, blob, mac, _w = entry
+                self.entries[work_id] = (
+                    fmt0, in_part, chars, blob,
+                    _blob_mac(self._key, work_id, fmt0, chars, blob,
+                              in_part) if self._key else mac, None)
+                self._dirty = True
+                self._generation += 1
+                return None
+            self._words_plain[work_id] = index
+        return index
+
+    def put_word_index(self, work_id: str, fmt: str,
+                       index: dict) -> bool:
+        """Persist one work's built word index beside its text,
+        under the entry's MAC, evicting least recently used
+        entries if the shared blob cap says so. False when the
+        work is not cached, or its word blob alone is past the
+        disk cap: the session keeps its in-memory index either
+        way, the work is simply rebuilt next session."""
+        # Only an index inside the builder's declared caps may be
+        # persisted: what build_word_index would have refused is
+        # refused here too, never written under the shelf's MAC.
+        if len(index) > MAX_WORD_INDEX_TOKENS_PER_WORK:
+            return False
+        surfaces_total = 0
+        surface_chars = 0
+        for token, (count, surfaces) in index.items():
+            if not isinstance(token, str) or not token \
+                    or len(token) > MAX_QUERY_CHARS \
+                    or not isinstance(count, int) \
+                    or isinstance(count, bool) \
+                    or not 1 <= count \
+                    <= MAX_WORD_INDEX_RAW_WORDS_PER_WORK \
+                    or len(surfaces) > MAX_SURFACES_PER_TOKEN:
+                return False
+            surfaces_total += len(surfaces)
+            surface_chars += sum(len(s) for s in surfaces)
+            if surfaces_total > MAX_WORD_INDEX_SURFACES_PER_WORK \
+                    or surface_chars \
+                    > MAX_WORD_INDEX_SURFACE_CHARS_PER_WORK:
+                return False
+        packed = _pack_word_index(index)
+        if len(packed) > MAX_INDEX_BLOB_CHARS:
+            return False
+        with self._lock:
+            entry = self.entries.get(work_id)
+            if entry is None or entry[0] != fmt:
+                return False
+            fmt0, in_part, chars, blob, _mac, _w = entry
+            mac = _blob_mac(self._ensure_key(), work_id, fmt0,
+                            chars, blob, in_part, packed) \
+                if self.path else ""
+            self.entries[work_id] = (fmt0, in_part, chars, blob,
+                                     mac, packed)
+            self._words_plain[work_id] = index
+            while self._blob_chars() > MAX_INDEX_BLOB_CHARS:
+                oldest = next(iter(self.entries))
+                if oldest == work_id:
+                    # Its own word blob fits alone (checked above)
+                    # but not beside its text: drop the word blob,
+                    # never the book's text entry.
+                    bare = _blob_mac(self._ensure_key(), work_id,
+                                     fmt0, chars, blob, in_part) \
+                        if self.path else ""
+                    self.entries[work_id] = (fmt0, in_part, chars,
+                                             blob, bare, None)
+                    self._words_plain.pop(work_id, None)
+                    self._dirty = True
+                    self._generation += 1
+                    return False
+                del self.entries[oldest]
+                self._plain.pop(oldest, None)
+                self._words_plain.pop(oldest, None)
+                self.evictions += 1
+            self._dirty = True
+            self._generation += 1
+            return True
 
     def put(self, work_id: str, fmt: str,
             segments: list[tuple[str, str]],
@@ -2228,8 +2458,9 @@ class FullTextIndex:
         with self._lock:
             self.entries.pop(work_id, None)
             self._plain.pop(work_id, None)
+            self._words_plain.pop(work_id, None)
             self.entries[work_id] = (fmt, bool(in_part), chars,
-                                     blob, mac)
+                                     blob, mac, None)
             while len(self.entries) > MAX_INDEX_WORKS \
                     or self.total_chars > MAX_INDEX_CHARS \
                     or self._blob_chars() > MAX_INDEX_BLOB_CHARS:
@@ -2238,6 +2469,7 @@ class FullTextIndex:
                     break
                 del self.entries[oldest]
                 self._plain.pop(oldest, None)
+                self._words_plain.pop(oldest, None)
                 self.evictions += 1
             if work_id in self.entries:
                 self._remember_plain(work_id, segments)
@@ -2248,6 +2480,7 @@ class FullTextIndex:
     def discard(self, work_id: str) -> None:
         with self._lock:
             self._plain.pop(work_id, None)
+            self._words_plain.pop(work_id, None)
             if self.entries.pop(work_id, None) is not None:
                 self._dirty = True
                 self._generation += 1
@@ -2261,6 +2494,7 @@ class FullTextIndex:
             for work_id in stale:
                 del self.entries[work_id]
                 self._plain.pop(work_id, None)
+                self._words_plain.pop(work_id, None)
             if stale:
                 self._dirty = True
                 self._generation += 1
@@ -2280,8 +2514,9 @@ class FullTextIndex:
             "format": INDEX_FORMAT,
             "entries": [
                 {"work_id": work_id, "format": fmt, "chars": chars,
-                 "blob": blob, "in_part": in_part, "mac": mac}
-                for work_id, (fmt, in_part, chars, blob, mac)
+                 "blob": blob, "in_part": in_part, "mac": mac,
+                 "words": words}
+                for work_id, (fmt, in_part, chars, blob, mac, words)
                 in entries.items()
             ],
         }, ensure_ascii=False)

@@ -4285,6 +4285,8 @@ class Node:
         pending = [entry for entry in
                    self._held_readable()[:MAX_WORKS_SCANNED]
                    if (entry[1], entry[4]) not in ready
+                   and not self.fulltext_index.has_word_index(
+                       entry[1], entry[4])
                    and entry[2].size <= MAX_WORK_BYTES]
         return len(pending), sum(entry[2].size for entry in pending)
 
@@ -4309,8 +4311,16 @@ class Node:
             # Presence only: the segments are already in hand, and
             # asking the index must not decode the book again.
             return None
-        built = None if total >= MAX_WORD_INDEX_TOKENS_TOTAL \
-            else build_word_index(segments)
+        # A word index persisted by an earlier session (format /6,
+        # authenticated with the work's text) is loaded, never
+        # rebuilt: rebuilding was the whole first-search cost.
+        # One this session's total cap cannot hold is still not
+        # kept, exactly as a fresh build would not be.
+        built = self.fulltext_index.get_word_index(work_id, fmt)
+        fresh = built is None
+        if fresh:
+            built = None if total >= MAX_WORD_INDEX_TOKENS_TOTAL \
+                else build_word_index(segments)
         with self._word_index_lock:
             if key in self._word_indexes:
                 return self._word_indexes[key]
@@ -4320,6 +4330,11 @@ class Node:
                     > MAX_WORD_INDEX_TOKENS_TOTAL:
                 built = None
             self._word_indexes[key] = built
+            if built is not None and fresh:
+                # Earned once, kept for every later session; the
+                # search's own save_if_dirty writes it out.
+                self.fulltext_index.put_word_index(
+                    work_id, fmt, built)
             return built
 
     def search_full_text(self, query: str, limit: int = 50,

@@ -148,7 +148,7 @@ def test_corrupt_and_hostile_blobs_lose_only_their_entry(tmp_path):
         blob = base64.b64encode(zlib.compress(raw)).decode()
         entries.append({
             "work_id": wid(n), "format": "txt", "chars": chars,
-            "blob": blob, "in_part": False,
+            "blob": blob, "in_part": False, "words": None,
             "mac": fulltext._blob_mac(key, wid(n), "txt", chars,
                                       blob, False)})
     (tmp_path / INDEX_FILENAME).write_text(json.dumps(

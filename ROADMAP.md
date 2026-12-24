@@ -4997,6 +4997,25 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.37.0 (2026-12-24): the first full-text
+  search of a session no longer re-tokenizes the shelf.
+  Measured defect from the 0.36.0 pass: even with the
+  persistent text index warm, the first search paid 3.5s of
+  CPU (8.1s cold) rebuilding every work's word index, because
+  that index lived only in memory. The full-text index is
+  now format /6: a work's word index rides beside its text
+  as a second compressed blob under the same HMAC, is
+  loaded — never rebuilt — by the next session, and an
+  edited, replayed, or over-cap word blob verifies or
+  decodes nowhere and is rebuilt from the verified text.
+  /4 and /5 files migrate in place, re-authenticated,
+  nothing re-extracted. Measured on the 48-work starter:
+  first warm search 3.52s → 1.29s of CPU (the remainder is
+  decoding the segments themselves for snippets), repeated
+  searches unchanged, hit lists identical cold, warm, and
+  repeated. Six new tests pin the round trip, tamper and
+  replay refusal, the /5 migration, and the caps.
+
 - [x] Release 0.36.0 (2026-12-24): an import that brings
   nothing now says so. Hidden clients on the published
   0.35.0 (common 8.5, hurried 7.0, technical 7.5) confirmed

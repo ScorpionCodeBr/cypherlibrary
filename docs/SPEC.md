@@ -967,7 +967,17 @@ entries are dropped individually — re-verifying the held bytes
 proves the book, not that cached segments came from it, so an
 entry whose HMAC does not verify under this shelf's key (planted,
 edited, or pre-authentication) is never trusted and the work is
-re-extracted. Whoever can read the whole shelf directory can read
+re-extracted. Since format /6 an entry may also carry the work's
+word index (per-token counts and spellings, built once from the
+verified segments) as a second compressed blob under the same
+HMAC, so a new session's first full-text search loads it instead
+of re-tokenizing the shelf — measured on the 48-work starter,
+3.5s of CPU warm before /6, 1.3s after (the rest is decoding the
+segments themselves for snippets). A word blob edited, replayed
+under another work, or past the builder's declared caps verifies
+or decodes nowhere and is rebuilt from the verified text; /4 and
+/5 files migrate in place, re-authenticated, nothing re-extracted.
+Whoever can read the whole shelf directory can read
 the key and forge entries, as they can replace any state file. An entry is consulted
 only after the held bytes re-verify, only for a work still held, and
 only for the format it was extracted as; unpinning a work, or

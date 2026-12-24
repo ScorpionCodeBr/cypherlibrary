@@ -268,8 +268,10 @@ def test_the_persisted_index_still_holds_the_original_text(tmp_path):
     # whole -- the words kept are still the edition's own. /5
     # stores each work as a compressed authenticated blob, so
     # the plain words no longer sit in the file; what must hold
-    # is that reopening gives the original text back exactly.)
-    assert INDEX_FORMAT == "cypherlibrary-fulltext-index/5"
+    # is that reopening gives the original text back exactly.
+    # /6 adds the persisted word index under the same MAC; the
+    # text an entry gives back is unchanged.)
+    assert INDEX_FORMAT == "cypherlibrary-fulltext-index/6"
     work_id = "cl1-" + "0" * 63 + "1"
     segments = [("I", "A theoria e a janella da pharmacia.")]
     index = FullTextIndex(tmp_path)
