@@ -4997,6 +4997,32 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.39.0 (2026-12-24): the catalog folds old
+  Portuguese spelling, the way full-text search always did.
+  Hidden clients on the published 0.38.0 (common 7.5,
+  hurried 7.5, technical 8.0) confirmed the asymmetry end to
+  end: inside a book, "teatro" found "theatro"; in the
+  catalog, "Marília de Dirceu" found nothing, because the
+  record prints "Marilia de Dirceo". The folding now lives
+  in one light module (`spelling.py`) shared by both
+  searches, and the catalog applies it additively -- record
+  fields index each word's modern folding beside the word
+  itself, and a query token answers in both spellings -- so
+  every match that existed still exists: "dirceu" finds
+  Dirceo, "theoria" finds a modern Teoria, the author filter
+  finds Queirós under "queiroz", and a "teatro" tag filter
+  meets a curator's "theatro". The whole-word table gained
+  the unambiguous inglez/brazileiro families (brazileiro
+  leaves the declared-miss list, stated in the code and the
+  test). Declared limits stay declared: a z between vowels
+  is not folded by rule, short old prefixes ("theo") still
+  miss, codes and numbers (ISBN, DOI, year, cc0) are never
+  expanded, and plurals/synonyms are a separate, later
+  slice. The reader's genre shortcuts count an old-spelled
+  tag under its modern genre, so a shortcut's number still
+  agrees with its click. (Release 0.38.0, same day: running
+  with no command opens the reader.)
+
 - [x] Release 0.37.0 (2026-12-24): the first full-text
   search of a session no longer re-tokenizes the shelf.
   Measured defect from the 0.36.0 pass: even with the

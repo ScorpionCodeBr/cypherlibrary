@@ -30,6 +30,7 @@ from typing import NamedTuple
 
 from .catalog import ARTICLE_KINDS, CatalogRecord
 from .i18n import own_tag_display
+from .spelling import _old_spelling
 
 # Kind filter values: "book" (no article kind), "article" (any
 # article kind), or one exact article kind.
@@ -266,6 +267,55 @@ def _match_kind(token: str, text: str) -> int:
     return 0
 
 
+def _token_forms(token: str) -> tuple[str, ...]:
+    """The forms one query token answers to: itself, plus its
+    old-spelling folding when that differs.
+
+    Old spelling is the same word, not a different one (the
+    full-text search has folded it since its first slice), so the
+    catalog folds it too, additively: the raw form always stays,
+    which is what keeps an old-spelling prefix typed on purpose
+    (``camill`` for Camillo, ``theo``) working exactly as before.
+    Only a purely alphabetic token of 2-32 letters expands -- a
+    token with a digit is an ISBN, a DOI, a year or a code like
+    ``cc0`` and stays exact -- and a lone ``y`` expands too, since
+    one letter already matches whole words only. Declared limit:
+    a short old prefix against a modern record still misses
+    (``theo``, ``athe``: the th rule needs six letters in the
+    whole word, and loosening it would merge English words)."""
+    if token == "y" or (token.isalpha() and 2 <= len(token) <= 32):
+        folded = _old_spelling(token)
+        if folded != token:
+            return (token, folded)
+    return (token,)
+
+
+def _match_kind_forms(forms: tuple[str, ...], text: str) -> int:
+    """The best :func:`_match_kind` over a token's forms."""
+    best = 0
+    for form in forms:
+        kind = _match_kind(form, text)
+        if kind > best:
+            best = kind
+            if best == 2:
+                break
+    return best
+
+
+def _with_old_forms(words: list[str]) -> list[str]:
+    """Field words plus, for each, its old-spelling folding when
+    different, so a record printed ``Dirceo`` also answers
+    ``dirceu``. Additive only: every word the field answered
+    before still answers, in the same place."""
+    out = list(words)
+    for word in words:
+        if word.isalpha():
+            folded = _old_spelling(word)
+            if folded != word:
+                out.append(folded)
+    return out
+
+
 def _fold_tag(tag: str) -> str:
     """One tag as the filter compares it: folded, with the
     separators a code uses (``public-domain``) and the spaces a
@@ -309,19 +359,22 @@ def _build_parts(record: CatalogRecord) -> _RecordParts:
         if shown:
             words = _field_tokens(shown) + _field_tokens(tag)
             own_tags.extend(words)
-            tags.append(("", _joined(words)))
+            tags.append(("", _joined(_with_old_forms(words))))
         else:
             words = _field_tokens(tag)
             curator_tags.extend(words)
-            tags.append((_joined(words), ""))
+            tags.append((_joined(_with_old_forms(words)), ""))
     fields = (
-        (5, _joined(_field_tokens(record.title))),
-        (3, _joined(_field_tokens(record.author))),
-        (2, _joined(curator_tags)),
+        (5, _joined(_with_old_forms(_field_tokens(record.title)))),
+        (3, _joined(_with_old_forms(_field_tokens(record.author)))),
+        (2, _joined(_with_old_forms(curator_tags))),
+        # Only the edition's words fold old spelling here: the
+        # rest of this field is language, format, ISBN, DOI and
+        # year, which are codes and numbers, never spellings.
         (1, _joined(_field_tokens(" ".join([
-            record.language, record.format, record.edition,
+            record.language, record.format,
             record.isbn, record.doi, str(record.year or ""),
-        ])))),
+        ])) + _with_old_forms(_field_tokens(record.edition)))),
     )
     # Distinct tags only: a record repeating one tag 64 times must
     # not prepare, or be walked, 64 times.
@@ -555,11 +608,12 @@ class SearchFilters:
                 continue
             # Quick reject on the combined tag words before walking
             # the tags one by one over a whole catalog.
-            if not all(_match_kind(token, parts.fields[2][1])
+            if not all(_match_kind_forms(_token_forms(token),
+                                         parts.fields[2][1])
                        or f" {token} " in parts.whole_tag_words
                        for token in tokens):
                 continue
-            if any(all(_match_kind(token, prefix)
+            if any(all(_match_kind_forms(_token_forms(token), prefix)
                        or f" {token} " in whole
                        for token in tokens)
                    for prefix, whole in parts.tags):
@@ -581,7 +635,8 @@ class SearchFilters:
             # does, so author "ado" no longer finds Machado from
             # inside his name and "mach" still does.
             author_text = _record_parts(record).fields[1][1]
-            if not all(_match_kind(token, author_text)
+            if not all(_match_kind_forms(_token_forms(token),
+                                         author_text)
                        for token in self._author_tokens):
                 return False
         if self.year_from is not None or self.year_to is not None:
@@ -628,7 +683,11 @@ def search_records(
     tag, while "clássico" and "cc0" typed whole find what they
     name; a curator's specific tag keeps its prefixes. An
     apostrophe may be typed away ("davila") and an ordinal answers
-    its bare number ("3" for ``3º``). Field weight ranks first;
+    its bare number ("3" for ``3º``). Old Portuguese spelling is
+    the same word, folded on both sides exactly as full-text
+    search folds it (``dirceu`` finds the record printed
+    ``Dirceo``, ``theatro`` a modern ``teatro``), additively, so
+    every match above still matches. Field weight ranks first;
     among records of equal weight, the one matching more tokens as
     whole words comes before a prefix-only match. There is no
     stemming and no typo correction inside the search itself
@@ -663,8 +722,9 @@ def search_records(
         for token in query_tokens:
             best = 0
             exact = False
+            forms = _token_forms(token)
             for weight, text in parts.fields:
-                kind = _match_kind(token, text)
+                kind = _match_kind_forms(forms, text)
                 if kind:
                     best = max(best, weight)
                     exact = exact or kind == 2
@@ -759,7 +819,8 @@ def _token_answers(token: str, parts: _RecordParts) -> bool:
     above would: a word start in a weighted field, or a whole
     shelf-wide tag or license word. A token some record answers is
     spelled as this shelf spells it, so it is never corrected."""
-    return (any(_match_kind(token, text) for _, text in parts.fields)
+    forms = _token_forms(token)
+    return (any(_match_kind_forms(forms, text) for _, text in parts.fields)
             or f" {token} " in parts.whole_tag_words
             or f" {token} " in parts.license_words)
 

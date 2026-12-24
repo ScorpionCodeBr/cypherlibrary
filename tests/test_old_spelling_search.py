@@ -163,6 +163,15 @@ def test_distinct_words_are_never_merged():
         assert count(f"Só {printed} {printed} aqui.", printed) == 2
 
 
+def test_brazileiro_and_ingleza_now_fold_by_the_whole_word_table():
+    # Decided with the catalog-spelling slice (design 2026-12-18
+    # 22:12, section 2.1): whole-word table entries are exactly
+    # for unambiguous forms like these, so they fold in full-text
+    # search too -- brazileiro left the declared-miss list below.
+    assert count("O brazileiro antigo.", "brasileiro") == 1
+    assert count("A lingua ingleza antiga.", "inglesa") == 1
+
+
 def test_the_declared_misses_and_collisions_stay_declared():
     # Refused rather than guessed at: thr would merge through and
     # trough, -oe would take põe, -aes would take mais and pais,
@@ -173,7 +182,6 @@ def test_the_declared_misses_and_collisions_stay_declared():
                            ("machina", "máquina"),
                            ("chimica", "química"), ("echo", "eco"),
                            ("baptista", "batista"),
-                           ("brazileiro", "brasileiro"),
                            ("asthma", "asma")]:
         assert count(f"O {printed} antigo.", typed) is None, printed
     # And the collisions chosen with open eyes, small against the

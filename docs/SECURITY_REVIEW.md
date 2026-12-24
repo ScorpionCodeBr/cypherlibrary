@@ -121,7 +121,7 @@ failure putting it back; the archive is not encrypted or signed,
 so the preview proves consistency and that the shelf opens, never
 whose it was; `network.json` is in neither the backup inventory
 nor restore's allowed paths, so a restored shelf starts with the
-network off; `test_restore_in_window.py`), `search.py`, `socks.py`, `starter.py`, `channel.py`, `showcase.py`,
+network off; `test_restore_in_window.py`), `search.py`, `socks.py`, `spelling.py` (the one old-Portuguese-spelling folding shared by full-text and catalog search: pure regex substitutions over a single folded word, length-capped before any rule runs so a hostile word cannot make it backtrack; `test_old_spelling_search.py`, `test_catalog_old_spelling.py`), `starter.py`, `channel.py`, `showcase.py`,
 `classics_bundled.py`,
 `sharedstate.py` (the node's locked containers: one reentrant lock
 per node, every listing a snapshot taken under it, no network or

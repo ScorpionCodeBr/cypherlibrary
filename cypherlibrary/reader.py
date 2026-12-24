@@ -149,6 +149,7 @@ from .curated_tags import GENRE_TAGS
 from .search import (SearchFilters, _tokens,
                      license_filter_phrases, partial_search,
                      suggest_query)
+from .spelling import _old_spelling
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
                        portrait_bytes)
@@ -7537,15 +7538,25 @@ def _shelf_vocabulary(node, language: str):
             return found
         own = own_tag_display(tag.strip())
         if not own and tag.isascii() \
-                and not _GENRE_START.search(tag):
+                and not _GENRE_START.search(tag) \
+                and not _GENRE_START.search(
+                    " ".join(_old_spelling(word)
+                             for word in _tokens(tag))):
             # Exact, not a guess: an ASCII tag folds to its own
             # lowercase, so a genre beginning one of its words
-            # would show its first three letters here.  Anything
-            # accented is tokenized whole below.
+            # would show its first three letters here -- in the
+            # tag's own spelling or, since the catalog folds old
+            # spelling too, in its modern folding (``theatro``
+            # counts for teatro, as its filter click now shows).
+            # Anything accented is tokenized whole below.
             if len(tag_genres) < 20_000:
                 tag_genres[tag] = ()
             return ()
         words = _tokens(tag) + (_tokens(own) if own else [])
+        # The modern folding of each word counts too, so the
+        # shortcut's number agrees with the tag filter's click.
+        words += [folded for word in list(words)
+                  if (folded := _old_spelling(word)) != word]
         matched = []
         for word in words:
             genre = _GENRE_BY_START.get(word[:3])

@@ -858,8 +858,16 @@ must all match; title matches weigh most, then author, then tags, then
 other metadata. Matching is case- and accent-insensitive and by word
 start, never inside a word: "mach" finds Machado and "eca" finds only
 Eça, where matching inside words once returned the whole starter
-shelf for "Eça" because folded `eca` sits inside `colecao`. A
-one-character token matches only a whole word ("A Capital Federal",
+shelf for "Eça" because folded `eca` sits inside `colecao`. Old
+Portuguese spelling is folded on both sides, additively, by the
+single folding in `spelling.py` that full-text search also uses:
+a record's title, author, tags and edition index each word's
+modern folding beside the word itself, and a query token (and
+the author and tag filters) answers in both spellings, so
+"dirceu" finds the record printed "Dirceo" and "theoria" a
+modern "Teoria", while every previous match still matches.
+Tokens carrying a digit (ISBN, DOI, year, codes) never expand.
+A one-character token matches only a whole word ("A Capital Federal",
 a lone initial), and LIV's own tags — which sit on nearly every work
 and are not shown on the card — answer only whole words, in the
 displayed Portuguese words and in the signed code (`starter-commons`)

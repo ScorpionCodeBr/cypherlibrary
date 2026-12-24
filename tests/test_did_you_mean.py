@@ -56,7 +56,11 @@ def test_the_measured_typo_meets_the_real_book():
     assert suggest_query(SHELF, "dom casmuro") == "dom Casmurro"
     assert suggest_query(SHELF, "casmuror") == "Casmurro"
     assert suggest_query(SHELF, "machdo") == "Machado"
-    assert suggest_query(SHELF, "queiroz") == "Queirós"
+    # "queiroz" needed no suggestion since the catalog folded
+    # old spelling (grafia fatia 1): the search itself finds
+    # Queirós now, so the token is answered, never corrected.
+    assert search_records(SHELF, "queiroz")
+    assert suggest_query(SHELF, "queiroz") is None
     assert suggest_query(SHELF, "clasico") == "clássico"
     assert suggest_query(SHELF, "histora") == "história"
 
@@ -81,7 +85,10 @@ def test_nothing_close_means_no_invention():
 def test_filters_are_never_pointed_past():
     txt = SearchFilters(formats=("txt",))
     assert suggest_query(SHELF, "casmuro", filters=txt) is None
-    assert suggest_query(SHELF, "cadernno", filters=txt) == "Caderno"
+    # "cadernno" is old spelling (doubled consonant), folded by
+    # the search itself since grafia fatia 1; a plain typo of the
+    # same word still earns its suggestion inside the filter.
+    assert suggest_query(SHELF, "caderbo", filters=txt) == "Caderno"
     held = SearchFilters(held_only=True)
     assert suggest_query(
         SHELF, "casmuro", filters=held,
@@ -97,7 +104,7 @@ def test_the_cost_is_capped_not_catalog_sized(monkeypatch):
     # bound, are simply not seen -- never a longer wait.
     monkeypatch.setattr(search_module, "MAX_SUGGEST_RECORDS", 2)
     assert suggest_query(SHELF, "casmuro") == "Casmurro"
-    assert suggest_query(SHELF, "queiroz") is None
+    assert suggest_query(SHELF, "queirpz") is None
     monkeypatch.setattr(search_module, "MAX_SUGGEST_RECORDS", 10_000)
     monkeypatch.setattr(search_module, "MAX_SUGGEST_WORDS", 3)
     assert suggest_query(SHELF, "queiroz") is None
