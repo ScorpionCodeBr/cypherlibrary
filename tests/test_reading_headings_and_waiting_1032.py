@@ -201,10 +201,10 @@ def test_the_wait_can_be_stopped_and_the_count_stays_real(
         # Automatic, but slow, said plainly, with the hand update
         # prominent and the way to stop it. No script, and no
         # pretend live region: nothing changes in place here.
-        assert STOCKING_REFRESH_SECONDS == 15
-        assert (f'<meta http-equiv="refresh" content="15; '
+        assert STOCKING_REFRESH_SECONDS == 5
+        assert (f'<meta http-equiv="refresh" content="5; '
                 f'url={step}">') in page
-        assert "recarrega sozinha a cada 15 segundos" in page
+        assert "recarrega sozinha a cada 5 segundos" in page
         assert "leitor de tela recomeça" in page
         assert f'<a class="work-action" href="{step}">' in page
         assert "Atualizar agora" in page

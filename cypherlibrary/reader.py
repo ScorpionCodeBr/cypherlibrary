@@ -173,16 +173,24 @@ MAX_STOCKING_STEPS = 8
 # person can watch move without hammering a slow disk, and long
 # enough to come back from the rest of LIV to the book or shelf
 # the click was always headed to.
-# Fifteen, not two: with no script, updating the count means
-# reloading the whole document, and every reload starts a
-# screen reader over and drops keyboard focus (hidden clients,
-# 2026-12-18). Fifteen seconds lets a person read the page and
-# reach a link; the page itself offers updating now by hand and
-# stopping the automatic reloading altogether, which is the
-# real fix a meta refresh allows. The count can therefore be up
-# to fifteen seconds old on the automatic page -- said on the
-# page, never dressed as live.
-STOCKING_REFRESH_SECONDS = 15
+# Five, not fifteen and not two: with no script, updating the
+# count means reloading the whole document, and every reload
+# starts a screen reader over and drops keyboard focus (hidden
+# clients, 2026-12-18) -- the cost that chose fifteen. But
+# fifteen hid the work it was waiting for: a whole stocking of
+# the 48 starter works measured 6-9 seconds, so the automatic
+# page sat on "started 0 seconds ago" for the entire stocking
+# and only moved once everything was already done (hidden
+# clients, 2026-12-24, common persona, MEDIUM). Five is the
+# named compromise: long enough to read this short page and
+# reach a link between reloads, short enough that the count is
+# seen moving inside a typical stocking. The mitigations that
+# make any refresh honest stay: the count takes the focus on
+# each arrival, updating now by hand is prominent, and a
+# version that never reloads by itself is one link away. The
+# count can therefore be up to five seconds old on the
+# automatic page -- said on the page, never dressed as live.
+STOCKING_REFRESH_SECONDS = 5
 STOCKING_RESULT_SECONDS = 600
 # A search inside the books, running behind a state page when it
 # is slow enough to owe one. The first search of a session reads,
@@ -197,10 +205,10 @@ STOCKING_RESULT_SECONDS = 600
 # grace below never shows a state page at all -- a warm search
 # lands on its results exactly as before, with no artificial
 # wait added to buy the sign of life. The refresh is two
-# seconds, not fifteen: stocking can take minutes, so fifteen
-# seconds of staleness is small against it, while a search is
-# usually seconds and a fifteen-second reload would hold the
-# finished results hostage far longer than the search took.
+# seconds, not five: a search is usually seconds, so even the
+# stocking page's five seconds of staleness would hold the
+# finished results hostage far longer than the search took,
+# while stocking can take minutes on a slow computer.
 # The accessibility cost the stocking page names is real here
 # too, so the same answers ride along -- the count takes the
 # focus on each arrival, updating by hand is the prominent way,
@@ -10724,15 +10732,36 @@ class Reader:
             self._stocking_steps = {
                 name: step for name, step
                 in self._stocking_steps.items() if step[1] > now}
-            while len(self._stocking_steps) >= MAX_STOCKING_STEPS:
-                oldest = min(self._stocking_steps,
-                             key=lambda n: self._stocking_steps[n][1])
-                del self._stocking_steps[oldest]
-            name = secrets.token_urlsafe(32)
-            while name in self._stocking_steps:
+            # A repeated click is the same consent, not a new
+            # one (hidden clients, 2026-12-24: a triple click
+            # minted three waiting addresses and three jobs over
+            # one shelf). A stocking of this same action already
+            # running, or a step for it still waiting to be
+            # claimed, is the address this click lands on too --
+            # one job, one waiting page, however many clicks.
+            self._prune_stocking_jobs(now)
+            name = None
+            for job_name, job in self._stocking_jobs.items():
+                if job["result"] is None \
+                        and job["action"] == action:
+                    name = job_name
+                    break
+            if name is None:
+                for step_name, step in self._stocking_steps.items():
+                    if step[0] == action:
+                        name = step_name
+                        break
+            if name is None:
+                while len(self._stocking_steps) >= MAX_STOCKING_STEPS:
+                    oldest = min(
+                        self._stocking_steps,
+                        key=lambda n: self._stocking_steps[n][1])
+                    del self._stocking_steps[oldest]
                 name = secrets.token_urlsafe(32)
-            self._stocking_steps[name] = (
-                action, now + STOCKING_STEP_SECONDS)
+                while name in self._stocking_steps:
+                    name = secrets.token_urlsafe(32)
+                self._stocking_steps[name] = (
+                    action, now + STOCKING_STEP_SECONDS)
         step = f"/stocking/{name}"
         if action == "showcase":
             doing = self._t(
@@ -10846,11 +10875,24 @@ class Reader:
                 step = self._stocking_steps.pop(name, None)
                 if step is None or step[1] <= now:
                     return None
-                job = {"action": step[0], "started": now, "done": 0,
-                       "total": 0, "current": "", "result": None,
-                       "finished": 0.0}
+                # Two consented steps for the same action claimed
+                # in the same breath (the clicks raced past the
+                # waiting page's own dedup) share the one running
+                # job instead of starting a second stocking over
+                # the same shelf: this name becomes another
+                # address for that job, and its state page and
+                # landing are the job's own.
+                for other in self._stocking_jobs.values():
+                    if other["result"] is None \
+                            and other["action"] == step[0]:
+                        job = other
+                        break
+                if job is None:
+                    job = {"action": step[0], "started": now,
+                           "done": 0, "total": 0, "current": "",
+                           "result": None, "finished": 0.0}
+                    starting = job
                 self._stocking_jobs[name] = job
-                starting = job
             elif job["result"] is not None:
                 del self._stocking_jobs[name]
                 return job["result"]
@@ -10881,6 +10923,36 @@ class Reader:
             "{0} of {1} [[1:work ready|works ready]].",
             self._num(done), self._num(total))
 
+    def _stocking_live_count(self, job: dict) -> tuple[int, int]:
+        """The running job's count, reconciled with the shelf.
+
+        The job's progress is told as each work finishes, but a
+        work is already held here -- and already counted in the
+        shelf header's "works held here" -- the moment its bytes
+        land, a breath before the progress call lands (hidden
+        clients, 2026-12-24: one page said "34 works held here"
+        and "33 of 48 ready" at the same time, and both were
+        honestly counted, from two sources a moment apart). The
+        stocking marker names the planned works and the shelf
+        itself says how many of them are held, which is the
+        header's own source: the waiting page and the strip read
+        their count from it too, so one page never carries two
+        numbers for the same works. The job's own count remains
+        the floor (a marker a finished-then-cleared stocking
+        left behind can never lower it) and the total is the
+        job's, never the marker's word alone.
+        """
+        with self._stocking_lock:
+            done, total = job["done"], job["total"]
+        marker = interrupted_stocking(self.node)
+        if marker is not None:
+            held, planned = marker
+            if total:
+                done = max(done, min(held, total))
+            else:
+                done, total = max(done, held), planned
+        return done, total
+
     def _stocking_state_page(self, name: str, job: dict,
                              automatic: bool = True) -> bytes:
         """The stocking as it really stands, updating itself.
@@ -10894,9 +10966,9 @@ class Reader:
         and the shelf carries the way back here.
         """
         with self._stocking_lock:
-            done, total, current = (job["done"], job["total"],
-                                    job["current"])
+            current = job["current"]
             started = job["started"]
+        done, total = self._stocking_live_count(job)
         step = f"/stocking/{name}"
         # This run's clock, from its first page: hiding it for the
         # first seconds read as no elapsed time at all, and a
@@ -11055,11 +11127,12 @@ class Reader:
         running = self._running_stocking()
         if running is not None:
             name, job = running
-            if job["total"]:
+            live_done, live_total = self._stocking_live_count(job)
+            if live_total:
                 said = self._tf(
                     "The starter works are being put on your shelf: "
                     "{0} of {1} [[1:work ready|works ready]].",
-                    self._num(job["done"]), self._num(job["total"]))
+                    self._num(live_done), self._num(live_total))
             else:
                 said = self._t(
                     "The starter works are being put on your shelf.")
@@ -21350,6 +21423,45 @@ def make_reader_server(
 
         def log_message(self, *args):  # keep output clean
             pass
+
+        def send_error(self, code, message=None, explain=None):
+            # An address too long for the request line (a part
+            # number typed with a hundred thousand digits, hidden
+            # clients 2026-12-24) used to get the stock server's
+            # bare English 414 page -- the one answer in the
+            # reader with no words a person could act on. It gets
+            # the reader's own page instead: what happened, that
+            # nothing changed, and the way back to the shelf,
+            # where the book can be opened again and the part
+            # chosen there. Every other error keeps the stock
+            # answer; this one is the only code a reader can
+            # reach by typing in a page of their own.
+            if code == 414:
+                try:
+                    body = reader._render(
+                        reader._t("This address is too long"),
+                        reader._t(
+                            "<h1>This address is too long</h1>"
+                            "<p>It is longer than LIV can take in "
+                            "one address, so nothing was opened "
+                            "and nothing was changed. If you typed "
+                            "a very long part number, open the book "
+                            "again from your shelf and choose the "
+                            "part there — the parts are numbered "
+                            "from 1, and the book itself says how "
+                            "many it has.</p>")
+                        + '<p><a href="/shelf">'
+                        + reader._t("Back to your shelf")
+                        + "</a></p>")
+                    self._send(body, "text/html; charset=utf-8",
+                               status=414,
+                               extra={"Content-Security-Policy":
+                                      _PAGE_CSP})
+                    return
+                except Exception:
+                    pass
+            super().send_error(code, message=message,
+                               explain=explain)
 
         def _send(self, body: bytes, content_type: str, status: int = 200,
                   extra: dict | None = None):

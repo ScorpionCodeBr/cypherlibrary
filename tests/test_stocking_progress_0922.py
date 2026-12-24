@@ -221,9 +221,11 @@ def test_the_state_page_counts_lets_you_live_and_lands(tmp_path,
         seconds, again = _refresh(page)
         # Slow enough to read and act between reloads, never the
         # two seconds that restarted a screen reader (hidden
-        # clients, 2026-12-18); the manual page is pinned in
-        # test_reading_headings_and_waiting_1032.
-        assert seconds == 15 and again == step
+        # clients, 2026-12-18), and no longer the fifteen that
+        # hid a whole 6-9 second stocking behind a frozen page
+        # (hidden clients, 2026-12-24); the manual page is pinned
+        # in test_reading_headings_and_waiting_1032.
+        assert seconds == 5 and again == step
         assert "você pode usar o resto do liv" in page.lower()
         assert "Nenhuma estimativa" in page
         assert "<script" not in page

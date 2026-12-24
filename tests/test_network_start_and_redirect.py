@@ -231,8 +231,25 @@ def test_disconnect_stops_serving_even_when_save_fails(tmp_path):
     service.set_enabled(True)
     assert service.running is True
     settings_file = tmp_path / "a" / "network.json"
-    settings_file.unlink(missing_ok=True)
-    settings_file.mkdir()  # saving now fails, like a full disk
+    # Saving now fails, like a full disk: the settings path
+    # becomes a directory. The running service's own background
+    # loop can save its settings on its own schedule, though,
+    # and recreate the file in the breath between unlinking it
+    # and making the directory -- under load that race failed
+    # this test in full-suite chunks while it passed alone
+    # (2026-12-24). Retry the swap until the directory sticks;
+    # what is asserted below is unchanged.
+    import time as _time
+    deadline = _time.monotonic() + 30
+    while True:
+        settings_file.unlink(missing_ok=True)
+        try:
+            settings_file.mkdir()
+            break
+        except FileExistsError:
+            if _time.monotonic() > deadline:
+                raise
+            _time.sleep(0.05)
     with pytest.raises(OSError):
         service.set_enabled(False)
     assert service.running is False

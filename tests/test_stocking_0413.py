@@ -233,16 +233,34 @@ def test_steps_expire_and_stay_few():
     for _ in range(MAX_STOCKING_STEPS + 4):
         page = reader.stocking_page("starter").decode()
         steps.append(_step(page).removeprefix("/stocking/"))
-    assert len(reader._stocking_steps) == MAX_STOCKING_STEPS
-    # The oldest made room; the newest still counts, exactly once.
-    assert reader.claim_stocking_step(steps[0]) is None
+    # Repeated clicks are one consent (hidden clients,
+    # 2026-12-24): they all share the first step, so the steps
+    # stay not just few but one for the same action.
+    assert len(set(steps)) == 1
+    assert len(reader._stocking_steps) == 1
+    # The shared step still counts, exactly once.
     assert reader.claim_stocking_step(steps[-1]) == "starter"
     assert reader.claim_stocking_step(steps[-1]) is None
     # An expired step is the same nothing as an invented one.
-    name = steps[-2]
+    page = reader.stocking_page("starter").decode()
+    name = _step(page).removeprefix("/stocking/")
     action, _ = reader._stocking_steps[name]
     reader._stocking_steps[name] = (action, 0.0)
     assert reader.claim_stocking_step(name) is None
+    # The cap still binds when steps for other actions pile up:
+    # a new step makes room by dropping the oldest.
+    import time as _time
+    now = _time.monotonic()
+    with reader._stocking_lock:
+        reader._stocking_steps.clear()
+        for index in range(MAX_STOCKING_STEPS):
+            reader._stocking_steps[f"seeded-{index:02d}-" + "x" * 32] = (
+                "showcase", now + 600 + index)
+    page = reader.stocking_page("starter").decode()
+    newest = _step(page).removeprefix("/stocking/")
+    assert len(reader._stocking_steps) == MAX_STOCKING_STEPS
+    assert "seeded-00-" + "x" * 32 not in reader._stocking_steps
+    assert reader.claim_stocking_step(newest) == "starter"
 
 
 def test_waiting_page_speaks_english_too():

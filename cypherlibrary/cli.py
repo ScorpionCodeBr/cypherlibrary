@@ -2883,6 +2883,16 @@ def main(argv: list[str] | None = None) -> int:
                 DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_SYNC),
         )
     except ValueError as error:
+        # The fail-closed refusals (an unreadable trust list,
+        # pinning policy, or declined list) arrive here as one
+        # English sentence; a person sent to the terminal meets
+        # Portuguese first, like everywhere else in M1, with the
+        # original kept as the labelled technical detail.
+        print("A prateleira não pôde ser aberta do jeito que "
+              "está — nada foi mudado. O detalhe técnico abaixo "
+              "diz o motivo e o caminho.", file=sys.stderr)
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:", file=sys.stderr)
         print(str(error), file=sys.stderr)
         return 1
 
@@ -2892,6 +2902,15 @@ def main(argv: list[str] | None = None) -> int:
     # while the damaged bytes are unreadable, so an add cannot
     # overwrite the only copy of what they still hold.
     if node.state_files_unreadable:
+        print("Aviso: estes arquivos da prateleira estão "
+              "danificados e não puderam ser lidos: "
+              + ", ".join(node.state_files_unreadable)
+              + ". Eles ficaram intocados e nenhuma gravação "
+              "deste processo vai substituí-los; rode 'doctor' "
+              "para ver o dano e restaure de uma cópia de "
+              "segurança, se você tiver uma.", file=sys.stderr)
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:", file=sys.stderr)
         print("Warning: these shelf files are damaged and could "
               "not be read: "
               + ", ".join(node.state_files_unreadable)
@@ -2900,11 +2919,24 @@ def main(argv: list[str] | None = None) -> int:
               "the damage, and restore from a safety copy if "
               "you have one.", file=sys.stderr)
     if node.records_load_problem:
+        print("Aviso: o arquivo de fichas da prateleira está "
+              "danificado — o detalhe técnico abaixo diz o que "
+              "foi encontrado. Rode 'doctor' para ver o dano e "
+              "restaure de uma cópia de segurança, se você "
+              "tiver uma.", file=sys.stderr)
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:", file=sys.stderr)
         print(f"Warning: {node.records_load_problem}",
               file=sys.stderr)
         if node.records_load_unreadable and args.command in (
                 "add", "add-many", "fetch-list", "import-catalog",
                 "sync", "sync-known"):
+            print("Recusado: conserte ou apague o records.json "
+                  "primeiro (faça uma cópia dele, se você pode "
+                  "precisar dele) e rode este comando de novo.",
+                  file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print("Refused: fix or delete records.json first "
                   "(make a copy of it if you may need it), then "
                   "run this command again.", file=sys.stderr)
@@ -3375,6 +3407,12 @@ def main(argv: list[str] | None = None) -> int:
                 work_id = held[0]
                 print(f"Using {work_id}")
             elif len(held) > 1 and len(work_id) >= 10:
+                print(f"Este começo de código combina com "
+                      f"{len(held)} obras guardadas aqui; dê mais "
+                      f"caracteres para escolher uma:",
+                      file=sys.stderr)
+                print("Detalhe técnico, em inglês, para quem for "
+                      "investigar:", file=sys.stderr)
                 print(f"{work_id} matches {len(held)} works held "
                       "here; give more characters:", file=sys.stderr)
                 for candidate in held[:10]:
@@ -3387,6 +3425,8 @@ def main(argv: list[str] | None = None) -> int:
                       f"ficha chegou. Ela só pode ser gravada depois "
                       f"que os bytes chegarem de outra prateleira "
                       f"que a guarde.", file=sys.stderr)
+                print("Detalhe técnico, em inglês, para quem for "
+                      "investigar:", file=sys.stderr)
                 print(f"{work_id} is in the catalog but its bytes "
                       "are not on this shelf yet. Sync from a peer "
                       "that pins it, then get it again.",
@@ -3399,6 +3439,8 @@ def main(argv: list[str] | None = None) -> int:
                   f"código da obra (a busca mostra o código de cada "
                   f"uma) — se o código estiver certo, os bytes dela "
                   f"ainda não estão aqui.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"This node does not hold {args.work_id}. Check the "
                   "ID (search shows it), or sync from a peer that "
                   "pins it.", file=sys.stderr)
@@ -3408,6 +3450,8 @@ def main(argv: list[str] | None = None) -> int:
                   f"não batem com a ficha, então nada foi gravado — "
                   f"entregar um arquivo diferente do guardado seria "
                   f"pior que não entregar.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Integrity check failed, refusing to hand over the work: {error}", file=sys.stderr)
             return 1
         try:
@@ -3416,12 +3460,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Não consegui gravar em {args.out}: confira a "
                   f"pasta e o nome do arquivo de saída.",
                   file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot write {args.out}: {error}",
                   file=sys.stderr)
             return 1
         print(f"Pronto: gravei {len(data)} bytes conferidos em "
               f"{args.out} — o arquivo é exatamente a obra guardada, "
               f"byte a byte.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         print(f"Wrote {len(data)} verified bytes to {args.out}")
         return 0
 
@@ -3430,9 +3478,21 @@ def main(argv: list[str] | None = None) -> int:
         try:
             _write_output_file(args.file, data)
         except OSError as error:
+            print(f"Não consegui gravar em {args.file}: confira a "
+                  f"pasta e o nome do arquivo de saída.",
+                  file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot write {args.file}: {error}",
                   file=sys.stderr)
             return 1
+        print(f"Pronto: gravei o pacote do catálogo "
+              f"({len(data)} bytes) em {args.file} — ele leva "
+              f"fichas, coleções, manifestos, anúncios novos de "
+              f"prateleiras e declarações novas de guardiões; "
+              f"nenhum byte de obra e nenhuma chave.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         print(f"Wrote catalog bundle ({len(data)} bytes) to {args.file}")
         print("It carries records, collections, manifests, fresh peer "
               "announcements, and fresh holder statements — no work "

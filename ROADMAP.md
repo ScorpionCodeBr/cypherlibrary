@@ -4997,6 +4997,35 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.10 (2026-12-24): repeated stocking
+  clicks are one stocking, its count cannot contradict
+  the shelf, and the rest of the M1 terminal lot lands.
+  Hidden clients on the published 0.40.9 (common 7.5
+  and 8.5 in two passes, hurried 8.5, technical 7.5)
+  found a triple click minting three waiting addresses
+  and three stocking jobs over one shelf (the final
+  shelf was always exact — confusion and tripled work,
+  never corruption), a waiting page whose 15-second
+  reload hid a whole 6-9 second stocking behind a frozen
+  "started 0 seconds ago", and one page carrying "34
+  works held here" beside "33 of 48 ready". Now a
+  repeated click lands on the step or running job it
+  already set in motion, two steps claimed in the same
+  breath share the one job, the waiting count is read
+  from the stocking marker and the shelf itself — the
+  header's own source — and the reload is five seconds
+  (the accessibility mitigations are unchanged). The
+  M1 rest: ``export-catalog`` speaks Portuguese first
+  in success and error, every ``get`` answer labels its
+  English line, a damaged shelf's stderr warnings lead
+  with Portuguese, and the fail-closed trust/policy
+  refusal does too. An address too long for the request
+  line (``parte=`` with a hundred thousand digits) now
+  gets the reader's own 414 page instead of the stock
+  server's bare English one. Still open, named: the
+  ``stats`` output keys themselves, ``list``/``search``
+  wording, and the import-catalog refusal lines (the
+  technical client's wider M1 lot 2).
 - [x] Release 0.40.9 (2026-12-24): a preparation address
   that outlives its process answers honestly. Hidden
   clients on the published 0.40.8 (common 8, hurried 7,
