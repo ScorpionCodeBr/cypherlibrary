@@ -32,6 +32,19 @@ YJUCA = ("No meio das tabas de amenos verdores,\n"
          "Alteião-se os tectos d’altiva nação;")
 
 
+def all_pages(reader, work_id):
+    """Every reading part of a long book, in order: the first
+    part's navigation names them all (``?parte=<n>`` up to the
+    total), and each part is fetched through the reader exactly
+    as a person following that navigation would."""
+    first = reader.read_page(work_id).decode()
+    total = max((int(number) for number in
+                 re.findall(r"\?parte=(\d+)", first)), default=1)
+    return [first] + [
+        reader.read_page(work_id, part=number).decode()
+        for number in range(2, total + 1)]
+
+
 def test_cantos_is_declared_pinned_and_shelved():
     entry = next(e for e in CLASSICS if e.title == "Cantos")
     assert (entry.author, entry.author_death_year,
@@ -178,14 +191,20 @@ def test_cantos_reader_verses_index_and_license_in_place():
         data, Identity.generate(), title="Cantos",
         author="Antônio Gonçalves Dias", format="epub",
         license="Public domain")
-    page = Reader(node).read_page(record.work_id).decode()
+    # The book reads in parts: the checks below run over the
+    # whole book, part by part in order, concatenated.
+    reader = Reader(node)
+    page = "".join(all_pages(reader, record.work_id))
     assert EXILIO in page  # pre-line block, lines intact
     assert "white-space:pre-line" in page
     start = page.index('<details class="book-index">')
     index = page[start:page.index("</details>", start)]
+    # An index entry in another part is a ``?parte=<n>`` link to
+    # the same anchor, not a plain fragment; both name the entry.
     labels = [re.sub(r"<[^>]+>", "", inner).strip()
               for _, inner in re.findall(
-                  r'<li class="lvl-[0-9]"><a href="#(titulo-[0-9]+)">'
+                  r'<li class="lvl-[0-9]"><a href="'
+                  r'(?:[^"]*\?parte=[0-9]+)?#(titulo-[0-9]+)">'
                   r"(.*?)</a>", index, re.S)]
     # Repeated sections qualified, never deduplicated; no
     # page marker ever a chapter.

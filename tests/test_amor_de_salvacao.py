@@ -28,6 +28,23 @@ CHAPTERS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII",
             "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII"]
 
 
+def _read_whole(reader, work_id):
+    """Every reading part, in order: a long book now reads in
+    parts of at most 60,000 characters, so the whole book is
+    the parts concatenated, discovered by following each
+    part's ?parte=<next> navigation link to the end."""
+    parts = []
+    number = 1
+    while True:
+        chunk = reader.read_page(work_id, part=number).decode()
+        parts.append(chunk)
+        if f"?parte={number + 1}" not in chunk:
+            break
+        number += 1
+    assert len(parts) > 1  # this book is long: more than one part
+    return "".join(parts)
+
+
 def test_amor_de_salvacao_declared_pinned_and_shelved():
     entry = next(e for e in CLASSICS
                  if e.title == "Amor de Salvação")
@@ -93,7 +110,7 @@ def test_amor_de_salvacao_opens_whole_in_the_reader():
         data, Identity.generate(), title="Amor de Salvação",
         author="Camilo Castelo Branco", format="epub",
         license="Public domain")
-    page = Reader(node).read_page(record.work_id).decode()
+    page = _read_whole(Reader(node), record.work_id)
     assert "Estava claro o céo" in page
     assert "Não sou eu sosinha" in page
     # The printed FIM lives in the license-titled chunk; it

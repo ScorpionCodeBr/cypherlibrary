@@ -16,6 +16,7 @@ reading page marks every passage with plain anchors -- no script.
 """
 
 import io
+import re
 import zipfile
 
 from cypherlibrary import Identity, Node, node as node_module
@@ -190,9 +191,20 @@ def test_passages_across_parts_lead_to_each_other():
     page = Reader(node).read_page(record.work_id,
                                   find="ressaca").decode()
     assert 'id="trecho-1"' in page and "Passages also in:" in page
-    assert "parte=2" in page and "#trecho-1" in page
-    last = Reader(node).read_page(record.work_id, part=2,
+    assert "#trecho-1" in page
+    # Parts are 60,000 chars now, so this book has many of them
+    # and the last passage sits in the last part, not part 2:
+    # the cross-part link on this page names that part and that
+    # passage, and following it is how the reader gets there.
+    lead = re.search(r"parte=(\d+)[^\"]*trecho=2#trecho-2", page)
+    assert lead is not None
+    last_part = int(lead.group(1))
+    assert last_part > 2
+    last = Reader(node).read_page(record.work_id, part=last_part,
                                   find="ressaca").decode()
+    # The passages lead to each other: from the last part, the
+    # first passage is one plain link away too.
+    assert "trecho=1#trecho-1" in last
     # Numbers are the book's, not the part's: this is the second
     # ressaca of the book, and the list calls it 2 as well.
     assert '<mark class="trecho" id="trecho-2">ressaca</mark> no fim' \

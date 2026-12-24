@@ -978,14 +978,16 @@ language, with a nonzero exit when bytes disagree; its
 manifest reader is bounded (1 MiB, no symlinks, strict JSON).
 The download page now teaches, step by step, how to compare
 a file's SHA-256 fingerprint on Windows, Linux and macOS.
-No new book this release. Measured and left open, honestly:
-the reading-part cap was tried at 60,000 characters against
-the hidden clients' finding (a 1,050,643-byte first part in
-*Os Maias*, *Dom Casmurro* served unsplit at 731,854 bytes)
-and reverted in this cycle -- sixteen existing tests encode
-the one-page behaviour of whole books, places and indexes,
-so the smaller cap is its own slice with that reconciliation
-named, not a rushed change. Other named defects, queued:
+No new book this release. The reading-part cap now stands
+at 60,000 characters, the slice the last release named: a
+long novel opens as a light first part and reads to the end
+through the part navigation (the hidden clients' finding --
+a 1,050,643-byte first part in *Os Maias*, *Dom Casmurro*
+served unsplit at 731,854 bytes -- is closed). The twenty
+existing tests that encoded one-page behaviour of whole
+books, places and indexes were reconciled to read across
+every part in order, no assertion weakened. Other named
+defects, queued:
 the collections commands still answer some refusals in
 English; a catalog import that rejects everything still
 exits zero; modern spelling ("Marilia de Dirceu" for the

@@ -294,7 +294,7 @@ WRITE_LICENSE_LABELS = {
 # is read whole, part by part, under the same per-page cap -- the
 # cap bounds a page, never the book, so no ending is cut off and
 # the download is a choice, not the only way to finish reading.
-MAX_READ_CHARS = 1_000_000
+MAX_READ_CHARS = 60_000
 # An article this short is read in one sitting: its progress form
 # folds away at the end of the reading instead of standing between
 # the last line and reacting to it. The bookmark is still there,

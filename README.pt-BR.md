@@ -1028,16 +1028,17 @@ leitor de manifesto dele tem tetos (1 MiB, sem links
 simbólicos, JSON estrito). A página de download agora
 ensina, passo a passo, como comparar a impressão digital
 SHA-256 de um arquivo no Windows, no Linux e no macOS.
-Nenhum livro novo nesta versão. Medido e deixado aberto, com
-honestidade: o teto das partes de leitura foi tentado em
-60.000 caracteres contra o achado dos clientes ocultos
-(primeira parte de *Os Maias* com 1.050.643 bytes, *Dom
-Casmurro* servido sem divisão com 731.854 bytes) e revertido
-neste ciclo — dezesseis testes existentes codificam o
+Nenhum livro novo nesta versão. O teto das partes de leitura
+agora é de 60.000 caracteres, a fatia que a versão anterior
+nomeou: um romance longo abre numa primeira parte leve e se
+lê até o fim pela navegação de partes (o achado dos clientes
+ocultos — primeira parte de *Os Maias* com 1.050.643 bytes,
+*Dom Casmurro* servido sem divisão com 731.854 bytes — está
+fechado). Os vinte testes existentes que codificavam o
 comportamento de página única de livros inteiros, lugares e
-índices, então o teto menor é uma fatia própria, com essa
-reconciliação nomeada, e não uma mudança apressada. Outros
-defeitos nomeados, na fila: os comandos de coleções ainda
+índices foram reconciliados para ler por todas as partes, na
+ordem, sem nenhuma asserção enfraquecida. Outros defeitos
+nomeados, na fila: os comandos de coleções ainda
 respondem algumas recusas em inglês; uma importação de
 catálogo que rejeita tudo ainda sai com código zero; a
 grafia moderna ("Marília de Dirceu" para a ficha "Marilia de

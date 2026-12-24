@@ -98,7 +98,13 @@ def test_short_article_progress_folds_but_the_bookmark_stays():
         title="Artigo longo")
     long_page = reader.read_page(long_record.work_id).decode()
     assert "<h2>Sua leitura</h2>" in long_page
-    assert f'action="/note/{long_record.work_id}"' in long_page
+    # Parts are 60,000 chars now, so this article reads in two
+    # parts and its reactions stand at the end of the reading,
+    # on the last part -- the same end-of-reading place
+    # test_a_long_article_reacts_at_its_end_not_per_part checks.
+    last_page = reader.read_page(long_record.work_id,
+                                 part=999).decode()
+    assert f'action="/note/{long_record.work_id}"' in last_page
 
 
 def test_a_book_reading_gains_no_social_block():

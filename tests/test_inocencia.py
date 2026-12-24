@@ -22,6 +22,19 @@ ROOT = Path(__file__).resolve().parent.parent
 SHA = ("aae8733f55017efc1234d0846bbc6e91aadad2d0be812d65c9c2"
        "cf5b3b9590ed")
 TITLE = "Inocência"
+
+
+def all_pages(reader, work_id):
+    """Every reading part of a long book, in order: the first
+    part's navigation names them all (``?parte=<n>`` up to the
+    total), and each part is fetched through the reader exactly
+    as a person following that navigation would."""
+    first = reader.read_page(work_id).decode()
+    total = max((int(number) for number in
+                 re.findall(r"\?parte=(\d+)", first)), default=1)
+    return [first] + [
+        reader.read_page(work_id, part=number).decode()
+        for number in range(2, total + 1)]
 CHAPTERS = [
     "CAPITULO I — O SERTÃO E O SERTANEJO",
     "CAPITULO II — O VIAJANTE", "CAPITULO III — O DOUTOR",
@@ -144,12 +157,18 @@ def test_inocencia_reader_index_and_license_stay_in_place():
         data, Identity.generate(), title=TITLE,
         author="Visconde de Taunay", format="epub",
         license="Public domain")
-    page = Reader(node).read_page(record.work_id).decode()
+    # The book reads in parts: the checks below run over the
+    # whole book, part by part in order, concatenated.
+    reader = Reader(node)
+    page = "".join(all_pages(reader, record.work_id))
     start = page.index('<details class="book-index">')
     index = page[start:page.index("</details>", start)]
+    # An index entry in another part is a ``?parte=<n>`` link to
+    # the same anchor, not a plain fragment; both name the entry.
     labels = [re.sub(r"<[^>]+>", "", inner).strip()
               for _, inner in re.findall(
-                  r'<li class="lvl-[0-9]"><a href="#(titulo-[0-9]+)">'
+                  r'<li class="lvl-[0-9]"><a href="'
+                  r'(?:[^"]*\?parte=[0-9]+)?#(titulo-[0-9]+)">'
                   r"(.*?)</a>", index, re.S)]
     chapters = [label for label in labels
                 if label.startswith("CAPITULO")]

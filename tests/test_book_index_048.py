@@ -63,9 +63,51 @@ def index_of(page):
 
 
 def index_labels(page):
+    # An index entry leads to its chapter's part: in the part
+    # that carries the chapter it stays a plain fragment, from
+    # any other part it is a ``?parte=<n>#titulo-<k>`` link.
+    # Either way the entry's anchor is the chapter's.
     return [_plain(inner) for _href, inner in re.findall(
-        r'<li class="lvl-[0-9]"><a href="#(titulo-[0-9]+)">(.*?)</a>',
+        r'<li class="lvl-[0-9]"><a href="(?:[^"]*\?parte=[0-9]+)?'
+        r'#(titulo-[0-9]+)">(.*?)</a>',
         index_of(page), re.S)]
+
+
+def all_pages(reader, work_id):
+    """Every reading part of a long book, in order: the first
+    part's navigation names them all (``?parte=<n>`` up to the
+    total), and each part is fetched through the reader exactly
+    as a person following that navigation would."""
+    first = reader.read_page(work_id).decode()
+    total = max((int(number) for number in
+                 re.findall(r"\?parte=(\d+)", first)), default=1)
+    return [first] + [
+        reader.read_page(work_id, part=number).decode()
+        for number in range(2, total + 1)]
+
+
+def link_across_pages(pages, words):
+    """(source part, href) of the one link whose words are
+    exactly ``words``, wherever in the book it stands."""
+    found = [(number, href)
+             for number, source in enumerate(pages, 1)
+             for href, inner in re.findall(
+                 r'<a href="([^"]+)">(.*?)</a>', source, re.S)
+             if _plain(inner) == words]
+    assert len(found) == 1, (words, found)
+    return found[0]
+
+
+def landed_at(pages, source_part, href):
+    """(page, anchor) an in-book href leads to: a plain fragment
+    stays in its own part; a ``?parte=<n>#anchor`` href leads to
+    the part it names, which is the page the anchor check must
+    read."""
+    part_link = re.fullmatch(r"/read/[^?]+\?parte=(\d+)#(.+)", href)
+    if part_link:
+        return pages[int(part_link.group(1)) - 1], part_link.group(2)
+    assert href.startswith("#"), href
+    return pages[source_part - 1], href[1:]
 
 
 def at_anchor(page, anchor, span=400):
@@ -386,24 +428,36 @@ def braz_cubas():
 
 
 def test_the_bundled_classic_contents_land_on_their_chapters(braz_cubas):
-    _reader, _record, page = braz_cubas
+    reader, record, _page = braz_cubas
+    # The book reads in parts now, and the edition's own
+    # contents stand in a late one: every part is walked in
+    # order, and each contents link is followed to the part it
+    # names (a plain fragment stays in its own part).
+    pages = all_pages(reader, record.work_id)
     # The edition's own contents: CLX used to land near CXL,
     # twenty chapters early, because only the file survived.
-    last = link_href(page, "CLX")
-    assert re.fullmatch(r"#alvo-[0-9]+", last), last
-    landed = at_anchor(page, last[1:], 600)
+    source, last = link_across_pages(pages, "CLX")
+    assert re.fullmatch(
+        r"(?:/read/[^?]+\?parte=[0-9]+)?#alvo-[0-9]+", last), last
+    landed_page, anchor = landed_at(pages, source, last)
+    landed = at_anchor(landed_page, anchor, 600)
     assert "CAPITULO CLX" in landed and "Das negativas" in landed
-    earlier = link_href(page, "CXL")
-    assert "CAPITULO CXL" in at_anchor(page, earlier[1:], 600)
+    source, earlier = link_across_pages(pages, "CXL")
+    landed_page, anchor = landed_at(pages, source, earlier)
+    assert "CAPITULO CXL" in at_anchor(landed_page, anchor, 600)
     assert earlier != last
     # Every contents numeral the edition links lands on a
-    # distinct place the page carries -- no seven-anchor pile-up.
+    # distinct place the part it leads to carries -- no
+    # seven-anchor pile-up.
     numerals = {}
-    for href, inner in re.findall(
-            r'<a href="([^"]+)">(.*?)</a>', page, re.S):
-        words = _plain(inner)
-        if re.fullmatch(r"[IVXLC]+", words):
-            numerals.setdefault(words, href)
+    sources = {}
+    for number, source_page in enumerate(pages, 1):
+        for href, inner in re.findall(
+                r'<a href="([^"]+)">(.*?)</a>', source_page, re.S):
+            words = _plain(inner)
+            if re.fullmatch(r"[IVXLC]+", words):
+                numerals.setdefault(words, href)
+                sources.setdefault(words, number)
     assert len(numerals) == 160
     # 159 places for 160 numerals, and the one share is the
     # edition's own doing: its contents link CXXVII at
@@ -411,9 +465,11 @@ def test_the_bundled_classic_contents_land_on_their_chapters(braz_cubas):
     # below still tells the two chapters apart.
     assert len(set(numerals.values())) == 159
     assert numerals["CXXVII"] == numerals["CXXVIII"]
-    for href in numerals.values():
-        assert re.fullmatch(r"#alvo-[0-9]+", href), href
-        assert f'id="{href[1:]}"' in page
+    for words, href in numerals.items():
+        assert re.fullmatch(
+            r"(?:/read/[^?]+\?parte=[0-9]+)?#alvo-[0-9]+", href), href
+        landed_page, anchor = landed_at(pages, sources[words], href)
+        assert f'id="{anchor}"' in landed_page
 
 
 def test_the_bundled_classic_index_says_which_chapter(braz_cubas):
@@ -440,10 +496,16 @@ def test_the_bundled_classic_index_says_which_chapter(braz_cubas):
     assert "CAPITULO LXXXIII — 13" in labels
     assert "Vá de intermedio" in labels
     # Chapter 55 and CXXIX, asked for plainly, are one jump each.
+    # Each jump's anchor stands in the part the reader says
+    # carries it, so the check reads that part, not the first.
     anchor, _ = reader.chapter_jump(record.work_id, "55")
-    assert "CAPITULO LV" in at_anchor(page, anchor, 600)
+    where = reader.read_part_for_anchor(record.work_id, anchor)
+    landed = reader.read_page(record.work_id, part=where).decode()
+    assert "CAPITULO LV" in at_anchor(landed, anchor, 600)
     anchor, _ = reader.chapter_jump(record.work_id, "CXXIX")
-    landed = at_anchor(page, anchor, 600)
+    where = reader.read_part_for_anchor(record.work_id, anchor)
+    landed = reader.read_page(record.work_id, part=where).decode()
+    landed = at_anchor(landed, anchor, 600)
     assert "CAPITULO CXXIX" in landed and "Sem remorsos" in landed
     options = [_plain(option) for option in re.findall(
         r"<option [^>]*>(.*?)</option>", page, re.S)]

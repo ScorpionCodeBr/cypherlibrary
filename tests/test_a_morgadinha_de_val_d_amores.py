@@ -32,6 +32,23 @@ TITLE = ("A Morgadinha de Val-D'Amores / Entre a Flauta e a "
 SLUG = "a-morgadinha-de-val-d-amores-entre-a-flauta-e-a-viola"
 
 
+def _read_whole(reader, work_id):
+    """Every reading part, in order: a long book now reads in
+    parts of at most 60,000 characters, so the whole book is
+    the parts concatenated, discovered by following each
+    part's ?parte=<next> navigation link to the end."""
+    parts = []
+    number = 1
+    while True:
+        chunk = reader.read_page(work_id, part=number).decode()
+        parts.append(chunk)
+        if f"?parte={number + 1}" not in chunk:
+            break
+        number += 1
+    assert len(parts) > 1  # this book is long: more than one part
+    return "".join(parts)
+
+
 def test_morgadinha_declared_pinned_and_shelved():
     entry = next(e for e in CLASSICS if e.title == TITLE)
     assert (entry.author, entry.author_death_year,
@@ -112,7 +129,7 @@ def test_morgadinha_opens_whole_in_the_reader():
     settings = DisplaySettings()
     settings.language = "pt-BR"
     reader = Reader(node, display=settings)
-    page = reader.read_page(record.work_id).decode()
+    page = _read_whole(reader, record.work_id)
     for part in ("ADVERTENCIA", "ACTO PRIMEIRO", "ACTO SEGUNDO",
                  "ACTO TERCEIRO", "SCENA ULTIMA", "ACTO UNICO",
                  "SCENA XII"):

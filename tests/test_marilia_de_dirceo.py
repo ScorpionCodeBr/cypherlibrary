@@ -24,6 +24,19 @@ LYRA1 = ("Eu, Marilia, não sou algum vaqueiro,\n"
          "De tosco trato, de expressões grosseiro,")
 
 
+def all_pages(reader, work_id):
+    """Every reading part of a long book, in order: the first
+    part's navigation names them all (``?parte=<n>`` up to the
+    total), and each part is fetched through the reader exactly
+    as a person following that navigation would."""
+    first = reader.read_page(work_id).decode()
+    total = max((int(number) for number in
+                 re.findall(r"\?parte=(\d+)", first)), default=1)
+    return [first] + [
+        reader.read_page(work_id, part=number).decode()
+        for number in range(2, total + 1)]
+
+
 def test_marilia_declared_pinned_and_shelved():
     entry = next(e for e in CLASSICS
                  if e.title == "Marilia de Dirceo")
@@ -78,7 +91,10 @@ def test_marilia_reader_verses_parts_and_license_in_place():
         data, Identity.generate(), title="Marilia de Dirceo",
         author="Tomás António Gonzaga", format="epub",
         license="Public domain")
-    page = Reader(node).read_page(record.work_id).decode()
+    # The book reads in parts: the checks below run over the
+    # whole book, part by part in order, concatenated.
+    reader = Reader(node)
+    page = "".join(all_pages(reader, record.work_id))
     assert LYRA1 in page and "white-space:pre-line" in page
     # Source license only after the book's final printed FIM.
     end = page.rindex("Douto me instrue")

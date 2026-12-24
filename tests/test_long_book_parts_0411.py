@@ -28,6 +28,11 @@ from cypherlibrary.reader import Reader
 FINAL = "ZUMBIDOFINALISSIMO"
 
 
+def total_parts(first, pattern=r"Part 1 of (\d+)"):
+    """The number of parts the first page's own navigation states."""
+    return int(re.search(pattern, first).group(1))
+
+
 def shelf(data, fmt="txt", title="Livro Longo"):
     node = Node(name="parts-0411")
     record = node.add_work(
@@ -47,12 +52,13 @@ def long_text():
 def test_a_long_text_reads_to_its_last_word_in_parts():
     reader, record = shelf(long_text().encode())
     first = reader.read_page(record.work_id).decode()
-    assert "Part 1 of 2" in first
+    total = total_parts(first)
+    assert total > 2  # some 1.47 million characters, capped pages
     assert "Next part" in first and "?parte=2" in first
     assert FINAL not in first
     assert "Shown in part" not in first
-    last = reader.read_page(record.work_id, part=2).decode()
-    assert "Part 2 of 2" in last and "Previous part" in last
+    last = reader.read_page(record.work_id, part=total).decode()
+    assert f"Part {total} of {total}" in last and "Previous part" in last
     assert FINAL in last
     # The book's words stay escaped, in the last part too.
     assert "<script>nao()" not in last and "&lt;script&gt;" in last
@@ -69,10 +75,12 @@ def test_a_long_text_reads_to_its_last_word_in_parts():
 
 def test_a_bad_part_number_clamps_instead_of_erroring():
     reader, record = shelf(long_text().encode())
+    first = reader.read_page(record.work_id).decode()
+    total = total_parts(first)
     past = reader.read_page(record.work_id, part=999).decode()
-    assert "Part 2 of 2" in past and FINAL in past
+    assert f"Part {total} of {total}" in past and FINAL in past
     before = reader.read_page(record.work_id, part=0).decode()
-    assert "Part 1 of 2" in before
+    assert f"Part 1 of {total}" in before
 
 
 def search_inside_until_done(reader, query):
@@ -114,12 +122,14 @@ def test_search_leads_to_the_part_with_the_passage(monkeypatch):
     results = search_inside_until_done(reader, FINAL)
     assert "Read in the part with this passage" in results
     assert f"achar={FINAL}" in results
+    first = reader.read_page(record.work_id).decode()
+    total = total_parts(first)
     opened = reader.read_page(record.work_id, find=FINAL).decode()
-    assert "Part 2 of 2" in opened and FINAL in opened
+    assert f"Part {total} of {total}" in opened and FINAL in opened
     # A passage no part carries opens the book normally.
     missing = reader.read_page(
         record.work_id, find="PALAVRAQUEINEXISTE").decode()
-    assert "Part 1 of 2" in missing
+    assert f"Part 1 of {total}" in missing
 
 
 def test_a_short_book_has_no_parts_chrome():
@@ -133,11 +143,13 @@ def test_the_parts_speak_portuguese(monkeypatch):
     monkeypatch.delenv("CYPHERLIBRARY_READER_LANGUAGE", raising=False)
     reader, record = shelf(long_text().encode())
     page = reader.read_page(record.work_id).decode()
-    for words in ("Parte 1 de 2", "Próxima parte",
+    total = total_parts(page, r"Parte 1 de (\d+)")
+    assert total > 2
+    for words in (f"Parte 1 de {total}", "Próxima parte",
                   "você lê ele em partes",
                   "sem nada cortado no final"):
         assert words in page, words
-    last = reader.read_page(record.work_id, part=2).decode()
+    last = reader.read_page(record.work_id, part=total).decode()
     assert "Parte anterior" in last and FINAL in last
 
 

@@ -4997,6 +4997,24 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.35.0 (2026-12-24): reading in parts.
+  The P5 slice, done as its own named slice: the per-page
+  reading cap drops from 1,000,000 to 60,000 characters, so
+  a long novel opens as a light first part and reads to the
+  end through the part navigation that already existed (Os
+  Maias part 1 was 1,050,643 bytes; Dom Casmurro opened as
+  one 409,584-character page). The 20 existing tests that
+  encoded one-page whole-book behaviour (whole-book opens,
+  the bundled index, saved places, passage search, reactions,
+  long-book parts) were reconciled to read across every part
+  in order, no assertion weakened -- several now assert more
+  (more than one part, hostile markup escaped in every part,
+  passages leading to each other in both directions).
+  Named defects left open: collections CLI messages partly
+  in English, import-catalog exit 0 when everything is
+  rejected, modern-spelling catalog matching (grafia 1),
+  hidden clients on the published 0.35.0 still to run.
+
 - [x] Release 0.34.0 (2026-12-24): a checkable release.
   check-release exposed in the CLI (was library-only),
   manifest loading bounded and fail-closed. Download page

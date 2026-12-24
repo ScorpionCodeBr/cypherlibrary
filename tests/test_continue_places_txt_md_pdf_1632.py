@@ -97,7 +97,14 @@ def test_a_typed_percent_in_her_own_txt_is_never_the_top():
     reader.reading.set(record.work_id, "reading", 2, "")
     page = reader.read_page(
         record.work_id, destination="continuar").decode()
-    assert "O Continuar abre no começo (aproximado)" in page
+    # Paginated reading (60,000-char parts): a percent before the
+    # first place now lands in the first part, and the strip says
+    # that part is the approximation -- no part was saved with
+    # this progress, so the beginning is never promised as the
+    # exact stop, exactly as the old beginning wording said.
+    assert "Continuar de onde você parou (aproximado): parte 1 de 5" \
+        in page
+    assert "Nenhuma parte foi guardada com esse progresso" in page
     # The places are also a choice by name, in plain Portuguese,
     # and what they are is said -- not chapters the file lacks.
     assert "Marcar onde você parou" in page
@@ -113,14 +120,28 @@ def test_the_text_is_identical_and_the_hostile_stays_escaped():
     reader.reading.set(record.work_id, "reading", 50, "<img onerror=x>")
     page = reader.read_page(
         record.work_id, destination="continuar").decode()
-    # Character for character: the stretches join back to the file.
-    stretches = re.findall(r"<pre[^>]*>(.*?)</pre>", page, re.DOTALL)
+    # Character for character: the stretches join back to the
+    # file. The book is read in parts now (60,000 chars each), so
+    # the stretches are gathered part by part, in book order,
+    # through the reader's own part links.
+    first = reader.read_page(record.work_id, part=1).decode()
+    total = int(re.search(r"Parte 1 de (\d+)", first).group(1))
+    part_pages = [reader.read_page(
+        record.work_id, part=number).decode()
+        for number in range(1, total + 1)]
+    stretches = [piece for part_page in part_pages for piece in
+                 re.findall(r"<pre[^>]*>(.*?)</pre>", part_page,
+                            re.DOTALL)]
     assert len(stretches) > 5
     assert "".join(html.unescape(piece) for piece in stretches) == text
     # The book's words, its title, the note, and a place's own
-    # snippet label are words, never markup.
+    # snippet label are words, never markup -- on the page the
+    # reader lands on and on every part of the book.
     assert "<script>alert" not in page and "<img onerror" not in page
     assert "&lt;script&gt;alert(1632)" in page
+    for part_page in part_pages:
+        assert "<script>alert" not in part_page
+        assert "<img onerror" not in part_page
     # A search counts the same words the plain text always had.
     found = reader.read_page(record.work_id, find="cartas").decode()
     assert "960 ocorrências neste livro" in found
@@ -137,7 +158,16 @@ def test_mark_here_over_http_and_the_place_survives_reopening(tmp_path):
             base.split("://", 1)[1], timeout=15)
         conn.request("GET", f"/read/{record.work_id}?open=1")
         page = conn.getresponse().read().decode()
+        # The book is read in parts now (60,000 chars each): the
+        # mark-here buttons live one part at a time, so walk the
+        # parts over HTTP, in book order, and take the middle
+        # button of the whole book, as the single page once did.
+        total = int(re.search(r"Parte 1 de (\d+)", page).group(1))
         forms = mark_forms(page)
+        for part in range(2, total + 1):
+            conn.request(
+                "GET", f"/read/{record.work_id}?parte={part}")
+            forms += mark_forms(conn.getresponse().read().decode())
         assert len(forms) > 20
         action, token, anchor = forms[len(forms) // 2]
         body = urllib.parse.urlencode({"token": token,
@@ -227,9 +257,24 @@ def test_a_markdown_with_one_heading_still_continues():
     reader.reading.set(record.work_id, "reading", 50, "")
     page = reader.read_page(
         record.work_id, destination="continuar").decode()
-    assert len(page) * 0.35 < page.index('id="continuar"') \
-        < len(page) * 0.7
-    assert len(mark_forms(page)) > 10
+    # Paginated reading (60,000-char parts): 50% no longer sits
+    # mid-page of one whole-book page -- it sits in the middle
+    # part, on a paragraph from the middle of the book, never
+    # back at the title. The part and the paragraph are the
+    # book's own numbers for the same landing.
+    shown, total = (int(number) for number in re.search(
+        r"Parte (\d+) de (\d+)", page).groups())
+    assert (shown, total) == (2, 3)
+    after = page[page.index('id="continuar"'):]
+    landed = int(re.search(r"Paragrafo (\d+)", after).group(1))
+    assert 130 <= landed <= 170
+    # The places are spread through the whole book: gathered
+    # part by part, there are more than ten of them.
+    forms = []
+    for part in range(1, total + 1):
+        forms += mark_forms(
+            reader.read_page(record.work_id, part=part).decode())
+    assert len(forms) > 10
 
 
 def test_a_pdf_continues_at_its_page_and_marks_it_exact():
