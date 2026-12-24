@@ -4997,6 +4997,26 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.36.0 (2026-12-24): an import that brings
+  nothing now says so. Hidden clients on the published
+  0.35.0 (common 8.5, hurried 7.0, technical 7.5) confirmed
+  the queued defect end to end: `import-catalog` on a bundle
+  whose every entry was rejected (97 of 97 bad signatures)
+  exited 0. Now, when an import rejects at least one entry
+  and accepts nothing new or already-held, the command
+  prints that nothing was accepted and exits 1; a partial
+  import, and a re-import of what the shelf already holds,
+  still exit 0. Three regression tests cover the three
+  cases. No new book. Named defects left open, from the
+  same hidden-client pass: first full-text search is slow
+  (13.1 s cold on the web path, 9.4 s by CLI even indexed;
+  a 50,000-character search term took 21.1 s), the starter
+  shelf seeding refresh waits 15 s for about 4 s of work,
+  the partial-search wording still opens with a flat "0
+  works found", collections CLI messages partly in English,
+  an out-of-range `parte=` clamps silently, and modern
+  spelling (grafia 1) still does not match directly.
+
 - [x] Release 0.35.0 (2026-12-24): reading in parts.
   The P5 slice, done as its own named slice: the per-page
   reading cap drops from 1,000,000 to 60,000 characters, so

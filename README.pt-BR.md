@@ -1037,10 +1037,15 @@ ocultos — primeira parte de *Os Maias* com 1.050.643 bytes,
 fechado). Os vinte testes existentes que codificavam o
 comportamento de página única de livros inteiros, lugares e
 índices foram reconciliados para ler por todas as partes, na
-ordem, sem nenhuma asserção enfraquecida. Outros defeitos
+ordem, sem nenhuma asserção enfraquecida. Uma importação de
+catálogo que rejeita tudo não sai mais com código zero:
+quando nada de novo nem de já guardado entra e ao menos uma
+entrada foi rejeitada, o `import-catalog` agora falha com
+código 1 e diz isso, enquanto uma importação parcial ou a
+reimportação do que a prateleira já guarda continua um
+sucesso. Outros defeitos
 nomeados, na fila: os comandos de coleções ainda
-respondem algumas recusas em inglês; uma importação de
-catálogo que rejeita tudo ainda sai com código zero; a
+respondem algumas recusas em inglês; a
 grafia moderna ("Marília de Dirceu" para a ficha "Marilia de
 Dirceo") ainda não casa direto; ainda não existe rede viva
 de voluntários — a rede é opcional e vem desligada; ainda

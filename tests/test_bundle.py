@@ -207,3 +207,54 @@ def test_import_persists_and_cli_round_trip(tmp_path):
     bad_file.write_bytes(b"{}")
     assert cli_main(["--data", str(data_dir), "import-catalog",
                      str(bad_file)]) == 1
+
+
+def test_cli_import_all_rejected_exits_nonzero(tmp_path):
+    # Hidden-client finding (0.35.0, technical persona): a bundle
+    # whose every entry is rejected imported "successfully" --
+    # exit 0 -- and only the printed counts told the truth. Forging
+    # every signed entry (title changed after signing) must make
+    # the CLI say the import failed.
+    origin, _record = origin_with_catalog()
+    payload = json.loads(export_bundle(origin))
+    for section in ("records", "collections", "peers"):
+        for entry in payload.get(section, []):
+            entry["title"] = entry.get("title", "") + " forged"
+            if "name" in entry:
+                entry["name"] = entry["name"] + " forged"
+            if "addresses" in entry:
+                entry["addresses"] = ["http://203.0.113.99:8788"]
+    bad_file = tmp_path / "forged.json"
+    bad_file.write_bytes(json.dumps(payload).encode())
+    data_dir = tmp_path / "shelf"
+    assert cli_main(["--data", str(data_dir), "import-catalog",
+                     str(bad_file)]) == 1
+
+
+def test_cli_import_partial_rejection_still_exits_zero(tmp_path):
+    # One forged record beside one intact bundle entry: the import
+    # did bring something in, so it stays a success -- only a
+    # nothing-accepted import fails.
+    origin, _record = origin_with_catalog()
+    payload = json.loads(export_bundle(origin))
+    forged = json.loads(export_bundle(origin))
+    forged["records"][0]["title"] += " forged"
+    payload["records"].append(forged["records"][0])
+    mixed_file = tmp_path / "mixed.json"
+    mixed_file.write_bytes(json.dumps(payload).encode())
+    data_dir = tmp_path / "shelf2"
+    assert cli_main(["--data", str(data_dir), "import-catalog",
+                     str(mixed_file)]) == 0
+
+
+def test_cli_import_reimport_duplicates_still_exits_zero(tmp_path):
+    # Re-importing the same valid bundle: everything is a
+    # duplicate, nothing rejected -- success, as before.
+    origin, _record = origin_with_catalog()
+    bundle_file = tmp_path / "catalog.json"
+    bundle_file.write_bytes(export_bundle(origin))
+    data_dir = tmp_path / "shelf3"
+    assert cli_main(["--data", str(data_dir), "import-catalog",
+                     str(bundle_file)]) == 0
+    assert cli_main(["--data", str(data_dir), "import-catalog",
+                     str(bundle_file)]) == 0

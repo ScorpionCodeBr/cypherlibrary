@@ -3364,6 +3364,20 @@ def main(argv: list[str] | None = None) -> int:
         _print_import_deferred_hint(report)
         print("Imported works are catalog-only until a sync fetches and "
               "verifies their chunks; imported peers are learned, not dialed.")
+        # An import where every entry was rejected and nothing new
+        # or already-held came in brought nothing to this shelf:
+        # scripts (and people skimming) must not read that as
+        # success. A partial import, or one that only re-found
+        # what the shelf already holds, is a success as before.
+        accepted = sum(report[key] for key in (
+            "records", "collections", "notes", "manifests", "peers",
+            "key_statements", "holders"))
+        if report["rejected"] and not accepted \
+                and not report["duplicates"]:
+            print("Nothing from this bundle was accepted: every "
+                  "entry was rejected (see the counts above).",
+                  file=sys.stderr)
+            return 1
         return 0
 
     if args.command == "policy":

@@ -986,11 +986,15 @@ a 1,050,643-byte first part in *Os Maias*, *Dom Casmurro*
 served unsplit at 731,854 bytes -- is closed). The twenty
 existing tests that encoded one-page behaviour of whole
 books, places and indexes were reconciled to read across
-every part in order, no assertion weakened. Other named
+every part in order, no assertion weakened. A catalog
+import that rejects everything no longer exits zero: when
+nothing new or already-held comes in and at least one entry
+was rejected, `import-catalog` now fails with exit 1 and
+says so, while a partial import or a re-import of what the
+shelf already holds still succeeds. Other named
 defects, queued:
 the collections commands still answer some refusals in
-English; a catalog import that rejects everything still
-exits zero; modern spelling ("Marilia de Dirceu" for the
+English; modern spelling ("Marilia de Dirceu" for the
 record's "Marilia de Dirceo") still does not match directly;
 there is no living volunteer network -- the network is
 opt-in and off by default; there is no Android path yet;
