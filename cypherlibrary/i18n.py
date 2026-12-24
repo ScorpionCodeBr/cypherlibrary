@@ -731,6 +731,37 @@ _PT_BR: dict[str, str] = {
         "Seus livros não foram apagados. Faça uma cópia de "
         "segurança e depois peça ajuda ou restaure de uma cópia "
         "de segurança (página Cópia de segurança).",
+    "A shelf file is damaged: {0}.":
+        "Um arquivo da prateleira está danificado: {0}.",
+    "Shelf files are damaged: {0}.":
+        "Arquivos da prateleira estão danificados: {0}.",
+    "That file could not be read, so this shelf may look emptier "
+    "than it is, and a book may look missing when it is not. "
+    "Your books were not deleted, and the damaged file was left "
+    "untouched. Make a safety copy, then ask for help or restore "
+    "from a safety copy (Safety copy page).":
+        "Esse arquivo não pôde ser lido, então esta prateleira "
+        "pode parecer mais vazia do que está, e um livro pode "
+        "parecer que sumiu quando não sumiu. Seus livros não "
+        "foram apagados, e o arquivo danificado foi deixado "
+        "intocado. Faça uma cópia de segurança e depois peça "
+        "ajuda ou restaure de uma cópia de segurança (página "
+        "Cópia de segurança).",
+    "<h1>Not found</h1><p>The list of this book's pieces could "
+    "not be read (the file manifests.json is damaged), so LIV "
+    "cannot open it here right now — the book itself was not "
+    "removed.</p><p><a href=\"/shelf\">Back to your shelf</a></p>":
+        "<h1>Não encontrado</h1><p>A lista dos pedaços deste "
+        "livro não pôde ser lida (o arquivo manifests.json está "
+        "danificado), então o LIV não consegue abri-lo aqui "
+        "agora — o livro em si não foi removido.</p>"
+        "<p><a href=\"/shelf\">Voltar para a sua prateleira</a></p>",
+    "That error was recorded in the file reader-errors.log in "
+    "your shelf folder, so whoever helps you can see what "
+    "happened.":
+        "Esse erro foi registrado no arquivo reader-errors.log "
+        "na pasta da sua prateleira, para quem ajudar você poder "
+        "ver o que aconteceu.",
     "A library no one can burn.":
         "Uma biblioteca que ninguém pode queimar.",
     "Library": "Biblioteca",

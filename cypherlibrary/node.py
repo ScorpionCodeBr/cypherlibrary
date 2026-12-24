@@ -1462,6 +1462,16 @@ class Node:
         # file exists but is not a readable catalog list at all).
         self.records_load_problem: str | None = None
         self.records_load_unreadable: bool = False
+        # State files other than records.json that exist on disk
+        # but could not be read as their list at load (hidden
+        # clients, 2026-12-24, finding A1): a damaged
+        # manifests.json used to load as "no manifests" in
+        # silence -- the reader showed an empty shelf and offered
+        # stocking again -- and the first save overwrote the
+        # damaged bytes with the empty in-memory state. Filenames
+        # only, in load order; _save never replaces a file named
+        # here, and the reader names them on every page.
+        self.state_files_unreadable: list[str] = []
         self.collections: dict[str, Collection] = \
             _CollectionsByCurator(lock=state)
         # Signed comments/reviews by note ID (see notes.py).
@@ -1627,6 +1637,19 @@ class Node:
             if not isinstance(data, list):
                 return [], stamp, None
             return data, stamp, digest
+
+        def note_unreadable(filename: str, stamp, digest) -> None:
+            """Record a present-but-unreadable state file.
+
+            Same test as records.json: a planted symlink or other
+            non-regular file is not damaged bytes to preserve
+            (``_save`` replaces it over its own name); only a
+            regular file that failed to parse as its list counts.
+            """
+            if stamp is not None and digest is None \
+                    and not (isinstance(stamp, tuple)
+                             and stamp[:1] == ("not-regular",)):
+                self.state_files_unreadable.append(filename)
 
         # The trust list loads first and fails closed, like the
         # policy: a corrupt file must stop the node, never silently
@@ -1806,6 +1829,7 @@ class Node:
         manifest_keys = {"work_id", "size", "chunk_size",
                          "chunk_ids", "merkle_root"}
         entries, stamp, digest = load_list("manifests.json")
+        note_unreadable("manifests.json", stamp, digest)
         clean = digest is not None
         for data in entries:
             try:
@@ -1845,12 +1869,14 @@ class Node:
             self._saved_state["pending.json"] = (
                 stamp, None, self.pending.version, digest)
         entries, stamp, digest = load_list("pinned.json")
+        note_unreadable("pinned.json", stamp, digest)
         self.pinned = LockedSet((
             work_id for work_id in entries
             if is_valid_work_id(work_id)
         ), lock=self._state_lock)
         seed("pinned.json", stamp, digest)
         entries, stamp, digest = load_list("peers.json")
+        note_unreadable("peers.json", stamp, digest)
         seed("peers.json", stamp, digest)
         for data in entries[:MAX_PEERS_SCANNED]:
             if isinstance(data, dict):
@@ -2180,6 +2206,13 @@ class Node:
                 # catalog. The operator fixes or deletes the file
                 # (doctor names it) and restarts; then saves
                 # resume. Other state files save normally.
+                return
+            if filename in self.state_files_unreadable:
+                # The same preservation for the other state files
+                # named at load (manifests/pinned/peers): their
+                # damaged bytes are the only copy of whatever
+                # they still hold, and the empty in-memory state
+                # must never replace them in this process.
                 return
             path = self.path / filename
             cached = self._saved_state.get(filename)
@@ -4562,6 +4595,12 @@ class Node:
         }
         if self.records_load_problem:
             result["records_file_problem"] = self.records_load_problem
+        if self.state_files_unreadable:
+            result["state_files_unreadable"] = (
+                ", ".join(self.state_files_unreadable)
+                + " could not be read as their list at load; "
+                "the damaged files were left untouched and no "
+                "save in this process will replace them")
         return result
 
     # -- replication health ----------------------------------------------

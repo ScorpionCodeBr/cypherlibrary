@@ -45,7 +45,10 @@ import socket
 import ssl
 import sys
 import threading
+import time
+import traceback
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 # Socket inactivity bound per handler: a client that stops sending
 # mid-headers or mid-body, or stops reading mid-response, loses its
@@ -212,6 +215,44 @@ class CleanFailure:
         self._headers_flushed = True
         super().end_headers()
 
+    # A handler bug must leave a durable trace, not only a line
+    # on stderr: the windowed launcher has no stderr a user can
+    # read, so a persistent 500 once stayed undiagnosable for a
+    # whole session -- every trace of the exception died with
+    # the terminal that never existed (hidden clients,
+    # 2026-12-24). The server may carry ``error_log_path`` (the
+    # reader points it at ``reader-errors.log`` in the shelf
+    # folder); the entry is the time, the request, and the full
+    # traceback, appended under a size cap so a failing page
+    # retried forever cannot fill the disk. Recording never
+    # raises: a log that cannot be written changes nothing
+    # about the answer.
+    _ERROR_LOG_CAP = 1_000_000
+
+    def _record_handler_error(self, error: Exception) -> None:
+        try:
+            server = getattr(self, "server", None)
+            path = getattr(server, "error_log_path", None)
+        except Exception:
+            return
+        if not path:
+            return
+        try:
+            target = Path(path)
+            if target.exists() and \
+                    target.stat().st_size > self._ERROR_LOG_CAP:
+                return
+            entry = (
+                f"\n=== {time.strftime('%Y-%m-%dT%H:%M:%S%z')} "
+                f"{getattr(self, 'command', '?')} "
+                f"{str(getattr(self, 'path', ''))[:200]}\n"
+                + "".join(traceback.format_exception(
+                    type(error), error, error.__traceback__)))
+            with target.open("a", encoding="utf-8") as handle:
+                handle.write(entry)
+        except Exception:
+            pass
+
     def run_guarded(self, work, send_500):
         self._headers_flushed = False  # per request, keep-alive too
         try:
@@ -223,6 +264,7 @@ class CleanFailure:
                   f"{str(getattr(self, 'path', ''))[:120]}: "
                   f"{type(error).__name__}: {error}"[:300],
                   file=sys.stderr, flush=True)
+            self._record_handler_error(error)
             self.close_connection = True
             if self._headers_flushed:
                 return

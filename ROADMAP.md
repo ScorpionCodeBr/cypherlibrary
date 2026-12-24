@@ -4997,6 +4997,26 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.4 (2026-12-24): damaged shelf files are
+  named in the window, and a reader error leaves a durable
+  record. Hidden clients on the published 0.40.3 found that a
+  damaged manifests.json, pinned.json, or peers.json was
+  silent in the reader -- a damaged manifests.json made the
+  home page present a stocked shelf as virgin and offer
+  stocking again, /read answered a false "may have been
+  removed", and the first save overwrote the damaged bytes
+  with the empty in-memory state. Those files are now named
+  on every reader page with the way onward, /read no longer
+  claims removal when the pieces list is what failed, stats
+  and the CLI name them, and no save in the process replaces
+  them -- the same preservation records.json already had.
+  The same round chased a session where every work page
+  answered 500 while home, search, and download stayed fine:
+  the trace died on a stderr nobody could read, so handler
+  errors are now also recorded, with their traceback, in
+  reader-errors.log in the shelf folder (capped), and the
+  500 page says so in plain words.
+
 - [x] Release 0.40.3 (2026-12-24): a book's first opening
   prepares in the background. Hidden clients on the
   published 0.40.2 (common and hurried personas, the round's

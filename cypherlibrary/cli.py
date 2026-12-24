@@ -2860,6 +2860,14 @@ def main(argv: list[str] | None = None) -> int:
     # stderr, and a command that would save the catalog refuses
     # while the damaged bytes are unreadable, so an add cannot
     # overwrite the only copy of what they still hold.
+    if node.state_files_unreadable:
+        print("Warning: these shelf files are damaged and could "
+              "not be read: "
+              + ", ".join(node.state_files_unreadable)
+              + ". They were left untouched and no save in this "
+              "process will replace them; run 'doctor' to see "
+              "the damage, and restore from a safety copy if "
+              "you have one.", file=sys.stderr)
     if node.records_load_problem:
         print(f"Warning: {node.records_load_problem}",
               file=sys.stderr)

@@ -8770,6 +8770,31 @@ class Reader:
                     "then ask for help or restore from a safety "
                     "copy (Safety copy page).")
                 + "</p>") + body
+        damaged_files = getattr(
+            self.node, "state_files_unreadable", None)
+        if damaged_files:
+            # The same naming for the other state files (hidden
+            # clients, 2026-12-24, finding A1): a damaged
+            # manifests.json made the home page present a stocked
+            # shelf as virgin and offer stocking again, with no
+            # word anywhere in the window. The filenames are this
+            # module's own constants, never user text.
+            names = ", ".join(damaged_files)
+            heading = self._tf(
+                "A shelf file is damaged: {0}."
+                if len(damaged_files) == 1 else
+                "Shelf files are damaged: {0}.", names)
+            body = (
+                '<p role="alert"><strong>' + heading + "</strong> "
+                + self._t(
+                    "That file could not be read, so this shelf "
+                    "may look emptier than it is, and a book may "
+                    "look missing when it is not. Your books were "
+                    "not deleted, and the damaged file was left "
+                    "untouched. Make a safety copy, then ask for "
+                    "help or restore from a safety copy (Safety "
+                    "copy page).")
+                + "</p>") + body
         return _page(title, body, self.display.body_class(),
                      self.lang, refresh_url=refresh_url,
                      refresh_seconds=refresh_seconds)
@@ -21284,18 +21309,35 @@ def make_reader_server(
 
         def _html(self, body: bytes | None, status: int = 200):
             if body is None:
-                body = _page(
-                    reader._t("Not found"),
-                    reader._t(
+                if "manifests.json" in getattr(
+                        reader.node, "state_files_unreadable", []):
+                    # Not "may have been removed": the book's
+                    # pieces list is exactly what could not be
+                    # read (hidden clients, 2026-12-24, A1).
+                    not_found = reader._t(
                         "<h1>Not found</h1>"
-                        "<p>That is not on this shelf. It may have "
-                        "been removed, or the address may be wrong "
-                        "— nothing was changed.</p>"
+                        "<p>The list of this book's pieces could "
+                        "not be read (the file manifests.json is "
+                        "damaged), so LIV cannot open it here "
+                        "right now — the book itself was not "
+                        "removed.</p>"
                         "<p><a href=\"/shelf\">Back to your "
-                        "shelf</a> · <a href=\"/\">Showcase</a> · "
-                        "<a href=\"/search\">Search this "
-                        "shelf</a></p>"),
-                    reader.display.body_class(), reader.lang)
+                        "shelf</a></p>")
+                    body = reader._render(
+                        reader._t("Not found"), not_found)
+                else:
+                    body = _page(
+                        reader._t("Not found"),
+                        reader._t(
+                            "<h1>Not found</h1>"
+                            "<p>That is not on this shelf. It may have "
+                            "been removed, or the address may be wrong "
+                            "— nothing was changed.</p>"
+                            "<p><a href=\"/shelf\">Back to your "
+                            "shelf</a> · <a href=\"/\">Showcase</a> · "
+                            "<a href=\"/search\">Search this "
+                            "shelf</a></p>"),
+                        reader.display.body_class(), reader.lang)
                 self._send(body, "text/html; charset=utf-8", status=404,
                            extra={"Content-Security-Policy": _PAGE_CSP})
             else:
@@ -21432,7 +21474,12 @@ def make_reader_server(
                     "<p>This shelf hit an internal error answering "
                     "you. Your books are untouched. Please go back "
                     "and try again; if it keeps happening, closing "
-                    "and reopening LIV is safe.</p>"),
+                    "and reopening LIV is safe.</p>")
+                + "<p>" + reader._t(
+                    "That error was recorded in the file "
+                    "reader-errors.log in your shelf folder, so "
+                    "whoever helps you can see what happened.")
+                + "</p>",
                 reader.display.body_class(), reader.lang)
             self._send(body, "text/html; charset=utf-8", status=500,
                        extra={"Content-Security-Policy": _PAGE_CSP})
@@ -23470,6 +23517,10 @@ def make_reader_server(
         max_connections=max_concurrent_requests,
         busy_error=reader._t("reader busy"),
     )
+    if node.path is not None:
+        # Handler bugs are recorded where the person (or whoever
+        # helps them) can find them afterwards; see httpserver.
+        server.error_log_path = node.path / "reader-errors.log"  # type: ignore[attr-defined]
     # The network connection lives and dies with the reader: it
     # starts here only when the reader previously switched it on
     # (off by default means zero network), and closing the reader
