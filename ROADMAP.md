@@ -4997,6 +4997,28 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.9 (2026-12-24): a preparation address
+  that outlives its process answers honestly. Hidden
+  clients on the published 0.40.8 (common 8, hurried 7,
+  technical 9) found that killing LIV mid-preparation and
+  restarting left the old ``/preparing/<name>`` address
+  answering the generic 404 — "may have been removed" —
+  when nothing had been removed: preparations live only
+  in the process's memory, so the restart ended them.
+  A well-formed name whose preparation is gone now gets
+  the same plain-words "no longer counts" page the
+  stocking and search addresses already had (400): it
+  says LIV was restarted or the address is old, that
+  nothing was removed, and that opening the book again
+  prepares it once more; a malformed name keeps the
+  plain nothing. On the way, the part notice stopped
+  lying about huge asks: ``parte=`` with more than nine
+  digits was capped to 1,000,000,000 before parsing and
+  the page named that cap as the part asked for; it now
+  names the asker's own digits, on the last part as
+  before. The suspected "Marcar aqui" off-by-one
+  (XXXII→XXXI) was NOT reproduced by the technical
+  client in three ways and is closed as not a bug.
 - [x] Release 0.40.8 (2026-12-24): the terminal speaks
   Portuguese first. Hidden clients on the published
   0.40.6 (common 7.5, hurried 6, technical 6) confirmed

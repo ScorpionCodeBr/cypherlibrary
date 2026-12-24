@@ -221,9 +221,14 @@ def test_text_catalog_only_missing_and_hostile_title():
         assert status == 404
         status, _, _ = fetch(base, "/read/not-a-work")
         assert status == 404
-        # An invented preparation name is the same nothing.
-        status, _, _ = fetch(base, "/preparing/" + "A" * 43)
-        assert status == 404
+        # An invented, well-formed preparation name gets the
+        # honest "no longer counts" page (400), never the
+        # generic not-found page claiming the book may have
+        # been removed (hidden clients, 2026-12-24).
+        status, _, page = fetch(base, "/preparing/" + "A" * 43)
+        assert status == 400 and "não vale mais" in page
+        assert "Pode ter sido removido" not in page
+        assert "nada foi removido" in page
     finally:
         server.shutdown()
         server.server_close()

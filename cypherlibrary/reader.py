@@ -9350,6 +9350,19 @@ class Reader:
         used to fall through ``part is None`` and land silently
         on the first part; it is named too, in the asker's own
         words (escaped, bounded), with the book's part count."""
+        if part_ask and part is not None and part > total:
+            # A number too long to parse (dozens of digits) is
+            # capped before it reaches here, so the page names
+            # what was actually asked, in the asker's own digits,
+            # instead of printing the cap as if it were the ask
+            # (hidden clients, 2026-12-24: a 20-digit ask was
+            # named as part 1,000,000,000, which nobody typed).
+            return ("<p class=\"meta\">" + self._tf(
+                "You asked for part {0}, but this book has only "
+                "{1} [[1:part|parts]] — you are on the last part "
+                "(part {2}).",
+                _esc(part_ask[:50]), self._num(total),
+                self._num(total)) + "</p>")
         if part_ask:
             return ("<p class=\"meta\">" + self._tf(
                 "You asked for part “{0}”, but a book's parts "
@@ -18061,6 +18074,29 @@ class Reader:
                     job["finished"] = time.monotonic()
                 job["event"].set()
 
+    def preparing_gone_page(self) -> bytes:
+        """A preparation address that no longer counts, in plain
+        words. Preparations live only in this process's memory,
+        so a restart (or an old, expired link) ends them -- and
+        the generic not-found page used to say the book "may
+        have been removed", which was false and sent the reader
+        looking for a loss that never happened (hidden clients,
+        2026-12-24, two personas). Like the search and stocking
+        addresses, a well-formed name gets this honest page; a
+        malformed one keeps the plain nothing."""
+        body = (
+            self._t("<h1>This preparation no longer counts</h1>")
+            + "<p>" + self._t(
+                "LIV was restarted, or this address is old, so "
+                "the preparation it named is over — nothing was "
+                "removed: the book is still on your shelf. Open "
+                "it again and LIV prepares it once more.")
+            + "</p>"
+            + '<p><a class="work-action" href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(
+            self._t("This preparation no longer counts"), body)
+
     def preparing_status(self, name: str) -> bytes | None:
         """One preparation's state, or the book itself.
 
@@ -23132,11 +23168,21 @@ def make_reader_server(
                 # its waiting page carried: the waiting page
                 # again while it runs, the book itself when it
                 # is ready, a plain-words page if it failed, and
-                # the same nothing for an invented name.
+                # an honest "no longer counts" page for a
+                # well-formed name whose preparation is gone.
                 answer = reader.preparing_status(
                     path.removeprefix("/preparing/"))
                 if answer is None:
-                    self._html(None)
+                    # A well-formed name whose preparation is
+                    # gone (restart, expiry, or invented) gets
+                    # the honest page, like /searching/; only a
+                    # malformed name is the plain nothing.
+                    name = path.removeprefix("/preparing/")
+                    if re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name):
+                        self._html(reader.preparing_gone_page(),
+                                   status=400)
+                    else:
+                        self._html(None)
                 else:
                     self._html(answer)
             elif path.startswith("/searching/"):
@@ -23449,6 +23495,11 @@ def make_reader_server(
                     if raw_part.isascii() and raw_part.isdigit():
                         part = (10 ** 9 if len(raw_part) > 9
                                 else int(raw_part))
+                        if len(raw_part) > 9:
+                            # Too long to parse: keep the asker's
+                            # own digits so the notice on the page
+                            # names what was asked, not the cap.
+                            part_ask = raw_part[:50]
                     elif raw_part:
                         # Not a number at all (words, -1, 2.5):
                         # the book still opens at the first part,
