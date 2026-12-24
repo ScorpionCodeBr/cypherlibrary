@@ -8761,7 +8761,9 @@ class Reader:
             # fixed (hidden clients, 2026-12-24).
             body = (
                 '<p role="alert"><strong>'
-                + self._t("Your catalog file is damaged.")
+                + self._tf(
+                    "Your catalog file is damaged: {0}.",
+                    "records.json")
                 + "</strong> "
                 + self._t(
                     "Some catalog records could not be read, so "
@@ -21478,7 +21480,14 @@ def make_reader_server(
                 + "<p>" + reader._t(
                     "That error was recorded in the file "
                     "reader-errors.log in your shelf folder, so "
-                    "whoever helps you can see what happened.")
+                    "whoever helps you can see what happened."
+                    if getattr(self, "_error_recorded", False)
+                    else
+                    "That error could not be recorded: the file "
+                    "reader-errors.log in your shelf folder is "
+                    "full or could not be written. Whoever helps "
+                    "you will need you to say what you were doing "
+                    "when this happened.")
                 + "</p>",
                 reader.display.body_class(), reader.lang)
             self._send(body, "text/html; charset=utf-8", status=500,

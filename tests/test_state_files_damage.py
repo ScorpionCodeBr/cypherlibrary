@@ -155,3 +155,36 @@ def test_valid_json_that_is_not_a_list_is_unreadable(tmp_path):
         json.dumps({"not": "a list"}), encoding="utf-8")
     node = Node("shelf", path=shelf)
     assert node.state_files_unreadable == ["peers.json"]
+
+
+def test_unreadable_collections_file_is_named_and_preserved(tmp_path):
+    shelf, _work_id = _seeded_shelf(tmp_path)
+    damaged = _damage(shelf, "collections.json")
+    node = Node("shelf", path=shelf)
+    assert node.state_files_unreadable == ["collections.json"]
+    assert "collections.json" in node.stats()["state_files_unreadable"]
+    page = Reader(node).vitrine_page().decode("utf-8")
+    assert "collections.json" in page
+    node.add_work(b"another work", Identity.generate(),
+                  title="Other", format="txt")
+    assert (shelf / "collections.json").read_bytes() == damaged
+
+
+def test_unreadable_pending_file_is_named_and_preserved(tmp_path):
+    shelf, _work_id = _seeded_shelf(tmp_path)
+    damaged = _damage(shelf, "pending.json")
+    node = Node("shelf", path=shelf)
+    assert node.state_files_unreadable == ["pending.json"]
+    page = Reader(node).vitrine_page().decode("utf-8")
+    assert "pending.json" in page
+    node.add_work(b"another work", Identity.generate(),
+                  title="Other", format="txt")
+    assert (shelf / "pending.json").read_bytes() == damaged
+
+
+def test_records_banner_names_records_json(tmp_path):
+    shelf, _work_id = _seeded_shelf(tmp_path)
+    (shelf / "records.json").write_bytes(DAMAGED)
+    node = Node("shelf", path=shelf)
+    page = Reader(node).vitrine_page().decode("utf-8")
+    assert "records.json" in page

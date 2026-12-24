@@ -4997,6 +4997,23 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.5 (2026-12-24): the named-damage promise
+  covers every list-shaped state file, and the error page
+  never claims a record that was not written. Hidden clients
+  on the published 0.40.4 (common 8/10, hurried 7.5/10,
+  technical 7.5/10, no HIGH findings) found that a damaged
+  collections.json or pending.json still vanished in silence
+  -- collections and half-fetched works disappeared with no
+  word in the window and no preservation -- while
+  manifests.json, pinned.json, and peers.json were named.
+  Those two files now get the same treatment: named on every
+  reader page, named by stats, and never replaced by a save
+  in the process that found them damaged. The records banner
+  now names records.json literally, as the other banners name
+  their files. And when reader-errors.log is already over
+  its cap, the 500 page no longer says the error "was
+  recorded": it says it could not be recorded and asks the
+  reader to tell whoever helps what they were doing.
 - [x] Release 0.40.4 (2026-12-24): damaged shelf files are
   named in the window, and a reader error leaves a durable
   record. Hidden clients on the published 0.40.3 found that a

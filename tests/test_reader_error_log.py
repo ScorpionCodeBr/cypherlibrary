@@ -75,3 +75,35 @@ def test_healthy_requests_write_no_error_log(tmp_path):
         server.shutdown()
         server.server_close()
     assert not (shelf / "reader-errors.log").exists()
+
+
+def test_full_error_log_is_not_claimed_as_recorded(tmp_path, monkeypatch):
+    shelf = tmp_path / "shelf"
+    node = Node("shelf", path=shelf)
+    node.add_work(DATA, Identity.generate(), title="Worth Keeping",
+                  author="A. Writer", format="txt")
+    # A log already over the cap: nothing more is written, and
+    # the 500 page must say so instead of claiming a record.
+    (shelf / "reader-errors.log").write_bytes(b"x" * 1_000_001)
+
+    def boom(self):
+        raise RuntimeError("kaboom-marker-456")
+
+    monkeypatch.setattr(Reader, "vitrine_page", boom)
+    server, port = _serve(node)
+    try:
+        try:
+            urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/", timeout=10)
+            raise AssertionError("expected a 500")
+        except urllib.error.HTTPError as error:
+            assert error.code == 500
+            page = error.read().decode("utf-8")
+        assert "could not be recorded" in page
+        assert "was recorded in the file" not in page
+        assert "kaboom-marker-456" not in page
+    finally:
+        server.shutdown()
+        server.server_close()
+    log = (shelf / "reader-errors.log").read_bytes()
+    assert b"kaboom-marker-456" not in log

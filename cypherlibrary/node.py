@@ -1780,6 +1780,7 @@ class Node:
         collection_keys = frozenset(Collection.__dataclass_fields__) \
             | {"collection_id"}
         entries, stamp, digest = load_list("collections.json")
+        note_unreadable("collections.json", stamp, digest)
         clean = digest is not None
         for data in entries:
             if not isinstance(data, dict):
@@ -1848,6 +1849,7 @@ class Node:
             self._saved_state["manifests.json"] = (
                 stamp, None, self.manifests.version, digest)
         entries, stamp, digest = load_list("pending.json")
+        note_unreadable("pending.json", stamp, digest)
         clean = digest is not None \
             and len(entries) <= MAX_PENDING_SCANNED
         for data in entries[:MAX_PENDING_SCANNED]:

@@ -229,19 +229,25 @@ class CleanFailure:
     # about the answer.
     _ERROR_LOG_CAP = 1_000_000
 
-    def _record_handler_error(self, error: Exception) -> None:
+    def _record_handler_error(self, error: Exception) -> bool:
+        # Returns whether the entry was actually written, and
+        # remembers it on the handler: the 500 page must never
+        # claim a record that does not exist (hidden clients,
+        # 2026-12-24: with the log already over its cap, nothing
+        # was written and the page still said it had been).
+        self._error_recorded = False
         try:
             server = getattr(self, "server", None)
             path = getattr(server, "error_log_path", None)
         except Exception:
-            return
+            return False
         if not path:
-            return
+            return False
         try:
             target = Path(path)
             if target.exists() and \
                     target.stat().st_size > self._ERROR_LOG_CAP:
-                return
+                return False
             entry = (
                 f"\n=== {time.strftime('%Y-%m-%dT%H:%M:%S%z')} "
                 f"{getattr(self, 'command', '?')} "
@@ -250,8 +256,10 @@ class CleanFailure:
                     type(error), error, error.__traceback__)))
             with target.open("a", encoding="utf-8") as handle:
                 handle.write(entry)
+            self._error_recorded = True
+            return True
         except Exception:
-            pass
+            return False
 
     def run_guarded(self, work, send_500):
         self._headers_flushed = False  # per request, keep-alive too

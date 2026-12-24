@@ -722,6 +722,17 @@ _PT_BR: dict[str, str] = {
     "Skip to content": "Pular para o conteúdo",
     "Your catalog file is damaged.":
         "O arquivo do seu catálogo está danificado.",
+    "Your catalog file is damaged: {0}.":
+        "O arquivo do seu catálogo está danificado: {0}.",
+    "That error could not be recorded: the file "
+    "reader-errors.log in your shelf folder is full or could "
+    "not be written. Whoever helps you will need you to say "
+    "what you were doing when this happened.":
+        "Esse erro não pôde ser registrado: o arquivo "
+        "reader-errors.log na pasta da sua prateleira está "
+        "cheio ou não pôde ser escrito. Quem ajudar você vai "
+        "precisar que você conte o que estava fazendo quando "
+        "isso aconteceu.",
     "Some catalog records could not be read, so this shelf may "
     "look emptier than it is. Your books were not deleted. Make "
     "a safety copy, then ask for help or restore from a safety "
