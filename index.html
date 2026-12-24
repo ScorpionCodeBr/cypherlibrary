@@ -405,7 +405,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.39.0</strong> — vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.40.0</strong> — vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
 </p>
@@ -432,21 +432,19 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.39.0.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.40.0.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,0 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a busca aprendeu a grafia antiga:
+  <p>Nesta versão, a busca ganhou porta para o plural e para a
+  palavra que a gente usa: "poemas" acha as obras de poesia,
+  "contos" acha os contos, "peça" acha o teatro e "índio" acha
+  as obras marcadas indígena — e a página diz o que mais
+  procurou ("Também procurei: poemas → poesia"), porque é
+  outra palavra, não outra grafia. Sem livro novo.</p>
+  <p>Na versão anterior, a busca aprendeu a grafia antiga:
   "Marília de Dirceu" acha o livro cadastrado "Marilia de
   Dirceo", e "teatro" acha obra marcada "theatro" — no
   catálogo e nos filtros, como já era dentro dos livros.
-  Sem livro novo.</p>
-  <p>Na versão anterior, quem sabe o que quer ler ganha uma porta: todo
-  clássico carregava as mesmas três etiquetas, então "romance",
-  "poesia" ou "escravidão" não achavam nada e "ficção" respondia
-  com o único conto em inglês. Os 57 registros curados agora têm
-  gênero e assunto em português — só fato literário assentado —,
-  com atalhos "Explorar por gênero" e sugestões de autor da sua
-  prateleira. Medido: romance 30, ficção 38 (era 1), conto 7,
-  poesia 3, escravidão 2. Uma palavra a mais ("livro dom
+  Uma palavra a mais ("livro dom
   casmurro") não zera mais a busca em silêncio: a melhor resposta
   parcial aparece nomeada, sem apontar para a rede por livro que
   já está aqui. Os seis registros com direitos em inglês comprido
@@ -871,7 +869,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.39.0-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.40.0-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -888,11 +886,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>16675716f2e0fe18261a9126741fc4783a0a4d2d615489b899195500639b0124</code>;
+  <code>f4bbd187b12196bbf85a6d6cd81c2ca75be24600fff09aadf49dccd5cba5748f</code>;
   pacote compactado
-  <code>f80a9e14d9ac883a58c6319dce6d505111ab336bf4153d417d6054becfac5233</code>;
+  <code>1fd502e3789b3cf1993e66b8db8f2d2b866c7e017feec61ad79a7c2e26425e60</code>;
   arquivo único
-  <code>a1da68099e48c3491b5166a8313f4e27973b4ea0cab8deb770cfc13140e0c4c0</code>.</p>
+  <code>23ec9adbdcf5555ef1600b921b8217ff4d404840a95fbbff4d0ed1b0a049fcee</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
