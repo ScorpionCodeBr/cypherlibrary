@@ -4997,6 +4997,24 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.3 (2026-12-24): a book's first opening
+  prepares in the background. Hidden clients on the
+  published 0.40.2 (common and hurried personas, the round's
+  first failure) measured it: the preparation page refreshed
+  at 0 seconds straight into the blocking opening, so the
+  browser sat on its own spinner for 3.9-5.7 seconds with no
+  word from LIV and no time to read the explanation or click
+  through to the shelf. The preparation is now a job like
+  the searches inside the books: a worker calls read_page
+  with the ask whole (part, saved place, searched passage)
+  to warm the kept showing, the waiting page reloads every
+  2 seconds to the job's own /preparing/<name> address, and
+  that address returns the very page the worker built, or a
+  plain-words page when the preparation failed -- never a
+  reload for ever. One preparation runs at a time, few are
+  kept, an invented name learns nothing, and a kept showing
+  still opens directly with no intermediate page.
+
 - [x] Release 0.40.2 (2026-12-24): leaving the stocking
   waiting page no longer abandons the stocking. Hidden
   clients on the published 0.40.0 (hurried persona, F1 HIGH)

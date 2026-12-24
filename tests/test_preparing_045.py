@@ -1,17 +1,25 @@
-"""The first opening says what it is doing (0.4.5).
+"""The first opening says what it is doing (0.4.5; background
+preparation since the 2026-12-24 hidden clients).
 
-A first EPUB/PDF opening rebuilds the whole showing -- seconds on
-a real classic -- and the reader answered no byte until the book
-was ready, so the screen sat silent, again for every new book and
-again after an update. Now a held EPUB/PDF with no kept showing
-answers at once with a plain preparation page that moves on to
-the real opening by meta refresh (no script), a kept showing and
-plain text go straight to the book, and a continue-reading
-destination survives the intermediate page through an allowlist,
-never through reflected query text.
+A first EPUB/PDF opening rebuilds the whole showing -- seconds
+on a real classic -- and the reader answered no byte until the
+book was ready, so the screen sat silent, again for every new
+book and again after an update. Then the preparation page
+refreshed at 0 seconds straight into that blocking opening, so
+the browser sat on its own spinner for 3.9-5.7 s with no word
+from LIV (hidden clients on 0.40.2, common + hurried). Now the
+preparation itself is a background job: the waiting page
+answers at once, reloads every 2 seconds to the job's own
+``/preparing/<name>`` address, and that address returns the
+book itself when ready, or a plain-words page when the
+preparation failed. A kept showing and plain text go straight
+to the book, and a continue-reading destination survives
+through an allowlist, never through reflected query text.
 """
 
 import http.client
+import re
+import time
 
 import pytest
 
@@ -39,6 +47,26 @@ def fetch(base, path):
     return response.status, headers, body.decode()
 
 
+def status_url(page):
+    match = re.search(r'content="2; url=(/preparing/[A-Za-z0-9_-]+)"',
+                      page)
+    assert match, page[:400]
+    return match.group(1)
+
+
+def await_book(base, page, needle="Cap"):
+    url = status_url(page)
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        status, _, page = fetch(base, url)
+        assert status == 200
+        if "está preparando" not in page:
+            assert needle in page
+            return page
+        time.sleep(0.1)
+    raise AssertionError("the preparation never finished")
+
+
 def epub_shelf(title="Meu Livro"):
     node = Node(name="preparing-045")
     record = node.add_work(
@@ -47,18 +75,11 @@ def epub_shelf(title="Meu Livro"):
     return node, record
 
 
-def test_first_opening_prepares_at_once_then_book_then_direct(
+def test_first_opening_prepares_in_background_then_book_then_direct(
         monkeypatch):
     node, record = epub_shelf()
     server, base = serve_reader_in_thread(node)
     try:
-        reader_module._load_text_extractors()
-        real = reader_module.extract_epub_text
-
-        def boom(*args, **kwargs):
-            raise AssertionError("the extractor ran on the "
-                                 "preparation page")
-        monkeypatch.setattr(reader_module, "extract_epub_text", boom)
         status, headers, page = fetch(base, f"/read/{record.work_id}")
         assert status == 200
         assert "está preparando este livro" in page
@@ -68,22 +89,24 @@ def test_first_opening_prepares_at_once_then_book_then_direct(
         # Honest, not eternal -- and since 0.4.7 an unrelated
         # update alone no longer charges it again.
         assert "Uma atualização sozinha não cobra isto de novo" in page
-        opening = f"/read/{record.work_id}?open=1"
-        assert (f'<meta http-equiv="refresh" content="0; url={opening}">'
-                in page)
-        assert f'href="{opening}">' in page and "Abrir agora" in page
+        # The page reloads every 2 seconds to the job's own
+        # address -- never at 0 seconds into the blocking
+        # opening (the 0.40.2 hidden-client failure).
+        url = status_url(page)
+        assert f'href="{url}"' in page and "Abrir agora" in page
+        assert 'content="0;' not in page
         assert "<script" not in page
         assert "default-src 'none'" in headers["Content-Security-Policy"]
-        assert len(node.render_cache) == 0
 
-        monkeypatch.setattr(reader_module, "extract_epub_text", real)
-        status, _, page = fetch(base, opening)
-        assert status == 200 and "Cap" in page
-        assert "está preparando" not in page
+        page = await_book(base, page)
+        assert "Cap" in page and "está preparando" not in page
         assert len(node.render_cache) == 1
 
-        # Second visit: the book itself, no intermediate page, and
-        # the extractor stays asleep (the 0.4.4 contract).
+        # Second visit: the book itself, no intermediate page,
+        # and the extractor stays asleep (the 0.4.4 contract).
+        def boom(*args, **kwargs):
+            raise AssertionError("the extractor ran on a kept "
+                                 "showing")
         monkeypatch.setattr(reader_module, "extract_epub_text", boom)
         status, _, again = fetch(base, f"/read/{record.work_id}")
         assert status == 200 and "está preparando" not in again
@@ -103,10 +126,35 @@ def test_pdf_first_opening_prepares_too():
     try:
         status, _, page = fetch(base, f"/read/{record.work_id}")
         assert status == 200 and "está preparando" in page
-        status, _, page = fetch(base, f"/read/{record.work_id}?open=1")
-        assert status == 200 and "biblioteca" in page
+        page = await_book(base, page, needle="biblioteca")
+        assert "biblioteca" in page
         status, _, page = fetch(base, f"/read/{record.work_id}")
         assert "está preparando" not in page and "biblioteca" in page
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_failed_preparation_is_a_plain_page_not_a_reload(monkeypatch):
+    node, record = epub_shelf()
+    server, base = serve_reader_in_thread(node)
+    try:
+        def boom(*args, **kwargs):
+            raise RuntimeError("nope")
+        monkeypatch.setattr(reader_module, "extract_epub_text", boom)
+        status, _, page = fetch(base, f"/read/{record.work_id}")
+        assert status == 200 and "está preparando" in page
+        url = status_url(page)
+        deadline = time.time() + 15
+        page = ""
+        while time.time() < deadline:
+            status, _, page = fetch(base, url)
+            if "não pôde ser preparado" in page:
+                break
+            time.sleep(0.1)
+        assert "não pôde ser preparado" in page
+        assert "http-equiv=\"refresh\"" not in page
+        assert f'href="/read/{record.work_id}"' in page
     finally:
         server.shutdown()
         server.server_close()
@@ -124,24 +172,31 @@ def test_continue_destination_survives_and_hostile_one_is_ignored():
         status, _, page = fetch(
             base, f"/read/{record.work_id}?to=continuar")
         assert status == 200 and "está preparando" in page
-        # The saved place rides in the query too, not only the
-        # fragment, so a long book opens in the part that carries it.
-        assert (f'url=/read/{record.work_id}?open=1&amp;to=continuar'
-                f'#continuar">' in page)
-        assert (f'href="/read/{record.work_id}?open=1&amp;to=continuar'
-                f'#continuar">' in page)
-        # Anything else in the query is dropped, never reflected.
-        for hostile in ("https%3A%2F%2Fevil.example%2Fx",
-                        "%22%3E%3Cscript%3Ex()%3C%2Fscript%3E",
-                        "..%2F..%2Fetc", "continuar%23x"):
-            status, _, page = fetch(
-                base, f"/read/{record.work_id}?to={hostile}")
-            assert status == 200 and "está preparando" in page
-            assert "evil" not in page and "<script" not in page
-            assert f'url=/read/{record.work_id}?open=1">' in page
+        # The ask rides inside the job, not in the waiting page's
+        # address: the finished book is the continuation.
+        page = await_book(base, page)
+        assert "está preparando" not in page
     finally:
         server.shutdown()
         server.server_close()
+    # Anything else in the query is dropped, never reflected.
+    # Each hostile value gets a fresh shelf: on a used one the
+    # book is already prepared and opens directly, which is the
+    # point of preparing.
+    for hostile in ("https%3A%2F%2Fevil.example%2Fx",
+                    "%22%3E%3Cscript%3Ex()%3C%2Fscript%3E",
+                    "..%2F..%2Fetc", "continuar%23x"):
+        node2, record2 = epub_shelf()
+        server2, base2 = serve_reader_in_thread(node2)
+        try:
+            status, _, page = fetch(
+                base2, f"/read/{record2.work_id}?to={hostile}")
+            assert status == 200 and "está preparando" in page
+            assert "evil" not in page and "<script" not in page
+            status_url(page)
+        finally:
+            server2.shutdown()
+            server2.server_close()
 
 
 def test_text_catalog_only_missing_and_hostile_title():
@@ -166,6 +221,9 @@ def test_text_catalog_only_missing_and_hostile_title():
         assert status == 404
         status, _, _ = fetch(base, "/read/not-a-work")
         assert status == 404
+        # An invented preparation name is the same nothing.
+        status, _, _ = fetch(base, "/preparing/" + "A" * 43)
+        assert status == 404
     finally:
         server.shutdown()
         server.server_close()
@@ -187,7 +245,18 @@ def test_hostile_title_is_escaped_on_the_preparation_page():
 def test_preparation_page_unit_contract():
     node, record = epub_shelf()
     reader = Reader(node)
-    assert reader.preparation_page(record.work_id) is not None
+    page = reader.preparation_page(record.work_id)
+    assert page is not None
     assert reader.preparation_page("cl1-" + "0" * 64) is None
-    reader.read_page(record.work_id)
+    url = status_url(page.decode())
+    deadline = time.time() + 15
+    result = None
+    while time.time() < deadline:
+        result = reader.preparing_status(url.rsplit("/", 1)[1])
+        if result is not None and "está preparando" not in result.decode():
+            break
+        time.sleep(0.1)
+    assert result is not None and "Cap" in result.decode()
     assert reader.preparation_page(record.work_id) is None
+    assert reader.preparing_status("A" * 43) is None
+    assert reader.preparing_status("short") is None

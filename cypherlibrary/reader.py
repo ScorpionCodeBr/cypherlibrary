@@ -218,6 +218,17 @@ FULL_TEXT_SEARCH_GRACE_SECONDS = 1.0
 FULL_TEXT_SEARCH_REFRESH_SECONDS = 2
 FULL_TEXT_SEARCH_RESULT_SECONDS = 600
 MAX_FULL_TEXT_SEARCH_JOBS = 4
+# A first opening of an EPUB/PDF prepares in the background too
+# (hidden clients, 2026-12-24): the old page refreshed at 0
+# seconds straight into the blocking opening, so the browser
+# sat on its own spinner for the whole preparation with no
+# word from LIV. Now the preparation itself is a job -- one at
+# a time, few kept -- the waiting page reloads every 2 seconds
+# to the job's own address, and that address answers with the
+# book itself once the kept showing exists.
+PREPARING_REFRESH_SECONDS = 2
+PREPARING_RESULT_SECONDS = 600
+MAX_PREPARING_JOBS = 4
 # A file that is not a known book format, waiting for its separate
 # confirmation: kept whole in memory on this machine, under a
 # strong random name, so confirming never means picking the file
@@ -8512,6 +8523,13 @@ class Reader:
         self._full_text_jobs: dict[str, dict] = {}
         self._full_text_lock = threading.Lock()
         self._full_text_run_lock = threading.Lock()
+        # First openings being prepared in the background, by
+        # their random name: the ask whole (work, part,
+        # destination, search), the finished page when there is
+        # one, and the failure flag. One prepares at a time.
+        self._preparing_jobs: dict[str, dict] = {}
+        self._preparing_lock = threading.Lock()
+        self._preparing_run_lock = threading.Lock()
         # Non-book files waiting for their confirmation, by their
         # one-time name: (fields, filename, bytes, kind, expiry).
         self._pending_uploads: dict[str, tuple] = {}
@@ -12943,6 +12961,7 @@ class Reader:
         self._stocking_steps.clear()
         self._stocking_jobs.clear()
         self._full_text_jobs.clear()
+        self._preparing_jobs.clear()
         self._pending_uploads.clear()
         self._collection_submissions.clear()
         return aside
@@ -17859,27 +17878,60 @@ class Reader:
                 self._showing_context(work_id, kind, records)) \
                 is not None:
             return None
-        fragment = _READ_DESTINATIONS.get(destination, "")
-        if find and not fragment:
-            fragment = (f"#trecho-{passage}" if passage else
-                        "#ocorrencias" if list_page else "#trecho-1")
-        # The real opening keeps the ask whole -- the saved place,
-        # the part, or the searched passage -- so preparing a long
-        # book never drops the reader back at its first page. The
-        # passage rides URL-encoded and is only searched for.
-        ask = {"open": "1"}
-        if destination in _READ_DESTINATIONS:
-            ask["to"] = destination
-        if part is not None:
-            ask["parte"] = str(part)
-        if find:
-            ask["achar"] = find[:MAX_QUERY_LENGTH]
-            if passage:
-                ask["trecho"] = str(passage)
-            if list_page:
-                ask["lista"] = str(list_page)
-        opening = (f"/read/{quote(work_id)}?"
-                   + urlencode(ask) + fragment)
+        # The preparation itself now runs in the background: a
+        # worker warms the kept showing by calling read_page with
+        # the ask whole and discarding the bytes, so this page
+        # answers at once and keeps answering -- every 2 seconds
+        # it reloads to the job's own address, which returns the
+        # book itself when ready. The same ask on the same
+        # showing is the same job.
+        key = (work_id, kind, self.lang,
+               self._showing_context(work_id, kind, records),
+               destination if destination in _READ_DESTINATIONS
+               else "", part, find[:MAX_QUERY_LENGTH], passage,
+               list_page)
+        starting = None
+        with self._preparing_lock:
+            self._prune_preparing_jobs(time.monotonic())
+            name = job = None
+            for candidate, kept in self._preparing_jobs.items():
+                if kept["key"] == key and not kept["error"]:
+                    name, job = candidate, kept
+                    break
+            if job is None:
+                while len(self._preparing_jobs) >= MAX_PREPARING_JOBS:
+                    finished = [
+                        n for n, j in self._preparing_jobs.items()
+                        if j["event"].is_set()]
+                    if not finished:
+                        break
+                    del self._preparing_jobs[min(
+                        finished,
+                        key=lambda n:
+                        self._preparing_jobs[n]["finished"])]
+                if len(self._preparing_jobs) < MAX_PREPARING_JOBS:
+                    name = secrets.token_urlsafe(32)
+                    while name in self._preparing_jobs:
+                        name = secrets.token_urlsafe(32)
+                    job = {"key": key, "work_id": work_id,
+                           "part": part,
+                           "destination": key[4], "find": key[6],
+                           "passage": passage,
+                           "list_page": list_page, "page": None,
+                           "error": False, "finished": 0.0,
+                           "event": threading.Event()}
+                    self._preparing_jobs[name] = job
+                    starting = job
+        if job is None:
+            # More preparations than this computer is asked to
+            # hold: fall back to the direct opening, which is
+            # slow but is the book -- never a dead end.
+            return None
+        if starting is not None:
+            threading.Thread(
+                target=self._preparing_worker, args=(starting,),
+                daemon=True, name="liv-preparing").start()
+        status = f"/preparing/{name}"
         title = records[0].title
         body = (
             f"<h1>{_esc(title)}</h1>"
@@ -17901,9 +17953,105 @@ class Reader:
                 "kept showing was cleared or made room for other "
                 "books.")
             + "</p>"
-            f'<p><a class="work-action" href="{_esc(opening)}">'
-            + self._t("Open now") + "</a></p>")
-        return self._render(title, body, refresh_url=opening)
+            f'<p><a class="work-action" href="{_esc(status)}">'
+            + self._t("Open now") + "</a></p>"
+            '<p><a href="/shelf">'
+            + self._t("Back to your shelf") + "</a></p>")
+        return self._render(title, body, refresh_url=status,
+                            refresh_seconds=PREPARING_REFRESH_SECONDS)
+
+    def _prune_preparing_jobs(self, now: float) -> None:
+        """Drop finished preparations nobody came back for;
+        caller holds the lock. A running one is never pruned."""
+        self._preparing_jobs = {
+            name: job for name, job in self._preparing_jobs.items()
+            if not job["event"].is_set()
+            or job["finished"] + PREPARING_RESULT_SECONDS > now}
+
+    def _preparing_worker(self, job: dict) -> None:
+        # One preparation at a time, like the searches inside
+        # the books: two cold openings never halve a weak
+        # computer between them. The bytes are discarded -- the
+        # kept showing is the product; the status address calls
+        # read_page again and it answers from the cache.
+        with self._preparing_run_lock:
+            page = None
+            try:
+                page = self.read_page(
+                    job["work_id"], job["part"], job["destination"],
+                    job["find"], passage=job["passage"],
+                    list_page=job["list_page"])
+            except Exception as error:  # a plain answer, never
+                # a page reloading for ever
+                try:
+                    print(f"preparing a book failed: "
+                          f"{type(error).__name__}: {error}",
+                          file=sys.stderr)
+                except OSError:
+                    pass
+            finally:
+                with self._preparing_lock:
+                    job["page"] = page
+                    job["error"] = page is None
+                    job["finished"] = time.monotonic()
+                job["event"].set()
+
+    def preparing_status(self, name: str) -> bytes | None:
+        """One preparation's state, or the book itself.
+
+        A finished preparation returns the very page its worker
+        built; a failed one returns a plain-words page, never a
+        reload for ever. An invented or expired name is the
+        same nothing, so probing learns nothing either.
+        """
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name or ""):
+            return None
+        with self._preparing_lock:
+            self._prune_preparing_jobs(time.monotonic())
+            job = self._preparing_jobs.get(name)
+        if job is None:
+            return None
+        if not job["event"].is_set():
+            records = self.node.records_for(job["work_id"])
+            title = records[0].title if records else ""
+            body = (
+                f"<h1>{_esc(title)}</h1>"
+                '<p class="reading-strip">'
+                + self._t(
+                    "LIV is preparing this book for reading. The "
+                    "first opening takes longer; on a slow "
+                    "computer it can take a minute or more -- you "
+                    "do not need to do anything: this page moves "
+                    "on by itself and takes you to the book as "
+                    "soon as it is ready. After that, this book "
+                    "opens right away on this machine.")
+                + "</p>"
+                f'<p><a class="work-action" '
+                f'href="/preparing/{name}">'
+                + self._t("Update now") + "</a></p>"
+                '<p><a href="/shelf">'
+                + self._t("Back to your shelf") + "</a></p>")
+            return self._render(
+                title, body, refresh_url=f"/preparing/{name}",
+                refresh_seconds=PREPARING_REFRESH_SECONDS)
+        if job["error"]:
+            body = (
+                self._t("<h1>This book could not be prepared</h1>")
+                + "<p>" + self._t(
+                    "Something went wrong while preparing this "
+                    "book for reading, so it did not open -- "
+                    "nothing on your shelf was changed. Try "
+                    "opening it again; the book itself is still "
+                    "there to download from its record page.")
+                + "</p>"
+                f'<p><a class="work-action" '
+                f'href="/read/{quote(job["work_id"])}">'
+                + self._t("Try opening it again") + "</a></p>"
+                '<p><a href="/shelf">'
+                + self._t("Back to your shelf") + "</a></p>")
+            return self._render(
+                self._t("This book could not be prepared"), body)
+        return job["page"]
 
     def _reading_footer(self, work_id: str, records, size: int,
                         chosen: int, total: int,
@@ -22882,6 +23030,18 @@ def make_reader_server(
                     self._html(reader.search(
                         query, full_text=full, filters=filters,
                         page=page))
+            elif path.startswith("/preparing/"):
+                # One book preparation, by the random name only
+                # its waiting page carried: the waiting page
+                # again while it runs, the book itself when it
+                # is ready, a plain-words page if it failed, and
+                # the same nothing for an invented name.
+                answer = reader.preparing_status(
+                    path.removeprefix("/preparing/"))
+                if answer is None:
+                    self._html(None)
+                else:
+                    self._html(answer)
             elif path.startswith("/searching/"):
                 # One search inside the books, by the random name
                 # only its state page carried: the real count

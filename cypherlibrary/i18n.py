@@ -1243,6 +1243,11 @@ _PT_BR: dict[str, str] = {
     "This page will not reload by itself: update when you want to see the count, and when the work is done, updating takes you on to your shelf or your book. The work continues here meanwhile, and you can use the rest of LIV -- your shelf shows the way back to this page.":
         "Esta página não vai recarregar sozinha: atualize quando você quiser ver a contagem e, quando o trabalho terminar, atualizar leva você à sua prateleira ou ao seu livro. O trabalho continua aqui enquanto isso, e você pode usar o resto do LIV — a sua prateleira mostra o caminho de volta para esta página.",
     "Update now": "Atualizar agora",
+    "This book could not be prepared": "Este livro não pôde ser preparado",
+    "<h1>This book could not be prepared</h1>": "<h1>Este livro não pôde ser preparado</h1>",
+    "Something went wrong while preparing this book for reading, so it did not open -- nothing on your shelf was changed. Try opening it again; the book itself is still there to download from its record page.":
+        "Algo deu errado ao preparar este livro para a leitura, então ele não abriu — nada na sua prateleira foi alterado. Tente abrir de novo; o livro em si continua lá para baixar na página da ficha dele.",
+    "Try opening it again": "Tentar abrir de novo",
     "Stop updating by itself": "Parar de atualizar sozinha",
     "Go back to updating by itself": "Voltar a atualizar sozinha",
     "How this reading was made": "Como esta leitura foi feita",
