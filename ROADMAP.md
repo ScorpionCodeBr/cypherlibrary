@@ -4997,6 +4997,18 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.6 (2026-12-24): a part asked for outside
+  the book is named on the page. Hidden clients on the
+  published 0.40.4 noted that ``?parte=999`` on a book with a
+  handful of parts landed silently on the last part, and
+  ``?parte=0`` silently on the first — a mistyped or stale
+  link was indistinguishable from LIV losing the reader's
+  place. The clamp stays (never an error page for a part
+  number), but the reading page now says which part was
+  asked for, how many parts the book really has, and which
+  part is being shown, in the reader's language, on every
+  reading path (EPUB, PDF, Markdown, and plain text, with or
+  without reading places). An in-range ask says nothing.
 - [x] Release 0.40.5 (2026-12-24): the named-damage promise
   covers every list-shaped state file, and the error page
   never claims a record that was not written. Hidden clients

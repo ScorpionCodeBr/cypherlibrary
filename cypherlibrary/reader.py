@@ -9334,6 +9334,30 @@ class Reader:
                 return found
         return 1
 
+    def _part_notice(self, part: int | None, total: int) -> str:
+        """A part asked for outside the book, named on the page.
+
+        The clamp in ``_choose_part`` keeps a mistyped or stale
+        part number from ever becoming an error page, but landing
+        silently on a different part than the one asked for reads
+        as the book (or LIV) losing the reader's place (hidden
+        clients, 2026-12-24). When the asked part is outside
+        1..total, the page says which part was asked for, how
+        many parts the book really has, and which part is being
+        shown; an in-range ask (or no ask) says nothing."""
+        if part is None or total < 1 or 1 <= part <= total:
+            return ""
+        if part > total:
+            return ("<p class=\"meta\">" + self._tf(
+                "You asked for part {0}, but this book has only "
+                "{1} [[1:part|parts]] — you are on the last part "
+                "(part {2}).", self._num(part), self._num(total),
+                self._num(total)) + "</p>")
+        return ("<p class=\"meta\">" + self._tf(
+            "You asked for part {0}, but a book's parts start "
+            "at 1 — you are on the first part.",
+            self._num(part)) + "</p>")
+
     def _book_search_form(self, work_id: str,
                           find: str = "") -> str:
         """Search inside the book being read, where the reader
@@ -10092,7 +10116,8 @@ class Reader:
         form = self._chapter_mark_form(
             work_id, entries, entry, kind=kind)
         return (
-            before + strip + after_strip + passage_strip + form
+            before + self._part_notice(part, len(parts))
+            + strip + after_strip + passage_strip + form
             + self._parts_nav(work_id, chosen, len(parts),
                               opening=True)
             + article
@@ -18395,7 +18420,8 @@ class Reader:
                                     part_place=part_place),
                 work_id, chosen, anchors)
             return self._render(
-                title, header + strip + passage_strip
+                title, header + self._part_notice(part, len(parts))
+                + strip + passage_strip
                 + self._chapter_mark_form(work_id, entries, entry)
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
@@ -18537,6 +18563,7 @@ class Reader:
             left_out=text_left_out)
         body = (
             header + damage
+            + self._part_notice(part, len(parts))
             + self._reading_strip(entry, part_place=part_place)
             + oversized
             + passage_strip

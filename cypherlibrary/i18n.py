@@ -1366,6 +1366,8 @@ _PT_BR: dict[str, str] = {
     'Image on page {0} ({1}×{2})': 'Imagem na página {0} ({1}×{2})',
     'Links on this page:': 'Links nesta página:',
     'Part {0} of {1}': 'Parte {0} de {1}',
+    'You asked for part {0}, but this book has only {1} [[1:part|parts]] — you are on the last part (part {2}).': 'Você pediu a parte {0}, mas este livro tem só {1} [[1:parte|partes]] — você está na última parte (parte {2}).',
+    "You asked for part {0}, but a book's parts start at 1 — you are on the first part.": 'Você pediu a parte {0}, mas as partes de um livro começam em 1 — você está na primeira parte.',
     '← Previous part': '← Parte anterior',
     'Next part →': 'Próxima parte →',
     'Parts of this book': 'Partes deste livro',
