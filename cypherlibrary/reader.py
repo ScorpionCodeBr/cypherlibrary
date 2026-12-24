@@ -10917,6 +10917,28 @@ class Reader:
                     return name, dict(job)
         return None
 
+    def _pending_stocking_step(self) -> str | None:
+        """The oldest live consented step nobody has claimed yet.
+
+        Claiming is what starts the work, and the claim was the
+        waiting page's refresh -- so a reader who clicked the
+        stocking button and then, impatient, went straight to
+        their shelf left the work unstarted and saw no sign of it
+        anywhere (hidden clients, 2026-12-24: 180 seconds of an
+        empty shelf, not one word that anything was pending).
+        The step is this reader's own record that the consent
+        already happened; the shelf only has to honour it.
+        """
+        now = time.monotonic()
+        with self._stocking_lock:
+            self._stocking_steps = {
+                name: step for name, step
+                in self._stocking_steps.items() if step[1] > now}
+            if not self._stocking_steps:
+                return None
+            return min(self._stocking_steps,
+                       key=lambda n: self._stocking_steps[n][1])
+
     def _stocking_strip(self) -> str:
         """A stocking running, or one that was interrupted, said
         where a person actually lands -- the showcase LIV opens
@@ -10924,7 +10946,18 @@ class Reader:
         way back to the state page; interrupted admits the real
         held count and offers to continue, never a pretend first
         run over work already kept. Nothing, when neither is true.
+
+        A consented step still waiting for its waiting page's
+        refresh is claimed here, on the landing itself: the
+        consent was already given by the token-guarded click, so
+        leaving that page early starts the work instead of
+        abandoning it in silence, and the strip below then shows
+        it running, with the way back to its state page.
         """
+        if self._running_stocking() is None:
+            pending = self._pending_stocking_step()
+            if pending is not None:
+                self.stocking_status(pending)
         running = self._running_stocking()
         if running is not None:
             name, job = running

@@ -4997,6 +4997,21 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.2 (2026-12-24): leaving the stocking
+  waiting page no longer abandons the stocking. Hidden
+  clients on the published 0.40.0 (hurried persona, F1 HIGH)
+  measured it: the starter stocking only started when the
+  waiting page's own refresh claimed the consented step, so
+  clicking through to the shelf left the work unstarted
+  forever -- 180 seconds of an empty shelf with no sign
+  anything was pending. The consent was already given by the
+  token-guarded click, so landing on the shelf or the
+  showcase now claims a waiting step, starts the work in the
+  background, and shows it running there with the real count
+  and the way back to its state page. Claiming stays exactly
+  once: no landing restarts a running or landed stocking,
+  and a landing with no waiting step stocks nothing.
+
 - [x] Release 0.40.1 (2026-12-24): a damaged catalog file is
   named, never an empty shelf. Hidden clients on the published
   0.40.0 (common 9.0, hurried 7.5, technical 5.0) found the
