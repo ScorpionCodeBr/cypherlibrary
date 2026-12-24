@@ -23607,6 +23607,8 @@ def serve_reader(node: Node, host: str = "127.0.0.1", port: int = 8789,
     # brackets), with the port actually bound.
     print(f"Reader at {display_url(host, server.server_address[1])} "
           "— Ctrl+C to stop", flush=True)
+    print(f"Leitor aberto nesse endereço — para parar, volte a "
+          f"esta janela e aperte Ctrl+C.", flush=True)
     if not _is_loopback_bind(host):
         print("Warning: bound beyond loopback — anyone who can reach this "
               "port can read every work held here. Use `serve` for peers.",

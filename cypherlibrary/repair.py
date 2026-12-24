@@ -335,6 +335,13 @@ class _Repair:
                 )
             elif filename in _MANIFEST_FILES:
                 remedy = (
+                    "repair never edits pending downloads; restore "
+                    "the file from a safety copy (backup) from "
+                    "before the damage, or let the shelf fetch the "
+                    "missing parts again on the next sync — until "
+                    "then orphan chunks cannot be proven orphan "
+                    "and are left alone"
+                    if filename == "pending.json" else
                     "repair never edits manifests; restore the file "
                     "from a safety copy (backup) from before the "
                     "damage, or add the original files again in "
@@ -374,6 +381,11 @@ class _Repair:
                 )
             elif filename in _MANIFEST_FILES:
                 remedy = (
+                    "repair never edits pending downloads; restore "
+                    "the file from a safety copy (backup) from "
+                    "before the damage, or let the shelf fetch the "
+                    "missing parts again on the next sync"
+                    if filename == "pending.json" else
                     "repair never edits manifests; restore the file "
                     "from a safety copy (backup) from before the "
                     "damage, or add the original files again in "

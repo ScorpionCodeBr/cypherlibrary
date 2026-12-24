@@ -359,6 +359,9 @@ def _load_or_create_identity(
               file=sys.stderr)
         raise SystemExit(1) from error
     if created:
+        print(f"Criei uma identidade nova para esta prateleira: "
+              f"{identity.pseudonym} — a chave fica guardada em "
+              f"{key_file}, só nesta máquina.")
         print(f"Created {label} identity {identity.pseudonym} "
               f"(key in {key_file})")
     return identity
@@ -2608,10 +2611,38 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(report.to_dict(), ensure_ascii=False,
                              indent=1))
         elif report.shelf_missing:
+            print(f"Não há prateleira na pasta {data_dir} — confira "
+                  f"o caminho passado em --data. O conserto nunca "
+                  f"cria uma prateleira nova.", file=sys.stderr)
             print(f"Cannot repair: no shelf directory at {data_dir}; "
                   f"check --data (repair never creates a shelf).",
                   file=sys.stderr)
         else:
+            # Portuguese first, like doctor and restore: the person
+            # who was sent to the terminal reads the summary in
+            # their language; the full English report follows,
+            # labelled as the technical detail it is.
+            if report.unrepairable:
+                print(f"Conserto da prateleira em {data_dir}: "
+                      f"{report.actions} conserto(s) "
+                      f"{'aplicado(s)' if report.apply else 'possível(is), nada foi mudado'}, "
+                      f"mas {len(report.unrepairable)} problema(s) "
+                      f"o conserto não resolve — o detalhe abaixo "
+                      f"diz, um por um, qual é o caminho.")
+            elif report.actions:
+                print(f"Conserto da prateleira em {data_dir}: "
+                      f"{report.actions} conserto(s) "
+                      f"{'aplicado(s)' if report.apply else 'possível(is) — nada foi mudado; rode de novo com --apply para aplicar'}.")
+            else:
+                print(f"Conserto da prateleira em {data_dir}: nada "
+                      f"para consertar — nenhum pedaço solto ou "
+                      f"danificado e nenhuma anotação estragada. "
+                      f"(O comando doctor faz a conferência "
+                      f"completa; o conserto só mexe no que é "
+                      f"seguro.)")
+            print()
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:")
             print(format_repair_report(report))
         return report.exit_code
     if args.command == "backup":
@@ -2884,6 +2915,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = _read_input_file(args.file)
         except OSError as error:
+            print(f"Não consegui ler o arquivo {args.file}: "
+                  f"confira se ele existe e se o caminho está "
+                  f"certo. Nada foi guardado.", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}",
                   file=sys.stderr)
             return 1
@@ -3018,6 +3052,12 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as error:
             print(f"Refused: {error}", file=sys.stderr)
             return 1
+        print(f"Obra guardada nesta prateleira: "
+              f"{_printable(record.title)!r} — {record.size} bytes "
+              f"em {record.chunk_count} parte(s). Ela continua "
+              f"guardada aqui mesmo quando você fechar o LIV.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         print(f"Added {record.title!r}")
         print(f"  work ID:  {record.work_id}")
         print(f"  record:   {record.record_id} by {record.curator_pseudonym}")
@@ -3342,6 +3382,11 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             elif any(r.work_id.startswith(work_id)
                      for r in node.records.values()):
+                print(f"Essa obra está no catálogo, mas o arquivo "
+                      f"dela ainda não está nesta prateleira — só a "
+                      f"ficha chegou. Ela só pode ser gravada depois "
+                      f"que os bytes chegarem de outra prateleira "
+                      f"que a guarde.", file=sys.stderr)
                 print(f"{work_id} is in the catalog but its bytes "
                       "are not on this shelf yet. Sync from a peer "
                       "that pins it, then get it again.",
@@ -3350,19 +3395,33 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = node.get_work(work_id)
         except KeyError:
+            print(f"Esta prateleira não guarda essa obra. Confira o "
+                  f"código da obra (a busca mostra o código de cada "
+                  f"uma) — se o código estiver certo, os bytes dela "
+                  f"ainda não estão aqui.", file=sys.stderr)
             print(f"This node does not hold {args.work_id}. Check the "
                   "ID (search shows it), or sync from a peer that "
                   "pins it.", file=sys.stderr)
             return 1
         except IntegrityError as error:
+            print(f"A conferência da obra falhou: os bytes guardados "
+                  f"não batem com a ficha, então nada foi gravado — "
+                  f"entregar um arquivo diferente do guardado seria "
+                  f"pior que não entregar.", file=sys.stderr)
             print(f"Integrity check failed, refusing to hand over the work: {error}", file=sys.stderr)
             return 1
         try:
             _write_output_file(args.out, data)
         except OSError as error:
+            print(f"Não consegui gravar em {args.out}: confira a "
+                  f"pasta e o nome do arquivo de saída.",
+                  file=sys.stderr)
             print(f"Cannot write {args.out}: {error}",
                   file=sys.stderr)
             return 1
+        print(f"Pronto: gravei {len(data)} bytes conferidos em "
+              f"{args.out} — o arquivo é exatamente a obra guardada, "
+              f"byte a byte.")
         print(f"Wrote {len(data)} verified bytes to {args.out}")
         return 0
 
@@ -3397,6 +3456,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = _read_input_file(args.file, MAX_BUNDLE_BYTES)
         except OSError as error:
+            print(f"Não consegui ler o arquivo {args.file}: "
+                  f"confira se ele existe e se o caminho está "
+                  f"certo. Nada foi importado.", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}",
                   file=sys.stderr)
             return 1
@@ -3417,8 +3479,23 @@ def main(argv: list[str] | None = None) -> int:
                     DEFAULT_MAX_SIGNATURE_VERIFICATIONS_PER_IMPORT),
             )
         except BundleError as error:
+            print(f"Importação recusada: o arquivo {args.file} não "
+                  f"é um catálogo válido do LIV, ou algo nele não "
+                  f"confere. Nada foi importado.", file=sys.stderr)
             print(f"Refused bundle: {error}", file=sys.stderr)
             return 1
+        print(f"Importação de {args.file}: entraram "
+              f"{report.get('records', 0)} ficha(s) de obra, "
+              f"{report.get('collections', 0)} coleção(ões) e "
+              f"{report.get('manifests', 0)} lista(s) de partes; "
+              f"{report.get('duplicates', 0)} já estavam aqui e "
+              f"{report.get('rejected', 0)} foram recusadas por não "
+              f"conferirem. As obras importadas entram só no "
+              f"catálogo — os arquivos delas chegam numa "
+              f"sincronização, que confere cada parte antes de "
+              f"guardar.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         print(f"Import from {args.file}: {report}")
         _print_import_deferred_hint(report)
         print("Imported works are catalog-only until a sync fetches and "

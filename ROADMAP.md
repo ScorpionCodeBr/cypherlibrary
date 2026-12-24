@@ -4997,6 +4997,24 @@ not code.
   two-phase; fetch lists do not yet share the file gate; and
   a new verified public-domain book is still to be added.
 
+- [x] Release 0.40.8 (2026-12-24): the terminal speaks
+  Portuguese first. Hidden clients on the published
+  0.40.6 (common 7.5, hurried 6, technical 6) confirmed
+  the whole command line spoke only English, and that
+  ``import-catalog`` dumped a raw Python dict. Following
+  the pattern ``doctor`` and ``restore`` already set,
+  ``add``, ``get``, ``import-catalog`` and ``repair``
+  now lead with a plain Portuguese summary of what
+  happened and what to do next — a fresh identity says
+  so too, and the reader's startup line says how to
+  stop it in Portuguese — while the original English
+  wording follows, labelled as technical detail, so
+  scripts reading it keep working; ``--json`` output is
+  unchanged. ``import-catalog``'s first line is the
+  counts in words, never the dict. One copied remedy
+  was fixed on the way: a damaged ``pending.json`` was
+  told to restore "manifests"; it now names pending
+  downloads and their real way back.
 - [x] Release 0.40.7 (2026-12-24): a PDF whose tail is a
   long run of digits no longer hangs the reader, and a
   part asked for in words is named too. Hidden clients on
