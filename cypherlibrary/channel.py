@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import urllib.request
 from dataclasses import dataclass
 
@@ -234,14 +235,48 @@ def check_channel(url: str = DEFAULT_CHANNEL_URL,
     return parse_catalog(raw, public_key_hex)
 
 
+# One download per book at a time, across every caller in this
+# process (the reader's click, the network's automatic download):
+# a double click used to fetch the same large book twice and sign
+# two catalog records for one work, leaving a permanent duplicate
+# card on the shelf (hidden clients on 0.42.5, hurried). The
+# second caller waits on the per-book lock, then sees the work
+# already held and fetches nothing.
+_download_locks: dict[str, threading.Lock] = {}
+_download_locks_guard = threading.Lock()
+
+
+def _download_lock(sha256: str) -> threading.Lock:
+    with _download_locks_guard:
+        lock = _download_locks.get(sha256)
+        if lock is None:
+            lock = _download_locks[sha256] = threading.Lock()
+        return lock
+
+
 def download_book(node, identity: Identity, book: ChannelBook,
                   catalog_url: str = DEFAULT_CHANNEL_URL,
                   fetcher=None) -> dict:
     """Download one catalog book, verify its hash, shelve it.
 
     The bytes must match the signed sha256/size exactly or the
-    book is refused and nothing is signed.
+    book is refused and nothing is signed. A book this shelf
+    already holds is not downloaded or signed again: the report
+    says ``already_held`` and the shelf keeps its one record.
     """
+    with _download_lock(book.sha256):
+        return _download_book_locked(node, identity, book,
+                                     catalog_url, fetcher)
+
+
+def _download_book_locked(node, identity: Identity,
+                          book: ChannelBook,
+                          catalog_url: str = DEFAULT_CHANNEL_URL,
+                          fetcher=None) -> dict:
+    work_id = f"cl1-{book.sha256}"
+    if node.has_work(work_id):
+        return {"title": book.title, "work_id": work_id,
+                "size": book.size, "already_held": True}
     base = catalog_url.rsplit("/", 1)[0] + "/"
     url = base + book.file
     fetch = fetcher or (lambda u: _fetch(u, MAX_BOOK_BYTES))
@@ -250,12 +285,17 @@ def download_book(node, identity: Identity, book: ChannelBook,
     except ChannelError:
         raise
     except Exception as error:
-        # Same rule as the catalog check above: no raw
-        # transport text in a message a reader must act on.
+        # Exactly the catalog check's sentence, word for word
+        # (hidden clients on 0.42.5, tech): the check localised
+        # it and the download answered in English, so a reader
+        # whose channel failed at the download step met a
+        # language that is not theirs. One failure, one plain
+        # sentence, localised once in the reader's table. The
+        # cause stays chained for whoever debugs.
         raise ChannelError(
-            f"could not download {book.title!r}; "
-            "nothing was shelved — check the connection and "
-            "try again") from error
+            "could not reach the catalog; nothing was "
+            "downloaded — check the connection and try again"
+        ) from error
     if len(data) != book.size or \
             hashlib.sha256(data).hexdigest() != book.sha256:
         raise ChannelError(

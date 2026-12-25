@@ -149,7 +149,12 @@ def test_channel_download_failure_never_shows_the_raw_error(shelf):
     with pytest.raises(ChannelError) as refused:
         download_book(node, Identity.generate(), book, fetcher=_boom)
     message = str(refused.value)
-    assert "nothing was shelved" in message
+    # 0.42.6 (tech client on 0.42.5): the download failure now
+    # raises exactly the check's sentence, word for word, so the
+    # one localised entry covers both steps.
+    assert message == ("could not reach the catalog; nothing was "
+                       "downloaded — check the connection and "
+                       "try again")
     for fragment in ("SSL", "urlopen", "_ssl", "WRONG_VERSION"):
         assert fragment not in message
 

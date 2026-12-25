@@ -5026,6 +5026,28 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.6 (2026-12-25): a failed channel
+  download speaks the check's one plain sentence, and a
+  double click can no longer shelve a book twice. Hidden
+  clients on the published 0.42.5 (common 7.5, technical
+  8.5, hurried 8.0) found both edges. (1) The catalog
+  check's failure was localised, but the same failure at
+  the download step answered in English ("could not
+  download 'Dom Casmurro'; nothing was shelved ...",
+  technical); ``download_book`` now raises exactly the
+  check's sentence, word for word, so the one localised
+  entry covers both steps and no raw transport text
+  reaches the reader. (2) Two concurrent clicks on
+  "Download verified copy" for a large book fetched the
+  bytes twice and signed two catalog records for one
+  work, leaving a permanent duplicate card (hurried);
+  downloads now serialise per book across every caller
+  in the process, a book already held is reported
+  ``already_held`` without fetching or signing again,
+  and the automatic channel round does not charge the
+  download budget for a book a manual click shelved
+  first. Still open, named: repeated count/progress
+  phrases (common F2), and the smaller F4-F8 items.
 - [x] Release 0.42.5 (2026-12-25): the stale progress
   form fix now covers the page opened before the first
   save, and a failed new-books check speaks plainly.

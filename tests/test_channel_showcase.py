@@ -62,9 +62,22 @@ def test_channel_download_verifies_hash_and_shelves(tmp_path):
         fetcher=lambda url: data)
     assert node.get_work(report["work_id"]) == data
     assert new_books(node, books) == []
+    # Already held: a second ask (a double click, a retry) does
+    # not fetch or sign again — it reports the held copy, so the
+    # tampered fetcher below is never even consulted.
+    again = download_book(
+        node, Identity.generate(), books[0],
+        "https://example.invalid/acervo.json",
+        fetcher=lambda url: b"different bytes!")
+    assert again["already_held"] is True
+    assert len([r for r in node.records.values()
+                if r.work_id == report["work_id"]]) == 1
+    # On a shelf that does not hold it, different bytes are
+    # refused by the signed hash, as before.
+    fresh = Node(str(tmp_path / "fresh"))
     with pytest.raises(ChannelError):
         download_book(
-            node, Identity.generate(), books[0],
+            fresh, Identity.generate(), books[0],
             "https://example.invalid/acervo.json",
             fetcher=lambda url: b"different bytes!")
 

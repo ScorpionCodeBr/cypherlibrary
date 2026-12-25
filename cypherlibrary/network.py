@@ -1682,6 +1682,11 @@ class NetworkService:
                     continue
                 result = download_book(
                     self.node, self._node_identity(), book)
+                if result.get("already_held"):
+                    # A manual click shelved it while this round
+                    # was listing: no bytes moved here, so the
+                    # download budget is not charged for them.
+                    continue
                 self.settings.downloaded_bytes += result["size"]
                 downloaded = True
             if downloaded:
