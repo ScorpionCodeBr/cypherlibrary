@@ -5026,6 +5026,34 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.1 (2026-12-25): the terminal's refusals
+  speak Portuguese first and name the field at fault.
+  Hidden clients on the published 0.42.0 (common 9.5,
+  hurried 7.8, technical 6.5) agreed on the top flaw
+  (F3): several real refusals arrived in English only --
+  a bad search filter, a refused fetch list, a refused
+  peer directory, and above all ``add``, whose catalog
+  validation named no field and no problem, so a title
+  with a line break and a hostile ANSI title met the
+  same sentence and the person typing had nothing to
+  fix. (1) ``CatalogRecord.field_problems`` names each
+  signer-supplied field's problem (oversized, with the
+  limit and the count; line breaks or tabs; control or
+  direction-override characters; a blank title), and
+  ``Node.add_work`` refuses with those names; an
+  equivalence battery proves accept/reject is unchanged.
+  (2) The CLI refusals -- add (validation, missing
+  title, bad year), search filters (including --limit,
+  the facet/full-text clash, and no query at all),
+  fetch-list, and import-directory -- now lead with a
+  plain Portuguese sentence saying what happened and
+  that nothing was done, keeping the English as the
+  labelled technical detail. (3) The search year
+  message names its range (-10000 to 10000) instead of
+  telling a person who typed 99999 that it "must be a
+  year". The same clients verified F4 closed: a wrong
+  ``parte=`` in the reader is named on the page, in
+  Portuguese, never a silent landing elsewhere.
 - [x] Release 0.42.0 (2026-12-25): the terminal starts by
   loading only what the command uses, Ctrl-C is a sentence
   instead of a traceback, repair's summaries count what its

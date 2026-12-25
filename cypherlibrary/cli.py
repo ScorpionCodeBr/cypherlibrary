@@ -751,6 +751,18 @@ def _paging_refused(args, command: str, noun: str,
     return False
 
 
+def _refused_pt(sentence: str, detail: str) -> None:
+    """A refusal a person at the terminal can read: Portuguese
+    first, saying what happened and that nothing was done, then
+    the original English as the labelled technical detail -- the
+    house pattern, applied to the refusals that used to arrive
+    in English only (hidden clients on 0.41.0, tech F3)."""
+    print(sentence, file=sys.stderr)
+    print("Detalhe técnico, em inglês, para quem for "
+          "investigar:", file=sys.stderr)
+    print(detail, file=sys.stderr)
+
+
 def _page_of(ordered, args, limit_attr: str = "limit",
              offset_attr: str = "offset"):
     """The requested slice of an already-ordered listing."""
@@ -3225,21 +3237,36 @@ def _main_impl(argv: list[str] | None = None) -> int:
                     + "; the title you gave stands")
         if not title.strip():
             if junk_title:
-                print("Refused: "
-                      + _printable(placeholder_words("title",
-                                                     junk_title))
-                      + "; give --title, even that very word if the "
-                      "work is really called so", file=sys.stderr)
+                _refused_pt(
+                    "Não adicionei a obra: ela precisa de um "
+                    "título — o arquivo traz só a palavra que um "
+                    "programa escreve quando ninguém digitou um. "
+                    "Dê um título com --title, mesmo essa palavra "
+                    "mesma, se a obra se chama assim de verdade. "
+                    "Nada foi guardado.",
+                    "Refused: "
+                    + _printable(placeholder_words("title",
+                                                   junk_title))
+                    + "; give --title, even that very word if the "
+                    "work is really called so")
             else:
-                print("add needs --title, or --use-epub-metadata / "
-                      "--use-pdf-metadata on a file that states one",
-                      file=sys.stderr)
+                _refused_pt(
+                    "Não adicionei a obra: ela precisa de um "
+                    "título. Dê um com --title, ou use "
+                    "--use-epub-metadata / --use-pdf-metadata num "
+                    "arquivo que declare um. Nada foi guardado.",
+                    "add needs --title, or --use-epub-metadata / "
+                    "--use-pdf-metadata on a file that states one")
             return 1
         problem = year_signing_problem(year)
         if problem:
             # Named here, not left to catalog validation, whose
             # refusal blamed the title's characters for a year.
-            print(f"Refused: {problem}", file=sys.stderr)
+            _refused_pt(
+                "Não adicionei a obra: o ano tem um problema "
+                "nomeado no detalhe abaixo. Conserte o ano, ou "
+                "deixe ele de fora. Nada foi guardado.",
+                f"Refused: {problem}")
             return 1
         for note in metadata_notes:
             print(f"  note: {_printable(note)}")
@@ -3313,7 +3340,12 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 edition_of=args.edition_of,
             )
         except ValueError as error:
-            print(f"Refused: {error}", file=sys.stderr)
+            _refused_pt(
+                "Não adicionei a obra: a ficha tem um problema "
+                "no campo nomeado no detalhe abaixo. Conserte "
+                "esse campo e adicione de novo — nada foi "
+                "guardado.",
+                f"Refused: {error}")
             return 1
         print(f"Obra guardada nesta prateleira: "
               f"{_printable(record.title)!r} — {record.size} bytes "
@@ -3394,7 +3426,11 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 data, allow_http=args.allow_http,
                 allow_private=args.allow_private)
         except FetchListError as error:
-            print(f"Refused fetch list: {error}", file=sys.stderr)
+            _refused_pt(
+                "Recusei a lista de obras: ela tem um problema "
+                "nomeado no detalhe abaixo. Nada foi baixado, "
+                "assinado ou guardado.",
+                f"Refused fetch list: {error}")
             return 1
         for entry in plan.ready:
             print(f"  fetch {_printable(entry.url)}: "
@@ -3436,7 +3472,11 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 allow_private=args.allow_private, timeout=args.timeout,
                 proxy=proxy)
         except FetchListError as error:
-            print(f"Refused fetch list: {error}", file=sys.stderr)
+            _refused_pt(
+                "Recusei a lista de obras: ela tem um problema "
+                "nomeado no detalhe abaixo. Nada foi baixado, "
+                "assinado ou guardado.",
+                f"Refused fetch list: {error}")
             return 1
         for title, work_id in report.added:
             print(f"  added {_printable(title)!r} {work_id}")
@@ -3475,21 +3515,37 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 year_to=args.year_to, curator=args.curator,
                 held_only=args.held_only)
         except ValueError as error:
-            print(f"Invalid search filter: {error}", file=sys.stderr)
+            _refused_pt(
+                "Não busquei: um dos filtros da busca não vale "
+                "— confira o valor no detalhe abaixo e tente de "
+                "novo. Nada foi buscado.",
+                f"Invalid search filter: {error}")
             return 2
         if args.limit <= 0:
-            print("Invalid search filter: --limit must be positive",
-                  file=sys.stderr)
+            _refused_pt(
+                "Não busquei: o limite (--limit) precisa ser um "
+                "número positivo. Nada foi buscado.",
+                "Invalid search filter: --limit must be positive")
             return 2
         if args.full_text and filters.active:
-            print("Facet filters narrow the catalog search; "
-                  "--full-text searches inside held works and does "
-                  "not take them.", file=sys.stderr)
+            _refused_pt(
+                "Não busquei: os filtros por faceta valem para a "
+                "busca no catálogo, e a busca dentro das obras "
+                "(--full-text) não aceita esses filtros. Escolha "
+                "um dos dois jeitos. Nada foi buscado.",
+                "Facet filters narrow the catalog search; "
+                "--full-text searches inside held works and does "
+                "not take them.")
             return 2
         if not args.query and not filters.active and not args.full_text:
-            print("Give a query, or facet filters to browse by "
-                  "(--language/--format/--tag/--author/--year-from/"
-                  "--year-to/--curator/--held-only).", file=sys.stderr)
+            _refused_pt(
+                "Não busquei: diga o que procurar, ou use os "
+                "filtros (--language/--format/--tag/--author/"
+                "--year-from/--year-to/--curator/--held-only) "
+                "para passear pelo catálogo. Nada foi buscado.",
+                "Give a query, or facet filters to browse by "
+                "(--language/--format/--tag/--author/--year-from/"
+                "--year-to/--curator/--held-only).")
             return 2
 
     if args.command == "search" and args.full_text:
@@ -5013,7 +5069,11 @@ def _main_impl(argv: list[str] | None = None) -> int:
         try:
             report = import_directory(node, data)
         except DirectoryError as error:
-            print(f"Refused directory: {error}", file=sys.stderr)
+            _refused_pt(
+                "Recusei o diretório de prateleiras: ele tem um "
+                "problema nomeado no detalhe abaixo. Nada foi "
+                "aprendido dele.",
+                f"Refused directory: {error}")
             return 1
         directory = report.directory
         print(f"Directory {_printable(directory.name)!r} "

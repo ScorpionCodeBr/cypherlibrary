@@ -366,6 +366,85 @@ class CatalogRecord:
             return False
         return _is_int(self.created_at) and 0 <= self.created_at <= MAX_CREATED_AT
 
+    def field_problems(self) -> list[str]:
+        """Why each signer-supplied field fails validation, named.
+
+        ``validate`` answers only yes or no, which is the right
+        question at ingest; at the signing door it leaves the
+        person who typed the fields guessing which one to fix --
+        a title with a line break and a hostile ANSI title met
+        the same generic sentence (hidden clients on 0.41.0,
+        tech F3). This names the field and the problem, in the
+        technical English the terminal keeps as its labelled
+        detail, for exactly the fields a signer supplies; the
+        structural fields (work ID, size, hashes, signature) are
+        the program's own and are not the typist's to fix. The
+        accept/reject answer never changes: a record validates
+        exactly when the full ``validate`` passes, and every
+        problem named here is one of its checks."""
+        problems: list[str] = []
+
+        def check(name: str, value: object, limit: int, *,
+                  multiline: bool = False, visible: bool = False):
+            if not isinstance(value, str):
+                problems.append(f"{name} is not text")
+                return
+            if len(value) > limit:
+                problems.append(
+                    f"{name} has {len(value)} characters, over the "
+                    f"{limit}-character limit for the field")
+                return
+            for char in value:
+                if char in "\u200c\u200d":
+                    continue
+                if multiline and char in "\n\t":
+                    continue
+                if unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp"):
+                    if char in "\n\t\r":
+                        problems.append(
+                            f"{name} carries line breaks or tabs, "
+                            f"which this field may not carry")
+                    else:
+                        problems.append(
+                            f"{name} carries control or "
+                            f"direction-override characters, which "
+                            f"this field may not carry")
+                    return
+            if visible and not _visible(value):
+                problems.append(
+                    f"{name} is blank -- nothing a reader can see")
+
+        check("title", self.title, MAX_TEXT_FIELD, visible=True)
+        check("author", self.author, MAX_TEXT_FIELD)
+        check("edition", self.edition, MAX_TEXT_FIELD)
+        check("license", self.license, MAX_TEXT_FIELD, multiline=True)
+        check("provenance", self.provenance, MAX_TEXT_FIELD,
+              multiline=True)
+        check("language", self.language, MAX_SHORT_FIELD)
+        check("isbn", self.isbn, MAX_SHORT_FIELD)
+        check("doi", self.doi, MAX_SHORT_FIELD)
+        check("format", self.format, MAX_SHORT_FIELD)
+        if self.year is not None and not (
+                _is_int(self.year)
+                and MIN_YEAR <= self.year <= MAX_YEAR):
+            problems.append(
+                f"year is not a whole year between {MIN_YEAR} "
+                f"and {MAX_YEAR}")
+        if not isinstance(self.tags, list):
+            problems.append("tags is not a list")
+        elif len(self.tags) > MAX_TAGS:
+            problems.append(
+                f"tags has {len(self.tags)} entries, over the "
+                f"{MAX_TAGS}-tag limit")
+        else:
+            for index, tag in enumerate(self.tags):
+                before = len(problems)
+                check(f"tags[{index}]", tag, MAX_TAG_LENGTH,
+                      visible=True)
+                if len(problems) > before:
+                    break
+        return problems
+
     def verify(self) -> bool:
         if not self.validate():
             return False

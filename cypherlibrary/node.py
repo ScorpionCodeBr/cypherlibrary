@@ -2534,6 +2534,19 @@ class Node:
             # shelves would reject at ingest (oversized fields,
             # terminal/bidi controls in the title) must not be
             # signed, stored, and pinned here either.
+            # Name the field and the problem, not just the fact
+            # of a refusal: the person who typed the fields cannot
+            # fix what the sentence does not name (hidden clients
+            # on 0.41.0, tech F3). field_problems covers exactly
+            # the signer-supplied fields; if none of them is the
+            # cause, the structural remainder keeps the old
+            # generic sentence.
+            problems = record.field_problems()
+            if problems:
+                raise ValueError(
+                    "the catalog fields failed validation: "
+                    + "; ".join(problems)
+                    + "; fix the named field and add the work again")
             raise ValueError(
                 "the catalog fields failed validation (a field is "
                 "oversized, or the title/author/tags carry control "

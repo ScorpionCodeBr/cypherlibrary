@@ -685,7 +685,14 @@ class SearchFilters:
             if year is not None and (isinstance(year, bool)
                                      or not isinstance(year, int)
                                      or not -10000 <= year <= 10000):
-                raise ValueError(f"{label} must be a year")
+                # Name the range, not just "must be a year":
+                # 99999 IS a year a person can mean, and the old
+                # sentence left them guessing what was wrong
+                # (hidden clients on 0.42.0, tech F3-1).
+                raise ValueError(
+                    f"{label} must be a year between -10000 and "
+                    f"10000 (a negative year is BC); {year!r} is "
+                    f"not one")
         if (self.year_from is not None and self.year_to is not None
                 and self.year_from > self.year_to):
             raise ValueError("year range is backwards: "
