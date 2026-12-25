@@ -406,11 +406,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.9</strong> — baixar um livro
-  do canal agora responde na hora com uma página de
-  andamento, o reparo não manda apagar o arquivo de
-  leitura que a recuperação lê, e o lugar onde você
-  parou se escreve do mesmo jeito em toda página.
+  cadastro. <strong>Versão atual: 0.42.10</strong> — baixar um livro
+  do canal enquanto as obras iniciais estão sendo
+  guardadas não espera mais todas elas terminarem:
+  o livro novo entra no meio do caminho, assim que
+  a obra que está sendo guardada acaba.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -438,7 +438,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.9.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.10.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
   <p>Nesta versão, baixar um livro do canal responde na
   hora: em vez de uma aba girando em silêncio até o livro
@@ -872,7 +872,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.9-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.10-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -889,11 +889,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>6ef5b55157975460f33103f30ca0b6ac095232ac1a4f0f00284f7722efea61e9</code>;
+  <code>bdf5f2a099b09062287f5750e5004509dc1996e94afa934758e436272e97c3a1</code>;
   pacote compactado
-  <code>f165777102ecb94e24766ee4345d77f395a29833549e35b3cbf00d32811784e0</code>;
+  <code>512270d94a32a78030a66c77850723a34f4d0208301ffa7ad4b8043c176e3573</code>;
   arquivo único
-  <code>223e2b3dd0e688b9291d2c083ea6613024f04cf4be04271aafcbc26d400755f3</code>.</p>
+  <code>4e9f4272d17bbb32497f6a41edf53b29599681fc1ab265dd9c58ebdff55c4e1c</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
