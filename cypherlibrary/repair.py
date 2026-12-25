@@ -309,6 +309,28 @@ class _Repair:
     def skip(self, path: str, reason: str, *, blocking: bool = False) -> None:
         self.report.skipped.append(SkippedFile(path, reason, blocking))
 
+    @staticmethod
+    def _derived_way_back(filename: str) -> str:
+        """How a derived file's contents come back, per file.
+
+        Every derived file but one is honestly disposable. The
+        exception is reading.json: opening LIV keeps an
+        unreadable original aside under a dated
+        reading.json.damaged- name and brings back the complete
+        records that still check out, so deleting it first --
+        which this report used to call safe, against the
+        doctor's advice on the same file (hidden clients on
+        0.42.8, tech N1) -- would destroy exactly the original
+        that recovery reads. Both reports now give the one
+        advice the doctor gives."""
+        if filename == "reading.json":
+            return ("do not delete it -- open LIV and it keeps "
+                    "the damaged original aside under a dated "
+                    "reading.json.damaged- name and brings back "
+                    "the complete records that still check out")
+        return ("deleting it is safe -- it is rebuilt or "
+                "restarted empty")
+
     # -- state files ---------------------------------------------------
     def read_state(self, filename: str, *, blocking_symlink: bool = True):
         """Parsed JSON for a state file, or None when absent or
@@ -676,9 +698,8 @@ class _Repair:
                         "is larger than any state file this shelf "
                         "writes, so its contents are not being "
                         "loaded; it is derived state, no book is "
-                        "lost, repair never touches it, and deleting "
-                        "it is safe -- it is rebuilt or restarted "
-                        "empty")
+                        "lost, repair never touches it, and "
+                        + self._derived_way_back(filename))
                     continue
                 data = read_state_json(file)
             except (OSError, ValueError):
@@ -686,8 +707,8 @@ class _Repair:
                     filename,
                     "is not readable JSON, so whatever it held is "
                     "not being loaded; it is derived state, no book "
-                    "is lost, repair never touches it, and deleting "
-                    "it is safe -- it is rebuilt or restarted empty")
+                    "is lost, repair never touches it, and "
+                    + self._derived_way_back(filename))
                 continue
             if not isinstance(data, _DERIVED_SHAPES.get(filename,
                                                         dict)):

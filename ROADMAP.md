@@ -5080,6 +5080,42 @@ not code.
   said three times on the first screen, two identical
   chapter selectors in the reading page, and a finished
   stocking address answering a friendly 400.
+- [x] Release 0.42.9 (2026-12-25): a channel download
+  answers at once with a waiting page, repair stops
+  telling the reader to delete the one file recovery
+  reads, and the stopped place punctuates the same on
+  every surface. Hidden clients on the published
+  0.42.8 (common 8.5, hurried 8, technical 9) found
+  one medium and two new lows. (1) The medium: the
+  channel download POST answered nothing until the
+  whole book arrived -- 7.7 silent seconds for a
+  16 MB book -- and a double click waited it out again
+  and claimed the same fresh success. The download now
+  runs as a background job behind a waiting page that
+  reloads every two seconds and shows the real elapsed
+  time (no fraction is invented); a second click on
+  the same book joins the same job, and a click after
+  the book is held says an earlier click already
+  downloaded and verified it. (2) N1: for an unreadable
+  ``reading.json``, ``repair`` said "deleting it is
+  safe" against the doctor's advice on the same file;
+  repair now gives the doctor's advice for that file
+  (do not delete it -- opening LIV keeps the damaged
+  original aside under a dated name and brings back
+  the records that still check out), and still calls
+  every other derived file disposable. (3) N2: a
+  marked chapter title with no final punctuation
+  gained its full stop on the reading page but not on
+  the record page; every surface now renders the
+  stopped-place sentence through the one rule. Still
+  open, named: a comment with stars shown as a
+  "Review" (a protocol decision, not a rendering
+  fix), the site/programme count bridge, the honest
+  warning said three times on the first screen, two
+  identical chapter selectors in the reading page, an
+  invented stocking address claiming its stocking
+  finished, and a finished stocking address answering
+  a friendly 400.
 - [x] Release 0.42.6 (2026-12-25): a failed channel
   download speaks the check's one plain sentence, and a
   double click can no longer shelve a book twice. Hidden

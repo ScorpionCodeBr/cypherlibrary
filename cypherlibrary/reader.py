@@ -271,6 +271,26 @@ MAX_FULL_TEXT_SEARCH_JOBS = 4
 PREPARING_REFRESH_SECONDS = 2
 PREPARING_RESULT_SECONDS = 600
 MAX_PREPARING_JOBS = 4
+# A channel download runs behind a state page too (hidden
+# clients on 0.42.8, hurried, MEDIUM): the download POST used to
+# answer nothing until the whole book had arrived -- 7.7 silent
+# seconds for a 16 MB book on a fast link, minutes on a slow
+# one -- so the reader could not tell working from stuck and
+# clicked again, and the second click waited the whole download
+# out and then claimed the same success as if it had done the
+# work. Now the download is a job like the preparations: it
+# starts at once under a strong random name, the page reloads
+# every two seconds to the job's own address showing the real
+# elapsed time (the fetcher reports no honest fraction, so none
+# is invented), a second click on the same book joins the same
+# job instead of starting another, and the finished page says
+# plainly when the book was already on the shelf because an
+# earlier click had done the work. Few jobs, one running at a
+# time, finished ones kept briefly so a reload or a late second
+# tab reads the same ending instead of downloading again.
+CHANNEL_DOWNLOAD_REFRESH_SECONDS = 2
+CHANNEL_DOWNLOAD_RESULT_SECONDS = 600
+MAX_CHANNEL_DOWNLOAD_JOBS = 4
 # A plain-text (or Markdown) work at or above this size also
 # prepares in the background (hidden clients, 2026-12-24, hurried
 # F2, HIGH): a 40 MB TXT took ~9 s per part with zero bytes and
@@ -8582,6 +8602,13 @@ class Reader:
         self._preparing_jobs: dict[str, dict] = {}
         self._preparing_lock = threading.Lock()
         self._preparing_run_lock = threading.Lock()
+        # Channel downloads running (or finished, their ending
+        # not yet read), by their random name: the book asked
+        # for, when it started, and the report or the plain
+        # error when there is one. One downloads at a time.
+        self._channel_jobs: dict[str, dict] = {}
+        self._channel_lock = threading.Lock()
+        self._channel_run_lock = threading.Lock()
         # Non-book files waiting for their confirmation, by their
         # one-time name: (fields, filename, bytes, kind, expiry).
         self._pending_uploads: dict[str, tuple] = {}
@@ -8853,6 +8880,18 @@ class Reader:
                      self.lang, refresh_url=refresh_url,
                      refresh_seconds=refresh_seconds)
 
+    def _stopped_at_sentence(self, place_label: str) -> str:
+        """The stopped place as a finished sentence, the same on
+        every surface: a chapter title that already ends a
+        sentence takes no second full stop, and one that does
+        not gains exactly one -- the record page used to leave
+        the sentence open while the reading page closed it, so
+        the same marked place read two ways (hidden clients on
+        0.42.8, tech N2)."""
+        return self._tf("You stopped at: {0}", _esc(place_label)) + (
+            "" if place_label.rstrip().endswith(
+                (".", "!", "?", "…")) else ".")
+
     def _progress_form(self, work_id: str, return_to: str = "work",
                        values: dict | None = None,
                        part: int = 0, part_total: int = 0,
@@ -8910,12 +8949,7 @@ class Reader:
         # penteado.") takes no second full stop from this line.
         stopped = (
             "" if place_stated else
-            self._tf("You stopped at: {0}",
-                     _esc(entry.place_label))
-            + ("" if entry is not None
-               and entry.place_label.rstrip().endswith(
-                   (".", "!", "?", "…"))
-               else ".")
+            self._stopped_at_sentence(entry.place_label)
             + " "
             if entry is not None and entry.place_label else "")
         marked = (
@@ -10544,8 +10578,7 @@ class Reader:
                if _copy_damage(self.node, entry.work_id)
                and not self.node.has_work(entry.work_id) else "")
             + (f'<div class="meta">'
-               + self._tf("You stopped at: {0}",
-                          _esc(entry.place_label)) + "</div>"
+               + self._stopped_at_sentence(entry.place_label) + "</div>"
                if entry.place_label else
                f'<div class="meta">{self._stopped_part(entry)}</div>'
                if self._stopped_part(entry) else "")
@@ -16094,6 +16127,186 @@ class Reader:
             "that book is not in the signed catalog this shelf "
             "checked; check again and pick from the list")
 
+    def _prune_channel_jobs(self, now: float) -> None:
+        """Drop finished downloads nobody came back for; caller
+        holds the lock. A running one is never pruned."""
+        self._channel_jobs = {
+            name: job for name, job in self._channel_jobs.items()
+            if not job["event"].is_set()
+            or job["finished"] + CHANNEL_DOWNLOAD_RESULT_SECONDS > now}
+
+    def channel_download_page(self, sha256: str) -> bytes:
+        """Start (or join) one channel download; its waiting page.
+
+        The book must be in the catalog this shelf checked --
+        the same refusal the synchronous download gave, raised
+        before any job exists. A book already on the shelf is
+        answered at once by the caller, never by a job. A second
+        click on the same book while its download runs (or
+        finished a moment ago) joins that job, so both clicks
+        land on the one ending and the later page can say the
+        work was already done."""
+        books = getattr(self, "_channel_books", None)
+        if books is None:
+            books = self.channel_check()
+        book = next((b for b in books if b.sha256 == sha256), None)
+        if book is None:
+            raise ChannelError(
+                "that book is not in the signed catalog this shelf "
+                "checked; check again and pick from the list")
+        starting = None
+        with self._channel_lock:
+            self._prune_channel_jobs(time.monotonic())
+            name = job = None
+            for candidate, kept in self._channel_jobs.items():
+                if kept["sha256"] == sha256:
+                    name, job = candidate, kept
+                    break
+            if job is None:
+                while len(self._channel_jobs) >= MAX_CHANNEL_DOWNLOAD_JOBS:
+                    finished = [
+                        n for n, j in self._channel_jobs.items()
+                        if j["event"].is_set()]
+                    if not finished:
+                        break
+                    del self._channel_jobs[min(
+                        finished,
+                        key=lambda n: self._channel_jobs[n]["finished"])]
+                if len(self._channel_jobs) < MAX_CHANNEL_DOWNLOAD_JOBS:
+                    name = secrets.token_urlsafe(32)
+                    while name in self._channel_jobs:
+                        name = secrets.token_urlsafe(32)
+                    job = {"sha256": sha256, "title": book.title,
+                           "size": book.size, "report": None,
+                           "error": "", "finished": 0.0,
+                           "started": time.monotonic(),
+                           "event": threading.Event()}
+                    self._channel_jobs[name] = job
+                    starting = job
+        if job is None:
+            # More downloads than this computer is asked to hold:
+            # fall back to the direct download, which is slow
+            # but is the book -- never a dead end.
+            report = self.channel_download(sha256)
+            return self.channel_page(notice=self._tf(
+                "{0} is on your shelf now, verified against the "
+                "signed catalog.", report["title"]))
+        if starting is not None:
+            threading.Thread(
+                target=self._channel_worker, args=(starting,),
+                daemon=True, name="liv-channel-download").start()
+        return self._channel_waiting_page(name, job)
+
+    def _channel_worker(self, job: dict) -> None:
+        # One channel download at a time, like the preparations:
+        # two big books never halve a weak connection between
+        # them. The report (or the plain error) is the job's
+        # ending; the status address renders it.
+        with self._channel_run_lock:
+            report, error = None, ""
+            try:
+                report = self.channel_download(job["sha256"])
+            except Exception as caught:  # a plain answer, never
+                # a page reloading for ever
+                error = str(caught) if isinstance(
+                    caught, (ChannelError, ValueError)) else self._t(
+                    "could not reach the catalog; nothing was "
+                    "downloaded — check the connection and try again")
+                try:
+                    print(f"channel download failed: "
+                          f"{type(caught).__name__}: {caught}",
+                          file=sys.stderr)
+                except OSError:
+                    pass
+            with self._channel_lock:
+                job["report"] = report
+                job["error"] = error
+                job["finished"] = time.monotonic()
+            job["event"].set()
+
+    def _channel_waiting_page(self, name: str, job: dict) -> bytes:
+        status = f"/channel/downloading/{name}"
+        body = (
+            f"<h1>{_esc(job['title'])}</h1>"
+            '<p class="reading-strip">'
+            + self._t(
+                "LIV is downloading this book from the signed "
+                "catalog and checking every byte against the "
+                "signed hash before it goes on your shelf. A big "
+                "book on a slow connection can take minutes -- "
+                "you do not need to do anything, and clicking "
+                "Download again does not make it faster: this "
+                "page moves on by itself and shows the book on "
+                "your shelf as soon as it is ready.")
+            + "</p>"
+            '<p class="meta">'
+            + self._tf(
+                "It started {0} [[0:second|seconds]] ago.",
+                self._num(int(time.monotonic() - job["started"])))
+            + " "
+            + self._t(
+                "No estimate is promised: this page reloads by "
+                "itself every few seconds, and the time above is "
+                "the real time this download has been running.")
+            + "</p>"
+            f'<p><a class="work-action" href="{_esc(status)}">'
+            + self._t("Update now") + "</a></p>"
+            '<p><a href="/channel">'
+            + self._t("Back to new books") + "</a></p>")
+        return self._render(
+            job["title"], body, refresh_url=status,
+            refresh_seconds=CHANNEL_DOWNLOAD_REFRESH_SECONDS)
+
+    def channel_downloading_status(self, name: str) -> bytes | None:
+        """One channel download's state, or its ending page.
+
+        Running: the waiting page again. Finished: the channel
+        page with the ending said plainly -- a book that was
+        already on the shelf when the download ran (an earlier
+        click had done the work) is said to be already there,
+        never announced as a fresh download. Failed: the
+        channel page with the plain error. An invented or
+        expired name is the same nothing, so probing learns
+        nothing either."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name or ""):
+            return None
+        with self._channel_lock:
+            self._prune_channel_jobs(time.monotonic())
+            job = self._channel_jobs.get(name)
+        if job is None:
+            return None
+        if not job["event"].is_set():
+            return self._channel_waiting_page(name, job)
+        if job["error"]:
+            return self.channel_page(error=job["error"])
+        report = job["report"] or {}
+        if report.get("already_held"):
+            return self.channel_page(notice=self._tf(
+                "{0} was already on your shelf -- an earlier "
+                "click had already downloaded and verified it, "
+                "so nothing was downloaded again.", report["title"]))
+        return self.channel_page(notice=self._tf(
+            "{0} is on your shelf now, verified against the "
+            "signed catalog.", report["title"]))
+
+    def channel_downloading_gone_page(self) -> bytes:
+        """A download address that no longer counts, in plain
+        words: downloads live only in this process's memory, so
+        a restart (or an old, expired link) ends them -- and
+        nothing was removed by that."""
+        body = (
+            self._t("<h1>This download no longer counts</h1>")
+            + "<p>" + self._t(
+                "LIV was restarted, or this address is old, so "
+                "the download it named is over — nothing was "
+                "removed. Check for new books again and download "
+                "the book once more if it is not on your shelf.")
+            + "</p>"
+            + '<p><a class="work-action" href="/channel">'
+            + self._t("Back to new books") + "</a></p>")
+        return self._render(
+            self._t("This download no longer counts"), body)
+
     def _article_tab_theory(self, sort: str) -> str:
         """One line on an article tab, the theory folded under it.
 
@@ -17581,9 +17794,8 @@ class Reader:
                     '?to=continuar#continuar">'
                     + self._t("Continue reading") + "</a></strong> · "
                     + self._tf("{0}% read", entry.percent)
-                    + (" · " + self._tf(
-                        "You stopped at: {0}",
-                        _esc(entry.place_label))
+                    + (" · " + self._stopped_at_sentence(
+                        entry.place_label)
                        if entry.place_label else
                        " · " + self._stopped_part(entry)
                        if self._stopped_part(entry) else "")
@@ -22727,12 +22939,33 @@ def make_reader_server(
                         reader.channel_check()
                         self._html(reader.channel_page())
                     elif action == "download":
-                        report = reader.channel_download(
-                            fields.get("sha256", ""))
-                        self._html(reader.channel_page(notice=reader._tf(
-                            "{0} is on your shelf now, verified "
-                            "against the signed catalog.",
-                            report["title"])))
+                        # Already on the shelf: answered at once,
+                        # saying an earlier click did the work --
+                        # never a job, never a second download.
+                        # Anything else starts (or joins) the
+                        # background download and answers with
+                        # its waiting page at once, instead of
+                        # holding this request silent until the
+                        # whole book has arrived.
+                        sha = fields.get("sha256", "")
+                        held = reader.node.has_work(f"cl1-{sha}") \
+                            if re.fullmatch(r"[0-9a-f]{64}", sha or "") \
+                            else False
+                        if held:
+                            books = getattr(reader, "_channel_books",
+                                            None) or reader.channel_check()
+                            title = next(
+                                (b.title for b in books
+                                 if b.sha256 == sha), "")
+                            self._html(reader.channel_page(
+                                notice=reader._tf(
+                                    "{0} was already on your shelf "
+                                    "-- an earlier click had "
+                                    "already downloaded and "
+                                    "verified it, so nothing was "
+                                    "downloaded again.", title)))
+                        else:
+                            self._html(reader.channel_download_page(sha))
                     elif action == "options":
                         reader.network.set_channel_auto(
                             fields.get("channel_auto") == "1")
@@ -23735,6 +23968,25 @@ def make_reader_server(
                     if re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name):
                         self._html(reader.preparing_gone_page(),
                                    status=400)
+                    else:
+                        self._html(None)
+                else:
+                    self._html(answer)
+            elif path.startswith("/channel/downloading/"):
+                # One channel download, by the random name only
+                # its waiting page carried: the waiting page again
+                # while it runs, the channel page with the ending
+                # said plainly when it is done, and an honest
+                # "no longer counts" page for a well-formed name
+                # whose download is gone.
+                answer = reader.channel_downloading_status(
+                    path.removeprefix("/channel/downloading/"))
+                if answer is None:
+                    name = path.removeprefix("/channel/downloading/")
+                    if re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name):
+                        self._html(
+                            reader.channel_downloading_gone_page(),
+                            status=400)
                     else:
                         self._html(None)
                 else:
