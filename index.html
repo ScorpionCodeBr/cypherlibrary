@@ -406,10 +406,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.8</strong> — a ficha da
-  obra diz uma vez só onde você parou, sem ponto dobrado, e
-  o reparo da prateleira não chama de danificado o arquivo
-  de leitura que está saudável.
+  cadastro. <strong>Versão atual: 0.42.9</strong> — baixar um livro
+  do canal agora responde na hora com uma página de
+  andamento, o reparo não manda apagar o arquivo de
+  leitura que a recuperação lê, e o lugar onde você
+  parou se escreve do mesmo jeito em toda página.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -437,20 +438,27 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.8.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.9.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a ficha da obra diz uma vez só onde
-  você parou: o capítulo exato aparece na linha do
-  Continuar, e o formulário de progresso guarda só a
-  explicação do que mantém ou solta esse capítulo — sem
-  repetir a frase e sem dobrar o ponto final de um
-  título que já termina com ponto. E o reparo da
-  prateleira confere cada arquivo derivado pelo formato
-  que o próprio programa lê: o arquivo de leitura
-  saudável, que é uma lista, não é mais chamado de
-  danificado nem de “não carregado”. A nota dos clássicos
-  nesta página voltou a dizer a conta certa: 45 obras
-  em EPUB dentro do programa.</p>
+  <p>Nesta versão, baixar um livro do canal responde na
+  hora: em vez de uma aba girando em silêncio até o livro
+  inteiro chegar, você ganha uma página de andamento que
+  recarrega sozinha e diz há quanto tempo o download
+  começou — e clicar de novo no mesmo livro entra no
+  mesmo download, sem baixar duas vezes; se o livro já
+  está na prateleira, a resposta diz que um clique
+  anterior já tinha feito o trabalho. O reparo da
+  prateleira não manda mais apagar o arquivo de leitura
+  ilegível: é dele que a recuperação lê, guardando o
+  original danificado com nome datado. E o lugar onde
+  você parou ganha o ponto final do mesmo jeito na
+  ficha, na leitura e no cartão da prateleira.</p>
+  <p>Na versão anterior, a ficha da obra diz uma vez só onde
+  você parou, sem dobrar o ponto final de um título que
+  já termina com ponto, e o reparo confere cada arquivo
+  derivado pelo formato que o próprio programa lê: o
+  arquivo de leitura saudável, que é uma lista, não é
+  mais chamado de danificado nem de “não carregado”.</p>
   <p>Na versão anterior, as frases de contagem e de progresso
   aparecem uma vez só em cada página. Na espera do
   abastecimento e da busca dentro dos livros, a contagem
@@ -460,18 +468,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   explicação do formulário de capítulo sai uma vez só,
   no alto — os formulários continuam inteiros e
   funcionando nos dois lugares.</p>
-  <p>Na versão anterior, quando baixar um livro novo do canal
-  falhava — conexão, servidor ou o que for — a resposta
-  passou a ser a mesma frase clara da verificação, em
-  português, sem despejar o texto técnico do erro. E
-  clicar duas vezes, sem querer, em "Baixar cópia
-  verificada" não baixa os bytes duas vezes nem guarda o
-  mesmo livro em duas fichas: a segunda espera a primeira
-  e encontra o livro já na prateleira.</p>
-  <p>Na versão anterior, a proteção da página antiga de
-  progresso passou a cobrir também a página aberta antes
-  de existir qualquer progresso salvo, e o erro ao
-  verificar livros novos passou a falar português claro.</p>
+  <p>Em versões anteriores, a falha ao baixar do canal
+  passou a falar a mesma frase clara da verificação, sem
+  texto técnico, e o clique duplo em "Baixar cópia
+  verificada" deixou de baixar duas vezes ou de guardar
+  o mesmo livro em duas fichas.</p>
   <p>Na versão anterior àquela, uma página antiga de
   progresso deixada aberta em outra aba não apaga mais o
   progresso mais novo, a mesma nota de duas abas não é
@@ -871,7 +872,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.8-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.9-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -888,11 +889,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>d7f2416e5cf7f32c77aba039147de2d4bce8587597b070f96aac0004ca9be48f</code>;
+  <code>6ef5b55157975460f33103f30ca0b6ac095232ac1a4f0f00284f7722efea61e9</code>;
   pacote compactado
-  <code>18848c54798145c9a7e01a19c475903e6bc2f006c6c1f5cf218cd71daaaf8fcb</code>;
+  <code>f165777102ecb94e24766ee4345d77f395a29833549e35b3cbf00d32811784e0</code>;
   arquivo único
-  <code>f956e3b049727aeb09c1d4517bb2fe527b8e4e8fe5b0e952efe9daa595b0fc0f</code>.</p>
+  <code>223e2b3dd0e688b9291d2c083ea6613024f04cf4be04271aafcbc26d400755f3</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
