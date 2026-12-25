@@ -130,15 +130,20 @@ def test_repair_names_follows_entries_that_are_not_curator_keys(
 
 def test_repair_names_derived_files_with_the_wrong_shape(tmp_path):
     # Tech F4 on 0.40.15: a derived file that parses but is not a
-    # JSON object was named by doctor and never by repair.
+    # JSON object was named by doctor and never by repair. Since
+    # 0.42.8 (tech F9 on 0.42.7) the named shape is the one each
+    # file's own loader expects: reading.json holds a list, the
+    # others an object -- a healthy list-shaped reading file is
+    # the F9 case and is never named at all.
     shelf, node, identity, record = make_shelf(tmp_path)
-    for filename in ("reading.json", "fulltext_index.json",
-                     "reputation.json"):
+    for filename, shape in (("reading.json", "JSON list"),
+                            ("fulltext_index.json", "JSON object"),
+                            ("reputation.json", "JSON object")):
         (shelf / filename).write_text("null", encoding="utf-8")
         report = repair_shelf(shelf)
         named = [s for s in report.skipped if s.path == filename]
         assert named, (filename, report.skipped)
-        assert "JSON object" in named[0].reason
+        assert shape in named[0].reason
 
 
 def test_repair_stays_quiet_about_an_absent_notes_file(tmp_path):

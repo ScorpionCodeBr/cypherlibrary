@@ -5052,6 +5052,34 @@ not code.
   site/programme count bridge, the honest warning said
   three times on the first screen, and a finished
   stocking address answering a friendly 400.
+- [x] Release 0.42.8 (2026-12-25): the work page states
+  the stopped place once, and repair never calls a
+  healthy reading file damaged. Hidden clients on the
+  published 0.42.7 (common 8, technical 9, hurried 9)
+  found no high or medium failure; two lows remained.
+  (1) The F2 residue: on the work page, "You stopped
+  at: XXXIII -- O penteado." stood twice -- in the
+  Continue line and at the head of the progress form --
+  and the form's copy added a second full stop after a
+  chapter title that already ends one. The Continue
+  line now states the place and the form keeps only
+  its explanation of what keeps or lets go of the
+  exact chapter; no rendering adds a full stop after
+  sentence punctuation. (2) F9: ``repair`` described a
+  healthy ``reading.json`` -- a JSON list, the exact
+  shape its own loader loads -- as "does not hold a
+  JSON object / not being loaded". Repair now checks
+  each derived file against the shape its own loader
+  expects and names a wrong-shaped file with the shape
+  it should hold. The site's bundled-classics note
+  also says the true count again (45 EPUB works, not
+  44). Still open, named: a comment with stars shown
+  as a "Review" (a protocol decision, not a rendering
+  fix), the site/programme count bridge, a channel
+  download with no progress page, the honest warning
+  said three times on the first screen, two identical
+  chapter selectors in the reading page, and a finished
+  stocking address answering a friendly 400.
 - [x] Release 0.42.6 (2026-12-25): a failed channel
   download speaks the check's one plain sentence, and a
   double click can no longer shelve a book twice. Hidden

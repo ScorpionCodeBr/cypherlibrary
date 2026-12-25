@@ -285,7 +285,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   origem do catálogo, não que o livro é bom; o hash prova os bytes
   exatos.</p>
   <p class="note">Os clássicos em português da prateleira abaixo já vêm
-  <strong>dentro do programa instalado</strong> (44 obras em EPUB, para
+  <strong>dentro do programa instalado</strong> (45 obras em EPUB, para
   ler offline). <em>Os Sertões</em> (PDF de 16 MB) e os clássicos em
   outras línguas ficam neste site e chegam pelo canal acima.</p>
 </section>
@@ -406,10 +406,10 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.7</strong> — cada contagem e
-  cada progresso agora são ditos uma vez só em cada página:
-  nada de frase repetida na espera, na busca dentro dos
-  livros ou na leitura.
+  cadastro. <strong>Versão atual: 0.42.8</strong> — a ficha da
+  obra diz uma vez só onde você parou, sem ponto dobrado, e
+  o reparo da prateleira não chama de danificado o arquivo
+  de leitura que está saudável.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -437,9 +437,21 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.7.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.8.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, as frases de contagem e de progresso
+  <p>Nesta versão, a ficha da obra diz uma vez só onde
+  você parou: o capítulo exato aparece na linha do
+  Continuar, e o formulário de progresso guarda só a
+  explicação do que mantém ou solta esse capítulo — sem
+  repetir a frase e sem dobrar o ponto final de um
+  título que já termina com ponto. E o reparo da
+  prateleira confere cada arquivo derivado pelo formato
+  que o próprio programa lê: o arquivo de leitura
+  saudável, que é uma lista, não é mais chamado de
+  danificado nem de “não carregado”. A nota dos clássicos
+  nesta página voltou a dizer a conta certa: 45 obras
+  em EPUB dentro do programa.</p>
+  <p>Na versão anterior, as frases de contagem e de progresso
   aparecem uma vez só em cada página. Na espera do
   abastecimento e da busca dentro dos livros, a contagem
   em palavras fica na faixa do topo e a barra mostra só a
@@ -469,10 +481,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   prateleira conferindo umas 90.000 falsificações; agora cada
   importação verifica no máximo 2.000 assinaturas novas, e o
   excesso é adiado e contado, nunca guardado. Livro novo: <em>Minha
-  Formação</em>, a autobiografia intelectual de Joaquim Nabuco —
-  Massangana, a abolição e a audiência com Leão XIII — na
-  impressão do Rio de Janeiro e Paris de 1900, provada no rosto
-  e na capa de época; limites na página dele.
+  Formação</em>, de Joaquim Nabuco, na impressão de 1900.
   Agora são 53 clássicos, 58 arquivos, 45 obras em
   português no programa, 49 iniciais. Ainda não
   existe caminho Android, nem rede viva de
@@ -550,10 +559,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   catálogo não consegue nomear os livros dela, e a restauração diz
   isso em vez de fingir. Livro novo: <em>A Morgadinha de
   Val-D'Amores / Entre a Flauta e a Viola</em>, o teatro cômico de
-  Camilo Castelo Branco, edição do Porto de 1871 — comédia em três
-  actos com um Auto dos Três Reis Magos dentro, mais um entremez,
-  ortografia da época, gralhas e o salto de numeração de cenas
-  declarados e mantidos, licença em português na ficha — naquela
+  Camilo Castelo Branco, edição do Porto de 1871 — naquela
   versão eram 49 clássicos, 54 arquivos, 41 obras em português no
   programa, 45 obras iniciais. Na versão anterior àquela, a cópia
   de segurança passou a conferir a prateleira antes
@@ -567,25 +573,21 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   recusado inteiro. A página da cópia também diz a verdade do
   Windows: o instalador não cria um comando cypherlibrary, então as
   duas linhas exatas de PowerShell estão lá, prontas para copiar.
-  Restaurar na janela ainda não existe — continua pelo terminal,
-  dito sem esconder. A busca dentro do livro anda pelas ocorrências
+  A busca dentro do livro anda pelas ocorrências
   onde você pousou: uma barra fixa diz "201 de 345", com Anterior,
   Próxima e Voltar à lista, e a lista vem de cinquenta em
   cinquenta, numerada. Um livro danificado na sua prateleira diz
   isso na ficha, na leitura e no download — nunca "conecte à rede",
   nunca um erro falso. E a busca nunca jura sobre o que não mostrou:
-  num livro mostrado só em parte, o zero e a contagem falam só do
-  texto mostrado e nomeiam o que ficou fora; livro inteiro mantém a
-  contagem inteira, com a Capitú nas suas 345. Um livro cheio de
+  num livro mostrado só em parte, a contagem fala só do texto
+  mostrado. Um livro cheio de
   estilos embutidos inúteis, que passava de um minuto para abrir,
   agora abre em cerca de um segundo, com o texto idêntico byte a
   byte. Livro novo: <em>Como e porque sou romancista</em>, de José
   de Alencar, edição do Rio de Janeiro de 1893 — a autobiografia
-  literária dele, em carta de 1873, com a apresentação do filho
-  Mário, ortografia da época e as gralhas da transcrição mantidas e
-  declaradas (a folha de rosto não diz número de edição, e nenhum é
-  afirmado) — naquela versão eram 48 clássicos, 53 arquivos, 40
-  obras em português no programa, 44 obras iniciais. Na versão
+  literária dele, em carta de 1873 — naquela versão eram 48
+  clássicos, 53 arquivos, 40 obras em português no programa,
+  44 obras iniciais. Na versão
   anterior àquela, o livro passou a dizer quando acaba: a última parte nomeia
   o fim ("Você chegou ao fim de …"), oferece um clique "Terminei
   este livro", diz antes que lugar se perderia, e uma leitura
@@ -869,7 +871,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.7-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.8-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -886,11 +888,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>34178e807c208f861effbf97439490203dfdd05ce8434fb24160af3292a23753</code>;
+  <code>d7f2416e5cf7f32c77aba039147de2d4bce8587597b070f96aac0004ca9be48f</code>;
   pacote compactado
-  <code>26fb796abcef3a3be75b8241c6a56462b4f66b57834de11cc5bbb4f01418bfe2</code>;
+  <code>18848c54798145c9a7e01a19c475903e6bc2f006c6c1f5cf218cd71daaaf8fcb</code>;
   arquivo único
-  <code>08d841d953d68aa484ae2ed739935fcab4692e824480423cb574deb43eb60997</code>.</p>
+  <code>f956e3b049727aeb09c1d4517bb2fe527b8e4e8fe5b0e952efe9daa595b0fc0f</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão

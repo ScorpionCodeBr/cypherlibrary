@@ -111,6 +111,11 @@ _DERIVED = ("reading.json", "drafts.json", "display.json",
             "fulltext_index.json",
             "fulltext_index.key", "render_cache.json",
             "render_cache.key", "reputation.json")
+# The top-level JSON shape each derived file's own loader loads:
+# reading.json is a list of entries, every other JSON derived
+# file here is an object. A file holding its loader's shape is
+# healthy and is never named as not being loaded.
+_DERIVED_SHAPES = {"reading.json": list}
 _KEY_FILES = (("curator.key", "curator"), ("node.key", "node"))
 
 
@@ -684,17 +689,24 @@ class _Repair:
                     "is lost, repair never touches it, and deleting "
                     "it is safe -- it is rebuilt or restarted empty")
                 continue
-            if not isinstance(data, dict):
+            if not isinstance(data, _DERIVED_SHAPES.get(filename,
+                                                        dict)):
                 # Parses cleanly, wrong shape (null included):
-                # every derived loader expects a JSON object and
-                # silently loads empty from anything else, so the
-                # file's contents are not being loaded either --
-                # name it like the unreadable case (hidden
-                # clients on 0.40.15, tech F4).
+                # the file's own loader expects one JSON shape
+                # and silently loads empty from anything else, so
+                # the file's contents are not being loaded either
+                # -- name it like the unreadable case (hidden
+                # clients on 0.40.15, tech F4). The expected
+                # shape is per file: reading.json holds a JSON
+                # list and its loader loads exactly that, so a
+                # healthy reading file is never named here
+                # (hidden clients on 0.42.7, tech F9).
+                shape = ("list" if _DERIVED_SHAPES.get(filename)
+                         is list else "object")
                 self.skip(
                     filename,
-                    "does not hold a JSON object, so whatever it "
-                    "held is not being loaded; it is derived "
+                    f"does not hold a JSON {shape}, so whatever "
+                    "it held is not being loaded; it is derived "
                     "state, no book is lost, repair never touches "
                     "it, and deleting it is safe -- it is rebuilt "
                     "or restarted empty")

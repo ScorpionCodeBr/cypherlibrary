@@ -8856,7 +8856,8 @@ class Reader:
     def _progress_form(self, work_id: str, return_to: str = "work",
                        values: dict | None = None,
                        part: int = 0, part_total: int = 0,
-                       already_stated: bool = False) -> str:
+                       already_stated: bool = False,
+                       place_stated: bool = False) -> str:
         entry = self.reading.get(work_id)
         saved_status = entry.status if entry else "want"
         saved_percent = entry.percent if entry else 0
@@ -8899,10 +8900,27 @@ class Reader:
         # the note used to erase it in silence, and Continue came
         # back a chapter early, labeled approximate, with no
         # word that anything had been lost.
+        # The stopped-place sentence itself: on the record page
+        # the Continue line above already states it in these same
+        # words, so ``place_stated`` drops only the sentence --
+        # the explanation of what keeps or lets go of the exact
+        # chapter stays whole (hidden clients on 0.42.7, common:
+        # the sentence stood twice on the record page). And a
+        # chapter title that already ends a sentence ("...O
+        # penteado.") takes no second full stop from this line.
+        stopped = (
+            "" if place_stated else
+            self._tf("You stopped at: {0}",
+                     _esc(entry.place_label))
+            + ("" if entry is not None
+               and entry.place_label.rstrip().endswith(
+                   (".", "!", "?", "…"))
+               else ".")
+            + " "
+            if entry is not None and entry.place_label else "")
         marked = (
             '<p class="meta">'
-            + self._tf("You stopped at: {0}",
-                       _esc(entry.place_label)) + ". "
+            + stopped
             + self._t(
                 "Changing only the bookmark note keeps that exact "
                 "chapter. If you change the percent or the status, "
@@ -17860,9 +17878,20 @@ class Reader:
         if not non_book:
             # No "want to read / 45% read" for a program: progress
             # is for books, and an entry saved before this rule is
-            # the person's own and is not deleted here.
+            # the person's own and is not deleted here. When the
+            # Continue line above already named the exact chapter,
+            # the form below does not name it a second time.
+            entry = self.reading.get(work_id)
+            place_stated = bool(
+                held and entry is not None
+                and entry.status == "reading" and entry.place_label
+                and any(r.format in _READABLE_FORMATS
+                        for r in records)
+                and (entry.place or entry.part
+                     or 0 < entry.percent < 100))
             parts.append(self._t("<h2>Your reading</h2>")
-                         + self._progress_form(work_id))
+                         + self._progress_form(
+                             work_id, place_stated=place_stated))
         parts.append(self._work_collections_html(work_id))
         parts.append(self._notes_html(work_id, note_error, note_values))
         # The editions page the same way, in the order the capped
