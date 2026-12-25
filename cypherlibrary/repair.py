@@ -208,6 +208,18 @@ class RepairReport:
                 + len(self.state_files))
 
     @property
+    def unfixable_count(self) -> int:
+        """Problems repair cannot fix, counted the way the exit
+        code sees them: the unrepairable issues plus the blocking
+        skips. The summaries used to count only the first list, so
+        a shelf whose only damage was a blocking skip (a central
+        file holding null, say) was announced as "nothing to
+        repair / 0 problem(s)" in the same run whose exit code
+        said 1 (hidden clients on 0.41.0, tech F2)."""
+        return len(self.unrepairable) + sum(
+            1 for item in self.skipped if item.blocking)
+
+    @property
     def exit_code(self) -> int:
         """1 when unrepairable problems remain (including a missing
         shelf and blocking skips such as symlinks), else 0 —
@@ -1309,13 +1321,13 @@ def format_repair_report(report: RepairReport) -> str:
                    if c.done) + sum(1 for s in report.state_files if s.done)
         lines.append(
             f"Result: {done} of {report.actions} repair(s) applied, "
-            f"{len(report.unrepairable)} problem(s) repair cannot "
+            f"{report.unfixable_count} problem(s) repair cannot "
             f"fix. Run `doctor` now to audit the shelf as it "
             f"stands, and bring any work left incomplete back by "
             f"the real way doctor names for it.")
     else:
         lines.append(
             f"Result: {report.actions} repair(s) planned, "
-            f"{len(report.unrepairable)} problem(s) repair cannot "
+            f"{report.unfixable_count} problem(s) repair cannot "
             f"fix. Nothing was changed.")
     return "\n".join(lines)

@@ -321,39 +321,134 @@ MAX_CLI_QUERY_LENGTH = 500
 _HEAVY_LOADED = False
 
 
+def _load_modules(modules) -> None:
+    """Load only the given heavy modules and bind their lazy names.
+
+    Selective loading (0.42.0): the old behaviour loaded every heavy
+    module for every command, and inside the .pyz each module costs
+    a zip read, so even ``list`` paid for port mapping, relays and
+    hole punching. A command now pays only for what it uses; the
+    full load remains available through ``_load_heavy`` for callers
+    that genuinely need everything. Names already bound (a test or
+    embedder may have substituted ``cli.<name>``) are never
+    clobbered, exactly as the full load behaved."""
+    import importlib
+
+    wanted = set(modules)
+    if not wanted:
+        return
+    loaded = {}
+    for name, module in _LAZY_NAMES.items():
+        if module not in wanted or name in globals():
+            continue
+        if module not in loaded:
+            loaded[module] = importlib.import_module(
+                f".{module}", __package__)
+        globals()[name] = getattr(loaded[module], name)
+
+
+def _load_names(*names: str) -> None:
+    """Load only the modules that provide ``names``."""
+    _load_modules({_LAZY_NAMES[name] for name in names
+                   if name in _LAZY_NAMES})
+
+
 def _load_heavy() -> None:
     global _HEAVY_LOADED, webbrowser
     if _HEAVY_LOADED:
         return
-    import importlib
     import webbrowser as _webbrowser
 
     # Never clobber a name already bound (a test or embedder may
     # have substituted cli.<name> before the first command ran).
     if "webbrowser" not in globals():
         webbrowser = _webbrowser
-    modules = {}
-    for name, module in _LAZY_NAMES.items():
-        if name in globals():
-            continue
-        if module not in modules:
-            modules[module] = importlib.import_module(
-                f".{module}", __package__)
-        globals()[name] = getattr(modules[module], name)
+    _load_modules(set(_LAZY_NAMES.values()))
     _HEAVY_LOADED = True
 
 
+# Which heavy modules each command's handler actually names, beyond
+# the shelf itself (``node`` is loaded for every command that opens
+# one). Commands absent here open a shelf and use only node methods.
+_COMMAND_MODULES = {
+    "add": ("catalog", "formatcheck", "metadata", "work"),
+    "add-many": ("bulk",),
+    "fetch-list": ("fetchlist",),
+    "search": ("search",),
+    "get": ("work",),
+    "export-catalog": ("bundle",),
+    "import-catalog": ("bundle",),
+    "policy": ("policy",),
+    "trust": ("identity", "trust"),
+    "key": ("identity", "keystatements", "trust"),
+    "collection": ("identity",),
+    "follow": ("identity",),
+    "export-directory": ("identity", "peers"),
+    "import-directory": ("peers",),
+    "announce": ("peers", "reachability"),
+    "check-address": ("reachability",),
+    "reflexive-address": ("stun",),
+    "punch-probe": ("holepunch",),
+    "punch-invite": ("identity", "punchinvite"),
+    "rendezvous-announce": ("rendezvous",),
+    "rendezvous-introduce": ("identity", "punchinvite", "rendezvous"),
+    "rendezvous-fetch": ("identity", "punchinvite", "rendezvous"),
+    "punch-serve": ("holepunch", "identity", "punchtransport"),
+    "punch-sync": ("holepunch", "identity", "punchtransport", "work"),
+    "map-port": ("portmap",),
+    "unmap-port": ("portmap",),
+    "serve": ("ratelimit", "relay", "tls"),
+    "commons": ("classics", "commons", "starter"),
+}
+
+# Commands that answer without opening a shelf: they return before
+# the node is built, so they do not pay for ``node`` either.
+_NO_SHELF_MODULES = {
+    "relay-serve": ("relay", "tls"),
+    "rendezvous-serve": ("rendezvous", "tls"),
+    "rendezvous-lookup": ("identity", "rendezvous"),
+    "check-release": ("release_check",),
+    "drill": ("drill",),
+    "punch-invite-check": ("identity", "punchinvite"),
+    "doctor": ("doctor",),
+    "repair": ("repair",),
+    "backup": ("backup",),
+    "restore": ("backup", "doctor"),
+}
+
+
+def _load_for_command(args) -> None:
+    """Selective load for one parsed command (see _load_modules)."""
+    import webbrowser as _webbrowser
+
+    if "webbrowser" not in globals():
+        globals()["webbrowser"] = _webbrowser
+    command = getattr(args, "command", None)
+    if command in _NO_SHELF_MODULES:
+        _load_modules(_NO_SHELF_MODULES[command])
+        return
+    if command == "commons" and getattr(
+            args, "commons_command", None) == "verify":
+        _load_modules(("commons",))
+        return
+    _load_modules(("node",) + _COMMAND_MODULES.get(command, ()))
+
+
 def __getattr__(name):
-    if name in _LAZY_NAMES or name == "webbrowser":
-        _load_heavy()
+    if name in _LAZY_NAMES:
+        _load_names(name)
         return globals()[name]
+    if name == "webbrowser":
+        import webbrowser as _webbrowser
+        globals()["webbrowser"] = _webbrowser
+        return _webbrowser
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _load_or_create_identity(
     data_dir: Path, filename: str = "curator.key", label: str = "curator"
 ) -> Identity:
-    _load_heavy()  # usable without main()
+    _load_names("Identity", "load_or_create_identity_file")  # usable without main()
     key_file = data_dir / filename
     try:
         identity, created = load_or_create_identity_file(key_file)
@@ -418,7 +513,7 @@ def _typed_year_arg(text: str) -> int:
     the window's identical reading (catalog.parse_typed_year), so
     the terminal and the window are one product.  Anything that is
     not one year is refused by name, never guessed."""
-    _load_heavy()
+    _load_names("parse_typed_year")
     year = parse_typed_year(text)
     if year is None:
         raise argparse.ArgumentTypeError(
@@ -518,7 +613,7 @@ def _until_timestamp(text: str) -> int:
 def _checked_proxy(spec):
     """None for no proxy, a ProxyConfig, or False after printing why
     the operator's --proxy value is refused (before anything dials)."""
-    _load_heavy()  # usable without main()
+    _load_names("parse_proxy")  # usable without main()
     if spec is None:
         return None
     try:
@@ -533,7 +628,7 @@ def _read_punch_invite(path):
     it is refused. Reading dials nothing; only the explicit
     punch-serve/punch-sync that follows sends a datagram, and a
     refused invite means none is sent. The token is never printed."""
-    _load_heavy()  # usable without main()
+    _load_names("MAX_INVITE_BYTES", "PunchInviteError", "parse_invite")  # usable without main()
     try:
         raw = _read_input_file(path, MAX_INVITE_BYTES)
         return parse_invite(raw)
@@ -578,7 +673,7 @@ def _checked_expect_inviter(spec: str) -> str:
     its first 8+ hex characters, case-insensitive — a prefix is a
     typing shortcut for a key the operator already knows from
     elsewhere, never a way to discover one."""
-    _load_heavy()  # usable without main()
+    _load_names("MIN_CURATOR_PREFIX")  # usable without main()
     expected = spec.strip().lower()
     if (len(expected) < MIN_CURATOR_PREFIX or len(expected) > 64
             or any(char not in "0123456789abcdef"
@@ -595,7 +690,7 @@ def _print_inviter_mismatch(expected, invite, path, tail) -> None:
     consequence (``tail``). The token is never printed. Used by
     punch-invite-check (not ok) and punch-sync (not dialed), so
     the two cannot drift apart on what a mismatch means."""
-    _load_heavy()  # usable without main()
+    _load_names("pseudonym_for")  # usable without main()
     print(f"Punch invite inviter mismatch: expected "
           f"inviter {expected}, but {path} was "
           f"signed by {pseudonym_for(invite.inviter)} "
@@ -689,7 +784,7 @@ def _print_page_note(args, shown: int, total: int, noun: str,
 def _checked_tls_ca(spec):
     """None for system trust, the CA path, or False after printing why
     the operator's --tls-ca value is refused (before anything dials)."""
-    _load_heavy()  # usable without main()
+    _load_names("TlsConfigError", "client_context")  # usable without main()
     if spec is None:
         return None
     try:
@@ -702,7 +797,7 @@ def _checked_tls_ca(spec):
 
 def _reader_url(host: str, port: int) -> str:
     """The address to show/open for a reader bound to ``host``."""
-    _load_heavy()  # usable without main()
+    _load_names("display_url")  # usable without main()
     return display_url(host, port)
 
 
@@ -714,7 +809,7 @@ def _startup_bind_error(what: str, already: str, host: str, port: int,
     in another terminal, so say that first, with the address that
     probably already works and a concrete alternative port.
     """
-    _load_heavy()  # usable without main()
+    _load_names("display_url")  # usable without main()
     url = display_url(host, port, scheme)
     suggested = port + 1 if 0 < port < 65535 else 8789
     if isinstance(error, OSError) and error.errno == errno.EADDRINUSE:
@@ -880,13 +975,16 @@ class _Parser(argparse.ArgumentParser):
                 "abre o leitor.\n\n" + super().format_help())
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main_impl(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
     if list(argv) == ["--version"]:
         print(f"cypherlibrary {__version__}")
         raise SystemExit(0)  # same contract as argparse --version
-    _load_heavy()
+    # The parser itself names only the catalog year bounds and the
+    # drill scenarios; everything else loads per command, after
+    # parsing, so --help and a refused command stay fast too.
+    _load_modules(("catalog",))
     parser = _Parser(
         prog="cypherlibrary",
         description="CypherLibrary — a library no one can burn.",
@@ -1388,9 +1486,13 @@ def main(argv: list[str] | None = None) -> int:
         "this machine, not proof of a living network",
     )
     drill.add_argument(
-        "scenario", nargs="?", choices=list(KNOWN_SCENARIOS),
-        default=None,
-        help="run only this scenario (default: both)")
+        "scenario", nargs="?", default=None,
+        help="run only this scenario: mass-node-loss or "
+             "key-compromise (default: both). The names are not "
+             "argparse choices on purpose: the choices list used "
+             "to import the whole drill (and the shelf behind it) "
+             "just to build this help; an unknown name is refused "
+             "by the drill handler below, with the known names")
     drill.add_argument(
         "--json", action="store_true",
         help="print the report as JSON (for scripts and release "
@@ -2295,6 +2397,7 @@ def main(argv: list[str] | None = None) -> int:
              "network only)")
 
     args = parser.parse_args(argv)
+    _load_for_command(args)
     if args.command is None:
         # The front door for a reader who just runs the program: no
         # command means "open my library". Dumping fifty advanced
@@ -2483,8 +2586,15 @@ def main(argv: list[str] | None = None) -> int:
         # a drill rehearses on temporary shelves of its own and
         # must never open, read, or create the operator's shelf —
         # a nonexistent --data directory stays nonexistent.
-        report = run_drills(
-            [args.scenario] if args.scenario else None)
+        try:
+            report = run_drills(
+                [args.scenario] if args.scenario else None)
+        except ValueError as error:
+            # An unknown scenario name: the refusal argparse used
+            # to give through choices=, kept as a clean exit 2 with
+            # the known names, never a traceback.
+            print(f"Refused: {error}", file=sys.stderr)
+            raise SystemExit(2)
         if args.json:
             print(json.dumps(report.to_dict(), ensure_ascii=False,
                              indent=1))
@@ -2692,11 +2802,11 @@ def main(argv: list[str] | None = None) -> int:
             # who was sent to the terminal reads the summary in
             # their language; the full English report follows,
             # labelled as the technical detail it is.
-            if report.unrepairable:
+            if report.unfixable_count:
                 print(f"Conserto da prateleira em {data_dir}: "
                       f"{report.actions} conserto(s) "
                       f"{'aplicado(s)' if report.apply else 'possível(is), nada foi mudado'}, "
-                      f"mas {len(report.unrepairable)} problema(s) "
+                      f"mas {report.unfixable_count} problema(s) "
                       f"o conserto não resolve — o detalhe abaixo "
                       f"diz, um por um, qual é o caminho.")
             elif report.actions:
@@ -5956,6 +6066,26 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The command line, with Ctrl-C as a sentence, not a traceback.
+
+    Interrupting a long command (a drill, a seed, a sync) used to
+    spill a raw KeyboardInterrupt traceback with zipimport frames —
+    true, and useless to the person who pressed the keys on
+    purpose. The data on disk is whatever the interrupted command
+    had already finished writing; commands that can resume say so
+    in their own output when they are run again.
+    """
+    try:
+        return _main_impl(argv)
+    except KeyboardInterrupt:
+        print("\nInterrompido por você (Ctrl-C). Nada foi apagado: "
+              "a prateleira guarda o que já estava pronto, e rodar "
+              "o comando de novo continua de onde faz sentido.",
+              file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":

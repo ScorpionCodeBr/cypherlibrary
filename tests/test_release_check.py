@@ -20,7 +20,7 @@ class LivReleaseCheckTests(unittest.TestCase):
             good_sha = hashlib.sha256(data).hexdigest()
 
             ok = check_release_manifest(
-                {"version": "0.42.0", "artifacts": {"cypherlibrary.pyz": good_sha}},
+                {"version": "0.43.0", "artifacts": {"cypherlibrary.pyz": good_sha}},
                 installed_version=__version__,
                 artifact_path=art,
             )

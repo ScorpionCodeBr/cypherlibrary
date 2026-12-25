@@ -13326,6 +13326,7 @@ class Reader:
 
         body = (
             self._t("<h1>Add a book</h1>")
+            + self._stocking_strip()
             + (self._form_error(_esc(error),
                                 focus=not batch_error)
                if error else "")
@@ -17387,6 +17388,13 @@ class Reader:
             parts.append(self._like_html(work_id))
         if notice:
             parts.append(f"<p><strong>{_esc(self._t(notice))}</strong></p>")
+        # A stocking running in the background is said here too,
+        # not only on the home and the shelf: the page a person
+        # lands on right after adding their own book during a
+        # stocking said nothing about it, so the wait and the
+        # growing shelf looked like this page's own doing (hidden
+        # clients on 0.41.0, common F1).
+        parts.append(self._stocking_strip())
         if network_error:
             parts.append(
                 self._form_error(_esc(self._t(network_error))))

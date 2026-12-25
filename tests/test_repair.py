@@ -443,3 +443,47 @@ def test_unknown_and_derived_files_untouched(tmp_path):
     assert report.exit_code == 0 and report.actions == 0
     assert snapshot(shelf) == before
     assert any("not chunks" in s.reason for s in report.skipped)
+
+
+def test_repair_summary_counts_a_blocking_skip_as_unfixable(tmp_path):
+    """Hidden clients on 0.41.0 (tech F2): notes.json holding null
+    made repair exit 1 while its own summaries said "nothing to
+    repair" / "0 problem(s) repair cannot fix". The count the
+    summaries print must be the count the exit code sees."""
+    from cypherlibrary.repair import format_repair_report, repair_shelf
+
+    shelf = tmp_path / "shelf"
+    shelf.mkdir()
+    (shelf / "notes.json").write_text("null")
+    report = repair_shelf(shelf)
+    assert report.exit_code == 1
+    assert report.unfixable_count == 1
+    text = format_repair_report(report)
+    assert "1 problem(s) repair cannot fix" in text
+    assert "Nothing to repair" not in text
+    # The file itself is never rewritten by the diagnosis.
+    assert (shelf / "notes.json").read_text() == "null"
+
+
+def test_doctor_names_junk_entries_inside_derived_objects(tmp_path):
+    """Hidden clients on 0.41.0 (tech F1): a derived file holding
+    an object of junk passed doctor as healthy (ok, 0 warnings)
+    because only the top-level type was checked, while every
+    entry was being skipped on load."""
+    from cypherlibrary.doctor import audit_shelf
+
+    shelf = tmp_path / "shelf"
+    shelf.mkdir()
+    (shelf / "holdings.json").write_text('{"x": 123, "y": [1, 2]}')
+    (shelf / "reading.json").write_text('{"x": 123}')
+    report = audit_shelf(shelf)
+    named = [f.message for f in report.findings
+             if "not being loaded" in f.message]
+    assert any("holdings.json holds 2 entries" in m for m in named)
+    assert any("reading.json holds 1 entry" in m for m in named)
+    # A healthy empty derived file still passes silently.
+    (shelf / "holdings.json").write_text("{}")
+    (shelf / "reading.json").write_text("{}")
+    report = audit_shelf(shelf)
+    assert not [f for f in report.findings
+                if "not being loaded" in f.message]

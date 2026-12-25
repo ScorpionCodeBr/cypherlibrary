@@ -5026,6 +5026,42 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.0 (2026-12-25): the terminal starts by
+  loading only what the command uses, Ctrl-C is a sentence
+  instead of a traceback, repair's summaries count what its
+  exit code counts, the doctor reads inside derived files,
+  and the stocking strip speaks on the add and work pages.
+  Hidden clients on the published 0.41.0 (common 8,
+  hurried 6.5, technical 8): the hurried front's HIGH was
+  the startup itself -- every trivial command paid 2-3 s of
+  imports, while --version proved a fast path existed only
+  for the version. (1) Selective per-command loading:
+  building the parser now imports only the catalog (the
+  drill scenario names stopped being argparse choices --
+  an unknown name is refused by the drill handler with the
+  known names and the same exit 2 -- because the choices
+  list alone dragged in the whole shelf), and after parsing
+  each command loads only its own heavy modules; measured
+  in modules a fresh interpreter ends with, --help 47 -> 5,
+  doctor 47 -> 15, list/stats 47 -> 28 (the shelf's own
+  chain), check-release 6. (2) Ctrl-C anywhere in a command
+  now prints one Portuguese sentence (nothing was deleted;
+  re-running continues where that makes sense) and exits
+  130 instead of a raw KeyboardInterrupt traceback with
+  zipimport frames. (3) Repair on notes.json holding null
+  exited 1 while its Portuguese headline said "nothing to
+  repair" and its English result said "0 problem(s) repair
+  cannot fix": the summaries now count blocking skips,
+  through one unfixable_count the exit code also uses.
+  (4) Doctor certified an object of junk inside
+  holdings.json/reading.json as healthy because only the
+  top-level type was checked; entries their own loaders
+  drop (bad work ID, wrong value shape, a reading entry
+  its validator refuses) are now named with a count.
+  (5) The stocking strip, which already spoke on the home
+  and the shelf, now also speaks on the add page and the
+  work page -- the two pages a person lands on after
+  adding their own book during a stocking.
 - [x] Release 0.41.0 (2026-12-25): a central state file
   holding null no longer softens repair's verdict, and
   *Minha Formação* joins the shelf. Hidden clients on the

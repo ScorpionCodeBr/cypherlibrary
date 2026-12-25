@@ -715,6 +715,27 @@ class _Audit:
                         and os.path.lexists(self.path / filename):
                     self._derived_wrong_shape(filename)
                 continue
+            junk = self._derived_junk_entries(filename, data)
+            if junk:
+                self.add(WARNING, "state-file",
+                         f"{filename} holds {junk} entr"
+                         f"{'y' if junk == 1 else 'ies'} that "
+                         f"{'does' if junk == 1 else 'do'} not "
+                         f"have the shape this file's entries "
+                         f"have; they are not being loaded",
+                         "this file is derived/personal state, so "
+                         "no book is lost; the entries named are "
+                         "skipped on every load — restore the file "
+                         "from a safety copy (backup) if what they "
+                         "held matters, or leave them and the file "
+                         "will be rewritten without them",
+                         suggestion_pt="nenhum livro se perdeu: "
+                         "este arquivo guarda estado "
+                         "derivado/pessoal e as entradas nomeadas "
+                         "não estão sendo carregadas — restaure o "
+                         "arquivo de uma cópia de segurança se o "
+                         "que elas guardavam importa, ou deixe "
+                         "assim e elas somem na próxima gravação")
             if not isinstance(data, dict):
                 # Every derived loader (holdings, full-text index,
                 # render cache, reading progress, drafts, display,
@@ -724,6 +745,44 @@ class _Audit:
                 # the operator is told the shelf is healthy while
                 # what the file held is not being loaded.
                 self._derived_wrong_shape(filename)
+
+    @staticmethod
+    def _derived_junk_entries(filename: str, data) -> int:
+        """Entries inside a derived file that its own loader drops.
+
+        The top-level shape check alone certified an object of
+        junk as healthy (hidden clients on 0.41.0, tech F1):
+        holdings.json / reading.json holding {"x": 123} passed
+        with ok:true while every entry was being skipped on load.
+        Only the two files whose entry shape is this check's own
+        business are counted, and only entries that could never
+        load (bad work ID, wrong value type, a reading entry its
+        validator refuses) — expired holdings are normal wear,
+        never counted here.
+        """
+        if not isinstance(data, dict):
+            return 0
+        if filename == "holdings.json":
+            # Only values of the wrong type are counted: an entry
+            # whose holders are not an object can never load. A
+            # work ID the loader does not recognise, with an
+            # object value, is accepted silently by the existing
+            # shape contract (test_cycle_2312) and stays so.
+            return sum(
+                1 for holders in data.values()
+                if not isinstance(holders, dict))
+        if filename == "reading.json":
+            from .reading import ReadingEntry
+
+            # The file keys entries by work ID and the values omit
+            # it; the loader parses each value with its key
+            # injected, and so does this check.
+            return sum(
+                1 for work_id, entry in data.items()
+                if not isinstance(entry, dict)
+                or ReadingEntry.from_dict(
+                    {**entry, "work_id": work_id}) is None)
+        return 0
 
     def _derived_wrong_shape(self, filename: str) -> None:
         self.add(WARNING, "state-file",
