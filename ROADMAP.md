@@ -5026,6 +5026,41 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.4 (2026-12-25): a stale progress form
+  can no longer rewind a newer save, a second tab can no
+  longer sign a duplicate note, the listing family leads
+  in Portuguese, and ``add`` refuses symbolic links and
+  works over the shared per-work cap. Hidden clients on
+  the published 0.42.3 (common 8, technical 6.5, hurried
+  7) confirmed the failures. (1) The progress form now
+  carries the saved state it was rendered from; a form
+  submitted after a newer save landed is refused with
+  the newer percent named and nothing changed, while a
+  form rendered from the current state may still step
+  back on purpose (hurried F2, was silent data loss).
+  (2) The reader refuses an exact duplicate of the
+  shelf's own note about a work -- each tab renders its
+  own submission id, so per-submission idempotence could
+  not see the second tab (hurried F1); the words are
+  handed back on the error page, never lost. (3) Every
+  CLI listing (health, trust list, peers, holders list,
+  note list, pledge list, key list/status, collection
+  list, follow list, policy show, reputation) now leads
+  in Portuguese, with the English lines unchanged under
+  their label, as ``stats`` and ``doctor`` already did
+  (technical F1). (4) ``add`` refuses a symbolic link
+  instead of signing whatever it points at (technical
+  F2), and refuses, from the size stated before any
+  read, a work over the 512 MiB cap fetch-list and bulk
+  import already share (technical F3); the bulk
+  oversize message no longer promises ``add`` would
+  take it. (5) An oversize bundle refusal now states
+  the cap and the guaranteed floor separately
+  (technical F5). Still open, named: the stocking count
+  shown outside the stocking page can still disagree
+  with the shelf header mid-stocking, and repeated
+  count phrases on the stocking/search pages (common
+  on 0.42.3).
 - [x] Release 0.42.3 (2026-12-25): oversize refusals stop
   inventing the file's size, and the progress file LIV
   itself writes is no longer called damaged. Hidden

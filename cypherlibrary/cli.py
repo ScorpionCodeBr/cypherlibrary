@@ -803,6 +803,20 @@ def _refused_pt(sentence: str, detail: str) -> None:
     print(detail, file=sys.stderr)
 
 
+def _pt_lead(sentence: str) -> None:
+    """A listing's first line, in Portuguese, saying what the
+    listing shows; the original English lines follow unchanged
+    under their label, exactly as ``stats`` and ``doctor`` lead
+    (hidden clients on 0.42.3, tech F1: the listing family --
+    health, trust list, peers, holders, notes, pledges, keys,
+    collections, policy, reputation -- spoke English only, so a
+    reader of Portuguese only could not read the screens of
+    everyday operation)."""
+    print(sentence)
+    print("Detalhe técnico, em inglês, para quem for "
+          "investigar:")
+
+
 def _page_of(ordered, args, limit_attr: str = "limit",
              offset_attr: str = "offset"):
     """The requested slice of an already-ordered listing."""
@@ -3176,6 +3190,45 @@ def _main_impl(argv: list[str] | None = None) -> int:
 
     if args.command == "add":
         path = Path(args.file)
+        # A work enters under a signed record and replicates to
+        # other shelves, so the bytes must be the file the
+        # operator means: a symbolic link planted in a downloaded
+        # folder (say, a book name pointing at a private file)
+        # used to be followed and signed in silence (hidden
+        # clients on 0.42.3, tech F2; bulk import already refused
+        # links for the same reason). Naming the real file is
+        # always open. The size is stated before anything is
+        # read, under the same per-work cap fetch-list and bulk
+        # import already share, so a giant file is refused from
+        # its size, never read whole first (tech F3).
+        if path.is_symlink():
+            print("Recusado: o caminho que você deu é um atalho "
+                  "(link simbólico) para outro arquivo, e uma "
+                  "obra assinada precisa ser o arquivo de verdade "
+                  "— nada foi guardado. Dê o caminho do arquivo "
+                  "real e tente de novo.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
+            print(f"Refused: {args.file} is a symbolic link; "
+                  "add the real file it points to.",
+                  file=sys.stderr)
+            return 1
+        try:
+            file_size = path.stat().st_size
+        except OSError:
+            file_size = None
+        if file_size is not None and file_size > 512 * 1024**2:
+            print(f"Recusado: esse arquivo tem {file_size} bytes, "
+                  f"acima do limite de {512 * 1024**2} bytes "
+                  f"(512 MiB) por obra — nada foi guardado. "
+                  f"Divida a obra ou publique-a em partes "
+                  f"menores.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
+            print(f"Refused: {args.file} is {file_size} bytes; "
+                  f"the cap is {512 * 1024**2} bytes per work.",
+                  file=sys.stderr)
+            return 1
         try:
             data = _read_input_file(args.file)
         except OSError as error:
@@ -3962,6 +4015,12 @@ def _main_impl(argv: list[str] | None = None) -> int:
 
     if args.command == "policy":
         if args.policy_command == "show":
+            _pt_lead(
+                "A regra de fixação diz o que esta prateleira "
+                "guarda do que lhe oferecem em cada sincronização:"
+                if node.pin_policy else
+                "Esta prateleira não tem regra de fixação: ela "
+                "guarda tudo o que lhe oferecem.")
             print(node.pin_policy.describe() if node.pin_policy
                   else "pin everything offered (no policy set)")
             if node.declined:
@@ -4001,6 +4060,8 @@ def _main_impl(argv: list[str] | None = None) -> int:
                                "blocked curator keys"):
                 return 2
             if not node.trust_list.blocked:
+                _pt_lead("Nenhum curador está bloqueado nesta "
+                         "prateleira.")
                 print("No curator is blocked on this shelf.")
                 return 0
             # Key order as always; keys are unique in the set, so
@@ -4008,6 +4069,8 @@ def _main_impl(argv: list[str] | None = None) -> int:
             # or skip a blocked curator.
             ordered = sorted(node.trust_list.blocked)
             total = len(ordered)
+            _pt_lead(f"Curadores bloqueados nesta prateleira: "
+                     f"{total}. Nada que eles assinem entra aqui.")
             page = _page_of(ordered, args)
             if not page:
                 print(f"No blocked curator keys at offset "
@@ -4134,6 +4197,9 @@ def _main_impl(argv: list[str] | None = None) -> int:
             if _paging_refused(args, "key list", "key statements"):
                 return 2
             if not node.key_statements:
+                _pt_lead("Esta prateleira ainda não soube de "
+                         "nenhuma revogação ou troca de chave de "
+                         "curador.")
                 print("This shelf has learned no key revocations or rotations.")
                 return 0
             # Curator-key order as always; keys are unique in the
@@ -4142,6 +4208,8 @@ def _main_impl(argv: list[str] | None = None) -> int:
             ordered = sorted(node.key_statements.values(),
                              key=lambda s: s.curator)
             total = len(ordered)
+            _pt_lead(f"Revogações e trocas de chave que esta "
+                     f"prateleira conhece: {total}.")
             page = _page_of(ordered, args)
             if not page:
                 print(f"No key statements at offset {args.offset}; "
@@ -4176,10 +4244,16 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 key = own.public_key_hex
             statement = node.key_statement_for(key)
             if statement is None:
+                _pt_lead("Esta prateleira não sabe de revogação "
+                         "nem de troca dessa chave — isso quer "
+                         "dizer que aqui nada se sabe, não que a "
+                         "chave esteja segura.")
                 print(f"{pseudonym_for(key)} ({key}): no revocation or "
                       "rotation learned on this shelf. That means "
                       "nothing is known here, not that the key is safe.")
             else:
+                _pt_lead("Há uma declaração sobre essa chave, "
+                         "abaixo.")
                 describe(statement)
             return 0
         # revoke / rotate sign with the existing curator key; never
@@ -4278,9 +4352,13 @@ def _main_impl(argv: list[str] | None = None) -> int:
             entries = ([("current", item) for item in currents]
                        + [("fork", leaders) for leaders in forks])
             if not entries:
+                _pt_lead("Ainda não há coleções nesta prateleira.")
                 print("No collections on this shelf yet.")
                 return 0
             total = len(entries)
+            _pt_lead(f"Coleções nesta prateleira: {total} "
+                     f"(a versão atual de cada uma; uma coleção "
+                     f"dividida aparece como dividida).")
             page = _page_of(entries, args)
             if not page:
                 print(f"No collection listings at offset "
@@ -4371,8 +4449,14 @@ def _main_impl(argv: list[str] | None = None) -> int:
     if args.command == "follow":
         if args.follow_command == "list":
             if not node.followed_curators:
+                _pt_lead("Você não segue nenhum curador nesta "
+                         "prateleira.")
                 print("You do not follow any curator on this shelf.")
                 return 0
+            _pt_lead(f"Curadores que você segue nesta "
+                     f"prateleira: {len(node.followed_curators)}. "
+                     f"Seguir é uma escolha só desta prateleira e "
+                     f"nunca é publicada.")
             for key in sorted(node.followed_curators):
                 print(f"{pseudonym_for(key)}  {key}")
             return 0
@@ -4422,8 +4506,12 @@ def _main_impl(argv: list[str] | None = None) -> int:
             return 0
         notes = node.notes_for(args.work_id)
         if not notes:
+            _pt_lead("Não há notas assinadas sobre essa obra "
+                     "nesta prateleira.")
             print("No signed notes about that work on this shelf.")
             return 0
+        _pt_lead(f"Notas assinadas sobre essa obra: "
+                 f"{len(notes)}.")
         for note in notes:
             stars = f" {'*' * note.rating}" if note.rating else ""
             print(f"[{note.kind}{stars}] {note.curator_pseudonym}: "
@@ -4555,6 +4643,10 @@ def _main_impl(argv: list[str] | None = None) -> int:
         # are unique, so the order is already total and pages
         # never overlap or skip a pledge.
         rows = node.pledge_status()
+        _pt_lead("Compromissos de preservação desta prateleira: "
+                 f"{len(rows)}." if rows else
+                 "Esta prateleira não assumiu nenhum compromisso "
+                 "de preservação.")
         if not rows:
             print("No preservation pledges on this shelf. "
                   "'pledge add <follow-id>' commits it to keep a "
@@ -4816,6 +4908,17 @@ def _main_impl(argv: list[str] | None = None) -> int:
             print("--min-copies must be at least 1", file=sys.stderr)
             return 1
         rows = node.replication_health(min_copies=args.min_copies)
+        _pt_lead(
+            f"Saúde da replicação: {len(rows)} obra(s) "
+            f"conhecida(s), "
+            f"{sum(1 for row in rows if row['status'] == 'orphan')} "
+            f"órfã(s) (nenhuma cópia conhecida) e "
+            f"{sum(1 for row in rows if row['status'] == 'at-risk')} "
+            f"em risco (abaixo de {args.min_copies} cópia(s) "
+            f"conhecida(s)). As contagens são das prateleiras que "
+            f"esta viu servindo partes conferidas nos últimos 30 "
+            f"dias, mais ela mesma — não são prova de prateleiras "
+            f"independentes.")
         # Paging bounds the shown rows (orphans/at-risk, or every
         # known work with --all) and, independently, the pledge
         # warnings below; the summary counts and closing
@@ -4914,10 +5017,19 @@ def _main_impl(argv: list[str] | None = None) -> int:
             key=lambda statement: (statement.created_at,
                                    statement.node_key))
         if not statements:
+            _pt_lead("Esta prateleira ainda não aprendeu "
+                     "nenhuma declaração de guarda. Sincronize "
+                     "com outra prateleira, ou publique a sua "
+                     "com 'holders publish'.")
             print("No holder statements learned yet. Sync from a peer, "
                   "or publish your own with 'holders publish'.")
             return 0
         total = len(statements)
+        _pt_lead(f"Declarações de guarda que esta prateleira "
+                 f"aprendeu: {total}. Uma declaração é uma "
+                 f"afirmação de quem a assinou, não uma cópia "
+                 f"contada: só conta quem serve partes "
+                 f"conferidas.")
         page = _page_of(statements, args)
         if not page:
             print(f"No holder statements at offset {args.offset}; "
@@ -4979,9 +5091,14 @@ def _main_impl(argv: list[str] | None = None) -> int:
                        key=lambda peer: (peer.created_at,
                                          peer.node_key))
         if not peers:
+            _pt_lead("Esta prateleira ainda não conhece outras "
+                     "prateleiras. Sincronize com uma, ou leia "
+                     "um diretório, para conhecer algumas.")
             print("No known peers yet. Sync from a peer or read a directory to learn some.")
             return 0
         total = len(peers)
+        _pt_lead(f"Outras prateleiras que esta conhece: "
+                 f"{total}.")
         page = _page_of(peers, args)
         if not page:
             print(f"No peer announcements at offset {args.offset}; "
@@ -5015,10 +5132,16 @@ def _main_impl(argv: list[str] | None = None) -> int:
         # never overlap or skip an entry.
         entries = node.reputation.sorted_entries()
         if not entries:
+            _pt_lead("Ainda não há reputação de prateleiras "
+                     "parceiras. Sincronize com uma e esta "
+                     "prateleira lembra o que observou.")
             print("No peer reputation yet. Sync from a peer and this "
                   "shelf will remember what it observed.")
             return 0
         total = len(entries)
+        _pt_lead(f"Reputação observada de prateleiras "
+                 f"parceiras: {total}. É observação só desta "
+                 f"prateleira, nunca compartilhada.")
         page = _page_of(entries, args)
         if not page:
             print(f"No reputation entries at offset {args.offset}; "

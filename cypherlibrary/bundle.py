@@ -266,7 +266,9 @@ def import_bundle(
     if not isinstance(data, (bytes, bytearray)):
         raise BundleError("bundle must be bytes")
     if len(data) > MAX_BUNDLE_BYTES:
-        raise BundleError(f"bundle over {MAX_BUNDLE_BYTES} bytes")
+        raise BundleError(
+            f"bundle exceeds the cap of {MAX_BUNDLE_BYTES} bytes "
+            f"(it is at least {len(data)} bytes long)")
     try:
         payload = loads_bounded_json(bytes(data))
     except (UnicodeDecodeError, ValueError) as error:

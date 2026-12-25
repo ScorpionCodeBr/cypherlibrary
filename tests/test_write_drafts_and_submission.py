@@ -368,6 +368,17 @@ def submission_of(page: str, action: str) -> str:
     return match.group(1)
 
 
+def base_own_notes_of(page: str, action: str) -> str:
+    form = re.search(
+        rf'<form action="{re.escape(action)}"[^>]*>(.*?)</form>',
+        page, flags=re.S)
+    assert form, action
+    match = re.search(r'name="base_own_notes" value="([^"]*)"',
+                      form.group(1))
+    assert match, "the form carries its base own-notes"
+    return match.group(1)
+
+
 def test_double_click_signs_one_comment(shelf):
     node, base, _ = shelf
     _, page = get_write(base)
@@ -384,10 +395,15 @@ def test_double_click_signs_one_comment(shelf):
     assert node.comment_count(work_id) == 1
     assert len(node.notes) == 1
     # A fresh form with the same words is a new, legitimate comment:
-    # idempotence is of the submission, never of the content.
+    # idempotence is of the submission, never of the content. The
+    # fresh form is submitted whole, as a browser sends it -- since
+    # 0.42.4 it also carries base_own_notes, the shelf's own notes
+    # as rendered, which is how the reader tells a deliberate fresh
+    # posting from a stale second tab (which is refused).
     page = work_page(base, work_id)
     fresh = dict(fields,
-                 submission_id=submission_of(page, f"/note/{work_id}"))
+                 submission_id=submission_of(page, f"/note/{work_id}"),
+                 base_own_notes=base_own_notes_of(page, f"/note/{work_id}"))
     assert fresh["submission_id"] != fields["submission_id"]
     post(base, f"/note/{work_id}", fresh)
     assert node.comment_count(work_id) == 2

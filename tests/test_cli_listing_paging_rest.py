@@ -130,6 +130,14 @@ REPEAT_PREFIXES = (
     "Health: ",
     "Counts are sources",
     "Pledge ",
+    # 0.42.4: every listing leads in Portuguese, under its
+    # label, on every page; the English lines are unchanged.
+    "Detalhe técnico, em inglês",
+    "Curadores bloqueados nesta prateleira:",
+    "Compromissos de preservação desta prateleira:",
+    "Declarações de guarda que esta prateleira",
+    "Reputação observada de prateleiras",
+    "Saúde da replicação:",
 )
 
 
@@ -320,10 +328,15 @@ def test_empty_listing_message_unchanged(
         assert run(capsys, "--data", data_dir, *argv,
                    "--offset", "5") == out
     else:
-        assert out.strip() == empty
+        # 0.42.4: the English empty message is unchanged, but it
+        # no longer leads -- a Portuguese line and its label come
+        # first, on the offset page exactly as on the first.
+        assert empty in out
+        assert not out.startswith(empty)
         out = run(capsys, "--data", data_dir, *argv,
                   "--offset", "5")
-        assert out.strip() == empty
+        assert empty in out
+        assert not out.startswith(empty)
 
 
 def test_reputation_pages_under_both_spellings(tmp_path, capsys):

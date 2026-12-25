@@ -8918,12 +8918,27 @@ class Reader:
             f'<input type="hidden" name="partes" '
             f'value="{part_total}">'
             if 1 <= part <= part_total and part_total > 1 else "")
+        # The saved state this form was rendered from, so a stale
+        # tab can be told apart from a deliberate step back: two
+        # tabs open on the same book used to let the older form
+        # silently rewind the newer save (hidden clients on
+        # 0.42.3, hurried F2 -- 80% saved in one tab, 10% from
+        # the stale form overwrote it, bookmark and all, with no
+        # word anywhere).
+        base = (
+            f"<input type=\"hidden\" name=\"base_status\" "
+            f"value=\"{saved_status}\">"
+            f"<input type=\"hidden\" name=\"base_percent\" "
+            f"value=\"{saved_percent}\">"
+            f"<input type=\"hidden\" name=\"base_note\" "
+            f"value=\"{_esc(saved_note)}\">"
+            if entry else "")
         return (
             current + marked
             + f"<form action=\"/progress/{quote(work_id)}\" method=\"post\">"
             f"<input type=\"hidden\" name=\"token\" value=\"{self.form_token}\">"
             f"<input type=\"hidden\" name=\"return_to\" value=\"{_esc(return_to)}\">"
-            + where
+            + base + where
             + f"<label>{self._t('Status')} <select name=\"status\">{options}</select></label> "
             # Text, not number: a Brazilian types 42,5 or 42%,
             # and a number field would swallow both before the
@@ -8981,7 +8996,8 @@ class Reader:
 
     def save_progress(self, work_id: str, status: str,
                       percent_text: str | None, note: str,
-                      part: int = 0, part_total: int = 0):
+                      part: int = 0, part_total: int = 0,
+                      base: tuple | None = None):
         """Save the manual progress form, or refuse in plain words.
 
         A blank percent is not a zero: the form arrives prefilled,
@@ -9046,6 +9062,23 @@ class Reader:
         elif landed > 0 and landed_status == "want":
             landed_status = "reading"
         saved = self.reading.get(work_id)
+        if base is not None and saved is not None and (
+                (saved.status, saved.percent, saved.note) != base
+                and (landed < saved.percent
+                     or (landed == saved.percent
+                         and note != saved.note))):
+            # The form was rendered before a newer save landed
+            # (another tab, another window): submitting it would
+            # rewind that save in silence. A form rendered from
+            # the current state (base matches) may still step
+            # back on purpose -- the person saw where they were.
+            raise ValueError(self._tf(
+                "a newer progress was saved after this page was "
+                "opened ({0}%), so this older form changed "
+                "nothing. Your saved progress is still {0}% \u2014 "
+                "reopen the book and save again from the fresh "
+                "page if you really want to go back.",
+                saved.percent))
         place = place_label = ""
         if saved is not None and saved.status == landed_status \
                 and saved.percent == landed:
@@ -14992,10 +15025,41 @@ class Reader:
             if not 1 <= rating <= 5:
                 raise ValueError(self._t("the rating must be 1 to 5 stars"))
             kind = "review"
+        text = fields.get("text", "")
         with self._add_lock:
+            # The same words from a second tab are a duplicate,
+            # not a second signed note: each tab renders its own
+            # submission id, so the node's per-submission
+            # idempotence cannot see it (hidden clients on
+            # 0.42.3, hurried F1). Refusing here hands the words
+            # back on the error page, so nothing is lost -- the
+            # person can change a word and post on purpose.
+            own_key = self._curator_identity().public_key_hex
+            submission_id = fields.get("submission_id", "")
+            # The notes this shelf's key already had on the work
+            # when the form was rendered: a form rendered AFTER
+            # an identical note exists posts a deliberate second
+            # copy (the node's own rule -- the same words from a
+            # fresh form are a new, legitimate note), while a
+            # form rendered BEFORE it (the second tab) is the
+            # duplicate the hurried client signed by accident.
+            base_ids = {part for part in
+                        fields.get("base_own_notes", "").split(",")
+                        if part}
+            if any(note.curator == own_key and note.kind == kind
+                   and note.rating == rating
+                   and note.text == text.strip()
+                   and note.nonce != submission_id
+                   and note.note_id not in base_ids
+                   for note in self.node.notes_for(work_id)):
+                raise ValueError(self._t(
+                    "you already posted exactly this note about "
+                    "this work, so a second copy was not signed. "
+                    "Change a word if you really mean to post it "
+                    "again."))
             self.node.publish_note(
                 self._curator_identity(), work_id,
-                fields.get("text", ""), kind=kind, rating=rating,
+                text, kind=kind, rating=rating,
                 submission_id=fields.get("submission_id", ""))
 
     def _follow_form(self, curator: str, return_to: str) -> str:
@@ -15374,6 +15438,12 @@ class Reader:
             # server signs the submission once (node.py).
             f"<input type=\"hidden\" name=\"submission_id\" "
             f"value=\"{secrets.token_hex(16)}\">"
+            # The shelf's own notes on this work as this form is
+            # rendered, so a stale second tab can be told from a
+            # fresh form that means to post the same words again
+            # (see Reader.add_note).
+            f"<input type=\"hidden\" name=\"base_own_notes\" "
+            f"value=\"{','.join(note.note_id for note in notes if note.curator == self._own_curator_key())}\">"
             f"<input type=\"hidden\" name=\"return_to\" "
             f"value=\"{_esc(return_to)}\">"
             f"<input type=\"hidden\" name=\"return_part\" "
@@ -23450,13 +23520,26 @@ def make_reader_server(
                             if "percent" in fields else ""),
                 "note": fields.get("note", [""])[0][:MAX_NOTE_LENGTH],
             }
+            # The state the form was rendered from, when it
+            # carries one: three small fields, strictly shaped --
+            # anything malformed is no base at all, never a block
+            # and never a stored value.
+            base = None
+            base_status = fields.get("base_status", [""])[0]
+            base_percent = fields.get("base_percent", [""])[0]
+            if base_status in STATUSES and base_percent.isdigit() \
+                    and len(base_percent) <= 3:
+                base = (base_status, int(base_percent),
+                        fields.get("base_note", [""])[0]
+                        [:MAX_NOTE_LENGTH])
             try:
                 reader.save_progress(
                     work_id, typed["status"],
                     fields["percent"][0] if "percent" in fields
                     else None,
                     fields.get("note", [""])[0],
-                    part=form_part, part_total=form_parts)
+                    part=form_part, part_total=form_parts,
+                    base=base)
             except ValueError as error:
                 self._html(reader.progress_error_page(
                     work_id, str(error), return_to=target,

@@ -53,6 +53,23 @@ def run(capsys, *argv):
     return capsys.readouterr().out
 
 
+# 0.42.4: every listing leads in Portuguese, under its label,
+# on every invocation; the English entry lines are unchanged,
+# so whole-vs-paged comparisons drop the two lead lines.
+LEAD_PREFIXES = (
+    "Coleções nesta prateleira:",
+    "Revogações e trocas de chave",
+    "Outras prateleiras que esta conhece:",
+    "Detalhe técnico, em inglês",
+)
+
+
+def listing_lines(out):
+    return [line for line in out.splitlines()
+            if not line.startswith("Showing ")
+            and not line.startswith(LEAD_PREFIXES)]
+
+
 def collection_lines(out):
     return [line for line in out.splitlines()
             if line.startswith("Collection ")]
@@ -143,9 +160,8 @@ def test_limit_offset_slices_are_consecutive_and_complete(
     for offset in (0, 3, 6):
         out = run(capsys, "--data", data_dir, *argv,
                   "--limit", "3", "--offset", str(offset))
-        paged_lines += [line for line in out.splitlines()
-                        if not line.startswith("Showing ")]
-    assert paged_lines == whole.splitlines()
+        paged_lines += listing_lines(out)
+    assert paged_lines == listing_lines(whole)
 
 
 @pytest.mark.parametrize(
@@ -207,9 +223,13 @@ def test_empty_listing_message_unchanged(
         tmp_path, capsys, argv, items, noun, empty, past_end):
     data_dir = str(tmp_path / "shelf")
     out = run(capsys, "--data", data_dir, *argv)
-    assert out.strip() == empty
+    # 0.42.4: the English empty message is unchanged, but a
+    # Portuguese line and its label lead it now.
+    assert empty in out
+    assert not out.startswith(empty)
     out = run(capsys, "--data", data_dir, *argv, "--offset", "5")
-    assert out.strip() == empty
+    assert empty in out
+    assert not out.startswith(empty)
 
 
 def test_collection_tied_names_page_in_one_deterministic_order(
@@ -238,9 +258,8 @@ def test_collection_tied_names_page_in_one_deterministic_order(
     for offset in range(4):
         out = run(capsys, "--data", data_dir, "collection", "list",
                   "--limit", "1", "--offset", str(offset))
-        paged += [line for line in out.splitlines()
-                  if not line.startswith("Showing ")]
-    assert paged == whole.splitlines()
+        paged += listing_lines(out)
+    assert paged == listing_lines(whole)
 
 
 def test_collection_forked_series_pages_as_one_entry(
@@ -269,9 +288,11 @@ def test_collection_forked_series_pages_as_one_entry(
     out = run(capsys, "--data", data_dir, "collection", "list",
               "--limit", "2", "--offset", "2")
     lines = out.splitlines()
-    assert lines[0].startswith("FORKED: Forked series ")
+    fork_at = next(i for i, line in enumerate(lines)
+                   if line.startswith("FORKED: Forked series "))
     assert [line for line in lines
-            if line.startswith("  fork: ")] == lines[1:3]
+            if line.startswith("  fork: ")] == lines[
+                fork_at + 1:fork_at + 3]
     assert "Showing 3–3 of 3 collection listings." in out
     assert "next page" not in out
 
@@ -308,9 +329,8 @@ def test_key_statement_block_is_never_split(tmp_path, capsys):
     for offset in range(2):
         out = run(capsys, "--data", data_dir, "key", "list",
                   "--limit", "1", "--offset", str(offset))
-        paged += [line for line in out.splitlines()
-                  if not line.startswith("Showing ")]
-    assert paged == whole.splitlines()
+        paged += listing_lines(out)
+    assert paged == listing_lines(whole)
 
 
 def test_peers_page_oldest_first_with_same_second_tie_break(

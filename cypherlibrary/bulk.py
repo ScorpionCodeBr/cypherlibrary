@@ -196,8 +196,9 @@ def plan_bulk_import(
             item.reason = "empty file"
             continue
         if item.size > max_file_bytes:
-            item.reason = (f"{item.size} bytes exceeds the bulk per-file "
-                           f"cap of {max_file_bytes}; add it singly")
+            item.reason = (f"{item.size} bytes exceeds the per-work "
+                           f"cap of {max_file_bytes} that every way "
+                           f"in shares, 'add' included")
             continue
         try:
             data = path.read_bytes()

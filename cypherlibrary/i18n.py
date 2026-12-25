@@ -1161,6 +1161,8 @@ _PT_BR: dict[str, str] = {
     'choose a license from the list, or state your own': 'escolha uma licença da lista, ou declare a sua própria',
     'that text is identical to the edition it would replace — change something, or publish it without the edition link': 'esse texto é idêntico à edição que ele substituiria — mude algo, ou publique sem o vínculo de edição',
     'the rating must be 1 to 5 stars': 'a nota precisa ser de 1 a 5 estrelas',
+    'a newer progress was saved after this page was opened ({0}%), so this older form changed nothing. Your saved progress is still {0}% — reopen the book and save again from the fresh page if you really want to go back.': 'um progresso mais novo foi salvo depois que esta página foi aberta ({0}%), então este formulário antigo não mudou nada. Seu progresso salvo continua {0}% — reabra o livro e salve de novo na página atualizada se você quer mesmo voltar.',
+    'you already posted exactly this note about this work, so a second copy was not signed. Change a word if you really mean to post it again.': 'você já publicou exatamente esta nota sobre esta obra, então uma segunda cópia não foi assinada. Mude uma palavra se você quer mesmo publicar de novo.',
     'Follow': 'Seguir',
     'Unfollow': 'Deixar de seguir',
     'curator you follow': 'curador que você segue',
