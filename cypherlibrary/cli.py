@@ -313,6 +313,11 @@ _LAZY_NAMES = {
     'IntegrityError': 'work',
     'work_id_for': 'work',
 }
+# Declared cap on a terminal search query, in characters -- the
+# same 500 the reader applies to a typed query. Longer queries
+# are cut to this length and the cut is announced, never silent.
+MAX_CLI_QUERY_LENGTH = 500
+
 _HEAVY_LOADED = False
 
 
@@ -3334,6 +3339,24 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if report.added else 1
 
     if args.command == "search":
+        # A declared cap, not a silent one: the reader has always
+        # cut a typed query at MAX_QUERY_LENGTH, but the terminal
+        # search accepted a query of any length and said nothing
+        # about a limit (hidden clients on 0.40.11, tech F3 --
+        # measured cost is linear, so this is honesty, not a
+        # rescue). The terminal says, in Portuguese first, that
+        # the query was cut and to what length, then searches
+        # with exactly the cut query.
+        if len(args.query) > MAX_CLI_QUERY_LENGTH:
+            print(f"Consulta longa demais: busquei só os "
+                  f"primeiros {MAX_CLI_QUERY_LENGTH} caracteres "
+                  f"(a consulta tinha {len(args.query)}).")
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:")
+            print(f"Query truncated to the declared cap of "
+                  f"{MAX_CLI_QUERY_LENGTH} characters before "
+                  f"searching.")
+            args.query = args.query[:MAX_CLI_QUERY_LENGTH]
         try:
             filters = SearchFilters(
                 languages=tuple(args.language),

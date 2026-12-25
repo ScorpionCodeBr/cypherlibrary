@@ -543,6 +543,41 @@ class _Repair:
                           "symlinks and never touches derived or "
                           "personal state, so it was left alone")
 
+    def note_derived_unreadable(self) -> None:
+        # A derived file that no longer parses used to pass
+        # through repair unnamed: doctor gave it a warning, but
+        # repair said "nothing to repair" without ever mentioning
+        # the file, so an operator comparing the two reports could
+        # not tell whether repair had even seen it (hidden
+        # clients on 0.40.11, tech F2). Repair still never touches
+        # derived state -- but it names it, with why deleting it
+        # is safe, in the same skipped list as the symlinks above.
+        for filename in _DERIVED:
+            if not filename.endswith(".json"):
+                continue
+            file = self.path / filename
+            if file.is_symlink() or not os.path.lexists(file):
+                continue
+            try:
+                if file.lstat().st_size > MAX_STATE_FILE_BYTES:
+                    self.skip(
+                        filename,
+                        "is larger than any state file this shelf "
+                        "writes, so its contents are not being "
+                        "loaded; it is derived state, no book is "
+                        "lost, repair never touches it, and deleting "
+                        "it is safe -- it is rebuilt or restarted "
+                        "empty")
+                    continue
+                read_state_json(file)
+            except (OSError, ValueError):
+                self.skip(
+                    filename,
+                    "is not readable JSON, so whatever it held is "
+                    "not being loaded; it is derived state, no book "
+                    "is lost, repair never touches it, and deleting "
+                    "it is safe -- it is rebuilt or restarted empty")
+
     # -- rewritable state files ----------------------------------------
     def plan_state_repair(self, filename: str, entries: list,
                           stamp, classify) -> list:
@@ -1019,6 +1054,7 @@ class _Repair:
             self.check_keys()
             self.check_fail_closed_files()
             self.note_derived_symlinks()
+            self.note_derived_unreadable()
             self.check_catalog_files()
             self.check_pinned()
             self.check_manifests()

@@ -5026,6 +5026,26 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.40.13 (2026-12-24): the three named
+  leftovers of the 0.40.12 roadmap line close. An unreadable
+  derived file (``holdings.json`` and its siblings) was named
+  by the doctor only as a warning while ``repair`` said
+  "nothing to repair" without ever mentioning it; repair
+  still never touches derived state, but it now names the
+  file in its skipped list, with why no book is lost and why
+  deleting it is safe. The terminal search accepted a query
+  of any length with no declared cap; it now declares the
+  reader's own 500-character cap, announces the cut in
+  Portuguese first, and searches with exactly the cut query.
+  And the reading-preparation page never said that closing
+  LIV mid-preparation loses the preparation: it says so now,
+  in both languages, next to the reassurance that the book
+  itself stays safe on the shelf. Still open, named: a
+  preparation itself is still not resumable (the extractor
+  produces a showing whole, so an interrupted one restarts;
+  the loss is now announced, not silent), and the work
+  page's signed license text still repeats in the record
+  details for whoever opens them.
 - [x] Release 0.40.12 (2026-12-24): the waiting page shows
   its clock, the first book click is already paid for, and
   a repeated ``add`` signs nothing. Hidden clients on the

@@ -18169,6 +18169,15 @@ class Reader:
                 "kept showing was cleared or made room for other "
                 "books.")
             + "</p>"
+            '<p class="meta">'
+            + self._t(
+                "If you close LIV while this preparation is still "
+                "running, the part already prepared is not kept: "
+                "the preparation starts again from the beginning "
+                "next time you open this book. The book itself "
+                "stays safe on your shelf either way -- only the "
+                "preparation is lost.")
+            + "</p>"
             f'<p><a class="work-action" href="{_esc(status)}">'
             + self._t("Open now") + "</a></p>"
             '<p><a href="/shelf">'
