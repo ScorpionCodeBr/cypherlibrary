@@ -265,3 +265,38 @@ def test_preparation_page_unit_contract():
     assert reader.preparation_page(record.work_id) is None
     assert reader.preparing_status("A" * 43) is None
     assert reader.preparing_status("short") is None
+
+
+def test_waiting_page_shows_the_running_clock(monkeypatch):
+    # Hidden clients on 0.40.10 (common F2): the waiting page
+    # was byte-identical at every reload -- no count, no
+    # elapsed time, nothing that moved. The page now carries
+    # the real elapsed time, in the stocking page's own words,
+    # and successive reloads differ as the clock advances.
+    node, record = epub_shelf()
+    real_extract = reader_module.extract_epub_text
+
+    def slow_extract(*args, **kwargs):
+        time.sleep(3)
+        return real_extract(*args, **kwargs)
+
+    monkeypatch.setattr(reader_module, "extract_epub_text",
+                        slow_extract)
+    server, base = serve_reader_in_thread(node)
+    try:
+        status, _, page = fetch(base, f"/read/{record.work_id}")
+        assert status == 200 and "está preparando" in page
+        assert "Começou há 0 segundos" in page
+        assert "Nenhuma estimativa é prometida" in page
+        url = status_url(page)
+        time.sleep(1.2)
+        status, _, later = fetch(base, url)
+        assert status == 200 and "está preparando" in later
+        assert later != page
+        assert "Começou há 1 segundo" in later \
+            or "Começou há 2 segundos" in later
+        page = await_book(base, page)
+        assert "Cap" in page
+    finally:
+        server.shutdown()
+        server.server_close()

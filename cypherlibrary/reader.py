@@ -103,9 +103,40 @@ from .httpserver import (
 # and the reader home page -- compile them first. They load on
 # first actual book rendering instead.
 _TEXT_EXTRACTORS_LOADED = False
+_TEXT_EXTRACTORS_LOCK = threading.Lock()
 
 
 def _load_text_extractors() -> None:
+    global _TEXT_EXTRACTORS_LOADED
+    if _TEXT_EXTRACTORS_LOADED:
+        return
+    with _TEXT_EXTRACTORS_LOCK:
+        if _TEXT_EXTRACTORS_LOADED:
+            return
+        _load_text_extractors_locked()
+
+
+def _warm_text_extractors() -> None:
+    """Load the extractors before anyone clicks a book.
+
+    The lazy load kept --version and the home page fast, but
+    it charged the whole compile to the FIRST work page of a
+    session -- 1.6-1.9 s under load, a click that "did not
+    answer" (hidden clients on 0.40.10, common F3; measured:
+    ~0.4 s of module exec/marshal/regex-compile in one call
+    on an idle machine). The reader server warms the load in
+    a background thread the moment it starts serving: launch
+    and home stay fast, and by the time a person has read the
+    home page and clicked a book, the cost is already paid.
+    A failure here is not fatal -- the first real rendering
+    retries the load in its own thread, as before."""
+    try:
+        _load_text_extractors()
+    except Exception:
+        pass
+
+
+def _load_text_extractors_locked() -> None:
     global _TEXT_EXTRACTORS_LOADED
     if _TEXT_EXTRACTORS_LOADED:
         return
@@ -18095,6 +18126,7 @@ class Reader:
                            "passage": passage,
                            "list_page": list_page, "page": None,
                            "error": False, "finished": 0.0,
+                           "started": time.monotonic(),
                            "event": threading.Event()}
                     self._preparing_jobs[name] = job
                     starting = job
@@ -18122,6 +18154,14 @@ class Reader:
                 "machine.")
             + "</p>"
             '<p class="meta">'
+            + self._preparing_elapsed(job)
+            + " "
+            + self._t(
+                "No estimate is promised: this page reloads by "
+                "itself every few seconds, and the time above is "
+                "the real time this preparation has been running.")
+            + "</p>"
+            '<p class="meta">'
             + self._t(
                 "An update alone does not charge this again. A "
                 "book can be prepared again if the way books are "
@@ -18135,6 +18175,23 @@ class Reader:
             + self._t("Back to your shelf") + "</a></p>")
         return self._render(title, body, refresh_url=status,
                             refresh_seconds=PREPARING_REFRESH_SECONDS)
+
+    def _preparing_elapsed(self, job: dict) -> str:
+        """How long this preparation has been running, in words.
+
+        The waiting page used to be byte-identical at every
+        reload -- no count, no elapsed time, nothing that moved
+        -- while the stocking page right beside it showed its
+        count and its clock (hidden clients on 0.40.10, common
+        F2). A preparation has no honest fraction to show: the
+        extractor does not report one, and inventing a percent
+        would be a lie. What is true is the clock, so the page
+        shows it, with the same words the stocking page uses,
+        and it changes at every 2-second reload."""
+        return self._tf(
+            "It started {0} [[0:second|seconds]] ago.",
+            self._num(int(time.monotonic()
+                          - job.get("started", time.monotonic()))))
 
     def _prune_preparing_jobs(self, now: float) -> None:
         """Drop finished preparations nobody came back for;
@@ -18225,6 +18282,14 @@ class Reader:
                     "on by itself and takes you to the book as "
                     "soon as it is ready. After that, this book "
                     "opens right away on this machine.")
+                + "</p>"
+                '<p class="meta">'
+                + self._preparing_elapsed(job)
+                + " "
+                + self._t(
+                    "No estimate is promised: this page reloads by "
+                    "itself every few seconds, and the time above is "
+                    "the real time this preparation has been running.")
                 + "</p>"
                 f'<p><a class="work-action" '
                 f'href="/preparing/{name}">'
@@ -23775,6 +23840,11 @@ def make_reader_server(
     # stops announcing, serving, and syncing while keeping the
     # choice for the next open.
     reader.network.start_if_enabled()
+    # Warm the EPUB/PDF extractors in the background (see
+    # _warm_text_extractors): the first book click of the
+    # session must not pay their compile.
+    threading.Thread(target=_warm_text_extractors, daemon=True,
+                     name="liv-warm-extractors").start()
     server.reader = reader  # type: ignore[attr-defined]
     _close = server.server_close
 

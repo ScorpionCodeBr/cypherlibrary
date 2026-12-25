@@ -515,8 +515,28 @@ class _Audit:
             return None
 
     def read_list(self, filename: str) -> list:
+        before = len(self.report.findings)
         data = self.read_state(filename)
         if data is None:
+            # A file holding the JSON value null parses cleanly
+            # to None, which read_state cannot tell apart from
+            # an absent file -- but the node loader calls that
+            # file damaged while the doctor used to call it a
+            # legitimate empty list, so a truncation to null
+            # passed the very check meant to name it (hidden
+            # clients on 0.40.11, tech F1). When the file exists
+            # and no finding was recorded for it, it holds null
+            # (or an empty value): name it like any other
+            # non-list.
+            if len(self.report.findings) == before \
+                    and os.path.lexists(self.path / filename):
+                severity = WARNING if filename in _DERIVED \
+                    else PROBLEM
+                way_en, way_pt = self._state_way_back(filename)
+                self.add(severity, "state-file",
+                         f"{filename} should hold a JSON list "
+                         f"but does not",
+                         way_en, suggestion_pt=way_pt)
             return []
         if not isinstance(data, list):
             severity = WARNING if filename in _DERIVED else PROBLEM

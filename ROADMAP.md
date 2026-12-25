@@ -5026,6 +5026,33 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.40.12 (2026-12-24): the waiting page shows
+  its clock, the first book click is already paid for, and
+  a repeated ``add`` signs nothing. Hidden clients on the
+  published 0.40.11 (common 7, hurried 6, technical 8.5)
+  found the reading preparation page byte-identical at
+  every reload for ~6 s -- it now carries the real elapsed
+  time in the stocking page's own words, with no invented
+  percent; the first ``/work`` visit of a session paid the
+  EPUB/PDF extractors' lazy compile whole (profiled ~0.4 s
+  idle, 1.6-3.2 s under load) -- the reader server now
+  warms them in a background thread at startup, and the
+  measured first visit fell from 0.289 s to 0.015 s on the
+  same shelf. An identical repeated ``add`` minted a
+  second and third signed record in silence; it now
+  answers that the work is already here with that very
+  record and signs nothing, while a changed field still
+  adds a genuinely new record. ``check-address`` had not
+  one Portuguese line and a busy port answered only in
+  English: both now lead in Portuguese with the technical
+  detail kept whole under its label. A ``records.json``
+  holding JSON ``null`` was "damaged" to the loader but a
+  legitimate empty list to the doctor; the doctor now
+  names it like any other non-list, and ``[]`` still reads
+  as a legitimately empty catalog. Still open, named: an
+  interrupted preparation is lost when LIV closes mid-way,
+  an unreadable ``holdings.json`` is only a doctor
+  warning, and CLI search declares no query-size cap.
 - [x] Release 0.40.11 (2026-12-24): the M1 lot 2 lands and
   a finished stocking's address stops lying. Hidden
   clients on the published 0.40.10 (common 8, hurried

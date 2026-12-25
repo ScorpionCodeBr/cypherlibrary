@@ -311,6 +311,7 @@ _LAZY_NAMES = {
     'format_repair_report': 'repair',
     'repair_shelf': 'repair',
     'IntegrityError': 'work',
+    'work_id_for': 'work',
 }
 _HEAVY_LOADED = False
 
@@ -712,10 +713,25 @@ def _startup_bind_error(what: str, already: str, host: str, port: int,
     url = display_url(host, port, scheme)
     suggested = port + 1 if 0 < port < 65535 else 8789
     if isinstance(error, OSError) and error.errno == errno.EADDRINUSE:
+        # Portuguese first, like the rest of the terminal since
+        # 0.40.11 (hidden clients on 0.40.11, hurried F3: this
+        # answer came only in English). ``already`` names what
+        # is probably running, in English, inside the detail.
+        print(f"A porta {port} já está em uso — provavelmente o "
+              f"LIV já está aberto em {url}. Abra esse endereço, "
+              f"ou inicie este em outra porta com "
+              f"--port {suggested}.", file=sys.stderr)
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:", file=sys.stderr)
         print(f"Port {port} is already in use — {already} at {url}. "
               f"Open that address, or start this one on another "
               f"port with --port {suggested}.", file=sys.stderr)
     else:
+        print(f"Não consegui iniciar em {url}: confira --host e "
+              f"--port (por exemplo --port {suggested}) e tente "
+              f"de novo.", file=sys.stderr)
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:", file=sys.stderr)
         print(f"Cannot start {what} at {url}: {error}. Check "
               f"--host and --port (for example --port {suggested}) "
               "and try again.", file=sys.stderr)
@@ -3130,6 +3146,40 @@ def main(argv: list[str] | None = None) -> int:
                   "will be signed under its real format and other "
                   "shelves may replicate it.", file=sys.stderr)
         identity = _load_or_create_identity(data_dir)
+        # The same add twice must not mint a second identical
+        # record in silence: three identical adds left three
+        # identical rows in list/search and a "3 records, 1 work"
+        # shelf nobody could explain (hidden clients on
+        # 0.40.11, hurried F1). When this shelf's own curator
+        # already signed a record for these exact bytes with
+        # exactly these fields, the work is already here: say
+        # so and sign nothing. A changed field is a genuinely
+        # new record (a corrected ficha) and still goes through.
+        _wanted = {
+            "title": title, "author": author, "year": year,
+            "language": language, "edition": args.edition,
+            "isbn": isbn, "doi": doi, "license": license_text,
+            "provenance": args.provenance, "tags": tags,
+            "format": path.suffix.lower().lstrip("."),
+            "edition_of": args.edition_of,
+        }
+        for _kept in node.records_for(work_id_for(data)):
+            if _kept.curator != identity.public_key_hex:
+                continue
+            if all(getattr(_kept, _field) == _value
+                   for _field, _value in _wanted.items()):
+                print(f"Esta obra já está nesta prateleira com "
+                      f"esta mesma ficha: {_printable(_kept.title)!r}"
+                      f" — nada foi guardado de novo. Para criar "
+                      f"outra ficha dela, mude algum campo (por "
+                      f"exemplo o título ou a edição).")
+                print("Detalhe técnico, em inglês, para quem for "
+                      "investigar:")
+                print(f"Already here: {_kept.title!r}")
+                print(f"  work ID:  {_kept.work_id}")
+                print(f"  record:   {_kept.record_id} by "
+                      f"{_kept.curator_pseudonym}")
+                return 0
         try:
             record = node.add_work(
                 data,
@@ -4899,6 +4949,36 @@ def main(argv: list[str] | None = None) -> int:
                   "address is not dialed directly.")
         result = probe_address(args.address, timeout=args.timeout,
                                proxy=proxy)
+        # Portuguese first, like the rest of the terminal since
+        # 0.40.11: the verdict a Portuguese-only operator needs
+        # leads, and the technical block below stays whole in
+        # English under its label (hidden clients on 0.40.11,
+        # hurried F2: check-address had not one Portuguese line).
+        _kind_pt = {
+            "loopback": "endereço desta própria máquina (loopback)",
+            "local_name": "nome que só vale nesta máquina ou rede",
+            "onion": "endereço .onion, de rede de anonimato",
+            "reserved": "endereço reservado, onde nada responde",
+            "dns_name": "nome DNS",
+            "shared": "endereço atrás do NAT da operadora (CGNAT)",
+            "link_local": "endereço do próprio segmento de rede",
+            "private": "endereço da rede de casa (LAN privada)",
+            "public_ip": "endereço público",
+            "invalid": "endereço inválido",
+        }.get(result.assessment.kind, result.assessment.kind)
+        print(f"Endereço conferido: {args.address}")
+        print(f"Tipo: {_kind_pt}.")
+        if result.is_shelf:
+            print("Respondeu uma prateleira do LIV nesse endereço"
+                  + (f" ({result.shelf_name!r})."
+                     if result.shelf_name else "."))
+        elif result.answered:
+            print("Algo respondeu nesse endereço, mas não é uma "
+                  "prateleira do LIV.")
+        else:
+            print("Nada respondeu nesse endereço.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         print(f"{args.address}: {result.assessment.kind}")
         for warning in result.assessment.warnings:
             print(f"  warning: {warning}")

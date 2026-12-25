@@ -405,9 +405,9 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.40.11</strong> — clique
-  repetido no abastecimento é um abastecimento só, com a
-  contagem certa. Vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.40.12</strong> — a página
+  de espera da leitura mostra há quanto tempo ela prepara
+  o livro. Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
 </p>
@@ -434,20 +434,23 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.40.11.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.40.12.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,0 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, clicar duas ou três vezes no botão de
-  obras iniciais faz um abastecimento só: uma página de
-  espera só, que se atualiza a cada 5 segundos e conta as
-  obras do mesmo jeito que a prateleira conta.</p>
-  <p>Na versão anterior, se o LIV reiniciar preparando um
+  <p>Nesta versão, a página de espera que prepara um livro
+  mostra o tempo real decorrido ("começou há N segundos"),
+  como a de abastecimento já fazia — sem porcentagem
+  inventada. O primeiro livro aberto já não paga a
+  preparação dos bastidores: ela acontece em segundo plano
+  quando o LIV abre. E guardar o mesmo livro duas vezes
+  não cria ficha duplicada.</p>
+  <p>Na versão anterior, clicar duas ou três vezes no botão de
+  obras iniciais fazia um abastecimento só.</p>
+  <p>Na versão anterior àquela, se o LIV reiniciar preparando um
   livro, o endereço antigo diz isso — nada foi removido.</p>
-  <p>Na versão anterior àquela, a busca ganhou porta para o plural e para a
-  palavra que a gente usa: "poemas" acha as obras de poesia,
-  "contos" acha os contos, "peça" acha o teatro e "índio" acha
-  as obras marcadas indígena — e a página diz o que mais
-  procurou ("Também procurei: poemas → poesia"), porque é
-  outra palavra, não outra grafia. Sem livro novo.</p>
+  <p>Na versão anterior àquela, a busca ganhou porta para o plural:
+  "poemas" acha as obras de poesia, "contos" acha os contos,
+  "peça" acha o teatro e "índio" acha as obras marcadas
+  indígena — e a página diz o que mais procurou. Sem livro novo.</p>
   <p>Na versão anterior àquela, a busca aprendeu a grafia antiga:
   "Marília de Dirceu" acha o livro cadastrado "Marilia de
   Dirceo", e "teatro" acha obra marcada "theatro" — no
@@ -870,7 +873,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.40.11-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.40.12-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -887,11 +890,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>ad00ee76ba570a9597168b83da08b6dc2207c7d123c0e3dfb4e24e1dfc19f996</code>;
+  <code>2812d8372ee97f46986e0d8d291f3b15f7871f48a2addc70f8d73f874d4c661a</code>;
   pacote compactado
-  <code>b69c5337236860c654c20acf4fefe48e1fbf7ac128bd495ca48a6996d2e58b5b</code>;
+  <code>d55eb9276b49e9e0e566f9c5bb1b5d1859a489b58a475eb62ebebcbb0cd357d3</code>;
   arquivo único
-  <code>161ce4e5462c0cce41749d5603a5caae21a49c7ca8630b34ef59c6274371fcd4</code>.</p>
+  <code>addf3a21fb31cff69d6a096afcd0acff9669df320bd99afd4f032d4ceee206be</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
