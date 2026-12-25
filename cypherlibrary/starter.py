@@ -56,6 +56,7 @@ shelves are theirs to keep or drop.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from dataclasses import dataclass
 
@@ -497,8 +498,27 @@ def _clear_stocking(node) -> None:
     clear_stocking_consented(node)
 
 
+
+
+def _guard_cm(guard):
+    """The caller's lock for one change at a time, or nothing.
+
+    ``guard`` is a zero-argument callable returning a context
+    manager (the reader passes its add lock). It is entered
+    around each work's change and around the collection step,
+    never across the whole stocking: a stocking signs and saves
+    dozens of works, and holding one lock from the first to the
+    last starved every other signing on the shelf behind it --
+    a channel download clicked during a stocking waited over
+    five minutes for a 79.5 KB book that lands in two seconds
+    on an idle shelf (hidden clients on 0.42.9, hurried,
+    MEDIUM-HIGH). Between two works the lock is free, so the
+    other signing lands in the gap; inside one work nothing
+    changed -- the same mutations, the same saves, the same
+    order."""
+    return guard() if guard is not None else contextlib.nullcontext()
 def seed_starter(node, identity, respect_declined: bool = False,
-                 progress=None) -> dict:
+                 progress=None, guard=None) -> dict:
     """Pin the bundled starter works and publish their collection.
 
     Returns a report: works added vs already recorded by this
@@ -621,106 +641,108 @@ def seed_starter(node, identity, respect_declined: bool = False,
             continue
         if progress is not None:
             progress(done, len(planned), work.title)
-        own = [
-            record for record in node.records_for(work_id)
-            if record.curator == own_key and record.verify()
-        ]
-        newest = max(
-            own, key=lambda r: (r.created_at, r.record_id),
-            default=None)
-        bytes_verify = _held_bytes_verify(node, work)
-        if newest is not None and _starter_record_matches(newest, work) \
-                and bytes_verify:
-            stale = [r for r in own
-                     if not _starter_record_matches(r, work)]
-            if work_id not in node.pinned or stale:
-                # Held and correctly recorded but unpinned (or
-                # declined): seeding is the operator asking to
-                # keep it, so pin without signing a duplicate.
-                mark()
-                node.pinned.add(work_id)
+        with _guard_cm(guard):
+            own = [
+                record for record in node.records_for(work_id)
+                if record.curator == own_key and record.verify()
+            ]
+            newest = max(
+                own, key=lambda r: (r.created_at, r.record_id),
+                default=None)
+            bytes_verify = _held_bytes_verify(node, work)
+            if newest is not None and _starter_record_matches(newest, work) \
+                    and bytes_verify:
+                stale = [r for r in own
+                         if not _starter_record_matches(r, work)]
+                if work_id not in node.pinned or stale:
+                    # Held and correctly recorded but unpinned (or
+                    # declined): seeding is the operator asking to
+                    # keep it, so pin without signing a duplicate.
+                    mark()
+                    node.pinned.add(work_id)
+                    node.declined.discard(work_id)
+                    for record in stale:
+                        node.records.pop(record.record_id, None)
+                    node._save()
+                already += 1
+                done += 1
+                continue
+            # The one decode this work needs, only when it really is
+            # shelved or repaired, under its pinned hash check.
+            mark()
+            if any(_starter_record_matches(record, work)
+                   for record in own):
+                # This key already catalogued the work in these words;
+                # only the copy is missing or hurt. That is the normal
+                # shape of a stocking closed mid-save -- the record
+                # file lands before the chunk files -- and signing
+                # afresh here is what left a resumed shelf with 43
+                # catalog records for 42 works, for good, the twin
+                # ready to travel the network (hidden clients,
+                # 2026-12-18). Complete the exact bundled bytes under
+                # the record already signed, the way bringing a removed
+                # classic back does; a duplicate an older resume
+                # already signed is neither rewritten nor silently
+                # erased, it just never grows another.
+                if not bytes_verify:
+                    manifest, chunks = split_work(work.data)
+                    node.manifests[work_id] = manifest
+                    node.chunks.update(chunks)
+                node.pending.pop(work_id, None)
                 node.declined.discard(work_id)
-                for record in stale:
+                node.pinned.add(work_id)
+            else:
+                node.add_work(
+                    work.data,
+                    identity,
+                    save=False,
+                    title=work.title,
+                    author=work.record_author,
+                    language=work.language,
+                    format=work.format,
+                    year=work.year or None,
+                    license=work.record_license,
+                    provenance=work.record_provenance,
+                    tags=list(work.tags),
+                )
+            # Drop the operator's own superseded claims for this work
+            # locally, so building a package from the seeded
+            # collection cannot pick the wrong rights line (records
+            # signed in the same second cannot be ordered honestly).
+            for record in own:
+                if not _starter_record_matches(record, work):
                     node.records.pop(record.record_id, None)
-                node._save()
-            already += 1
+            node._save()
+            added += 1
             done += 1
-            continue
-        # The one decode this work needs, only when it really is
-        # shelved or repaired, under its pinned hash check.
-        mark()
-        if any(_starter_record_matches(record, work)
-               for record in own):
-            # This key already catalogued the work in these words;
-            # only the copy is missing or hurt. That is the normal
-            # shape of a stocking closed mid-save -- the record
-            # file lands before the chunk files -- and signing
-            # afresh here is what left a resumed shelf with 43
-            # catalog records for 42 works, for good, the twin
-            # ready to travel the network (hidden clients,
-            # 2026-12-18). Complete the exact bundled bytes under
-            # the record already signed, the way bringing a removed
-            # classic back does; a duplicate an older resume
-            # already signed is neither rewritten nor silently
-            # erased, it just never grows another.
-            if not bytes_verify:
-                manifest, chunks = split_work(work.data)
-                node.manifests[work_id] = manifest
-                node.chunks.update(chunks)
-            node.pending.pop(work_id, None)
-            node.declined.discard(work_id)
-            node.pinned.add(work_id)
-        else:
-            node.add_work(
-                work.data,
-                identity,
-                save=False,
-                title=work.title,
-                author=work.record_author,
-                language=work.language,
-                format=work.format,
-                year=work.year or None,
-                license=work.record_license,
-                provenance=work.record_provenance,
-                tags=list(work.tags),
-            )
-        # Drop the operator's own superseded claims for this work
-        # locally, so building a package from the seeded
-        # collection cannot pick the wrong rights line (records
-        # signed in the same second cannot be ordered honestly).
-        for record in own:
-            if not _starter_record_matches(record, work):
-                node.records.pop(record.record_id, None)
-        node._save()
-        added += 1
-        done += 1
 
     if progress is not None and planned:
         progress(len(planned), len(planned), "")
-    if collection_current:
-        collection = existing[0]
-        action = "already-current"
-    elif existing:
-        # A legacy (unversioned) starter collection updates into
-        # a series even when its list already matches, so the
-        # report always carries a follow ID to hand on.
-        mark()
-        collection = node.update_collection(
-            identity,
-            existing[0].collection_id,
-            work_ids=work_ids,
-            description=STARTER_DESCRIPTION,
-        )
-        action = "updated"
-    else:
-        mark()
-        collection = node.publish_collection(
-            identity,
-            STARTER_COLLECTION_NAME,
-            work_ids,
-            description=STARTER_DESCRIPTION,
-        )
-        action = "published"
+    with _guard_cm(guard):
+        if collection_current:
+            collection = existing[0]
+            action = "already-current"
+        elif existing:
+            # A legacy (unversioned) starter collection updates into
+            # a series even when its list already matches, so the
+            # report always carries a follow ID to hand on.
+            mark()
+            collection = node.update_collection(
+                identity,
+                existing[0].collection_id,
+                work_ids=work_ids,
+                description=STARTER_DESCRIPTION,
+            )
+            action = "updated"
+        else:
+            mark()
+            collection = node.publish_collection(
+                identity,
+                STARTER_COLLECTION_NAME,
+                work_ids,
+                description=STARTER_DESCRIPTION,
+            )
+            action = "published"
 
     # Finished, whole: the marker goes, including a stale one a
     # no-op run just proved complete. Anything that raised above

@@ -5080,6 +5080,33 @@ not code.
   said three times on the first screen, two identical
   chapter selectors in the reading page, and a finished
   stocking address answering a friendly 400.
+- [x] Release 0.42.10 (2026-12-25): a channel download
+  clicked during the starter stocking no longer waits
+  behind every starter work. Hidden clients on the
+  published 0.42.9 (common 7, technical 8.5, hurried 8)
+  found one medium-high: the hurried reader started the
+  stocking and asked the channel for its smallest book
+  (79.5 KB); the book took over five minutes to land,
+  against about two seconds on an idle shelf, because
+  the reader held its one add lock across the whole
+  seeding and the download takes that same lock. The
+  seeding now takes the caller's lock as a per-work
+  guard -- entered around each work's change and the
+  collection step, released between works -- so another
+  signing lands in a gap; inside one work nothing
+  changed (same mutations, saves, and order, re-runs
+  still idempotent). Still open, named: a comment with
+  stars shown as a "Review" (a protocol decision), the
+  site/programme count bridge, the honest warning said
+  three times on the first screen, two identical
+  chapter selectors in the reading page, an invented
+  stocking address claiming its stocking finished, a
+  finished stocking address answering a friendly 400,
+  an invented HTTP method answered by the Python
+  default page in English, a negative `list --limit`
+  answered in English only, a huge `parte=` warning
+  truncating the asked number without saying so, and
+  invented shelf sort/filter values silently ignored.
 - [x] Release 0.42.9 (2026-12-25): a channel download
   answers at once with a waiting page, repair stops
   telling the reader to delete the one file recovery

@@ -10856,10 +10856,20 @@ class Reader:
         instead of pretending a first run. ``progress`` is told
         the real count as it happens (see ``seed_starter``).
         """
-        with self._add_lock:
-            report = seed_starter(self.node, self._curator_identity(),
-                                  respect_declined=True,
-                                  progress=progress)
+        # The add lock is handed to the seeding as a per-work
+        # guard, not held across the whole stocking: holding it
+        # from the first starter work to the last starved every
+        # other signing behind it -- a channel download clicked
+        # during a stocking waited over five minutes for a book
+        # that lands in two seconds on an idle shelf (hidden
+        # clients on 0.42.9, hurried, MEDIUM-HIGH). The seeding
+        # enters the guard around each work's change and the
+        # collection step, so another signing lands between two
+        # starter works instead of behind all of them.
+        report = seed_starter(self.node, self._curator_identity(),
+                              respect_declined=True,
+                              progress=progress,
+                              guard=lambda: self._add_lock)
         self.network.note_local_change()
         return report
 
