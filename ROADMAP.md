@@ -5107,6 +5107,36 @@ not code.
   answered in English only, a huge `parte=` warning
   truncating the asked number without saying so, and
   invented shelf sort/filter values silently ignored.
+- [x] Release 0.42.11 (2026-12-25): failure speaks
+  Portuguese first. Hidden clients on the published
+  0.42.10 (common 8.5, technical 8, hurried 9) found one
+  medium: when sync or the channel failed, the CLI
+  answered in English only -- a dead peer, a non-address,
+  exactly the moment a Portuguese-only reader most needs
+  their own language. The sync refusals (not a shelf
+  address, could not reach), the announce refusals, and
+  every listing's negative --limit/--offset refusal now
+  lead with a plain Portuguese sentence saying what
+  happened and that nothing was done, keeping the
+  original English as the labelled technical detail; the
+  search's expansion note ("Also searched for") leads in
+  Portuguese too, saying the extra words are the plural
+  or a synonym of the typed word; and an invented HTTP
+  method (BREW) now gets the reader's own Portuguese
+  page instead of the Python default 501 in English.
+  Still open, named: a comment with stars shown as a
+  "Review" (a protocol decision), the site/programme
+  count bridge, the honest warning said three times on
+  the first screen (count disputed between personas --
+  to be measured on the exact page before touching), two
+  identical chapter selectors in the reading page, an
+  invented stocking address claiming its stocking
+  finished, a finished stocking address answering a
+  friendly 400, a huge `parte=` warning truncating the
+  asked number without saying so, invented shelf
+  sort/filter values silently ignored, a short
+  /channel/downloading address answering a generic 404,
+  and download filenames dropping accents.
 - [x] Release 0.42.9 (2026-12-25): a channel download
   answers at once with a waiting page, repair stops
   telling the reader to delete the one file recovery

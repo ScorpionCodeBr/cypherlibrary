@@ -22077,6 +22077,33 @@ def make_reader_server(
             # chosen there. Every other error keeps the stock
             # answer; this one is the only code a reader can
             # reach by typing in a page of their own.
+            if code == 501:
+                # A method the server does not speak (an invented
+                # one like BREW, typed or sent by a stray client)
+                # used to get the stock server's bare English page
+                # (hidden clients on 0.42.10, tech): the reader
+                # answers in its own words instead -- what
+                # happened, that nothing changed, the way back.
+                try:
+                    body = reader._render(
+                        reader._t("LIV does not answer that way"),
+                        reader._t(
+                            "<h1>LIV does not answer that way</h1>"
+                            "<p>The request used a way of asking "
+                            "that LIV does not speak, so nothing was "
+                            "opened and nothing was changed. Open "
+                            "LIV the usual way, from its window or "
+                            "its address in your browser.</p>")
+                        + '<p><a href="/shelf">'
+                        + reader._t("Back to your shelf")
+                        + "</a></p>")
+                    self._send(body, "text/html; charset=utf-8",
+                               status=501,
+                               extra={"Content-Security-Policy":
+                                      _PAGE_CSP})
+                    return
+                except Exception:
+                    pass
             if code == 414:
                 try:
                     body = reader._render(

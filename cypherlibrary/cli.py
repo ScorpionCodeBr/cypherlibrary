@@ -780,13 +780,19 @@ def _paging_refused(args, command: str, noun: str,
     site. The flag names differ only for health's pledge warnings,
     which page independently of its shown works."""
     if getattr(args, limit_attr) < 0:
-        print(f"Invalid {command} option: {limit_flag} must not be "
-              f"negative (0 shows all remaining {noun})",
-              file=sys.stderr)
+        _refused_pt(
+            f"A opção {limit_flag} do comando {command} não pode "
+            "ser negativa (0 mostra tudo o que resta); nada foi "
+            "listado.",
+            f"Invalid {command} option: {limit_flag} must not be "
+            f"negative (0 shows all remaining {noun})")
         return True
     if getattr(args, offset_attr) < 0:
-        print(f"Invalid {command} option: {offset_flag} must not be "
-              "negative", file=sys.stderr)
+        _refused_pt(
+            f"A opção {offset_flag} do comando {command} não pode "
+            "ser negativa; nada foi listado.",
+            f"Invalid {command} option: {offset_flag} must not be "
+            "negative")
         return True
     return False
 
@@ -3751,6 +3757,13 @@ def _main_impl(argv: list[str] | None = None) -> int:
             # silent, as they always have.
             expansions = query_expansions(args.query)
             if expansions:
+                print("Também procurei por: " + ", ".join(
+                    f"{typed} -> {derived}"
+                    for typed, derived in expansions) + " "
+                    "(plural ou sinônimo da palavra que você "
+                    "escreveu).")
+                print("Detalhe técnico, em inglês, para quem for "
+                      "investigar:")
                 print("Also searched for: " + ", ".join(
                     f"{typed} -> {derived}"
                     for typed, derived in expansions) + ".")
@@ -5063,20 +5076,32 @@ def _main_impl(argv: list[str] | None = None) -> int:
         for url in args.url:
             parsed = urllib.parse.urlparse(url)
             if parsed.scheme not in ("http", "https") or not parsed.netloc:
-                print(f"Not a shelf address: {url!r}. Give the full "
-                      "address of a serving shelf, e.g. "
-                      "sync http://peer.example:8788", file=sys.stderr)
+                _refused_pt(
+                    f"Não é um endereço de prateleira: {url!r}. "
+                    "Escreva o endereço completo de uma prateleira "
+                    "que esteja servindo, por exemplo: "
+                    "sync http://peer.example:8788. Nada foi "
+                    "sincronizado.",
+                    f"Not a shelf address: {url!r}. Give the full "
+                    "address of a serving shelf, e.g. "
+                    "sync http://peer.example:8788")
                 return 1
         try:
             report = node.sync_from_urls(args.url, proxy=proxy,
                                          tls_ca=tls_ca)
         except (urllib.error.URLError, OSError, ValueError) as error:
             reason = getattr(error, "reason", error)
-            print(f"Sync failed: could not reach "
-                  f"{', '.join(args.url)} ({reason}). Check the "
-                  "address and that the other shelf is serving "
-                  "(cypherlibrary serve), then try again. Nothing "
-                  "was fetched in this round.", file=sys.stderr)
+            _refused_pt(
+                f"Não deu para sincronizar: não alcancei "
+                f"{', '.join(args.url)}. Confira o endereço e se a "
+                "outra prateleira está servindo (cypherlibrary "
+                "serve), e tente de novo. Nada foi buscado nesta "
+                "rodada.",
+                f"Sync failed: could not reach "
+                f"{', '.join(args.url)} ({reason}). Check the "
+                "address and that the other shelf is serving "
+                "(cypherlibrary serve), then try again. Nothing "
+                "was fetched in this round.")
             return 1
         print(f"Sync from {', '.join(args.url)}: {report}")
         _print_deferred_hint(report)
@@ -5279,7 +5304,10 @@ def _main_impl(argv: list[str] | None = None) -> int:
 
     if args.command == "announce":
         if not is_valid_peer_address(args.address):
-            print(f"Not a valid peer address: {args.address}", file=sys.stderr)
+            _refused_pt(
+                f"Não é um endereço de prateleira válido: "
+                f"{args.address}. Nada foi anunciado.",
+                f"Not a valid peer address: {args.address}")
             return 1
         # A separate node key, never the curator key: announcing links
         # a key to a reachable address, and that must not also link it
@@ -5287,7 +5315,11 @@ def _main_impl(argv: list[str] | None = None) -> int:
         identity = _load_or_create_identity(data_dir, "node.key", "node")
         announcement = announce(identity, node.name, [args.address])
         if not node.add_peer_announcement(announcement):
-            print("Announcement refused (already announced more recently?).", file=sys.stderr)
+            _refused_pt(
+                "Anúncio recusado: já existe um anúncio mais "
+                "recente deste endereço. Nada foi anunciado.",
+                "Announcement refused (already announced more "
+                "recently?).")
             return 1
         print(f"Announced {node.name} ({announcement.pseudonym}) at {args.address}")
         print("Peers that sync with you will learn this announcement and pass it on.")
