@@ -405,8 +405,9 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.40.14</strong> — o doctor
-  nomeia arquivo de estado com forma errada. Vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.40.15</strong> — o leitor
+  aberto enxerga o livro adicionado pelo terminal, e texto
+  grande ganha página de espera. Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
 </p>
@@ -433,27 +434,26 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.40.14.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.40.15.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,0 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a página de espera avisa que fechar o LIV
-  no meio perde a preparação (o livro fica seguro), o repair
-  nomeia arquivo derivado ilegível sem tocar nele, e a busca
-  no terminal declara seu teto de 500 caracteres.</p>
-  <p>Na versão anterior, a página de espera que prepara um
+  <p>Nesta versão, livro adicionado pelo terminal ao lado
+  do leitor aberto aparece na prateleira e na busca sem
+  fechar e reabrir; texto muito grande (a partir de 8 MB)
+  abre com página de espera honesta, em vez de aba em
+  branco por segundos a cada parte; e o erro de etiqueta
+  comprida demais na busca fala português inteiro.</p>
+  <p>Na versão anterior, o doctor passou a nomear arquivo
+  de estado com forma errada e o caminho de volta.</p>
+  <p>Na versão anterior àquela, a página de espera que prepara um
   livro passou a mostrar o tempo real decorrido, o primeiro
   livro aberto deixou de pagar a preparação dos bastidores,
-  e guardar o mesmo livro duas vezes deixou de criar ficha
-  duplicada.</p>
-  <p>Na versão anterior àquela, se o LIV reiniciar preparando um
-  livro, o endereço antigo diz isso — nada foi removido.</p>
-  <p>Na versão anterior àquela, a busca ganhou porta para o plural:
-  "poemas" acha as obras de poesia, "contos" acha os contos,
-  "peça" acha o teatro e "índio" acha as obras marcadas
-  indígena — e a página diz o que mais procurou. Sem livro novo.</p>
-  <p>Na versão anterior àquela, a busca aprendeu a grafia antiga:
+  guardar o mesmo livro duas vezes deixou de criar ficha
+  duplicada, e se o LIV reiniciar preparando um livro, o
+  endereço antigo diz isso — nada foi removido.</p>
+  <p>Na versão anterior àquela, a busca ganhou porta para o plural
+  e para a grafia antiga: "poemas" acha as obras de poesia,
   "Marília de Dirceu" acha o livro cadastrado "Marilia de
-  Dirceo", e "teatro" acha obra marcada "theatro" — no
-  catálogo e nos filtros, como já era dentro dos livros.</p>
+  Dirceo", e "teatro" acha obra marcada "theatro".</p>
   <p>Na versão anterior àquela, conferir assinaturas ganha um orçamento, a
   busca lê o livro e não a licença da fonte, e obra que não abre é
   nomeada. Um pacote de catálogo hostil podia decidir por quanto
@@ -872,7 +872,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.40.14-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.40.15-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -889,11 +889,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>cf99c32c93865eb0f620da7c0ad057536005509f00cf07049a0d53d194518c05</code>;
+  <code>45d4171a1c026026d96a14329f222f411e6c8e0d55f1331ea50dd96b377a81bf</code>;
   pacote compactado
-  <code>a1f2983fca0f37d3d84b5138d88766f54766478696a8101d72ca0940d62c9b9d</code>;
+  <code>fc70273d0d260779045c885395b2909340ffabfea1f263b14865a78d816a3de7</code>;
   arquivo único
-  <code>96e6f6952d2461cd6fbc8f960d6c89aa60d37c120751189809aada836902effe</code>.</p>
+  <code>8816147cb0e96c1cb96f48f28ccf27667d62eba82c61052e55d453f8d38496c3</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão

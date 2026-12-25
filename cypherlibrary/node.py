@@ -2383,6 +2383,102 @@ class Node:
                 except OSError:
                     pass
 
+    # -- external changes (another process wrote this shelf) ------------
+
+    #: State files whose on-disk stamp this process accounts for:
+    #: ``_load`` seeds ``_saved_state`` for each one it reads and
+    #: ``_save`` updates the entry for each one it writes, so a
+    #: stamp that differs from the remembered one can only mean
+    #: another process (the CLI beside an open reader, above all)
+    #: wrote the shelf since. Chunk files need no entry here: no
+    #: writer adds a chunk without also writing records/manifests.
+    _EXTERNAL_STATE_FILES = (
+        "records.json", "collections.json", "manifests.json",
+        "pending.json", "pinned.json", "declined.json",
+        "policy.json", "trust.json", "follows.json", "notes.json",
+        "key_statements.json", "pledges.json", "peers.json",
+        "holder_statements.json", "holdings.json",
+        "reputation.json",
+    )
+
+    def external_change_pending(self) -> bool:
+        """True when another process wrote this shelf's state files
+        since this process loaded or last saved them.
+
+        Cheap by design (one ``lstat`` per state file, no reads):
+        the open reader asks on every request, so a book the CLI
+        adds beside it can appear without reopening the window
+        (hidden clients, 2026-12-24: the open reader never
+        reloaded, and a CLI-added book stayed invisible until the
+        window was closed and opened again). This process's own
+        saves are not a change: ``_save`` remembers the stamp it
+        left, so the check answers False right after one."""
+        if self.path is None:
+            return False
+        for filename in self._EXTERNAL_STATE_FILES:
+            stamp = _state_file_stamp(self.path / filename)
+            cached = self._saved_state.get(filename)
+            if cached is None:
+                if stamp is not None:
+                    return True
+            elif stamp != cached[0]:
+                return True
+        return False
+
+    def reload_from_disk(self) -> bool:
+        """Reload this shelf from disk, in place, when another
+        process changed it; False when there is nothing to reload.
+
+        The reload is a fresh load into a throwaway node first --
+        with this node's own budgets and accept callback, and the
+        persisted trust list and pinning policy read from disk
+        exactly as a fresh start reads them -- and only a load
+        that succeeds whole is transplanted into this object, so
+        a shelf damaged by the other writer leaves this process
+        serving the state it already had (and the damaged file
+        keeps the protections ``_load``/``_save`` give it). The
+        transplant keeps this object's locks: containers built by
+        the fresh load are rebound to this object's state lock, so
+        threads already holding it keep excluding the containers
+        they always excluded. Callers that cache node state of
+        their own (the reader's jobs) must drop it on a True."""
+        if self.path is None or not self.external_change_pending():
+            return False
+        with self._save_lock:
+            if not self.external_change_pending():
+                return False
+            fresh = Node(
+                name=self.name, path=self.path,
+                accept_work=self.accept_work,
+                max_storage_bytes=self.max_storage_bytes,
+                max_pending_bytes=self.max_pending_bytes,
+                max_new_curators_per_sync=(
+                    self.max_new_curators_per_sync),
+                max_new_curator_items_per_sync=(
+                    self.max_new_curator_items_per_sync),
+                max_items_per_curator_per_sync=(
+                    self.max_items_per_curator_per_sync),
+                max_fetch_bytes_per_sync=(
+                    self.max_fetch_bytes_per_sync),
+                max_signature_verifications_per_sync=(
+                    self.max_signature_verifications_per_sync),
+            )
+            state_lock = self._state_lock
+            save_lock = self._save_lock
+            note_lock = self._publish_note_lock
+            word_lock = self._word_index_lock
+            fresh_state_lock = fresh._state_lock
+            for value in fresh.__dict__.values():
+                if getattr(value, "_lock", None) is fresh_state_lock:
+                    value._lock = state_lock
+            self.__dict__.clear()
+            self.__dict__.update(fresh.__dict__)
+            self._state_lock = state_lock
+            self._save_lock = save_lock
+            self._publish_note_lock = note_lock
+            self._word_index_lock = word_lock
+            return True
+
     # -- adding works ---------------------------------------------------
     def _refuse_dead_key(self, identity: Identity, what: str) -> None:
         statement = self.key_statements.get(identity.public_key_hex)

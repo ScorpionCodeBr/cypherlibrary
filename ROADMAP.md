@@ -5026,6 +5026,44 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.40.15 (2026-12-24): the open reader sees
+  what the terminal adds, and a very large text waits
+  honestly. The two highs the hurried client left on
+  0.40.13 close. F1: the reader worked from the photograph
+  it took when it opened -- a book added by the CLI beside
+  it stayed invisible in shelf and search until the window
+  was reopened. The node now knows the on-disk stamp of
+  every state file it loaded or wrote, so a stamp it does
+  not recognise can only be another process's writing:
+  every reader request checks (one lstat per state file,
+  no reads), and on a change the node reloads in place --
+  a fresh load into a throwaway node first, transplanted
+  only when it succeeds whole, with this object's locks
+  kept -- while the network is syncing or a stocking,
+  search, or preparation is running, the check waits for
+  the next request instead of swapping under a thread.
+  F2: a plain text keeps no kept showing, so a ~40 MB TXT
+  paid ~9 s per part with zero bytes sent and no waiting
+  page. A held TXT/MD at or above 8 MiB now prepares like
+  a book: the waiting page answers at once (real elapsed
+  time, no invented percent, honest words that each part
+  of a very large text prepares when opened, and that the
+  verified download is the whole file at once), a worker
+  renders the asked part, and the job's address answers
+  with that part. Below 8 MiB a text opens directly, as
+  before -- the refresh would cost more than the opening.
+  Also closed: the tag filter's too-long error (and every
+  sibling filter-validation message) now has its
+  Portuguese translation, so no programmer English leaks
+  into the reader's sentence (common, low). Still open,
+  named: a stocking interrupted by closing the reader is
+  lost whole, with no warning on its waiting page and no
+  resume (common, medium); ``notes.json`` shape is still
+  unchecked by the doctor, and repair still does not
+  name a skipped core file that holds ``null``
+  (technical F3/F4); and every terminal command still
+  pays the big shelf's load (list 4.5 s on a 40 MB shelf,
+  hurried F3).
 - [x] Release 0.40.14 (2026-12-24): the doctor stops
   blessing state it never really read. Hidden clients on
   the published 0.40.13 (common 8.5, hurried 5,

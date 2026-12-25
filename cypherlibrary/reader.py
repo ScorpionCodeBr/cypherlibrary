@@ -268,6 +268,16 @@ MAX_FULL_TEXT_SEARCH_JOBS = 4
 PREPARING_REFRESH_SECONDS = 2
 PREPARING_RESULT_SECONDS = 600
 MAX_PREPARING_JOBS = 4
+# A plain-text (or Markdown) work at or above this size also
+# prepares in the background (hidden clients, 2026-12-24, hurried
+# F2, HIGH): a 40 MB TXT took ~9 s per part with zero bytes and
+# no waiting page, so the tab looked hung, while its download
+# took 0.6 s. Text keeps no kept showing, so every part of a
+# very large text prepares when opened -- the waiting page is
+# the honest answer, and the finished part is the job's page.
+# Below the threshold a text opens directly, as it always did:
+# the 2-second refresh would cost more than the opening.
+LARGE_TEXT_PREPARE_BYTES = 8 * 1024 * 1024
 # A file that is not a known book format, waiting for its separate
 # confirmation: kept whole in memory on this machine, under a
 # strong random name, so confirming never means picking the file
@@ -13132,6 +13142,70 @@ class Reader:
             return any(not job["event"].is_set()
                        for job in self._full_text_jobs.values())
 
+    def refresh_from_external_changes(self) -> bool:
+        """Reload the shelf when another process wrote it.
+
+        The reader used to work from the photograph it took when
+        it opened: a book the CLI added beside the open window
+        stayed invisible in the shelf and in search until the
+        window was closed and opened again, with no word saying
+        so (hidden clients, 2026-12-24, hurried F1, HIGH). Now
+        every request first asks the node -- one lstat per state
+        file -- whether the files on disk are still the ones this
+        process loaded or wrote; when they are not, the node
+        reloads in place and this reader drops the pages it was
+        keeping for preparations and searches inside books, which
+        were rendered from the old photograph.
+
+        Reloading waits for a quiet moment, like the restore
+        swap: while the network is on and syncing, or a stocking,
+        a search inside the books, or a preparation is running,
+        those threads are writing or reading the node outside any
+        request, so the check simply answers False and the next
+        request asks again. A reload that fails (the other writer
+        damaged a fail-closed file, above all) keeps the old
+        shelf serving and is retried at most every few seconds,
+        never on every request."""
+        node = self.node
+        if node.path is None:
+            return False
+        if self.network is not None and (
+                getattr(self.network, "running", False)
+                or getattr(self.network, "syncing", False)):
+            return False
+        if self._background_work_running():
+            return False
+        with self._preparing_lock:
+            if any(not job["event"].is_set()
+                   for job in self._preparing_jobs.values()):
+                return False
+        try:
+            if not node.external_change_pending():
+                return False
+        except Exception:
+            return False
+        now = time.monotonic()
+        if now - getattr(self, "_external_reload_failed_at", 0.0) < 5.0:
+            return False
+        try:
+            reloaded = node.reload_from_disk()
+        except Exception as error:  # keep serving the old shelf
+            self._external_reload_failed_at = now
+            try:
+                print(f"reloading the shelf after an external "
+                      f"change failed: {type(error).__name__}: "
+                      f"{error}", file=sys.stderr)
+            except OSError:
+                pass
+            return False
+        if not reloaded:
+            return False
+        with self._preparing_lock:
+            self._preparing_jobs.clear()
+        with self._full_text_lock:
+            self._full_text_jobs.clear()
+        return True
+
     def apply_pending_restore(self, pending):
         """Swap the verified shelf in and reopen everything here.
 
@@ -18078,9 +18152,26 @@ class Reader:
         ``_READ_DESTINATIONS`` or nothing -- never query text."""
         records = self.node.records_for(work_id)
         kind = self._showing_kind(records)
-        if not kind or not self.node.has_work(work_id):
+        large_text = False
+        if not kind:
+            # Plain text needs no showing, so it never prepared --
+            # until the text is very large: then every part pays
+            # seconds of decoding and splitting with no page at
+            # all (see LARGE_TEXT_PREPARE_BYTES). A large text
+            # prepares like a book without a kept showing: the
+            # waiting page answers at once, the worker renders
+            # the asked part, and the job's page is that part.
+            if not any(r.format in ("txt", "md") for r in records):
+                return None
+            manifest = self.node.manifests.get(work_id)
+            if manifest is None \
+                    or manifest.size < LARGE_TEXT_PREPARE_BYTES:
+                return None
+            kind = "txt"
+            large_text = True
+        if not self.node.has_work(work_id):
             return None
-        if self.node.render_cache.get(
+        if not large_text and self.node.render_cache.get(
                 work_id, kind, self.lang,
                 self._showing_context(work_id, kind, records)) \
                 is not None:
@@ -18127,6 +18218,7 @@ class Reader:
                            "list_page": list_page, "page": None,
                            "error": False, "finished": 0.0,
                            "started": time.monotonic(),
+                           "large_text": large_text,
                            "event": threading.Event()}
                     self._preparing_jobs[name] = job
                     starting = job
@@ -18141,10 +18233,23 @@ class Reader:
                 daemon=True, name="liv-preparing").start()
         status = f"/preparing/{name}"
         title = records[0].title
-        body = (
-            f"<h1>{_esc(title)}</h1>"
-            '<p class="reading-strip">'
-            + self._t(
+        if large_text:
+            strip = self._t(
+                "LIV is preparing this part for reading. This "
+                "text is very large, so opening a part of it "
+                "takes a while -- you do not need to do "
+                "anything: this page moves on by itself and "
+                "takes you to the part as soon as it is ready. "
+                "Each part of a very large text is prepared "
+                "when you open it, so turning to another part "
+                "shows this page again while that part is "
+                "prepared.")
+            again = self._t(
+                "If you would rather not wait part by part, "
+                "the verified download on the book's record "
+                "page is the whole file at once.")
+        else:
+            strip = self._t(
                 "LIV is preparing this book for reading. The first "
                 "opening takes longer; on a slow computer it can "
                 "take a minute or more -- you do not need to do "
@@ -18152,6 +18257,16 @@ class Reader:
                 "you to the book as soon as it is ready. After "
                 "that, this book opens right away on this "
                 "machine.")
+            again = self._t(
+                "An update alone does not charge this again. A "
+                "book can be prepared again if the way books are "
+                "shown changes, if you switch language, or if its "
+                "kept showing was cleared or made room for other "
+                "books.")
+        body = (
+            f"<h1>{_esc(title)}</h1>"
+            '<p class="reading-strip">'
+            + strip
             + "</p>"
             '<p class="meta">'
             + self._preparing_elapsed(job)
@@ -18162,12 +18277,7 @@ class Reader:
                 "the real time this preparation has been running.")
             + "</p>"
             '<p class="meta">'
-            + self._t(
-                "An update alone does not charge this again. A "
-                "book can be prepared again if the way books are "
-                "shown changes, if you switch language, or if its "
-                "kept showing was cleared or made room for other "
-                "books.")
+            + again
             + "</p>"
             '<p class="meta">'
             + self._t(
@@ -18283,14 +18393,24 @@ class Reader:
             body = (
                 f"<h1>{_esc(title)}</h1>"
                 '<p class="reading-strip">'
-                + self._t(
+                + (self._t(
+                    "LIV is preparing this part for reading. This "
+                    "text is very large, so opening a part of it "
+                    "takes a while -- you do not need to do "
+                    "anything: this page moves on by itself and "
+                    "takes you to the part as soon as it is ready. "
+                    "Each part of a very large text is prepared "
+                    "when you open it, so turning to another part "
+                    "shows this page again while that part is "
+                    "prepared.")
+                   if job.get("large_text") else self._t(
                     "LIV is preparing this book for reading. The "
                     "first opening takes longer; on a slow "
                     "computer it can take a minute or more -- you "
                     "do not need to do anything: this page moves "
                     "on by itself and takes you to the book as "
                     "soon as it is ready. After that, this book "
-                    "opens right away on this machine.")
+                    "opens right away on this machine."))
                 + "</p>"
                 '<p class="meta">'
                 + self._preparing_elapsed(job)
@@ -21811,10 +21931,12 @@ def make_reader_server(
                     self.run_guarded(self._post, self._send_500)
             else:
                 with reader._shelf_gate.shared():
+                    reader.refresh_from_external_changes()
                     self.run_guarded(self._post, self._send_500)
 
         def do_GET(self):
             with reader._shelf_gate.shared():
+                reader.refresh_from_external_changes()
                 self.run_guarded(self._get, self._send_500)
 
         def _method_not_allowed(self):
