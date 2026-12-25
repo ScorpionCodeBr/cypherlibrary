@@ -40,8 +40,12 @@ def test_virgin_shelf_button_first_and_no_search_over_zero():
     reader = Reader(Node(name="virgin"))
     for page in (reader.home().decode(),
                  reader.vitrine_page().decode()):
-        assert '<form action="/search"' not in page
+        # Reconciled by the 0.42.13 common hidden client (ALTA:
+        # no search box at all on the empty first screen): the
+        # plain box is present, the six filters over zero are not.
+        assert '<form action="/search"' in page
         assert '<details class="filters-wrap"' not in page
+        assert 'name="lang"' not in page
         assert "Passo 1 de 2" not in page and "Passo 2" not in page
         guide = page[page.index('<div class="empty-shelf">'):]
         button = guide.index("Colocar as obras iniciais")
@@ -210,7 +214,10 @@ def test_the_same_screens_in_english(monkeypatch):
     assert "The network is optional, and today there is still " \
         "no living network of volunteers" in page
     assert "connecting now may find nobody" in page
-    assert '<form action="/search"' not in page
+    # Same reconciliation as the Portuguese screen: plain box,
+    # no filters over zero.
+    assert '<form action="/search"' in page
+    assert '<details class="filters-wrap"' not in page
     reader, own = _own_reader()
     collection = reader.node.publish_collection(
         own, STARTER_COLLECTION_NAME, [],

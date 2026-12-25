@@ -11428,20 +11428,36 @@ class Reader:
                             body)
 
     def _search_form_if_works(self) -> str:
-        """The search box only when there is something to search.
+        """The search box, sized to what the shelf holds.
 
         A virgin shelf used to offer a search and six filters
         over zero works (hidden clients, 2026-12-18) -- controls
         that can only answer nothing, above the books a new
-        reader came for. With no catalog record at all the guide
-        on the page is the way in, and the box returns by itself
-        with the first record, removed works included: search
-        rightly still finds those. Asking for the search page by
-        address still shows its form; only the showcase and the
-        shelf stop offering a search over zero.
+        reader came for. But a later hidden client on an empty
+        shelf (common reader, 0.42.13) found no search box at
+        all on the first screen, while the screen itself said
+        search runs locally: in a library, looking for a book
+        is the first thing a new reader expects to find. The
+        reconciliation: over zero records the home offers the
+        plain box alone -- one field and the button, no filters
+        that can only answer nothing -- and the search page it
+        sends to answers honestly that nothing is here yet.
+        With the first record, removed works included (search
+        rightly still finds those), the full form with its
+        filters returns by itself.
         """
         if not self.node.records:
-            return ""
+            t = lambda source: translate(  # noqa: E731
+                self.display.language, source)
+            return (
+                "<form action=\"/search\" method=\"get\">"
+                "<div class=\"search-row\">"
+                f"<input type=\"search\" name=\"q\" accesskey=\"/\" "
+                f"maxlength=\"{MAX_QUERY_LENGTH}\" "
+                f"aria-label=\"{t('Search title, author, tags')}\" "
+                f"placeholder=\"{t('Search title, author, tags…')}\">"
+                f"<button type=\"submit\">{t('Search')}</button>"
+                "</div></form>")
         return _search_form(language=self.display.language,
                             node=self.node, genre_shortcuts=True)
 

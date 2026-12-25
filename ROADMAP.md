@@ -5169,6 +5169,21 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.15 (2026-12-25): the empty first
+  screen has a search box. The common hidden client
+  on 0.42.13 (ALTA) found no search box at all on the
+  empty home, while the screen itself said search runs
+  locally; the older first-screen rule had removed it
+  because it arrived with six filters over zero works.
+  Both findings are honoured: over zero records the
+  home and the showcase offer the plain box alone —
+  one field and the button, no filter fields — the
+  search page answers honestly that nothing is here
+  yet, and the full filtered form returns by itself
+  with the first record. Still open, named: no
+  progress count while the starter works stock or a
+  book first opens, two identical chapter selectors,
+  and the low findings carried from 0.42.13.
 - [x] Release 0.42.14 (2026-12-25): the empty first
   screen stops repeating itself. Hidden clients on
   the published 0.42.13 (common 4, hurried 6,
