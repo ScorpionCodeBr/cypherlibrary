@@ -406,10 +406,10 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.5</strong> — a página de
-  progresso aberta antes do primeiro salvamento também não
-  apaga mais o progresso novo, e o erro ao verificar livros
-  novos fala português claro, sem texto técnico.
+  cadastro. <strong>Versão atual: 0.42.6</strong> — se baixar
+  um livro novo falhar, a resposta fala português claro como
+  a da verificação, e clicar duas vezes em baixar não guarda
+  o mesmo livro duas vezes.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -437,26 +437,25 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.5.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.6.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a proteção da página antiga de progresso
-  cobre também a página aberta antes de existir qualquer
-  progresso salvo: se outra aba salvar primeiro, o envio da
-  página velha é recusado e o progresso novo continua. E
-  quando verificar livros novos falha — conexão, servidor
-  ou o que for — a resposta diz isso em português claro,
-  sem despejar o texto técnico do erro.</p>
-  <p>Na versão anterior, uma página antiga de progresso deixada
-  aberta em outra aba não apaga mais o progresso mais novo:
-  ao enviar, o LIV percebe que a página é velha, não muda
-  nada e diz a porcentagem que continua guardada. A mesma
-  nota enviada de duas abas não é assinada duas vezes. E
-  as listagens do terminal (saúde, bloqueios, prateleiras
-  conhecidas, notas, compromissos e outras) falam português
-  primeiro, com o detalhe técnico em inglês abaixo.</p>
-  <p>Na versão anterior àquela, recusa de arquivo grande demais
-  diz o teto e que o arquivo passa dele; e o arquivo de
-  progresso não é mais chamado de danificado.</p>
+  <p>Nesta versão, quando baixar um livro novo do canal
+  falha — conexão, servidor ou o que for — a resposta é a
+  mesma frase clara da verificação, em português, sem
+  despejar o texto técnico do erro. E clicar duas vezes,
+  sem querer, em "Baixar cópia verificada" não baixa os
+  bytes duas vezes nem guarda o mesmo livro em duas
+  fichas: a segunda espera a primeira e encontra o livro
+  já na prateleira.</p>
+  <p>Na versão anterior, a proteção da página antiga de
+  progresso passou a cobrir também a página aberta antes
+  de existir qualquer progresso salvo, e o erro ao
+  verificar livros novos passou a falar português claro.</p>
+  <p>Na versão anterior àquela, uma página antiga de
+  progresso deixada aberta em outra aba não apaga mais o
+  progresso mais novo, a mesma nota de duas abas não é
+  assinada duas vezes, e as listagens do terminal falam
+  português primeiro.</p>
   <p>Na versão anterior àquela, um pacote de catálogo hostil podia ocupar a
   prateleira por uns dez minutos conferindo umas 90.000
   falsificações; agora cada importação ou sincronização verifica
@@ -864,7 +863,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.5-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.6-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -881,11 +880,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>d22c60c2ce148857acbdd66e4c62151a5c3a71ed8c11932cd7a6dda8f4263f45</code>;
+  <code>3dda0b7a7f6b779719223f46c26dc69d32445417d0332438df0ca14feb516746</code>;
   pacote compactado
-  <code>e6515011825d0230a95ba9df27ec7a6b5a40048ca5e107a03f821f327eee7c0f</code>;
+  <code>17dd7b4d12a6751bc5c2deb8b043a932a090693603ab276de62ba12f92df6ec9</code>;
   arquivo único
-  <code>b17c4bec1c88dead81d636cccb289a5907af30f99c99f663eb3289f0d9a53d23</code>.</p>
+  <code>d7aac03dc168cbec9b9e0de97ee5d641230bede651e43af8203ae294f0461894</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
