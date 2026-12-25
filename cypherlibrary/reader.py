@@ -171,9 +171,12 @@ from .reading import (MAX_NOTE_LENGTH, MAX_PARTS, STATUSES,
 from .rendercache import context_digest
 from .starter import (STARTER_COLLECTION_NAME,
                        STARTER_DESCRIPTION,
+                       clear_stocking_consented,
                        interrupted_stocking,
                        is_bundled_starter_work,
+                       note_stocking_consented,
                        restore_starter_work, seed_starter,
+                       stocking_consented,
                        starter_stocking_needed,
                        starter_work_id_for_title)
 from .curated_tags import GENRE_TAGS
@@ -10803,6 +10806,16 @@ class Reader:
                     name = secrets.token_urlsafe(32)
                 self._stocking_steps[name] = (
                     action, now + STOCKING_STEP_SECONDS)
+        # The consent now also lives on disk, so closing the
+        # program before the waiting page's refresh claims this
+        # step admits the interruption on reopening instead of
+        # losing the click in silence (hidden clients on
+        # 0.40.15, common F1). Idempotent: a repeated click
+        # rewrites the same admission.
+        try:
+            note_stocking_consented(self.node, action)
+        except OSError:
+            pass
         step = f"/stocking/{name}"
         if action == "showcase":
             doing = self._t(
@@ -10958,6 +10971,15 @@ class Reader:
         with self._stocking_lock:
             job["result"] = result
             job["finished"] = time.monotonic()
+        if result[0] != "redirect":
+            # A refusal or a failure is the stocking's answer, not
+            # an interruption to admit on the next opening; a
+            # finished stocking already cleared the consent itself
+            # (seed_starter's _clear_stocking).
+            try:
+                clear_stocking_consented(self.node)
+            except OSError:
+                pass
 
     def _stocking_count(self, done: int, total: int) -> str:
         return self._tf(
@@ -11183,7 +11205,35 @@ class Reader:
                 + self._t("See how it is going") + "</a></p>")
         interrupted = interrupted_stocking(self.node)
         if interrupted is None:
-            return ""
+            # No work had begun when it stopped: the consent on
+            # disk is the only trace, and it is admitted in its
+            # own words -- no count exists to quote, because no
+            # work had been counted yet (hidden clients on
+            # 0.40.15, common F1: closing in the first seconds
+            # reopened on a plain empty shelf). A shelf already
+            # stocked has nothing to admit, whatever a stale
+            # file says.
+            if stocking_consented(self.node) is None:
+                return ""
+            try:
+                if not starter_stocking_needed(
+                        self.node, self._own_curator_key()):
+                    return ""
+            except Exception:
+                return ""
+            return (
+                '<div class="reading-strip"><p><strong>'
+                + self._t(
+                    "Putting the starter works here was interrupted.")
+                + "</strong> "
+                + self._t(
+                    "It stopped before the first work was ready, "
+                    "so nothing was lost and nothing is half-kept "
+                    "here; continuing puts the starter works on "
+                    "your shelf from the beginning.")
+                + "</p>"
+                + self._starter_form(continuing=True)
+                + "</div>")
         held, planned = interrupted
         return (
             '<div class="reading-strip"><p><strong>'
@@ -11382,7 +11432,8 @@ class Reader:
             # first-run guide under it would pretend a first run
             # over work already done.
             if self._running_stocking() is not None \
-                    or interrupted_stocking(self.node) is not None:
+                    or interrupted_stocking(self.node) is not None \
+                    or stocking_consented(self.node) is not None:
                 return ""
             return self._first_run_guide()
         here = "".join(

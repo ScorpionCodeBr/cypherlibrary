@@ -73,6 +73,63 @@ STOCKING_MARKER = "stocking.json"
 _MAX_MARKED_WORKS = 1000
 _MAX_MARKER_BYTES = 256 * 1024
 
+# A stocking the reader consented to (the token-guarded click)
+# whose work has not begun yet: the step that carries the consent
+# lives in the reader's memory, so closing the program between
+# the click and the first shelved work used to lose the consent
+# itself with no trace -- reopening showed a plain empty shelf,
+# not the interruption the same gesture produced a minute later
+# (hidden clients on 0.40.15, common F1). This file is that
+# consent, on disk: only the action's name, no step name (it is
+# an admission, never a capability), never synced or backed up.
+# It is written when the waiting page is minted, and cleared by
+# the stocking that finishes -- the interruption marker above
+# takes over the admission once work has begun.
+CONSENTED_MARKER = "stocking-consented.json"
+_CONSENTED_ACTIONS = ("starter", "showcase")
+
+
+def note_stocking_consented(node, action: str) -> None:
+    """Record, on disk, that a stocking was consented to here."""
+    if action not in _CONSENTED_ACTIONS:
+        return
+    if getattr(node, "path", None):
+        node.path.mkdir(parents=True, exist_ok=True)
+        write_state_text(node.path / CONSENTED_MARKER,
+                         json.dumps({"action": action}))
+
+
+def clear_stocking_consented(node) -> None:
+    if getattr(node, "path", None):
+        try:
+            (node.path / CONSENTED_MARKER).unlink()
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+
+
+def stocking_consented(node) -> str | None:
+    """The consented action whose work never began, or None.
+
+    Corrupt, oversized, symlinked, or shaped like something else
+    answers None, exactly like the interruption marker: a planted
+    file can neither crash the shelf nor invent an interruption.
+    """
+    path = getattr(node, "path", None)
+    if not path:
+        return None
+    marker = path / CONSENTED_MARKER
+    try:
+        if marker.is_symlink() or not marker.is_file() \
+                or marker.stat().st_size > _MAX_MARKER_BYTES:
+            return None
+        data = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, dict) \
+            or data.get("action") not in _CONSENTED_ACTIONS:
+        return None
+    return data["action"]
+
 STARTER_COLLECTION_NAME = "CypherLibrary Starter Commons"
 STARTER_DESCRIPTION = (
     "The starter shelf: Portuguese-language public-domain "
@@ -435,6 +492,9 @@ def _clear_stocking(node) -> None:
             (node.path / STOCKING_MARKER).unlink()
         except (FileNotFoundError, NotADirectoryError):
             pass
+    # A stocking that finishes also settles the consent that
+    # preceded it, from whichever door ran it.
+    clear_stocking_consented(node)
 
 
 def seed_starter(node, identity, respect_declined: bool = False,

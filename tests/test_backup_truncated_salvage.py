@@ -63,7 +63,7 @@ def make_shelf(tmp_path, works=6, size=51_200):
             data, identity, title=f"Livro {at}", format="txt",
             license="Public domain", chunk_size=8192), data)
     (shelf / "curator.key").write_text(identity.private_key_hex + "\n")
-    (shelf / "notes.json").write_text("{}\n")
+    (shelf / "notes.json").write_text("[]\n")
     archive = tmp_path / "copy.zip"
     create_backup(shelf, archive, include_keys=True)
     return shelf, identity, records, archive

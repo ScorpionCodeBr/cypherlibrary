@@ -50,6 +50,7 @@ from .catalog import CatalogRecord, Collection
 from .holders import HolderStatement
 from .identity import load_identity_file
 from .keystatements import KeyStatement
+from .notes import SignedNote
 from .peers import PeerAnnouncement
 from .pledges import MAX_PLEDGE_FUTURE_SKEW, Pledge
 from .policy import PinPolicy
@@ -379,6 +380,7 @@ class _Audit:
         # Parsed state, filled in as checks run.
         self.records: list[CatalogRecord] = []
         self.collections: list[Collection] = []
+        self.notes: list[SignedNote] = []
         self.manifests: dict[str, Manifest] = {}
         self.pending: dict[str, Manifest] = {}
         self.pinned: set[str] = set()
@@ -870,6 +872,57 @@ class _Audit:
                      + "; se acontecer de novo, confira o disco")
         self.report.summary["collections"] = len(self.collections)
         self.report.summary["collections_invalid"] = malformed + invalid
+
+        # Signed notes (comments, reviews, likes) are catalog
+        # material too, but no doctor check read notes.json at
+        # all: a file truncated to null, or holding notes whose
+        # signatures no longer verify, passed as a healthy shelf
+        # while the shelf itself silently loaded none of them
+        # (hidden clients on 0.40.13, tech F3). read_list names
+        # the wrong shape (null included); here the entries
+        # themselves are verified like records and collections.
+        malformed = invalid = 0
+        for item in self.read_list("notes.json"):
+            if not isinstance(item, dict):
+                malformed += 1
+                continue
+            try:
+                note = SignedNote.from_dict(item)
+            except (TypeError, ValueError, AttributeError):
+                malformed += 1
+                continue
+            try:
+                verified = note.verify()
+            except Exception:
+                verified = False
+            if not verified:
+                invalid += 1
+                continue
+            self.notes.append(note)
+        if malformed:
+            self.add(PROBLEM, "catalog",
+                     f"notes.json holds {malformed} malformed "
+                     f"note(s) that cannot be read at all",
+                     f"the readable notes stay and the next save "
+                     f"drops the malformed entries; "
+                     f"{catalog_way_back(self.known)[0]}",
+                     suggestion_pt="algumas notas assinadas não "
+                     "puderam ser lidas; as legíveis ficam, e "
+                     + catalog_way_back(self.known)[1])
+        if invalid:
+            self.add(PROBLEM, "catalog",
+                     f"{invalid} signed note(s) no longer verify "
+                     f"against their curator's signature; they are "
+                     f"not loaded or served",
+                     f"this means the file was edited or corrupted "
+                     f"after signing; {catalog_way_back(self.known)[0]}; "
+                     f"check the disk if it recurs",
+                     suggestion_pt="algumas notas não conferem mais "
+                     "com a assinatura de quem publicou, então não são "
+                     "usadas; " + catalog_way_back(self.known)[1]
+                     + "; se acontecer de novo, confira o disco")
+        self.report.summary["notes"] = len(self.notes)
+        self.report.summary["notes_invalid"] = malformed + invalid
 
         # Material the shelf would refuse today (blocked or revoked
         # curator) still sitting in the files: harmless, dropped on

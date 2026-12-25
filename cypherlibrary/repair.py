@@ -73,10 +73,11 @@ from .statefile import MAX_STATE_FILE_BYTES, read_state_json
 from .holders import HolderStatement
 from .identity import load_identity_file
 from .keystatements import KeyStatement
+from .notes import SignedNote
 from .peers import PeerAnnouncement
 from .pledges import MAX_PLEDGE_FUTURE_SKEW, Pledge
 from .policy import PinPolicy
-from .trust import TrustList
+from .trust import TrustList, normalize_curator_key
 from .work import IntegrityError, Manifest, is_hex, is_valid_work_id
 
 _HASH_BLOCK = 1024 * 1024
@@ -368,8 +369,30 @@ class _Repair:
     def read_list(self, filename: str, **kwargs):
         """(entries, stamp) for a list state file; entries is None
         when absent or unusable (already reported)."""
+        before = (len(self.report.unrepairable),
+                  len(self.report.skipped))
         data, stamp = self.read_state(filename, **kwargs)
         if data is None:
+            # A file holding the JSON value null parses cleanly to
+            # None, which read_state cannot tell apart from an
+            # absent file -- so a central list file truncated to
+            # null was skipped in silence and repair answered
+            # "nothing to repair" without ever naming it, while
+            # doctor (correctly) reported the same file as a
+            # problem (hidden clients on 0.40.13, tech F4). Repair
+            # still never rewrites such a file; now it names it,
+            # with why it was left alone, in the skipped list.
+            if before == (len(self.report.unrepairable),
+                          len(self.report.skipped)) \
+                    and os.path.lexists(self.path / filename):
+                self.skip(
+                    filename,
+                    "holds the JSON value null, not the list this "
+                    "file should hold; repair never rewrites it, "
+                    "so it was left exactly as it is -- restore "
+                    "it from a safety copy (backup), or move it "
+                    "aside yourself and let the shelf start "
+                    "without what it held")
             return None, None
         if not isinstance(data, list):
             if filename in _FAIL_CLOSED:
@@ -534,6 +557,28 @@ class _Repair:
                            "arrive again from a source you choose "
                            "(a catalog bundle you import, or a sync "
                            "you run)")
+        # follows.json is fail-closed in the loader too, but no
+        # repair check read it at all: a shelf that refused to
+        # open on a damaged follows file was told "nothing to
+        # repair" (hidden clients on 0.40.15, tech F3). A null
+        # file is named by read_list itself; here the entries.
+        follows, _ = self.read_list("follows.json")
+        if follows is not None:
+            bad = 0
+            for item in follows:
+                try:
+                    normalize_curator_key(item)
+                except (ValueError, TypeError):
+                    bad += 1
+            if bad:
+                self.issue("state-file",
+                           f"follows.json holds {bad} entr"
+                           f"{'y' if bad == 1 else 'ies'} that are "
+                           f"not curator keys; the shelf refuses "
+                           f"to start and repair never rewrites it",
+                           "fix the file, restore a backup, or "
+                           "delete it yourself (deleting it means "
+                           "following nobody)")
 
     def note_derived_symlinks(self) -> None:
         for filename in _DERIVED:
@@ -569,7 +614,7 @@ class _Repair:
                         "it is safe -- it is rebuilt or restarted "
                         "empty")
                     continue
-                read_state_json(file)
+                data = read_state_json(file)
             except (OSError, ValueError):
                 self.skip(
                     filename,
@@ -577,6 +622,21 @@ class _Repair:
                     "not being loaded; it is derived state, no book "
                     "is lost, repair never touches it, and deleting "
                     "it is safe -- it is rebuilt or restarted empty")
+                continue
+            if not isinstance(data, dict):
+                # Parses cleanly, wrong shape (null included):
+                # every derived loader expects a JSON object and
+                # silently loads empty from anything else, so the
+                # file's contents are not being loaded either --
+                # name it like the unreadable case (hidden
+                # clients on 0.40.15, tech F4).
+                self.skip(
+                    filename,
+                    "does not hold a JSON object, so whatever it "
+                    "held is not being loaded; it is derived "
+                    "state, no book is lost, repair never touches "
+                    "it, and deleting it is safe -- it is rebuilt "
+                    "or restarted empty")
 
     # -- rewritable state files ----------------------------------------
     def plan_state_repair(self, filename: str, entries: list,
@@ -696,6 +756,51 @@ class _Repair:
         self.pinned = {item for item in kept if is_valid_work_id(item)}
 
     # -- manifests (read-only here) --------------------------------------
+    def check_notes(self) -> None:
+        """Signed notes are read and named here, never rewritten:
+        they are other curators' signed words, like manifests.
+        Until now repair never read notes.json at all, so a file
+        truncated to null or holding notes that no longer verify
+        passed through a repair run unnamed (hidden clients on
+        0.40.13, tech F3/F4)."""
+        entries, _ = self.read_list("notes.json")
+        if entries is None:
+            return
+        malformed = invalid = 0
+        for item in entries:
+            if not isinstance(item, dict):
+                malformed += 1
+                continue
+            try:
+                note = SignedNote.from_dict(item)
+            except (TypeError, ValueError, AttributeError):
+                malformed += 1
+                continue
+            try:
+                verified = note.verify()
+            except Exception:
+                verified = False
+            if not verified:
+                invalid += 1
+        if malformed or invalid:
+            parts = []
+            if malformed:
+                parts.append(f"{malformed} malformed note(s) that "
+                             f"cannot be read at all")
+            if invalid:
+                parts.append(f"{invalid} note(s) that no longer "
+                             f"verify against their curator's "
+                             f"signature")
+            self.issue(
+                "state-file",
+                f"notes.json holds {'; '.join(parts)}; they are "
+                f"not loaded or served, and repair never rewrites "
+                f"signed notes",
+                "restore notes.json from a safety copy (backup) "
+                "from before the damage, or move it aside "
+                "yourself and let the shelf start without the "
+                "notes it held; no book is in this file")
+
     def check_manifests(self) -> None:
         for filename, target in (("manifests.json", self.manifests),
                                  ("pending.json", self.pending)):
@@ -1058,6 +1163,7 @@ class _Repair:
             self.check_catalog_files()
             self.check_pinned()
             self.check_manifests()
+            self.check_notes()
             self.inventory_chunks()
             self.check_chunks_and_works()
             if self.apply:

@@ -55,7 +55,7 @@ def make_shelf(tmp_path, works=2):
             data, identity, title=f"Livro {at}", format="txt",
             license="Public domain", chunk_size=8192), data)
     (shelf / "curator.key").write_text(identity.private_key_hex + "\n")
-    (shelf / "notes.json").write_text("{}\n")
+    (shelf / "notes.json").write_text("[]\n")
     archive = tmp_path / "copy.zip"
     create_backup(shelf, archive, include_keys=True)
     return shelf, identity, records, archive
@@ -264,7 +264,7 @@ def test_creating_mirrors_the_caps(tmp_path, monkeypatch):
     with pytest.raises(BackupError, match="notes.json"):
         create_backup(shelf, tmp_path / "never.zip")
     assert not (tmp_path / "never.zip").exists()
-    (shelf / "notes.json").write_text("{}\n")
+    (shelf / "notes.json").write_text("[]\n")
     monkeypatch.undo()
     # An oversized chunk that hashes to its own name is still
     # damage — the shelf refuses to read it — named at creation,

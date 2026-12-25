@@ -1322,6 +1322,7 @@ _PT_BR: dict[str, str] = {
     "The starter works are being put on your shelf.": "As obras iniciais estão sendo colocadas na sua prateleira.",
     "See how it is going": "Ver como está andando",
     "Putting the starter works here was interrupted.": "Colocar as obras iniciais aqui foi interrompido.",
+    "It stopped before the first work was ready, so nothing was lost and nothing is half-kept here; continuing puts the starter works on your shelf from the beginning.": "Ele parou antes de a primeira obra ficar pronta, então nada se perdeu e nada ficou pela metade aqui; continuar coloca as obras iniciais na sua prateleira desde o começo.",
     "{0} of {1} [[1:work|works]] [[0:is|are]] already on your shelf, kept and readable. The work that was being put here when it stopped may be incomplete; continuing completes it, and nothing needs to start over.":
         "{0} de {1} [[1:obra|obras]] já [[0:está|estão]] na sua prateleira, [[0:guardada|guardadas]] e [[0:legível|legíveis]]. A obra que estava sendo colocada quando parou pode estar incompleta; continuar completa ela, e nada precisa começar de novo.",
     '<p><button class="primary" type="submit">Continue from where it stopped</button></p></form>': '<p><button class="primary" type="submit">Continuar de onde parou</button></p></form>',

@@ -5026,6 +5026,51 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.40.16 (2026-12-24): the doctor reads the
+  notes, repair names what it skipped, and a stocking
+  closed before its first work is admitted. Hidden
+  clients on the published 0.40.15 (common 8.5, hurried
+  blocked by an execution-risk check and re-measured by
+  the integrator, technical 6.5) closed three named
+  lots. (1) ``notes.json`` was read by no check anywhere:
+  doctor now verifies the signed notes like records and
+  collections (a wrong shape, ``null`` included, is named;
+  a note whose signature no longer verifies is a problem
+  with a count), and repair reads and names it too,
+  without ever rewriting signed words. (2) Repair named
+  nothing it skipped for holding ``null``: its list reader
+  now records the skip, with the reason, for every central
+  list file (records, collections, peers, pinned,
+  manifests, pending, notes, and the fail-closed lists);
+  ``follows.json`` is checked by repair at last (entries
+  that are not curator keys are named, as doctor already
+  did); and a derived file that parses into the wrong
+  shape is named in the same skipped list as an unreadable
+  one. Three backup fixtures that wrote ``notes.json`` as
+  ``{}`` -- a shape no shelf writes -- now write the list
+  a shelf writes; no assertion was weakened. (3) A
+  stocking closed in its first seconds was lost whole:
+  the consent lived only in the reader's memory and the
+  interruption marker is written only once work begins.
+  The consent now also lives on disk
+  (``stocking-consented.json``: the action's name only, an
+  admission, never a capability, never synced or backed
+  up), minted by the waiting page and cleared by the
+  stocking that finishes or is refused; reopening admits
+  the interruption in words that quote no count, because
+  none exists yet, and a shelf already stocked admits
+  nothing. The main case already worked and was
+  re-verified by the common client (7 of 48 shelved,
+  reopened, admitted, resumed to exactly 48 of 48).
+  Still open, named: terminal commands still pay the big
+  shelf's load -- measured this cycle on a stocked
+  48-work shelf, the node's own load is ~0.08 s of the
+  ~0.4-1.7 s a command takes; the rest is interpreter
+  and module import, most of it the single file's zip
+  import, which the installed package does not pay the
+  same way (hurried F3, medium, now measured); and
+  *Minha Formação* still waits under the hard gate
+  (design-2212).
 - [x] Release 0.40.15 (2026-12-24): the open reader sees
   what the terminal adds, and a very large text waits
   honestly. The two highs the hurried client left on

@@ -201,7 +201,8 @@ DERIVED_FILES = ("fulltext_index.json", "fulltext_index.key",
 # machine never finished, so reopening here can admit and continue
 # it; a restored shelf simply holds the works it holds, and the
 # starter button finishes the rest without any marker's say-so.
-LOCAL_FILES = ("pcp-mapping.json", "relay.json", "stocking.json")
+LOCAL_FILES = ("pcp-mapping.json", "relay.json", "stocking.json",
+               "stocking-consented.json")
 
 # Restore caps, checked against declared sizes before anything is
 # extracted and against actual bytes while streaming. Generous —
