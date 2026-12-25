@@ -5026,6 +5026,31 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.5 (2026-12-25): the stale progress
+  form fix now covers the page opened before the first
+  save, and a failed new-books check speaks plainly.
+  Hidden clients on the published 0.42.4 (common 8.5,
+  technical 8.5, hurried 9.0) found the two edges. (1)
+  A progress form rendered before any progress existed
+  carried no base state at all, so a newer first save
+  from another tab (80%) was still rewound in silence
+  by that form (80 -> 50, technical F1); the form now
+  carries an explicit empty base, the handler turns it
+  into a base no real saved state can equal, and the
+  stale check refuses the rewind with the newer
+  percent named -- while a first save from a form
+  whose shelf still has none lands normally. (2) A
+  failed "Check for new books" answered with the raw
+  transport error (``urlopen error [SSL:
+  WRONG_VERSION_NUMBER] ...``), incomprehensible to
+  an ordinary reader (hurried F1); channel check and
+  download failures now carry one plain sentence and
+  never the raw error (the cause stays chained for
+  debugging), and the reader's channel page shows the
+  sentence in the reader's language. Still open,
+  named: repeated count/progress phrases on the
+  stocking, full-text search and reading pages
+  (common F2 on 0.42.4), and the smaller F4-F8 items.
 - [x] Release 0.42.4 (2026-12-25): a stale progress form
   can no longer rewind a newer save, a second tab can no
   longer sign a duplicate note, the listing family leads

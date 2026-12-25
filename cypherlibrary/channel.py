@@ -221,8 +221,14 @@ def check_channel(url: str = DEFAULT_CHANNEL_URL,
     except ChannelError:
         raise
     except Exception as error:
+        # The raw error is never shown (hidden clients on
+        # 0.42.4, hurried F1): a double click on the check
+        # button answered with a raw SSL/urlopen string no
+        # ordinary reader can act on. The plain sentence is
+        # the whole message; the cause stays chained for
+        # whoever debugs with a traceback.
         raise ChannelError(
-            f"could not reach the catalog ({error}); nothing was "
+            "could not reach the catalog; nothing was "
             "downloaded — check the connection and try again"
         ) from error
     return parse_catalog(raw, public_key_hex)
@@ -244,9 +250,12 @@ def download_book(node, identity: Identity, book: ChannelBook,
     except ChannelError:
         raise
     except Exception as error:
+        # Same rule as the catalog check above: no raw
+        # transport text in a message a reader must act on.
         raise ChannelError(
-            f"could not download {book.title!r} ({error}); "
-            "nothing was shelved") from error
+            f"could not download {book.title!r}; "
+            "nothing was shelved — check the connection and "
+            "try again") from error
     if len(data) != book.size or \
             hashlib.sha256(data).hexdigest() != book.sha256:
         raise ChannelError(

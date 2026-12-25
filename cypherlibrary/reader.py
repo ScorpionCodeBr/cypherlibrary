@@ -8925,6 +8925,14 @@ class Reader:
         # 0.42.3, hurried F2 -- 80% saved in one tab, 10% from
         # the stale form overwrote it, bookmark and all, with no
         # word anywhere).
+        # The empty state is a base too (hidden clients on
+        # 0.42.4, tecnico F1): a form rendered before the first
+        # save carried no base at all, so a newer save from
+        # another tab could still be rewound in silence by that
+        # form -- the one window the 0.42.4 fix left open. The
+        # marker below stands for "nothing was saved when this
+        # page was opened"; the handler turns it into a base no
+        # real saved state can equal.
         base = (
             f"<input type=\"hidden\" name=\"base_status\" "
             f"value=\"{saved_status}\">"
@@ -8932,7 +8940,13 @@ class Reader:
             f"value=\"{saved_percent}\">"
             f"<input type=\"hidden\" name=\"base_note\" "
             f"value=\"{_esc(saved_note)}\">"
-            if entry else "")
+            if entry else
+            "<input type=\"hidden\" name=\"base_status\" "
+            "value=\"none\">"
+            "<input type=\"hidden\" name=\"base_percent\" "
+            "value=\"0\">"
+            "<input type=\"hidden\" name=\"base_note\" "
+            "value=\"\">")
         return (
             current + marked
             + f"<form action=\"/progress/{quote(work_id)}\" method=\"post\">"
@@ -15950,7 +15964,7 @@ class Reader:
             "downloading stays your click unless you switch on "
             "automatic download below.</p>"))
         if error:
-            parts.append(self._form_error(_esc(error)))
+            parts.append(self._form_error(_esc(self._t(error))))
         if notice:
             parts.append("<p><strong>" + _esc(notice) + "</strong></p>")
         parts.append(
@@ -23527,7 +23541,15 @@ def make_reader_server(
             base = None
             base_status = fields.get("base_status", [""])[0]
             base_percent = fields.get("base_percent", [""])[0]
-            if base_status in STATUSES and base_percent.isdigit() \
+            if base_status == "none" and base_percent == "0" \
+                    and fields.get("base_note", [""])[0] == "":
+                # The form was rendered before any progress
+                # was saved: a base no real saved state can
+                # equal, so the stale check in save_progress
+                # treats any save that has since landed as
+                # newer than this form.
+                base = ("", -1, "")
+            elif base_status in STATUSES and base_percent.isdigit() \
                     and len(base_percent) <= 3:
                 base = (base_status, int(base_percent),
                         fields.get("base_note", [""])[0]
