@@ -5074,8 +5074,15 @@ def _main_impl(argv: list[str] | None = None) -> int:
         if tls_ca is False:
             return 1
         for url in args.url:
-            parsed = urllib.parse.urlparse(url)
-            if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            try:
+                parsed = urllib.parse.urlparse(url)
+            except ValueError:
+                # urlparse itself refuses some spellings a person
+                # can type (an unclosed IPv6 bracket, above all):
+                # that is a bad address, not a crash.
+                parsed = None
+            if parsed is None or parsed.scheme not in ("http", "https") \
+                    or not parsed.netloc:
                 _refused_pt(
                     f"Não é um endereço de prateleira: {url!r}. "
                     "Escreva o endereço completo de uma prateleira "

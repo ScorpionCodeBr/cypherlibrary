@@ -208,7 +208,12 @@ def is_public_address(address: str) -> bool:
     a private address is a known limit, documented in the threat
     model; literal-address probing is refused by default — in every
     spelling the resolver accepts, not only dotted-quad."""
-    hostname = urlparse(address).hostname or ""
+    try:
+        hostname = urlparse(address).hostname or ""
+    except ValueError:
+        # A spelling urlparse itself refuses (an unclosed IPv6
+        # bracket) names no public address: fail closed.
+        return False
     if is_local_hostname(hostname):
         return False
     ip, numeric = _host_literal(hostname)

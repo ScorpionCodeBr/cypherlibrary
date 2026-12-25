@@ -573,7 +573,14 @@ class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         old = urllib.parse.urlparse(req.full_url)
-        new = urllib.parse.urlparse(newurl)
+        try:
+            new = urllib.parse.urlparse(newurl)
+        except ValueError:
+            # A Location urlparse itself refuses (an unclosed IPv6
+            # bracket) is a refused redirect, not a crash mid-sync.
+            raise IntegrityError(
+                "peer redirect refused: its address cannot be "
+                "parsed") from None
         old_host = (old.hostname or "").lower()
         new_host = (new.hostname or "").lower()
         # Embedded credentials and an out-of-range port are refused

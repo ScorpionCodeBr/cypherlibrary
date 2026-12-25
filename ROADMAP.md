@@ -5137,6 +5137,38 @@ not code.
   sort/filter values silently ignored, a short
   /channel/downloading address answering a generic 404,
   and download filenames dropping accents.
+- [x] Release 0.42.12 (2026-12-25): a malformed address
+  is a refusal in words, never a traceback. Hidden
+  clients on the published 0.42.11 (common 8.5,
+  technical 7, hurried 9) found one high: `sync
+  http://[::1` — an IPv6 bracket left unclosed —
+  crashed with a raw `ValueError: Invalid IPv6 URL`
+  from inside `urlparse`, in the very round that had
+  just taught sync's other failures to lead in
+  Portuguese. The audit of every sibling parse found
+  the same unguarded call in the fetch-list checker
+  (a list is third-party input: in the entry check,
+  the format guess, the provenance line, and the
+  redirect guard), in the rendezvous server check,
+  in `is_public_address`, and in node's same-origin
+  redirect handler (a redirect target is peer input).
+  Each now names the problem instead: sync refuses
+  the address in Portuguese first, a fetch list marks
+  the entry, a rendezvous command gets its named
+  refusal, a redirect to an unparseable address is
+  refused as a redirect, and `is_public_address`
+  fails closed. Still open, named: the honest warning
+  repeated on the empty first screen (measured: it
+  lives only there — deduplicating those blocks is
+  next), two identical chapter selectors in the
+  reading page, an invented stocking address claiming
+  its stocking finished, a finished stocking address
+  answering a friendly 400, a huge `parte=` warning
+  truncating the asked number without saying so,
+  invented shelf sort/filter values silently ignored,
+  a short /channel/downloading address answering a
+  generic 404, and download filenames dropping
+  accents.
 - [x] Release 0.42.9 (2026-12-25): a channel download
   answers at once with a waiting page, repair stops
   telling the reader to delete the one file recovery

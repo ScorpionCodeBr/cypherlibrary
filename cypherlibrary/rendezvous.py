@@ -655,7 +655,12 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def _checked_server_url(url: str) -> str:
     if not isinstance(url, str):
         raise RendezvousError("rendezvous server URL must be a string")
-    parsed = urllib.parse.urlsplit(url.strip())
+    try:
+        parsed = urllib.parse.urlsplit(url.strip())
+    except ValueError:
+        raise RendezvousError(
+            "rendezvous server URL must be http(s)://host[:port]"
+        ) from None
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise RendezvousError(
             "rendezvous server URL must be http(s)://host[:port]")

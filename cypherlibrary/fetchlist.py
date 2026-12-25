@@ -149,7 +149,13 @@ def url_problem(url: str, *, allow_http: bool = False,
         return "url missing or too long"
     if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in url):
         return "url contains whitespace or control characters"
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        # urlparse itself refuses some spellings (an unclosed IPv6
+        # bracket): the URL cannot be fetched, and saying so is
+        # this function's whole job — never a crash.
+        return "url cannot be parsed (check brackets and spelling)"
     if parsed.scheme == "http" and not allow_http:
         return "http URL (fetching is HTTPS-only unless --allow-http)"
     if parsed.scheme not in ("http", "https"):
@@ -277,7 +283,12 @@ def parse_fetch_list(data: bytes, *, allow_http: bool = False,
             continue
         entry.format = stated_format.lower().lstrip(".")
         if not entry.format and entry.url:
-            suffix = urlparse(entry.url).path.rsplit(".", 1)
+            try:
+                suffix = urlparse(entry.url).path.rsplit(".", 1)
+            except ValueError:
+                # An unparseable URL states no format; _entry_problem
+                # below names the URL itself as the problem.
+                suffix = []
             entry.format = suffix[-1].lower() if len(suffix) == 2 else ""
         if entry.url in seen_urls:
             entry.problem = "duplicate URL earlier in this list"
@@ -302,10 +313,10 @@ class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         problem = url_problem(newurl, allow_http=self._allow_http,
                               allow_private=self._allow_private)
-        if (urlparse(req.full_url).scheme == "https"
-                and urlparse(newurl).scheme == "http"
-                and not self._allow_http):
-            problem = problem or "redirect downgrades HTTPS to HTTP"
+        if not problem and urlparse(req.full_url).scheme == "https" \
+                and urlparse(newurl).scheme == "http" \
+                and not self._allow_http:
+            problem = "redirect downgrades HTTPS to HTTP"
         if problem:
             raise FetchListError(f"redirect refused: {problem} ({newurl})")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -394,7 +405,10 @@ def download_work(entry: FetchEntry, *, allow_http: bool = False,
 
 
 def _default_provenance(url: str) -> str:
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return "Fetched from a source whose address could not be stated"
     return f"Fetched from {parsed.scheme}://{parsed.netloc}{parsed.path}"[:2_000]
 
 
