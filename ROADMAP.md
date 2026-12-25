@@ -5026,6 +5026,32 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.7 (2026-12-25): every count and
+  progress sentence is said once per page. Hidden
+  clients on the published 0.42.6 (common 7.5, technical
+  9.0, hurried 9.0) found no new high or medium failure;
+  the common client's standing F2 was the repetition
+  itself. (1) The stocking and full-text waiting pages
+  carried the count in words twice -- in the strip and
+  again as the ``<progress>`` element's fallback text,
+  where text extraction and screen readers meet it a
+  second time; the bar now carries only its value/max
+  and the count stands once, in the strip (a count,
+  never an invented percent, as before). (2) The
+  reading page stated the saved progress twice -- the
+  strip at the top and the line above the end progress
+  form -- and printed the chapter form's whole
+  explanation twice, so "kept only on this machine" was
+  said three times on one page; the end form drops the
+  line the strip already said (the work page, which has
+  no strip, keeps it) and the end chapter form keeps the
+  form but not the repeated explanation. Still open,
+  named: a comment with stars shown as a "Review" (the
+  signed-note kind is the signer's word -- changing it
+  is a protocol decision, not a rendering fix), the
+  site/programme count bridge, the honest warning said
+  three times on the first screen, and a finished
+  stocking address answering a friendly 400.
 - [x] Release 0.42.6 (2026-12-25): a failed channel
   download speaks the check's one plain sentence, and a
   double click can no longer shelve a book twice. Hidden

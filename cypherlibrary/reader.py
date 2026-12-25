@@ -8855,7 +8855,8 @@ class Reader:
 
     def _progress_form(self, work_id: str, return_to: str = "work",
                        values: dict | None = None,
-                       part: int = 0, part_total: int = 0) -> str:
+                       part: int = 0, part_total: int = 0,
+                       already_stated: bool = False) -> str:
         entry = self.reading.get(work_id)
         saved_status = entry.status if entry else "want"
         saved_percent = entry.percent if entry else 0
@@ -8873,7 +8874,14 @@ class Reader:
             f"{self._t(_STATUS_LABELS[s])}</option>"
             for s in STATUSES
         )
+        # On the reading page the strip at the top already states
+        # the saved progress in these same words; repeating the
+        # line above this form made the page say it twice (hidden
+        # clients on 0.42.6, common F2). ``already_stated`` drops
+        # only that line -- the form itself, and the no-progress
+        # line (never stated by the strip), stay whole.
         current = (
+            "" if already_stated and entry else
             "<p class=\"meta\">"
             + self._tf("Your progress: {0}, {1}%",
                        self._t(_STATUS_LABELS[saved_status]),
@@ -9955,7 +9963,7 @@ class Reader:
         return strip + "</p>"
 
     def _chapter_mark_form(self, work_id, entries, entry,
-                           kind: str = "") -> str:
+                           kind: str = "", brief: bool = False) -> str:
         """Mark the place by name, not by typed percent.
 
         No script runs in this reader, so nothing can follow the
@@ -10010,18 +10018,27 @@ class Reader:
                 else 'Chapter where you stopped') + " "
             f'<select name="chapter">{options}</select></label> '
             f"<button type=\"submit\">{self._t('Save this place')}"
-            "</button></form><p class=\"meta\">"
-            + (said if said is not None else self._t(
-                "The percent is worked out from the book itself; "
-                "Continue reading then opens right at this chapter. "
-                "Kept only on this machine."))
-            + " " + self._t(
-                "In the text itself, “Mark here” at a place "
-                "saves that place, with nothing to pick." if kind
-                else "In the text itself, “Mark here” under a "
-                "chapter saves that chapter, with nothing to "
-                "pick.")
-            + "</p></details>")
+            "</button></form>"
+            # The end-of-reading copy of this form (``brief``)
+            # omits the explanation the top copy already gave:
+            # the same paragraph twice on one page -- "kept
+            # only on this machine" said three times -- was the
+            # repetition hidden clients kept meeting (0.42.6,
+            # common F2). The form itself stays whole.
+            + ("" if brief else
+               "<p class=\"meta\">"
+               + (said if said is not None else self._t(
+                   "The percent is worked out from the book itself; "
+                   "Continue reading then opens right at this chapter. "
+                   "Kept only on this machine."))
+               + " " + self._t(
+                   "In the text itself, “Mark here” at a place "
+                   "saves that place, with nothing to pick." if kind
+                   else "In the text itself, “Mark here” under a "
+                   "chapter saves that chapter, with nothing to "
+                   "pick.")
+               + "</p>")
+            + "</details>")
 
     def _mark_here_control(self, work_id: str, anchor: str,
                            label: str, marked: str,
@@ -10250,7 +10267,11 @@ class Reader:
                 work_id, entries, entry, named)
             + "</article>"
             + self._parts_nav(work_id, chosen, len(parts))
-            + footer(chosen, len(parts), form, end=end))
+            + footer(chosen, len(parts),
+                     self._chapter_mark_form(
+                         work_id, entries, entry, kind=kind,
+                         brief=True) if entries else form,
+                     end=end))
 
     def _places_of(self, records, data: bytes, work_id: str):
         """``(entries, total)`` a held work's reading page carries,
@@ -11090,13 +11111,19 @@ class Reader:
         if total:
             now = (self._tf("Now: {0}.", _esc(current)) if current
                    else self._t("Finishing the list of starter works."))
+            # The bar's fallback text is empty on purpose: the
+            # count in words stands in the strip directly above,
+            # and repeating it inside the element made text
+            # extraction and screen readers meet the same
+            # sentence twice on one page (hidden clients on
+            # 0.42.6, common F2). The element's own value/max
+            # still carry the proportion.
             state = (
                 '<p class="reading-strip" id="estado" '
                 'tabindex="-1" autofocus><strong>'
                 + self._stocking_count(done, total)
                 + "</strong> " + now + "</p>"
                 + f'<p><progress value="{done}" max="{total}">'
-                + self._stocking_count(done, total)
                 + "</progress></p>"
                 + '<p class="meta">'
                 + self._t(
@@ -16582,7 +16609,7 @@ class Reader:
                 'tabindex="-1" autofocus><strong>' + count
                 + "</strong> " + now + "</p>"
                 + f'<p><progress value="{done}" max="{total}">'
-                + count + "</progress></p>"
+                + "</progress></p>"
                 + '<p class="meta">'
                 + self._t(
                     "No estimate is promised: the count is the real "
@@ -18610,7 +18637,7 @@ class Reader:
         notes keep their home on the record."""
         progress = extra + self._progress_form(
             work_id, return_to="read", part=chosen,
-            part_total=total)
+            part_total=total, already_stated=True)
         article = any(getattr(r, "is_article", False)
                       for r in records)
         if article and total == 1 and size <= SHORT_ARTICLE_BYTES:
@@ -18924,7 +18951,7 @@ class Reader:
                 # server-side percent; no script either way.
                 + footer(chosen, len(parts),
                          self._chapter_mark_form(
-                             work_id, entries, entry),
+                             work_id, entries, entry, brief=True),
                          end=epub_end))
         if any(r.format == "pdf" for r in records):
             # A PDF already reads page by page inside the showing;
