@@ -503,7 +503,11 @@ _STATS_STATE_SHAPES = {
     # filename -> (type the loader expects, what it holds, in words)
     "notes.json": (list, "as notas assinadas"),
     "holdings.json": (dict, "o mapa de quem guarda cada obra"),
-    "reading.json": (dict, "o seu progresso de leitura"),
+    # reading.json is a list: ReadingState saves its entries as
+    # one JSON list (reading.py). Expecting an object here named
+    # every healthy shelf's own progress file damaged (hidden
+    # clients on 0.42.2, hurried extra finding).
+    "reading.json": (list, "o seu progresso de leitura"),
 }
 
 

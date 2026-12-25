@@ -521,9 +521,13 @@ def parse_directory(data: bytes, now: int | None = None) -> PeerDirectory:
     the future is refused whole: its publisher's clock (or honesty)
     cannot be relied on for the freshness of anything in it."""
     if len(data) > MAX_DIRECTORY_BYTES:
+        # Callers read at most cap+1 bytes, so len(data) is a floor,
+        # not the file's size: report the cap and the floor, never a
+        # truncated count dressed up as the real size.
         raise DirectoryError(
-            f"directory file is {len(data)} bytes; the cap is "
-            f"{MAX_DIRECTORY_BYTES}"
+            f"directory file exceeds the cap of "
+            f"{MAX_DIRECTORY_BYTES} bytes (it is at least "
+            f"{len(data)} bytes long)"
         )
     try:
         payload = loads_bounded_json(data)

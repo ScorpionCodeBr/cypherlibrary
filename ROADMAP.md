@@ -5026,6 +5026,32 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.3 (2026-12-25): oversize refusals stop
+  inventing the file's size, and the progress file LIV
+  itself writes is no longer called damaged. Hidden
+  clients on the published 0.42.2 (common 8.0, hurried
+  7.5, technical 6.0) confirmed two reporting flaws.
+  (1) ``import-directory`` and ``fetch-list`` read at
+  most cap+1 bytes, then reported that truncated count
+  as the file's size ("directory file is 4194305 bytes"
+  for a 5 MB file); both refusals now state the cap and
+  the guaranteed floor ("exceeds the cap of 4194304
+  bytes; at least N bytes long"), true for a capped read
+  and for whole bytes alike. (2) ``reading.json`` is a
+  JSON list -- that is what ``ReadingState`` writes and
+  loads -- but the ``stats`` damage check added in
+  0.42.2 and the doctor's derived-file check both
+  expected an object, so every healthy shelf that had
+  saved reading progress was told its progress file was
+  damaged and "not being loaded" while the reader loaded
+  it fine; both checks now expect the list, the doctor
+  counts junk entries inside the list, and a wrong-shape
+  file is still named ("should hold a JSON list").
+  Still open, named: the English-only listing commands
+  (health, trust list, peers, and kin), cross-tab
+  duplicate notes, silent progress regression from a
+  stale form, and the stocking count outside the
+  stocking page.
 - [x] Release 0.42.2 (2026-12-25): damaged state files are
   named wherever their counts are shown, and repair's
   machine summary counts what its exit code counts.

@@ -192,8 +192,12 @@ def parse_fetch_list(data: bytes, *, allow_http: bool = False,
                      allow_private: bool = False) -> FetchPlan:
     """Parse and validate a fetch list. Dials and signs nothing."""
     if len(data) > MAX_LIST_BYTES:
+        # Callers read at most cap+1 bytes, so len(data) is a floor,
+        # not the file's size: report the cap and the floor, never a
+        # truncated count dressed up as the real size.
         raise FetchListError(
-            f"fetch list is {len(data)} bytes; cap is {MAX_LIST_BYTES}")
+            f"fetch list exceeds the cap of {MAX_LIST_BYTES} bytes "
+            f"(it is at least {len(data)} bytes long)")
     try:
         document = loads_bounded_json(data)
     except ValueError as error:

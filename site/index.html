@@ -406,9 +406,10 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.2</strong> — arquivo de
-  estado danificado é nomeado onde os números aparecem, e o
-  resumo do conserto conta o que o código de saída conta. Vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.42.3</strong> — recusa de
+  arquivo grande demais não inventa o tamanho dele, e o
+  arquivo de progresso não é mais chamado de danificado.
+  Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
 </p>
@@ -435,17 +436,22 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.2.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.3.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, o resumo da prateleira nomeia, em
+  <p>Nesta versão, recusa de arquivo grande demais
+  (diretório de prateleiras, lista de busca) diz o teto
+  e que o arquivo passa dele, sem apresentar o pedaço
+  lido como tamanho; e o arquivo de progresso — que o
+  próprio LIV grava como lista — não é mais chamado de
+  danificado pelo resumo nem pela conferência.</p>
+  <p>Na versão anterior, o resumo da prateleira nomeia, em
   português, arquivo de estado danificado (notas, mapa
   de quem guarda cada obra, progresso de leitura) em
-  vez de contar o que ele guardava como zero em
-  silêncio — e diz que nenhum livro se perdeu. O resumo
+  vez de contar o que ele guardava como zero. O resumo
   do conserto traz a contagem a que o código de saída
   responde, e arquivo de mapas danificado conta uma
   vez, não duas.</p>
-  <p>Na versão anterior, quando o terminal recusa alguma coisa —
+  <p>Na versão anterior àquela, quando o terminal recusa alguma coisa —
   um filtro de busca que não vale, uma lista recusada, e
   principalmente uma obra cuja ficha tem um campo com
   problema — ele diz primeiro em português o que
@@ -453,11 +459,6 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   problema (grande demais, com o limite; quebras de
   linha; caracteres de controle), em vez de uma frase só
   em inglês que não dizia o que consertar.</p>
-  <p>Na versão anterior àquela, cada comando do terminal passou
-  a carregar só o que usa, o Ctrl-C responde em
-  português, o repair conta o que o código de saída
-  conta, o doctor enxerga entradas estragadas, e a faixa
-  do abastecimento aparece ao adicionar e na obra.</p>
   <p>Na versão anterior àquela, conferir assinaturas ganha um orçamento, a
   busca lê o livro e não a licença da fonte, e obra que não abre é
   nomeada. Um pacote de catálogo hostil podia ocupar a
@@ -867,7 +868,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.2-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.3-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -884,11 +885,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>9e92bde1ba0549a815748ed2b808a81424f3a22a47a5e2638d580f603fc79ba8</code>;
+  <code>5f93664b051042bf6b4ed85d153acc238f0972ac71efad031cf39dfa2793fe7d</code>;
   pacote compactado
-  <code>7de0090df53aea37d1e0e5649f0d4f3e17eacbdefb84d72a6ebc7988897b497d</code>;
+  <code>8c6a96f3b98f9b18a3f618ad9a0eac0bb83f6bc7489135a77cfac4e33571a54f</code>;
   arquivo único
-  <code>473662cc47de61555bf00966dcdd898772fafbb04d24fa1b41e2006424bbf6a1</code>.</p>
+  <code>dda8b4e4fbde9d6e63c50c7d6728ff9d0f7a924254b8aef03f953d50236a0590</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão

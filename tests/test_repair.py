@@ -475,7 +475,11 @@ def test_doctor_names_junk_entries_inside_derived_objects(tmp_path):
     shelf = tmp_path / "shelf"
     shelf.mkdir()
     (shelf / "holdings.json").write_text('{"x": 123, "y": [1, 2]}')
-    (shelf / "reading.json").write_text('{"x": 123}')
+    # reading.json is a list of entries (the shape its loader
+    # reads); junk inside the list is what this test names. A
+    # work-ID-keyed object there is a wrong shape, named as such
+    # since 0.42.3 (test_cycle_0422_reports covers it).
+    (shelf / "reading.json").write_text('[{"x": 123}]')
     report = audit_shelf(shelf)
     named = [f.message for f in report.findings
              if "not being loaded" in f.message]
@@ -483,7 +487,7 @@ def test_doctor_names_junk_entries_inside_derived_objects(tmp_path):
     assert any("reading.json holds 1 entry" in m for m in named)
     # A healthy empty derived file still passes silently.
     (shelf / "holdings.json").write_text("{}")
-    (shelf / "reading.json").write_text("{}")
+    (shelf / "reading.json").write_text("[]")
     report = audit_shelf(shelf)
     assert not [f for f in report.findings
                 if "not being loaded" in f.message]

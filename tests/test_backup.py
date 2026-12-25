@@ -42,8 +42,14 @@ def make_shelf(tmp_path, name="shelf"):
         Identity.generate().private_key_hex + "\n")
     (shelf / "policy.json").write_text(
         json.dumps(PinPolicy(languages=["en"]).to_dict()))
+    # The format ReadingState itself writes: one JSON list of
+    # entries, each carrying its work ID. (An earlier fixture
+    # wrote a work-ID-keyed object, which the loader treats as
+    # damaged -- the doctor's check once agreed with the fixture
+    # instead of the loader; 0.42.3 makes the loader the oracle.)
     (shelf / "reading.json").write_text(json.dumps(
-        {record.work_id: {"status": "reading", "percent": 40}}))
+        [{"work_id": record.work_id, "status": "reading",
+          "percent": 40, "note": "", "updated": 0}]))
     return shelf, node, record
 
 

@@ -92,6 +92,14 @@ _DERIVED = {"holdings.json", "fulltext_index.json", "render_cache.json",
             "reading.json", "drafts.json",
             "display.json", "reputation.json"}
 
+# Top-level JSON shape each derived loader actually writes and
+# reads. Every derived file holds an object except reading.json,
+# whose writer saves the entries as one list (reading.py): a
+# shape check that assumed an object there named every healthy
+# shelf's own progress file damaged and "not being loaded" while
+# the reader loaded it fine (hidden clients on 0.42.2).
+_DERIVED_TOP_LEVEL = {"reading.json": list}
+
 
 def _printable(text: object, limit: int = 120) -> str:
     """Untrusted strings (titles, names) reach the terminal: strip
@@ -706,11 +714,12 @@ class _Audit:
             if data is None:
                 # A file holding the JSON value null parses cleanly
                 # to None, which read_state cannot tell apart from
-                # an absent file -- but every derived loader expects
-                # a JSON object, so a present file that produced no
-                # finding and no object holds null: name it like any
-                # other wrong shape (hidden clients on 0.40.13, tech
-                # F1: holdings.json as null/[]/42 passed silently).
+                # an absent file -- but no derived loader loads
+                # null as its shape, so a present file that produced
+                # no finding and no data holds null: name it like
+                # any other wrong shape (hidden clients on 0.40.13,
+                # tech F1: holdings.json as null/[]/42 passed
+                # silently).
                 if len(self.report.findings) == before \
                         and os.path.lexists(self.path / filename):
                     self._derived_wrong_shape(filename)
@@ -736,14 +745,15 @@ class _Audit:
                          f"arquivo de uma cópia de segurança se o "
                          f"que elas guardavam importa, ou deixe "
                          f"assim e elas somem na próxima gravação")
-            if not isinstance(data, dict):
-                # Every derived loader (holdings, full-text index,
-                # render cache, reading progress, drafts, display,
-                # reputation) expects a JSON object at the top and
-                # silently loads empty from anything else: the file
-                # parses, so read_state alone never names it, and
-                # the operator is told the shelf is healthy while
-                # what the file held is not being loaded.
+            expected = _DERIVED_TOP_LEVEL.get(filename, dict)
+            if not isinstance(data, expected):
+                # Each derived loader expects its own top-level
+                # shape (an object for most; a list for reading
+                # progress) and silently loads empty from anything
+                # else: the file parses, so read_state alone never
+                # names it, and the operator is told the shelf is
+                # healthy while what the file held is not being
+                # loaded.
                 self._derived_wrong_shape(filename)
 
     @staticmethod
@@ -760,9 +770,9 @@ class _Audit:
         validator refuses) — expired holdings are normal wear,
         never counted here.
         """
-        if not isinstance(data, dict):
-            return 0
         if filename == "holdings.json":
+            if not isinstance(data, dict):
+                return 0
             # Only values of the wrong type are counted: an entry
             # whose holders are not an object can never load. A
             # work ID the loader does not recognise, with an
@@ -774,19 +784,23 @@ class _Audit:
         if filename == "reading.json":
             from .reading import ReadingEntry
 
-            # The file keys entries by work ID and the values omit
-            # it; the loader parses each value with its key
-            # injected, and so does this check.
+            # The file is a list of entries, each carrying its
+            # own work ID (reading.py saves and loads exactly
+            # that); the loader drops any item its validator
+            # refuses, and so does this check.
+            if not isinstance(data, list):
+                return 0
             return sum(
-                1 for work_id, entry in data.items()
+                1 for entry in data
                 if not isinstance(entry, dict)
-                or ReadingEntry.from_dict(
-                    {**entry, "work_id": work_id}) is None)
+                or ReadingEntry.from_dict(entry) is None)
         return 0
 
     def _derived_wrong_shape(self, filename: str) -> None:
+        shape = ("list" if _DERIVED_TOP_LEVEL.get(filename) is list
+                 else "object")
         self.add(WARNING, "state-file",
-                 f"{filename} should hold a JSON object but does "
+                 f"{filename} should hold a JSON {shape} but does "
                  f"not; whatever it held is not being loaded",
                  "this file is derived/personal state, so no book "
                  "is lost; deleting it is safe and it will be "
