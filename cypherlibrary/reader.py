@@ -11161,7 +11161,33 @@ class Reader:
             + "</div>")
 
     def stocking_step_gone_page(self) -> bytes:
-        """A stocking step that no longer counts, in plain words."""
+        """A stocking step that no longer counts, in plain words.
+
+        When the shelf already holds the starter works, the step
+        is gone because the stocking it belonged to already
+        finished -- saying "nothing was done now, use the button
+        again" there lied about a success and pointed at a button
+        the home page no longer shows (hidden clients,
+        2026-12-24). That case gets its own honest page; only a
+        shelf still missing works keeps the try-again words.
+        """
+        try:
+            needed = starter_stocking_needed(
+                self.node, self._own_curator_key())
+        except Exception:
+            needed = True
+        if not needed:
+            body = (
+                self._t("<h1>Your shelf is already stocked</h1>")
+                + self._t(
+                    "<p>This address belonged to a stocking "
+                    "that already finished, so nothing needed "
+                    "doing now -- the starter works are already "
+                    "on your shelf, kept and readable.</p>")
+                + '<p><a href="/shelf">'
+                + self._t("Back to your shelf") + "</a></p>")
+            return self._render(
+                self._t("Your shelf is already stocked"), body)
         body = (
             self._t("<h1>This step no longer counts</h1>")
             + self._t(

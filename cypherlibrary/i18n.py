@@ -1300,6 +1300,9 @@ _PT_BR: dict[str, str] = {
     "{0} of {1} [[1:work|works]] [[0:is|are]] already on your shelf, kept and readable. The work that was being put here when it stopped may be incomplete; continuing completes it, and nothing needs to start over.":
         "{0} de {1} [[1:obra|obras]] já [[0:está|estão]] na sua prateleira, [[0:guardada|guardadas]] e [[0:legível|legíveis]]. A obra que estava sendo colocada quando parou pode estar incompleta; continuar completa ela, e nada precisa começar de novo.",
     '<p><button class="primary" type="submit">Continue from where it stopped</button></p></form>': '<p><button class="primary" type="submit">Continuar de onde parou</button></p></form>',
+    "Your shelf is already stocked": "Sua prateleira já está abastecida",
+    "<h1>Your shelf is already stocked</h1>": "<h1>Sua prateleira já está abastecida</h1>",
+    "<p>This address belonged to a stocking that already finished, so nothing needed doing now -- the starter works are already on your shelf, kept and readable.</p>": "<p>Este endereço era de um abastecimento que já terminou, então nada precisava ser feito agora — as obras iniciais já estão na sua prateleira, guardadas e legíveis.</p>",
     "This step no longer counts": "Este passo não vale mais",
     "<h1>This step no longer counts</h1>": "<h1>Este passo não vale mais</h1>",
     "<p>It was already used, or it expired, so nothing was done now. Look at your shelf: if the works are not there yet, use the button again.</p>": "<p>Ele já foi usado, ou expirou, então nada foi feito agora. Veja a sua prateleira: se as obras ainda não estiverem lá, use o botão de novo.</p>",

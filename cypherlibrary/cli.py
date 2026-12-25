@@ -354,7 +354,22 @@ def _load_or_create_identity(
     except (OSError, ValueError) as error:
         # A planted link or damaged key refuses the command with a
         # named reason, never a traceback and never a fresh key
-        # minted over the old pseudonym.
+        # minted over the old pseudonym. Portuguese first (M1-2):
+        # this refusal used to be English only, with no word about
+        # the way out -- the file is damaged or unusable, it was
+        # left untouched, and deleting it (after a copy, if the
+        # pseudonym matters) lets a fresh identity be created.
+        print(f"Recusado: a chave {filename} desta prateleira "
+              f"está danificada ou não pode ser usada, então "
+              f"nada foi assinado nem guardado. O arquivo ficou "
+              f"intocado — nenhuma identidade nova foi criada "
+              f"por cima dele. Se você não precisa do nome "
+              f"antigo, apague {filename} (faça uma cópia antes, "
+              f"se ele pode importar) e rode o comando de novo: "
+              f"uma identidade nova será criada.",
+              file=sys.stderr)
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:", file=sys.stderr)
         print(f"Refused: cannot use {filename}: {error}",
               file=sys.stderr)
         raise SystemExit(1) from error
@@ -362,6 +377,8 @@ def _load_or_create_identity(
         print(f"Criei uma identidade nova para esta prateleira: "
               f"{identity.pseudonym} — a chave fica guardada em "
               f"{key_file}, só nesta máquina.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         print(f"Created {label} identity {identity.pseudonym} "
               f"(key in {key_file})")
     return identity
@@ -804,6 +821,7 @@ class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> None:  # noqa: D102 - argparse hook
         match = re.search(
             r"invalid choice: '([^']+)' \(choose from ([^)]+)\)", message)
+        suggestion = ""
         if match:
             typed = match.group(1)
             choices = [c.strip().strip("'\"")
@@ -812,7 +830,33 @@ class _Parser(argparse.ArgumentParser):
                                               cutoff=0.6)
             if close:
                 message += f"\nDid you mean '{close[0]}'?"
+                suggestion = close[0]
+        # Portuguese first (M1-2, hidden clients 2026-12-24): a
+        # mistyped command used to meet only the stock argparse
+        # wall in English, with any suggestion buried at its end.
+        # The plain line and the suggestion lead; the stock text
+        # follows under its label, unchanged, so the exit code and
+        # the usage line scripts may read stay exactly argparse's.
+        print("Esse comando não foi entendido — confira a "
+              "grafia e tente de novo. Nada foi feito.",
+              file=sys.stderr)
+        if suggestion:
+            print(f"Você quis dizer '{suggestion}'?",
+                  file=sys.stderr)
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:", file=sys.stderr)
         super().error(message)
+
+    def format_help(self) -> str:  # noqa: D102 - argparse hook
+        # The help text itself is argparse's stock English (option
+        # names are technical and stay as they are); a Portuguese
+        # frame leads it so a Portuguese-only operator knows what
+        # they are looking at and where the reading door is.
+        return ("Ajuda do LIV: os nomes de comandos e opções "
+                "abaixo ficam em inglês técnico, como o programa "
+                "os aceita. Quem só quer ler não precisa de "
+                "comando nenhum — rode o LIV sem comando e ele "
+                "abre o leitor.\n\n" + super().format_help())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2478,6 +2522,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = _read_input_file(args.file, MAX_COMMONS_BYTES)
         except OSError as error:
+            print(f"Não consegui ler o arquivo {args.file}: "
+                  f"confira se ele existe e se o caminho está "
+                  f"certo. Nada foi feito.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}", file=sys.stderr)
             return 1
         report = verify_commons(data)
@@ -2950,6 +2999,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Não consegui ler o arquivo {args.file}: "
                   f"confira se ele existe e se o caminho está "
                   f"certo. Nada foi guardado.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}",
                   file=sys.stderr)
             return 1
@@ -2967,6 +3018,12 @@ def main(argv: list[str] | None = None) -> int:
         try:
             checked = check_claimed_format(path.suffix, data)
         except ClaimedFormatError as error:
+            print("Recusado: o arquivo não é o que o nome dele "
+                  "diz, ou está quebrado — nada foi guardado. "
+                  "Confira o arquivo e o nome dele e tente de "
+                  "novo.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Refused: {_printable(str(error))}", file=sys.stderr)
             return 1
         # What the file stated that will not be signed, said out
@@ -2986,6 +3043,11 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     found = extract(data)
                 except MetadataError as error:
+                    print(f"Recusado: não consegui ler as "
+                          f"informações dentro do {kind} — nada "
+                          f"foi guardado.", file=sys.stderr)
+                    print("Detalhe técnico, em inglês, para quem "
+                          "for investigar:", file=sys.stderr)
                     print(f"Refused {kind} metadata: {error}",
                           file=sys.stderr)
                     return 1
@@ -3000,6 +3062,10 @@ def main(argv: list[str] | None = None) -> int:
             doi = doi or found.doi
             license_text = license_text or found.rights
             tags = tags or found.tags
+            print(f"Informações lidas de dentro do {kind} "
+                  f"(o que você digitar vale mais):")
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:")
             print(f"Metadata read from the {kind} (explicit options win):")
             for label, value in (
                 ("title", found.title), ("author", found.author),
@@ -3150,6 +3216,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = _read_input_file(args.file, MAX_LIST_BYTES)
         except OSError as error:
+            print(f"Não consegui ler o arquivo {args.file}: "
+                  f"confira se ele existe e se o caminho está "
+                  f"certo. Nada foi feito.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}",
                   file=sys.stderr)
             return 1
@@ -3243,6 +3314,10 @@ def main(argv: list[str] | None = None) -> int:
         part_ids = {r.work_id for r in
                     report.partial + report.in_part}
         if not report.hits:
+            print("Nada foi achado dentro das obras guardadas "
+                  "aqui com essas palavras.")
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:")
             print("No matches in the text searched; a work "
                   "named below that was not searched inside, or "
                   "was searched only in part, may still carry "
@@ -3280,6 +3355,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Showing the first {len(report.hits)} of "
                   f"{report.total_hits} match(es) found inside held "
                   "works; raise --limit to see more.")
+        print(f"Busquei dentro de {report.scanned} obra(s) "
+              f"guardada(s) aqui"
+              f"{f', {len(part_ids)} só em parte' if part_ids else ''}"
+              f"{f', {report.skipped} pulada(s)' if report.skipped else ''}.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         print(f"Searched {report.scanned - len(part_ids)} held "
               f"work(s) whole, {len(part_ids)} only in part"
               if part_ids else
@@ -3342,6 +3423,10 @@ def main(argv: list[str] | None = None) -> int:
                     f"{typed} -> {derived}"
                     for typed, derived in expansions) + ".")
         if not results:
+            print("Nenhuma ficha no catálogo desta prateleira "
+                  "combina com a busca.")
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:")
             print("No matches in the local catalog.")
             # The window's named partial, in the terminal too: a
             # word too many ("livro dom casmurro") is not a missing
@@ -3379,6 +3464,12 @@ def main(argv: list[str] | None = None) -> int:
                           f"or search for "
                           f"{_printable(partial.query)!r} alone.")
             return 0
+        print(f"Busca no catálogo: {len(results)} ficha(s) "
+              f"combinam — 'guardada aqui' quer dizer que o "
+              f"arquivo está nesta prateleira; 'só a ficha' quer "
+              f"dizer que ele ainda não chegou.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
         for record in results:
             held = "held here" if node.has_work(record.work_id) else "catalog only"
             print(f"{_printable(record.title)} — "
@@ -3508,6 +3599,11 @@ def main(argv: list[str] | None = None) -> int:
              args.max_signature_verifications),
         ):
             if value is not None and value < -1:
+                print(f"Recusado: {flag} precisa ser 0 ou mais, "
+                      f"ou -1 para sem limite. Nada foi importado.",
+                      file=sys.stderr)
+                print("Detalhe técnico, em inglês, para quem for "
+                      "investigar:", file=sys.stderr)
                 print(f"{flag} must be 0 or more, or -1 for no limit",
                       file=sys.stderr)
                 return 1
@@ -3519,6 +3615,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Não consegui ler o arquivo {args.file}: "
                   f"confira se ele existe e se o caminho está "
                   f"certo. Nada foi importado.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}",
                   file=sys.stderr)
             return 1
@@ -3542,6 +3640,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Importação recusada: o arquivo {args.file} não "
                   f"é um catálogo válido do LIV, ou algo nele não "
                   f"confere. Nada foi importado.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Refused bundle: {error}", file=sys.stderr)
             return 1
         print(f"Importação de {args.file}: entraram "
@@ -3570,6 +3670,11 @@ def main(argv: list[str] | None = None) -> int:
             "key_statements", "holders"))
         if report["rejected"] and not accepted \
                 and not report["duplicates"]:
+            print("Nada deste pacote foi aceito: todas as "
+                  "entradas foram recusadas (veja as contagens "
+                  "acima).", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print("Nothing from this bundle was accepted: every "
                   "entry was rejected (see the counts above).",
                   file=sys.stderr)
@@ -4069,6 +4174,10 @@ def main(argv: list[str] | None = None) -> int:
         if _paging_refused(args, "list", "records"):
             return 2
         if not node.records:
+            print("O catálogo está vazio. Adicione uma obra ou "
+                  "sincronize de outra prateleira.")
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:")
             print("Catalog is empty. Add a work or sync from a peer.")
             return 0
         # Title order as always, with deterministic tie-breaks so
@@ -4091,15 +4200,29 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         for record in page:
             print(f"{_printable(record.title)} — "
-                  f"{_printable(record.author) or 'unknown author'}  "
-                  f"{record.work_id}  by {record.curator_pseudonym}")
+                  f"{_printable(record.author) or 'autor não informado'}  "
+                  f"{record.work_id}  por {record.curator_pseudonym}")
         _print_page_note(args, len(page), total,
                          "catalog records", "list",
                          remaining_noun="records")
         return 0
 
     if args.command == "stats":
-        for key, value in node.stats().items():
+        values = node.stats()
+        # Portuguese first (M1-2): the counts a person wants lead
+        # in plain words; every technical key follows unchanged
+        # under its label, so scripts reading ``works_held: 1``
+        # keep working byte for byte.
+        print(f"Prateleira {values.get('name', '')}: "
+              f"{values.get('records', 0)} ficha(s) no catálogo, "
+              f"{values.get('works_held', 0)} obra(s) guardada(s) "
+              f"aqui ({values.get('works_pinned', 0)} fixada(s)), "
+              f"{values.get('works_pending', 0)} esperando o "
+              f"restante, {values.get('chunks', 0)} parte(s) em "
+              f"{values.get('chunk_bytes', 0)} bytes.")
+        print("Detalhe técnico, em inglês, para quem for "
+              "investigar:")
+        for key, value in values.items():
             print(f"{key}: {value}")
         return 0
 
@@ -4358,6 +4481,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = _read_input_file(args.file, MAX_COMMONS_BYTES)
         except OSError as error:
+            print(f"Não consegui ler o arquivo {args.file}: "
+                  f"confira se ele existe e se o caminho está "
+                  f"certo. Nada foi feito.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}", file=sys.stderr)
             return 1
         try:
@@ -4691,6 +4819,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = _read_input_file(args.file, MAX_DIRECTORY_BYTES)
         except OSError as error:
+            print(f"Não consegui ler o arquivo {args.file}: "
+                  f"confira se ele existe e se o caminho está "
+                  f"certo. Nada foi feito.", file=sys.stderr)
+            print("Detalhe técnico, em inglês, para quem for "
+                  "investigar:", file=sys.stderr)
             print(f"Cannot read {args.file}: {error}",
                   file=sys.stderr)
             return 1

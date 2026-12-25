@@ -164,10 +164,20 @@ def test_tied_titles_page_in_one_deterministic_order(
 
 
 def test_empty_catalog_message_unchanged(tmp_path, capsys):
+    # M1-2 (2026-12-24): Portuguese first, the English line kept
+    # whole under its label -- the message itself did not change.
     data_dir = str(tmp_path / "shelf")
     out = run(capsys, "--data", data_dir, "list")
-    assert out.strip() == \
-        "Catalog is empty. Add a work or sync from a peer."
+    assert out.strip() == (
+        "O catálogo está vazio. Adicione uma obra ou "
+        "sincronize de outra prateleira.\n"
+        "Detalhe técnico, em inglês, para quem for "
+        "investigar:\n"
+        "Catalog is empty. Add a work or sync from a peer.")
     out = run(capsys, "--data", data_dir, "list", "--offset", "5")
-    assert out.strip() == \
-        "Catalog is empty. Add a work or sync from a peer."
+    assert out.strip() == (
+        "O catálogo está vazio. Adicione uma obra ou "
+        "sincronize de outra prateleira.\n"
+        "Detalhe técnico, em inglês, para quem for "
+        "investigar:\n"
+        "Catalog is empty. Add a work or sync from a peer.")

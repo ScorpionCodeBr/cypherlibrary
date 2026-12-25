@@ -5026,6 +5026,27 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.40.11 (2026-12-24): the M1 lot 2 lands and
+  a finished stocking's address stops lying. Hidden
+  clients on the published 0.40.10 (common 8, hurried
+  6.5, technical 6) found the terminal still half
+  English: ``stats`` keys and values, the empty ``list``,
+  ``search`` answers and full-text closings, the
+  import-catalog refusal lines with no label, a damaged
+  curator key refusing in English only with no way out
+  said in Portuguese, the created-identity line
+  unlabelled, and argparse errors and help stock English
+  wall to wall. All now follow the house pattern --
+  Portuguese first, the English kept whole under its
+  label, no key or line renamed, so ``works_held: 1``
+  still reads byte for byte. Revisiting a finished
+  stocking's address said "nothing was done now, use the
+  button again" over a full shelf; when nothing is left
+  to stock it now says the shelf is already stocked.
+  Still open, named: preparing-page progress, the first
+  ``/work`` visit's ~2 s, duplicate ``add`` records, and
+  a ``records.json`` of ``[]`` read as a legitimately
+  empty catalog.
 - [x] Release 0.40.9 (2026-12-24): a preparation address
   that outlives its process answers honestly. Hidden
   clients on the published 0.40.8 (common 8, hurried 7,

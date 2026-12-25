@@ -85,7 +85,14 @@ def test_no_matches_unchanged(tmp_path, capsys):
     data_dir, _, _ = shelf(tmp_path)
     out = run(capsys, "--data", data_dir, "search", "absent",
               "--limit", "2")
-    assert out.strip() == "No matches in the local catalog."
+    # M1-2 (2026-12-24): Portuguese first, English kept under
+    # its label; the partial-search lines may follow.
+    assert out.startswith(
+        "Nenhuma ficha no catálogo desta prateleira combina "
+        "com a busca.\n"
+        "Detalhe técnico, em inglês, para quem for "
+        "investigar:\n"
+        "No matches in the local catalog.")
     out = run(capsys, "--data", data_dir, "search", "absent",
               "--full-text", "--limit", "2")
     assert "No matches inside held works." in out
