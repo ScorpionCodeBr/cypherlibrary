@@ -405,8 +405,8 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.40.13</strong> — a página
-  de espera avisa que fechar no meio perde a preparação. Vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.40.14</strong> — o doctor
+  nomeia arquivo de estado com forma errada. Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
 </p>
@@ -433,17 +433,17 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.40.13.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.40.14.exe" download>Baixar o LIV para Windows · 22,6 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,0 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a página de espera que prepara um livro
-  mostra o tempo real decorrido ("começou há N segundos"),
-  como a de abastecimento já fazia — sem porcentagem
-  inventada. O primeiro livro aberto já não paga a
-  preparação dos bastidores: ela acontece em segundo plano
-  quando o LIV abre. E guardar o mesmo livro duas vezes
-  não cria ficha duplicada.</p>
-  <p>Na versão anterior, clicar duas ou três vezes no botão de
-  obras iniciais fazia um abastecimento só.</p>
+  <p>Nesta versão, a página de espera avisa que fechar o LIV
+  no meio perde a preparação (o livro fica seguro), o repair
+  nomeia arquivo derivado ilegível sem tocar nele, e a busca
+  no terminal declara seu teto de 500 caracteres.</p>
+  <p>Na versão anterior, a página de espera que prepara um
+  livro passou a mostrar o tempo real decorrido, o primeiro
+  livro aberto deixou de pagar a preparação dos bastidores,
+  e guardar o mesmo livro duas vezes deixou de criar ficha
+  duplicada.</p>
   <p>Na versão anterior àquela, se o LIV reiniciar preparando um
   livro, o endereço antigo diz isso — nada foi removido.</p>
   <p>Na versão anterior àquela, a busca ganhou porta para o plural:
@@ -872,7 +872,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.40.13-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.40.14-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -889,11 +889,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>247ab56179d61798ba3030db491d77cf9a849c2c03ebafd12ecabf32abd67df6</code>;
+  <code>cf99c32c93865eb0f620da7c0ad057536005509f00cf07049a0d53d194518c05</code>;
   pacote compactado
-  <code>023885f5b53554cbd587f2d595a41737a999f5f83d3c80a6f1395c42e17132b2</code>;
+  <code>a1f2983fca0f37d3d84b5138d88766f54766478696a8101d72ca0940d62c9b9d</code>;
   arquivo único
-  <code>fd2134df1f41e5d71a17af8f47f9097d0c535196a31f49e170d9d1f469496526</code>.</p>
+  <code>96e6f6952d2461cd6fbc8f960d6c89aa60d37c120751189809aada836902effe</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão

@@ -54,7 +54,7 @@ from .peers import PeerAnnouncement
 from .pledges import MAX_PLEDGE_FUTURE_SKEW, Pledge
 from .policy import PinPolicy
 from .statefile import MAX_STATE_FILE_BYTES, read_state_json
-from .trust import TrustList
+from .trust import TrustList, normalize_curator_key
 from .work import IntegrityError, Manifest, is_hex, is_valid_work_id
 
 PROBLEM = "problem"
@@ -547,8 +547,35 @@ class _Audit:
             return []
         return data
 
+    def _present_null(self, filename: str, before: int) -> bool:
+        """True when a state file exists, parsed to the JSON value
+        null, and no finding was recorded for it. ``read_state``
+        returns None for null exactly as for an absent file, so a
+        file truncated to ``null`` slipped past every check that
+        only asks "is it None?" -- while the node's fail-closed
+        loaders refuse to start on it (hidden clients on 0.40.13,
+        tech F1: trust/policy/declined as null got a clean doctor
+        report on a shelf that does not open)."""
+        return len(self.report.findings) == before \
+            and os.path.lexists(self.path / filename)
+
     def check_fail_closed_files(self) -> None:
+        before = len(self.report.findings)
         trust = self.read_state("trust.json")
+        if trust is None and self._present_null("trust.json", before):
+            self.add(PROBLEM, "state-file",
+                     "trust.json should hold a JSON object but "
+                     "holds null; the shelf refuses to start",
+                     "fix it, restore a backup, or delete it "
+                     "(deleting it means nobody is blocked)")
+        before = len(self.report.findings)
+        policy = self.read_state("policy.json")
+        if policy is None and self._present_null("policy.json", before):
+            self.add(PROBLEM, "state-file",
+                     "policy.json should hold a JSON object but "
+                     "holds null; the shelf refuses to start",
+                     "fix it, restore a backup, or delete it "
+                     "(deleting it means pin everything offered)")
         if trust is not None:
             try:
                 self.trust_list = TrustList.from_dict(trust)
@@ -558,7 +585,6 @@ class _Audit:
                          f"the shelf refuses to start",
                          "fix it, restore a backup, or delete it "
                          "(deleting it means nobody is blocked)")
-        policy = self.read_state("policy.json")
         if policy is not None:
             try:
                 PinPolicy.from_dict(policy)
@@ -568,7 +594,16 @@ class _Audit:
                          f"({error}); the shelf refuses to start",
                          "fix it, restore a backup, or delete it "
                          "(deleting it means pin everything offered)")
+        before = len(self.report.findings)
         declined = self.read_state("declined.json")
+        if declined is None and self._present_null(
+                "declined.json", before):
+            self.add(PROBLEM, "state-file",
+                     "declined.json should hold a JSON list but "
+                     "holds null; the shelf refuses to start",
+                     "fix it, restore a backup, or delete it "
+                     "(deleting it means a sync you choose to run "
+                     "may re-pin works you unpinned)")
         if declined is not None:
             if not isinstance(declined, list):
                 self.add(PROBLEM, "state-file",
@@ -592,6 +627,24 @@ class _Audit:
                              "(deleting it means a sync you choose "
                              "to run may re-pin works "
                              "you unpinned)")
+        # follows.json is fail-closed in the loader too (a
+        # non-list, null included, refuses the start), but no
+        # doctor check read it at all.
+        follows = self.read_list("follows.json")
+        bad_follows = 0
+        for item in follows:
+            try:
+                normalize_curator_key(item)
+            except (ValueError, TypeError):
+                bad_follows += 1
+        if bad_follows:
+            self.add(PROBLEM, "state-file",
+                     f"follows.json holds {bad_follows} entr"
+                     f"{'y' if bad_follows == 1 else 'ies'} that "
+                     f"are not curator keys; the shelf refuses "
+                     f"to start",
+                     "fix it, restore a backup, or delete it "
+                     "(deleting it means following nobody)")
         pledges = self.read_list("pledges.json")
         expired_pledges = 0
         bad_pledges = 0
@@ -646,7 +699,41 @@ class _Audit:
 
     def check_derived_files(self) -> None:
         for filename in sorted(_DERIVED):
-            self.read_state(filename)
+            before = len(self.report.findings)
+            data = self.read_state(filename)
+            if data is None:
+                # A file holding the JSON value null parses cleanly
+                # to None, which read_state cannot tell apart from
+                # an absent file -- but every derived loader expects
+                # a JSON object, so a present file that produced no
+                # finding and no object holds null: name it like any
+                # other wrong shape (hidden clients on 0.40.13, tech
+                # F1: holdings.json as null/[]/42 passed silently).
+                if len(self.report.findings) == before \
+                        and os.path.lexists(self.path / filename):
+                    self._derived_wrong_shape(filename)
+                continue
+            if not isinstance(data, dict):
+                # Every derived loader (holdings, full-text index,
+                # render cache, reading progress, drafts, display,
+                # reputation) expects a JSON object at the top and
+                # silently loads empty from anything else: the file
+                # parses, so read_state alone never names it, and
+                # the operator is told the shelf is healthy while
+                # what the file held is not being loaded.
+                self._derived_wrong_shape(filename)
+
+    def _derived_wrong_shape(self, filename: str) -> None:
+        self.add(WARNING, "state-file",
+                 f"{filename} should hold a JSON object but does "
+                 f"not; whatever it held is not being loaded",
+                 "this file is derived/personal state, so no book "
+                 "is lost; deleting it is safe and it will be "
+                 "rebuilt or restarted empty",
+                 suggestion_pt="nenhum livro se perdeu: este "
+                 "arquivo guarda estado derivado/pessoal e pode "
+                 "ser apagado sem risco — ele será reconstruído "
+                 "ou recomeçará vazio")
         # The full-text index key is derived too, but it is not JSON:
         # an unusable one only means cached entries stop verifying
         # and are re-extracted, never that a book is lost.
@@ -857,7 +944,15 @@ class _Audit:
             for work_id in both:
                 del self.pending[work_id]
 
+        before = len(self.report.findings)
         pinned = self.read_state("pinned.json")
+        if pinned is None and self._present_null("pinned.json", before):
+            self.add(PROBLEM, "state-file",
+                     "pinned.json should hold a JSON list but "
+                     "holds null; no work counts as pinned",
+                     "restore it from a backup; until then a sync "
+                     "you choose to run may treat works you meant "
+                     "to keep as unpinned")
         if pinned is not None:
             if not isinstance(pinned, list):
                 self.add(PROBLEM, "state-file",

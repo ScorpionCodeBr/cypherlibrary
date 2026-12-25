@@ -5026,6 +5026,44 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.40.14 (2026-12-24): the doctor stops
+  blessing state it never really read. Hidden clients on
+  the published 0.40.13 (common 8.5, hurried 5,
+  technical 6.5) mapped the blind spot whole: a state file
+  holding the JSON value ``null`` parses cleanly, so the
+  doctor's checks -- which asked only "did it parse?" or
+  "is it None?" -- stayed silent in two directions at
+  once. Derived files (``holdings.json`` and siblings)
+  with ``null``, a list, a number or a string at the top
+  were declared healthy while their loaders loaded empty;
+  worse, fail-closed files (``trust.json``,
+  ``policy.json``, ``declined.json``) holding ``null``
+  got a clean report on a shelf that refuses to start,
+  and ``follows.json`` was read by no doctor check at
+  all while its loader refuses non-lists, and
+  ``pinned.json`` as ``null`` silently unpinned
+  everything. The doctor now names each case with the
+  severity the loader gives it: a problem (with the
+  fail-closed way back) for trust/policy/declined/
+  follows/pinned, a warning with the honest way back in
+  both languages for the derived files -- no book is
+  lost, deleting one is safe, it is rebuilt or restarted
+  empty. Still open, named: ``notes.json`` shape is
+  still unchecked, and repair still does not name a
+  skipped core file that holds ``null``. Also open: an open reader
+  never reloads, so a book the terminal adds in parallel
+  stays invisible until the reader is reopened, with no
+  word to the user (hurried F1, high); a 40 MB text file
+  answers /read in ~9 s with no waiting page while its
+  full download takes 0.6 s (hurried F2, high); a
+  stocking interrupted by closing the reader is lost
+  whole, with no warning on its waiting page and no
+  resume (common, medium -- the reading-preparation
+  page already warns; the stocking page does not); a
+  2,000-character tag filter error leaks its English
+  technical text into the Portuguese sentence (common,
+  low); and every terminal command pays the big shelf's
+  load (list 4.5 s on a 40 MB shelf, hurried F3).
 - [x] Release 0.40.13 (2026-12-24): the three named
   leftovers of the 0.40.12 roadmap line close. An unreadable
   derived file (``holdings.json`` and its siblings) was named
