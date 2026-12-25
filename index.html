@@ -406,8 +406,8 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.0</strong> — o terminal abre
-  depressa, e o Ctrl-C vira uma frase, não erros. Vitrine com Machado de
+  cadastro. <strong>Versão atual: 0.42.1</strong> — as recusas do
+  terminal falam português e nomeiam o campo com problema. Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
 </p>
@@ -434,23 +434,21 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.0.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.1.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, cada comando do terminal carrega só os
-  módulos de que precisa, o Ctrl-C responde em português,
-  sem pilha de erros, o conserto (repair) conta nos resumos
-  o mesmo que o código de saída, o doctor enxerga entradas
-  estragadas nos arquivos derivados, e a faixa do
-  abastecimento aparece ao adicionar e na obra.</p>
-  <p>Na versão anterior, <em>Minha Formação</em>, de
-  Joaquim Nabuco, entrou no acervo, e o repair parou de
-  dizer “nada para consertar” de arquivo em null.</p>
-  <p>Na versão anterior àquela, a página de espera que prepara um
-  livro passou a mostrar o tempo real decorrido, o primeiro
-  livro aberto deixou de pagar a preparação dos bastidores,
-  guardar o mesmo livro duas vezes deixou de criar ficha
-  duplicada, e o endereço antigo diz isso se o LIV
-  reiniciar preparando — nada foi removido.</p>
+  <p>Nesta versão, quando o terminal recusa alguma coisa —
+  um filtro de busca que não vale, uma lista recusada, e
+  principalmente uma obra cuja ficha tem um campo com
+  problema — ele diz primeiro em português o que
+  aconteceu e que nada foi feito, e nomeia o campo e o
+  problema (grande demais, com o limite; quebras de
+  linha; caracteres de controle), em vez de uma frase só
+  em inglês que não dizia o que consertar.</p>
+  <p>Na versão anterior, cada comando do terminal passou
+  a carregar só o que usa, o Ctrl-C responde em
+  português, o repair conta o que o código de saída
+  conta, o doctor enxerga entradas estragadas, e a faixa
+  do abastecimento aparece ao adicionar e na obra.</p>
   <p>Na versão anterior àquela, conferir assinaturas ganha um orçamento, a
   busca lê o livro e não a licença da fonte, e obra que não abre é
   nomeada. Um pacote de catálogo hostil podia ocupar a
@@ -865,7 +863,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.0-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.1-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -882,11 +880,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>fde024256335f1cfdbe266828f3974ea494782ed0b3706a1449577e217957ec4</code>;
+  <code>55aad8e5e05ff025e941442716ef2785592ef9b70483e070a2a2189355211682</code>;
   pacote compactado
-  <code>6366a7c99d1dfc42f452af2621b4f07b4ae88e97322a7143324b5624436d29c7</code>;
+  <code>b38d6641bf40159ba93ca522f1a4953f44deabed56502e6ef96602a139936033</code>;
   arquivo único
-  <code>33c355b3e88450bf187abff88cd0474589bbc8a7f69286e0ec25fb5a5a60e65e</code>.</p>
+  <code>cddc31e99839b0458df9c31aba76e524228c0a5b5d8b517f7a2f46cac4bc4ea1</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
