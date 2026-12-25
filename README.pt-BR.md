@@ -241,7 +241,7 @@ vitrine é Machado de Assis, *Memórias Póstumas de Brás Cubas*
 A prateleira inicial traz livros de verdade: 44 clássicos em EPUB
 em português e domínio público vêm dentro do software (Machado,
 Alencar, Eça, Lima Barreto, Coelho Neto, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Camilo Castelo Branco, Bernardo Guimarães, Visconde de Taunay, Gonçalves Dias, Tomás António Gonzaga, Antero de Quental, Júlio Dinis), para ler
-offline, sem rede. A lista curada tem 52 clássicos / 57 obras;
+offline, sem rede. A lista curada tem 53 clássicos / 58 obras;
 *Os Sertões* (PDF de 16 MB) e os clássicos em outras línguas ficam
 no site. Os livros ficam em prateleiras rotuladas — clássicos de
 domínio público, minha prateleira, disponíveis na rede — em ordem

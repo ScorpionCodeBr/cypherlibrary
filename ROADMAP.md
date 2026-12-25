@@ -5026,6 +5026,54 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.41.0 (2026-12-25): a central state file
+  holding null no longer softens repair's verdict, and
+  *Minha Formação* joins the shelf. Hidden clients on the
+  published 0.40.16 (common 8.5, technical 6.5; the hurried
+  front was stopped again by an execution-risk check and
+  its startup focus was measured by the integrator instead:
+  on the exact .pyz, --version 0.24 s, --help 1.31 s, list
+  1.52 s, stats 1.77 s, search 1.47 s on a small shelf --
+  and removing main's eager heavy load changed none of
+  them, because building the parser itself resolves the
+  lazy names; the import cost is the zip, named in the
+  queue, not papered over). (1) Repair on a shelf whose
+  trust.json or policy.json held the JSON value null named
+  nothing at all and exited 0, while doctor reproved the
+  same file and the shelf refused to start: read_state
+  cannot tell an absent file from a null one, so the
+  fail-closed check now names a present null object file
+  as a problem repair cannot fix. (2) The central list
+  files' null skip is now blocking, so repair's exit code
+  and ok agree with doctor's exit 1 for the same damage;
+  derived files keep their non-blocking named skip.
+  (3) Doctor's unverifying-note finding now names
+  notes.json. New book: *Minha Formação*, Joaquim
+  Nabuco's intellectual autobiography, the Rio de Janeiro
+  and Paris printing of 1900 proved on its title page and
+  period cover -- no edition number stated, so no
+  first-edition claim; preface, dedication and the four
+  notes are the author's own, the quoted third parties
+  identified all died by 1923, and every declared limit
+  (quotation-sweep enumeration, unreverified Tacitus
+  translator dates, reported speech of unnamed
+  contemporaries) travels in the edition text, the
+  piece-by-piece license and its Portuguese rendering.
+  Genre tags, settled facts only: autobiografia,
+  abolição, escravidão, história -- never ficção. Now
+  53 classics, 58 files, 54 cards, 45 Portuguese EPUBs
+  inside the program (12,179,918 bytes), starter 49.
+  The signed new-books catalog still carries 51: the
+  curation key lives outside the repository, so the
+  seven newest books travel in the program and on the
+  site, not yet through that channel. Honest limits:
+  there is no living volunteer network -- the network
+  is opt-in and off by default; terminal startup on the
+  single-file app still pays the full module import
+  (measured above), with per-command selective loading
+  as the named next slice; there is no Android path
+  yet; and the author's Windows 11 retest is the final
+  proof of the installer.
 - [x] Release 0.40.16 (2026-12-24): the doctor reads the
   notes, repair names what it skipped, and a stocking
   closed before its first work is admitted. Hidden

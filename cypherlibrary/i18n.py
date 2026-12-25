@@ -477,6 +477,38 @@ def known_license(language: str, value: str) -> str | None:
             "exatos, são da própria fonte, e o catálogo de "
             "origem declara esta cópia em domínio público nos "
             "Estados Unidos.")
+    # LIV's own piece-by-piece license for the 1900 memoir
+    # (source eBook #76030), keyed to that one signed text as
+    # above; the declared limits travel into Portuguese with
+    # it, never dropped in translation.
+    if (value.startswith("Public domain, piece by piece "
+                         "(source eBook #76030):")):
+        return (
+            "Domínio público, peça por peça — o autor morreu "
+            "em 1910, então, pela Lei 9.610/1998, art. 41 "
+            "(vida + 70 anos), a memória, o prefácio e as "
+            "notas dela estão em domínio público desde 1981; "
+            "esta impressão do Rio de Janeiro e Paris de "
+            "1900 não traz prefácio nem notas de outra "
+            "pessoa nem ilustrador, e a capa tipográfica, o "
+            "catálogo da livraria e o colofão são matéria "
+            "editorial anônima de 1900, em domínio público "
+            "pelo art. 43; as pessoas citadas nela, todas "
+            "identificadas, morreram até 1923, as citações "
+            "longas até 1898, e o único artigo anônimo de "
+            "revista citado é de 1890, art. 43 outra vez. "
+            "Limites declarados, aqui e não escondidos: a "
+            "enumeração veio de varredura de citações, não "
+            "de leitura linha a linha, a fala curta relatada "
+            "de contemporâneos sem nome está nas palavras "
+            "do próprio autor de 1900, e as datas do "
+            "tradutor de Tácito creditado não foram "
+            "reconferidas. Sem edição moderna, tradução, "
+            "notas nem aparelho moderno; os créditos de "
+            "transcrição e a licença da fonte, nos bytes "
+            "exatos, são da própria fonte, e o catálogo de "
+            "origem declara esta cópia em domínio público "
+            "nos Estados Unidos.")
     # The six custom licenses the 0.32.0 hidden clients still
     # found in long English on the main record -- Cantos, Amor
     # de Salvação, Prosas Bárbaras, Como e porque sou

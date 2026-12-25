@@ -911,7 +911,8 @@ class _Audit:
                      + catalog_way_back(self.known)[1])
         if invalid:
             self.add(PROBLEM, "catalog",
-                     f"{invalid} signed note(s) no longer verify "
+                     f"notes.json holds {invalid} signed note(s) "
+                     f"that no longer verify "
                      f"against their curator's signature; they are "
                      f"not loaded or served",
                      f"this means the file was edited or corrupted "

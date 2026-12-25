@@ -385,6 +385,16 @@ class _Repair:
             if before == (len(self.report.unrepairable),
                           len(self.report.skipped)) \
                     and os.path.lexists(self.path / filename):
+                # Blocking: every file read through here is
+                # central state (catalog, pins, operator choices
+                # that fail closed, manifests), and doctor calls
+                # the same null a problem with exit 1 -- a
+                # non-blocking skip let repair answer "nothing
+                # to repair", ok, exit 0 over damage that can
+                # keep the shelf from starting at all (hidden
+                # clients on 0.40.16, tech A1/M1). Derived files
+                # are named elsewhere, never through here, and
+                # stay non-blocking there.
                 self.skip(
                     filename,
                     "holds the JSON value null, not the list this "
@@ -392,7 +402,8 @@ class _Repair:
                     "so it was left exactly as it is -- restore "
                     "it from a safety copy (backup), or move it "
                     "aside yourself and let the shelf start "
-                    "without what it held")
+                    "without what it held",
+                    blocking=True)
             return None, None
         if not isinstance(data, list):
             if filename in _FAIL_CLOSED:
@@ -464,8 +475,35 @@ class _Repair:
                            f"{label} identity, and a new key is a "
                            f"new pseudonym")
 
+    def note_null_object(self, filename: str) -> None:
+        """Name a fail-closed object file holding the JSON value
+        null. read_state returns None for an absent file and for
+        a file whose parsed value IS null, so the checks below
+        saw nothing at all: repair answered "nothing to repair",
+        exit 0, over a file doctor reproves and the shelf refuses
+        to start with (hidden clients on 0.40.16, tech A1).
+        Repair still never rewrites operator choices; it names
+        the file as a problem repair cannot fix."""
+        if not os.path.lexists(self.path / filename):
+            return
+        for issue in self.report.unrepairable:
+            if filename in issue.message:
+                return
+        for item in self.report.skipped:
+            if item.path == filename:
+                return
+        self.issue(
+            "state-file",
+            f"{filename} holds the JSON value null, not the "
+            f"object this file should hold; the shelf refuses "
+            f"to start and repair never rewrites it",
+            f"fix it, restore a backup, or delete it yourself "
+            f"({_FAIL_CLOSED[filename]})")
+
     def check_fail_closed_files(self) -> None:
         trust, _ = self.read_state("trust.json")
+        if trust is None:
+            self.note_null_object("trust.json")
         if trust is not None:
             try:
                 TrustList.from_dict(trust)
@@ -479,6 +517,8 @@ class _Repair:
                            "yourself (deleting it means nobody is "
                            "blocked)")
         policy, _ = self.read_state("policy.json")
+        if policy is None:
+            self.note_null_object("policy.json")
         if policy is not None:
             try:
                 PinPolicy.from_dict(policy)

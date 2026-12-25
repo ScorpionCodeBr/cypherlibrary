@@ -58,14 +58,14 @@ def test_marilia_declared_pinned_and_shelved():
     data = (ROOT / "site/books/marilia-de-dirceo.epub").read_bytes()
     assert hashlib.sha256(data).hexdigest() == SHA
     assert len(data) == 138701
-    assert len(CLASSICS) == 52 and len(CLASSIC_SOURCES) == 57
+    assert len(CLASSICS) == 53 and len(CLASSIC_SOURCES) == 58
     pt = [s for s in CLASSIC_SOURCES if s.language == "pt"]
     pt_epub = [s for s in pt if s.format == "epub"]
-    assert len(pt) == 45 and len(pt_epub) == 44
-    assert sum(s.size for s in pt_epub) == 11_848_991
+    assert len(pt) == 46 and len(pt_epub) == 45
+    assert sum(s.size for s in pt_epub) == 12_179_918
     works = json.loads((ROOT / "site/classics.json").read_text(
         encoding="utf-8"))
-    assert works["classics"] == 52 and len(works["works"]) == 57
+    assert works["classics"] == 53 and len(works["works"]) == 58
     assert any(w["title"] == "Marilia de Dirceo"
                and w["sha256"] == SHA for w in works["works"])
 

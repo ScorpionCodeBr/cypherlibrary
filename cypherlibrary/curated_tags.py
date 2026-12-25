@@ -193,6 +193,8 @@ _CURATED: dict[str, tuple[str, tuple[str, ...]]] = {
         "romance", "ficção", "Porto", "Portugal", "família")),
     "Os Fidalgos da Casa Mourisca": ("Júlio Dinis", (
         "romance", "ficção", "Portugal", "família")),
+    "Minha Formação": ("Joaquim Nabuco", (
+        "autobiografia", "abolição", "escravidão", "história")),
     # The non-Portuguese classics, tagged in the same reader's
     # Portuguese: the book's language is on its record, and a
     # reader browsing "teatro" should meet Hamlet too.

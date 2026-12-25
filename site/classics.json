@@ -1,7 +1,7 @@
 {
   "format": "cypherlibrary-site-classics/1",
-  "note": "Mirror of classics-fetch-list.json for the static site: same 57 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
-  "classics": 52,
+  "note": "Mirror of classics-fetch-list.json for the static site: same 58 works, each hosted under books/ so a visitor can open or download it directly; the sha256 pins the exact bytes. License and provenance for each copy live in classics-fetch-list.json and cypherlibrary/classics.py. The Portuguese EPUB classics are also bundled in the installed software; Os Sertões (16 MB scan) and the non-Portuguese classics are site/channel downloads.",
+  "classics": 53,
   "works": [
     {
       "title": "Dom Casmurro",
@@ -542,6 +542,18 @@
       "edition": "Original Portuguese text, both volumes of the Porto printing of 1871, proved on their own title pages ('OS FIDALGOS / DA / CASA MOURISCA / CHRONICA DA ALDEIA / POR / JULIO DINIZ / VOLUME I', volume II opening at chapter XIX); the title pages state no edition number, so no first-edition claim is made, and 1871 is the year of the author's death -- the copy states no month, so neither 'in his lifetime' nor 'posthumous' is claimed from it; no preface, introduction, notes, illustrator or modern editorial apparatus, and no printed index in this copy; the only quoted matter found is two French verses of Victor Hugo (died 1885) and one phrase the dialogue itself credits to Almeida Garrett (died 1854), the indented blocks otherwise the characters' own fictional letters, no music or score; declared limit: that enumeration is by indented blocks, quotation marks and likely names, not a line-by-line reading; period spelling as transcribed, no cleanup claimed, transcription slips observed and kept exactly ('pupular' in the last sentence); the body numbers XV a second time and skips the label XXV, the two lapses cancelling to the 37 chapters plus conclusion an outside contents list also counts, kept as found and never renumbered, whether the lapse is the 1871 printing's or the transcription's not proved; only the source-generated cover, not a period cover; completeness by both title pages, the 37 numbered chapters, the conclusion and the printed ending, not page by page against a facsimile; source eBook #16428",
       "file": "books/os-fidalgos-da-casa-mourisca.epub",
       "read": "read/os-fidalgos-da-casa-mourisca.html"
+    },
+    {
+      "title": "Minha Formação",
+      "author": "Joaquim Nabuco",
+      "year": 1900,
+      "language": "pt",
+      "format": "epub",
+      "size": 330927,
+      "sha256": "c95491633249a5cdf4632dcfe5de0441906de7204b4aaf8f07238825c2cfb1c4",
+      "edition": "Original Portuguese text, the Rio de Janeiro and Paris printing of 1900, proved on its own title page ('MINHA / FORMAÇÃO / POR / JOAQUIM NABUCO', dated 1900, with the note of 50 numbered copies on Holland paper) and its typographic period cover; the title page states no edition number, so no first-edition claim is made; the preface (signed and dated 8 April 1900), dedication and four footnotes are the author's own, no other preface, introduction, illustrator or modern editorial apparatus, and the bookseller's catalogue of 1900 rides along in the exact bytes; the quoted matter is mostly the author's own diary, journalism and letters, the identified third parties all dead by 1923 (the long passages Bagehot's, Renan's, André Rebouças's and the author's father's, all dead by 1898), one anonymous English review article of 1890 in the author's translation, one Tacitus passage in the nineteenth-century translation the copy itself credits, no music or score; declared limits: that enumeration is by quotation marks, indented blocks and notes, not a line-by-line reading, short reported speech of unnamed contemporaries comes in the author's own 1900 wording and cannot be dated person by person, and the Tacitus translator's dates were not reverified; period spelling as transcribed, no cleanup claimed, transcription slips observed and kept exactly ('un mestre'; the cover's 'BRAZILEIRA' against the title page's 'BRASILEIRA'; chapter headings differing slightly from the printed index, kept as found); completeness by the title page, the copy's own printed index, the 26 numbered chapters and the printed ending, not page by page against a facsimile; source eBook #76030",
+      "file": "books/minha-formacao.epub",
+      "read": "read/minha-formacao.html"
     },
     {
       "title": "Don Quijote de la Mancha",

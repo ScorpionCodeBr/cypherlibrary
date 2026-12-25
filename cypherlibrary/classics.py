@@ -542,6 +542,28 @@ CLASSICS: tuple[ClassicEntry, ...] = (
         "book page.",
     ),
     _entry(
+        "Minha Formação",
+        "Joaquim Nabuco",
+        # 1900 is the Rio de Janeiro and Paris printing,
+        # proved on its own title page and period cover;
+        # no edition number is stated, so no first-edition
+        # claim is made; see below.
+        1910, 1900, "pt",
+        "The intellectual autobiography of Joaquim Nabuco, the "
+        "abolitionist: school and academy, Bagehot, Paris in 1873-74 "
+        "and Renan, London, New York and the diary of 1877, his father, "
+        "Massangana, abolition, the audience with Leo XIII, and the "
+        "last ten years, 1889-1899 -- a memoir, not a novel, in a "
+        "preface and 26 chapters. Shelved here in the Rio de Janeiro "
+        "and Paris printing of 1900, proved on its own title page and "
+        "period cover -- they state no edition number, so no "
+        "first-edition claim is made; preface and notes are the "
+        "author's own, "
+        "period spelling ('auctor', 'collegio'), transcription slips "
+        "kept exactly, the heading-versus-index divergences and the "
+        "copy's limits declared on the book page.",
+    ),
+    _entry(
         "Don Quijote de la Mancha", "Miguel de Cervantes",
         1616, 1605, "es",
         "The first modern novel and still the funniest argument "
@@ -1614,6 +1636,63 @@ CLASSIC_SOURCES: tuple[ClassicSource, ...] = (
         "this copy is public domain in the USA. The operator "
         "checks the edition in hand before signing.",
         16428, "17834c8038a90539725e9d01989f922be264a6155d37e3285e7286329ae88e46", 459362),
+    _epub_source(
+        "Minha Formação",
+        "Minha Formação",
+        "Joaquim Nabuco",
+        1900, "pt",
+        "Original Portuguese text, the Rio de Janeiro and Paris "
+        "printing of 1900, proved on its own title page ('MINHA / "
+        "FORMAÇÃO / POR / JOAQUIM NABUCO', dated 1900, with the note of "
+        "50 numbered copies on Holland paper) and its typographic "
+        "period cover; the title page states no edition number, so no "
+        "first-edition claim is made; the preface (signed and dated 8 "
+        "April 1900), dedication and four footnotes are the author's "
+        "own, no other preface, introduction, illustrator or modern "
+        "editorial apparatus, and the bookseller's catalogue of 1900 "
+        "rides along in the exact bytes; the quoted matter is mostly "
+        "the author's own diary, journalism and letters, the identified "
+        "third parties all dead by 1923 (the long passages Bagehot's, "
+        "Renan's, André Rebouças's and the author's father's, all dead "
+        "by 1898), one anonymous English review article of 1890 in the "
+        "author's translation, one Tacitus passage in the "
+        "nineteenth-century translation the copy itself credits, "
+        "no music or "
+        "score; declared limits: that enumeration is by quotation "
+        "marks, indented blocks and notes, not a line-by-line reading, "
+        "short reported speech of unnamed contemporaries comes in the "
+        "author's own 1900 wording and cannot be dated person by "
+        "person, and the Tacitus translator's dates were not "
+        "reverified; period spelling as transcribed, no cleanup "
+        "claimed, transcription slips observed and kept exactly ('un "
+        "mestre'; the cover's 'BRAZILEIRA' against the title page's "
+        "'BRASILEIRA'; chapter headings differing slightly from the "
+        "printed index, kept as found); completeness by the title page, "
+        "the copy's own printed index, the 26 numbered chapters and the "
+        "printed ending, not page by page against a facsimile; source "
+        "eBook #76030",
+        "Public domain, piece by piece (source eBook #76030): the "
+        "author died in 1910, so under Brazilian Law 9.610/1998, "
+        "article 41 (life plus 70 years), the memoir, its preface and "
+        "its notes have been public domain since 1981; this Rio de "
+        "Janeiro and Paris printing of 1900 carries no preface or notes "
+        "by anyone else and no illustrator, and its typographic cover, "
+        "bookseller's catalogue and colophon are anonymous editorial "
+        "matter of 1900, public domain under article 43; the identified "
+        "people quoted in it all died by 1923, the long quoted passages "
+        "by 1898, and the one anonymous review article quoted is of "
+        "1890, article 43 again; declared limits, here rather than "
+        "hidden: the enumeration is by quotation sweeps, not a "
+        "line-by-line reading, short reported speech of unnamed "
+        "contemporaries "
+        "is in the author's own 1900 wording, and the credited Tacitus "
+        "translator's dates were not reverified; no modern edition, "
+        "translation, notes or apparatus; the source transcription "
+        "credits and license in the exact bytes are the source's own, "
+        "and the source catalog states this copy is public domain in "
+        "the USA. The operator checks the edition in hand before "
+        "signing.",
+        76030, "c95491633249a5cdf4632dcfe5de0441906de7204b4aaf8f07238825c2cfb1c4", 330927),
     _epub_source(
         "Don Quijote de la Mancha",
         "Don Quijote de la Mancha", "Miguel de Cervantes",

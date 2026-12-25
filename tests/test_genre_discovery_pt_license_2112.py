@@ -108,7 +108,8 @@ def test_poesia_teatro_conto_exactly(shelf):
 
 def test_subjects_and_places_are_the_established_ones(shelf):
     assert set(titles(shelf, "escravidão")) == {
-        "A Escrava Isaura", "Relíquias de Casa Velha"}
+        "A Escrava Isaura", "Relíquias de Casa Velha",
+        "Minha Formação"}
     assert set(titles(shelf, "sertão")) == {"Inocência"}
     assert set(titles(shelf, "indianismo")) == {
         "Iracema", "Ubirajara", "Cantos",
@@ -125,7 +126,7 @@ def test_subjects_and_places_are_the_established_ones(shelf):
     assert titles(shelf, "crônica") == ["Prosas Bárbaras"]
     assert titles(shelf, "infantil") == ["Era uma vez..."]
     assert titles(shelf, "autobiografia") == [
-        "Como e porque sou romancista"]
+        "Como e porque sou romancista", "Minha Formação"]
 
 
 def test_ficcao_is_no_longer_one_story_in_english(shelf):
@@ -138,7 +139,7 @@ def test_ficcao_is_no_longer_one_story_in_english(shelf):
     # autobiography dressed as fiction.
     assert not found & {
         "Cantos", "Prosas Bárbaras",
-        "Como e porque sou romancista",
+        "Como e porque sou romancista", "Minha Formação",
         "A Morgadinha de Val-D'Amores / Entre a Flauta e a Viola"}
 
 
