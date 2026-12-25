@@ -762,6 +762,13 @@ def fetch_introductions(server_url: str, identity,
 def fetch_introductions_report(server_url: str, identity,
                                now: int | None = None
                                ) -> tuple[list[PunchInvite], int]:
+    # The address is judged before the sealing library is even
+    # consulted: a mistyped server URL must be named as a bad
+    # URL, not masked by an unrelated "PyNaCl is not available"
+    # refusal on installs where sealing cannot load (hidden
+    # client, 0.42.12 -- rendezvous-lookup already named it,
+    # rendezvous-fetch did not).
+    _checked_server_url(server_url)
     _require_sealing()
     proof = create_fetch_proof(identity, now=now)
     answer = _request(server_url, "POST",

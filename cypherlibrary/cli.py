@@ -376,6 +376,8 @@ _COMMAND_MODULES = {
     "fetch-list": ("fetchlist",),
     "search": ("search",),
     "get": ("work",),
+    "sync": ("work",),
+    "sync-known": ("work",),
     "export-catalog": ("bundle",),
     "import-catalog": ("bundle",),
     "policy": ("policy",),
@@ -5096,6 +5098,38 @@ def _main_impl(argv: list[str] | None = None) -> int:
         try:
             report = node.sync_from_urls(args.url, proxy=proxy,
                                          tls_ca=tls_ca)
+        except IntegrityError as error:
+            # A peer that answers with a redirect away from the
+            # address that was named, an oversized answer, or
+            # bytes that are not the catalog it claims: refused
+            # in words, like every other bad address above --
+            # never a traceback (hidden client, 0.42.12: the
+            # redirect refusal reached the terminal as a raw
+            # IntegrityError because this except named only
+            # URLError/OSError/ValueError).
+            if "redirect" in str(error):
+                _refused_pt(
+                    f"A outra prateleira tentou mandar esta "
+                    f"sincronização para outro endereço, e isso "
+                    f"foi recusado: só vale o endereço que você "
+                    f"escreveu ({', '.join(args.url)}). Se a "
+                    f"prateleira mudou de endereço, sincronize "
+                    f"pelo endereço novo. Nada foi buscado nesta "
+                    f"rodada.",
+                    f"Sync refused: the peer answered with a "
+                    f"redirect away from the address that was "
+                    f"named ({error}). Sync from the new address "
+                    f"instead. Nothing was fetched in this round.")
+            else:
+                _refused_pt(
+                    f"A outra prateleira respondeu algo que não "
+                    f"confere com o catálogo esperado, e a "
+                    f"sincronização foi recusada. Nada foi "
+                    f"buscado nesta rodada.",
+                    f"Sync refused: the peer's answer failed "
+                    f"the integrity checks ({error}). Nothing "
+                    f"was fetched in this round.")
+            return 1
         except (urllib.error.URLError, OSError, ValueError) as error:
             reason = getattr(error, "reason", error)
             _refused_pt(

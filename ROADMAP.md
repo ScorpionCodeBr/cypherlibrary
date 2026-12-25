@@ -5169,6 +5169,39 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.13 (2026-12-25): a redirect away from
+  the named shelf is a refusal in words, never a
+  traceback. Hidden clients on the published 0.42.12
+  (common 7, hurried 7, technical 7) found one high
+  against the 0.42.12 claim itself: `sync` against a
+  peer answering `/catalog` with a redirect to another
+  address dumped the same-origin handler's raw
+  `IntegrityError` as a traceback -- the refusal was
+  always correct and fail-closed, but the CLI's sync
+  handler named only URLError/OSError/ValueError, and
+  the lazy loader had not bound `IntegrityError` for
+  the sync commands at all. Both are fixed, with the
+  generic integrity refusal worded too. The same round
+  fixes a low: `rendezvous-fetch` judged PyNaCl before
+  the server URL, masking a mistyped URL behind an
+  unrelated refusal; the URL is judged first now, like
+  `rendezvous-lookup`. Still open, named: the honest
+  warning repeated on the empty first screen
+  (measured this round by two personas: the signing
+  warning appears three times in six blocks, ~829
+  words before any book), the starter stocking and
+  the first reading of each book showing no progress
+  count, no search box on the empty first screen, two
+  identical chapter selectors in the reading page, an
+  invented stocking address claiming its stocking
+  finished, a finished stocking address answering a
+  friendly 400, a huge `parte=` warning truncating the
+  asked number without saying so, invented shelf
+  sort/filter values silently ignored, a short
+  /channel/downloading address answering a generic
+  404, download filenames dropping accents, a HEAD
+  request to a download refused 405, and `--help`
+  opening with fifty English commands.
 - [x] Release 0.42.9 (2026-12-25): a channel download
   answers at once with a waiting page, repair stops
   telling the reader to delete the one file recovery
