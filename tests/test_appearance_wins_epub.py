@@ -178,7 +178,7 @@ def test_first_screen_describes_the_real_starter_shelf(monkeypatch):
         assert "algumas obras curtas escritas" not in page
         assert "ainda não uma grande biblioteca" not in page
         starter = re.search(
-            r"Comece pelas obras iniciais.*?</p>", page, re.S)
+            r"As obras iniciais são clássicos.*?</p>", page, re.S)
         assert starter
         assert not re.search(r"\b\d+ (obras|clássicos)\b",
                              starter.group(0))

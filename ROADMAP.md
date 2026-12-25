@@ -5169,6 +5169,25 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.14 (2026-12-25): the empty first
+  screen stops repeating itself. Hidden clients on
+  the published 0.42.13 (common 4, hurried 6,
+  technical 8) measured the signing warning in three
+  wordings and "nothing leaves this computer" four
+  times in ~829 words before any book. The first-run
+  guide's folded section no longer restates the
+  visible lead and the starter form's honest detail
+  almost word for word: it keeps the authors, the
+  CC0 texts and the per-work rights in one short
+  paragraph, and the lead no longer repeats the
+  no-network fact the form states beside the button.
+  Every truth the old text stated stays on the page
+  (pinned by the first-screen truth tests); the page
+  is 804 words. Still open, named: no search box on
+  the empty first screen, no progress count while
+  the starter works stock or a book first opens,
+  two identical chapter selectors, and the low
+  findings carried from 0.42.13.
 - [x] Release 0.42.13 (2026-12-25): a redirect away from
   the named shelf is a refusal in words, never a
   traceback. Hidden clients on the published 0.42.12

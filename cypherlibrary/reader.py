@@ -10779,7 +10779,8 @@ class Reader:
             prefix += f" --data {shlex.quote(self.data_dir)}"
         return f"<code>{_esc(prefix)} {rest}</code>"
 
-    def _starter_form(self, continuing: bool = False) -> str:
+    def _starter_form(self, continuing: bool = False,
+                      compact: bool = False) -> str:
         """The one-click starter-works button (form-token guarded).
 
         This replaces the old first-run instruction to run a
@@ -10822,21 +10823,22 @@ class Reader:
                 "not check these editions yourself; nothing "
                 "leaves this computer unless you switch the "
                 "network on.</p>")
-            + "<details><summary>"
-            + self._t("The honest detail, in full")
-            + "</summary>"
-            + self._t(
-                "<p class=\"meta\">One honest detail before the "
-                "click: putting these works here signs their "
-                "catalog records with this shelf's own key — the "
-                "same key that signs what you publish — even "
-                "though you did not check these editions "
-                "yourself; they came with LIV, each stating its "
-                "rights and where its copy came from. That is why "
-                "their cards say “catalogued by you (this "
-                "shelf)”. Nothing leaves this computer unless "
-                "you switch the network on.</p>")
-            + "</details>"
+            + ("" if compact else
+               "<details><summary>"
+               + self._t("The honest detail, in full")
+               + "</summary>"
+               + self._t(
+                   "<p class=\"meta\">One honest detail before the "
+                   "click: putting these works here signs their "
+                   "catalog records with this shelf's own key — the "
+                   "same key that signs what you publish — even "
+                   "though you did not check these editions "
+                   "yourself; they came with LIV, each stating its "
+                   "rights and where its copy came from. That is why "
+                   "their cards say “catalogued by you (this "
+                   "shelf)”. Nothing leaves this computer unless "
+                   "you switch the network on.</p>")
+               + "</details>")
             + self._t(
                 "<p><button class=\"primary\" type=\"submit\">Continue from "
                 "where it stopped</button></p></form>"
@@ -11485,9 +11487,8 @@ class Reader:
                 "<p><strong>Complete public-domain classics in "
                 "Portuguese already come with LIV</strong> — one "
                 "click puts the starter works on your shelf, "
-                "ready to read offline, with nothing accessed on "
-                "the network. It is optional, and works you do "
-                "not want can be removed.</p>")
+                "ready to read offline. It is optional, and works "
+                "you do not want can be removed.</p>")
             + self._starter_form()
             + "<details><summary>"
             + self._t("What comes with LIV, and why nothing "
@@ -11495,17 +11496,15 @@ class Reader:
             + "</summary>"
             + intro
             + self._t(
-                "<p><strong>Start with the starter works that come "
-                "with the LIV</strong> — complete public-domain "
-                "classics in Portuguese, such as Machado de Assis, "
-                "Eça de Queirós, and José de Alencar, plus a few "
-                "short texts written for CypherLibrary and "
-                "dedicated to the public domain (CC0). Each work "
-                "states its rights and where its copy came from. "
-                "Nothing is accessed on the network; one click "
-                "and they are here, ready to read offline. It is a "
-                "starter shelf: it grows with the books you bring "
-                "and the shelves you connect to.</p>")
+                "<p>The starter works are complete public-domain "
+                "classics in Portuguese — authors such as Machado "
+                "de Assis, Eça de Queirós, and José de Alencar — "
+                "plus a few short texts written for CypherLibrary "
+                "and dedicated to the public domain (CC0). Each "
+                "work states its rights and where its copy came "
+                "from. It is a starter shelf: it grows with the "
+                "books you bring and the shelves you connect "
+                "to.</p>")
             + "</details>"
             + self._t(
                 "<p><strong>Or bring your own — a work of yours, or "
