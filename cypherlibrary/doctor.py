@@ -729,13 +729,13 @@ class _Audit:
                          "from a safety copy (backup) if what they "
                          "held matters, or leave them and the file "
                          "will be rewritten without them",
-                         suggestion_pt="nenhum livro se perdeu: "
-                         "este arquivo guarda estado "
-                         "derivado/pessoal e as entradas nomeadas "
-                         "não estão sendo carregadas — restaure o "
-                         "arquivo de uma cópia de segurança se o "
-                         "que elas guardavam importa, ou deixe "
-                         "assim e elas somem na próxima gravação")
+                         suggestion_pt=f"nenhum livro se perdeu: "
+                         f"o arquivo {filename} guarda estado "
+                         f"derivado/pessoal e as entradas nomeadas "
+                         f"não estão sendo carregadas — restaure o "
+                         f"arquivo de uma cópia de segurança se o "
+                         f"que elas guardavam importa, ou deixe "
+                         f"assim e elas somem na próxima gravação")
             if not isinstance(data, dict):
                 # Every derived loader (holdings, full-text index,
                 # render cache, reading progress, drafts, display,
@@ -791,10 +791,11 @@ class _Audit:
                  "this file is derived/personal state, so no book "
                  "is lost; deleting it is safe and it will be "
                  "rebuilt or restarted empty",
-                 suggestion_pt="nenhum livro se perdeu: este "
-                 "arquivo guarda estado derivado/pessoal e pode "
-                 "ser apagado sem risco — ele será reconstruído "
-                 "ou recomeçará vazio")
+                 suggestion_pt=f"nenhum livro se perdeu: o "
+                 f"arquivo {filename} guarda estado "
+                 f"derivado/pessoal e pode ser apagado sem "
+                 f"risco — ele será reconstruído ou recomeçará "
+                 f"vazio")
         # The full-text index key is derived too, but it is not JSON:
         # an unusable one only means cached entries stop verifying
         # and are re-extracted, never that a book is lost.

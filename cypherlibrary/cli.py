@@ -499,6 +499,42 @@ def _printable(text: str) -> str:
         or char in "\u200c\u200d" else "?" for char in text)
 
 
+_STATS_STATE_SHAPES = {
+    # filename -> (type the loader expects, what it holds, in words)
+    "notes.json": (list, "as notas assinadas"),
+    "holdings.json": (dict, "o mapa de quem guarda cada obra"),
+    "reading.json": (dict, "o seu progresso de leitura"),
+}
+
+
+def _damaged_stats_state_files(data_dir) -> list:
+    """State files ``stats`` would otherwise read as zero in
+    silence (hidden clients on 0.42.0, tech F3-4 residual): a
+    present notes/holdings/reading file holding JSON ``null``, the
+    wrong top-level shape, or unparseable bytes loads empty in
+    every loader, so the counts came out 0 with no word that
+    anything was lost. Returns [(filename, what_it_holds)] for each
+    damaged file, reading at most a bounded prefix — this is a
+    naming check, not an audit (``doctor`` is the audit)."""
+    damaged = []
+    base = Path(data_dir)
+    for filename, (shape, holds) in _STATS_STATE_SHAPES.items():
+        path = base / filename
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            if path.stat().st_size > 64 * 1024 * 1024:
+                damaged.append((filename, holds))
+                continue
+            data = json.loads(path.read_bytes())
+        except (OSError, ValueError):
+            damaged.append((filename, holds))
+            continue
+        if not isinstance(data, shape):
+            damaged.append((filename, holds))
+    return damaged
+
+
 def _year_words(year: int | None) -> str:
     """A record's year as a person reads it: -44 is 44 BC, never a
     bare minus sign a reader has to decode.  No year (and the year 0
@@ -4459,6 +4495,13 @@ def _main_impl(argv: list[str] | None = None) -> int:
               f"{values.get('works_pending', 0)} esperando o "
               f"restante, {values.get('chunks', 0)} parte(s) em "
               f"{values.get('chunk_bytes', 0)} bytes.")
+        for filename, holds in _damaged_stats_state_files(data_dir):
+            print(f"Atenção: o arquivo {filename}, que guarda "
+                  f"{holds}, está danificado ou com formato "
+                  f"inesperado — o que ele guardava não está sendo "
+                  f"carregado e os números acima não o contam. "
+                  f"Nenhum livro se perdeu; rode o comando doctor "
+                  f"para a conferência completa.")
         print("Detalhe técnico, em inglês, para quem for "
               "investigar:")
         for key, value in values.items():

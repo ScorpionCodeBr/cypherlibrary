@@ -5026,6 +5026,32 @@ not code.
   ``stats`` output keys themselves, ``list``/``search``
   wording, and the import-catalog refusal lines (the
   technical client's wider M1 lot 2).
+- [x] Release 0.42.2 (2026-12-25): damaged state files are
+  named wherever their counts are shown, and repair's
+  machine summary counts what its exit code counts.
+  Hidden clients on the published 0.42.1 (common 8.0,
+  hurried 7.5, technical 5.5) confirmed the technical
+  residuals: (1) ``stats`` read a ``notes.json`` /
+  ``holdings.json`` / ``reading.json`` holding JSON
+  ``null`` (or the wrong shape, or unparseable bytes) as
+  a legitimate zero in silence; it now names each damaged
+  file in Portuguese, says what it held is not being
+  loaded and that no book is lost, and points at
+  ``doctor``. (2) ``repair --json`` reported
+  ``summary.unrepairable: 0`` on runs whose exit code was
+  1 because the only problem was a blocking skip; the
+  summary now carries ``blocking_skipped`` and
+  ``problems`` -- the count the exit code answers to --
+  and a ``manifests.json`` holding ``null`` counts once,
+  not twice (the per-work "pinned but no manifest"
+  echoes of that one file are suppressed; the file-level
+  report keeps the remedy). (3) The doctor's Portuguese
+  suggestions for derived files now name the file, like
+  the English detail always did. Still open, named: the
+  cap+1 size wording in import-directory / fetch-list
+  refusals, the English-only listing commands (health,
+  trust list, peers, and kin), cross-tab duplicate notes,
+  and silent progress regression from a stale form.
 - [x] Release 0.42.1 (2026-12-25): the terminal's refusals
   speak Portuguese first and name the field at fault.
   Hidden clients on the published 0.42.0 (common 9.5,

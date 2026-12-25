@@ -246,6 +246,14 @@ class RepairReport:
                 s.dropped_total for s in self.state_files),
             "unrepairable": len(self.unrepairable),
             "skipped": len(self.skipped),
+            "blocking_skipped": sum(
+                1 for item in self.skipped if item.blocking),
+            # The count the exit code answers to: unrepairable
+            # issues plus blocking skips. A reader of only
+            # ``unrepairable`` saw 0 on a run whose exit code was
+            # 1 (hidden clients on 0.42.0, tech F2 residual);
+            # ``problems`` never disagrees with ``exit_code``.
+            "problems": self.unfixable_count,
         }
 
     def to_dict(self) -> dict:
@@ -275,6 +283,7 @@ class _Repair:
         self.manifests: dict[str, Manifest] = {}
         self.pending: dict[str, Manifest] = {}
         self.manifests_complete = True
+        self.manifests_file_unusable = False
         self.pinned: set[str] = set()
         # Planned state rewrites: filename -> (kept entries, stamp)
         # where stamp is (size, mtime_ns) at read time, re-checked
@@ -864,6 +873,8 @@ class _Repair:
                 if (self.path / filename).exists() or \
                         (self.path / filename).is_symlink():
                     self.manifests_complete = False
+                    if filename == "manifests.json":
+                        self.manifests_file_unusable = True
                 continue
             malformed = duplicates = 0
             for item in entries:
@@ -1127,16 +1138,24 @@ class _Repair:
                     "book; " + self._work_way(work_id),
                 )
 
-        for work_id in sorted(self.pinned - set(self.manifests)
-                              - set(self.pending)):
-            self.issue(
-                "works",
-                f"{self._work_label(work_id)} is pinned here but "
-                f"has no manifest on this shelf, so nothing of it "
-                f"is held; repair keeps the pin rather than "
-                f"silently unpinning",
-                self._work_way(work_id, unpin=True),
-            )
+        # When manifests.json itself is unusable, every pinned
+        # work would echo the same root cause as its own issue —
+        # one damaged file counted as many problems (hidden
+        # clients on 0.42.1, tech (b): the plain text said "2
+        # problem(s)" for the single null file). The file-level
+        # report above already names it and its remedy; the
+        # per-work echoes are suppressed, not the problem.
+        if not self.manifests_file_unusable:
+            for work_id in sorted(self.pinned - set(self.manifests)
+                                  - set(self.pending)):
+                self.issue(
+                    "works",
+                    f"{self._work_label(work_id)} is pinned here but "
+                    f"has no manifest on this shelf, so nothing of it "
+                    f"is held; repair keeps the pin rather than "
+                    f"silently unpinning",
+                    self._work_way(work_id, unpin=True),
+                )
 
     # -- applying --------------------------------------------------------
     def apply_state_rewrites(self) -> None:
