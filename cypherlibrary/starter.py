@@ -398,6 +398,11 @@ def _starter_works() -> tuple[StarterWork, ...]:
     return _STARTER_WORKS
 
 
+def starter_planned_count() -> int:
+    """Total number of starter works shipped with LIV."""
+    return len(_starter_works())
+
+
 def __getattr__(name: str):
     if name == "STARTER_WORKS":
         return _starter_works()

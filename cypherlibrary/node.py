@@ -81,6 +81,12 @@ from .ratelimit import CHUNK as RATE_CHUNK
 from .ratelimit import RateLimiter
 from .rendercache import RenderCache
 from .reputation import ReputationBook, sanitize_reputation
+from .safety import (
+    AdmissionLedger,
+    AdmissionPolicy,
+    ContentDenylist,
+    ContentFilter,
+)
 from .search import SearchFilters, search_records
 from .sharedstate import LockedDict, LockedSet, locked
 from .statefile import (
@@ -1497,6 +1503,13 @@ class Node:
         # Works the operator explicitly unpinned: sync must not
         # quietly re-pin them next round. ``allow_work`` lifts this.
         self.declined: set[str] = LockedSet(lock=state)
+        # Local anti-spam admission ledger, fail-closed illegal/unwanted
+        # content hash denylist, and metadata filter (see safety.py).
+        self.admission_ledger = AdmissionLedger(path=self.path)
+        self.content_denylist = ContentDenylist(path=self.path)
+        self.content_filter = (
+            ContentFilter.load(self.path) if self.path is not None
+            else ContentFilter())
         # Local trash for in-memory shelves; a shelf with a path
         # keeps trashed bytes under trash/ instead (see
         # stash_in_trash). Never synced, served or bundled.
@@ -2587,6 +2600,8 @@ class Node:
         run here."""
         if self.trust_list.is_blocked(record.curator):
             return False
+        if self.content_denylist.is_denied(record.work_id):
+            return False
         if not self._statement_accepts(record.curator, record.created_at):
             # Revoked (or rotated-away) key: refused either way, so
             # refuse before signature verification — a flood signed
@@ -3570,6 +3585,56 @@ class Node:
             "chunks_removed": before - len(self.chunks),
             "bytes_freed": freed,
         }
+
+    def ban_content(self, work_id: str, reason: str = "illegal",
+                    note: str = "") -> dict:
+        """Permanently ban ``work_id`` locally and purge bytes & records.
+
+        Records the verified work hash in ``content_denylist.json``
+        (fail-closed), adds it to ``declined``, purges any held chunks,
+        manifest, pending download, render cache, full-text index, and
+        catalog records pointing to it so it is never served or
+        re-accepted on future syncs.
+        """
+        added = self.content_denylist.deny(work_id, reason=reason, note=note)
+        self.pinned.discard(work_id)
+        self.fulltext_index.discard(work_id)
+        self.render_cache.discard(work_id)
+        manifest = self.manifests.pop(work_id, None)
+        pending = self.pending.pop(work_id, None)
+        if work_id not in self.declined and \
+                len(self.declined) < MAX_DECLINED_WORKS:
+            self.declined.add(work_id)
+        removed_records = [
+            rid for rid, rec in list(self.records.items())
+            if rec.work_id == work_id]
+        for rid in removed_records:
+            self.records.pop(rid, None)
+        candidate_cids = set()
+        for held in (manifest, pending):
+            if held is not None:
+                candidate_cids.update(held.chunk_ids)
+        before = len(self.chunks)
+        freed = self._prune_unreferenced(candidate_cids)
+        self._save()
+        return {
+            "work_id": work_id,
+            "reason": reason,
+            "newly_banned": added,
+            "records_removed": len(removed_records),
+            "chunks_removed": before - len(self.chunks),
+            "bytes_freed": freed,
+        }
+
+    def set_content_filter(self, content_filter: ContentFilter) -> None:
+        """Replace and persist the local unwanted-content metadata filter."""
+        self.content_filter = content_filter
+        if self.path is not None:
+            content_filter.save(self.path)
+
+    def set_admission_policy(self, policy: AdmissionPolicy) -> None:
+        """Update the local anti-spam admission policy."""
+        self.admission_ledger.policy = policy
 
     # -- local trash -----------------------------------------------------
     def _trash_file(self, work_id: str):
@@ -5193,6 +5258,20 @@ class Node:
                 # still can.
                 report["rejected"] += 1
                 continue
+            if self.content_denylist.is_denied(record.work_id):
+                # Banned content hash (illegal/unwanted): refused before
+                # verification and never fetched or catalogued.
+                report["rejected"] += 1
+                continue
+            if self.content_filter.match_reason(
+                title=record.title,
+                author=record.author,
+                tags=record.tags,
+                description=getattr(record, "description", ""),
+            ) is not None:
+                # Blocked by operator's local unwanted-content filter.
+                report["rejected"] += 1
+                continue
             # An exact duplicate of a held record was verified when
             # first accepted; verifying it again on every sync (and
             # again inside add_record) made a re-sync of a large
@@ -5216,13 +5295,21 @@ class Node:
                 if not record.verify():
                     report["rejected"] += 1
                     continue
-            if record.record_id not in self.records \
-                    and not admit(record.curator):
-                # Deferred by a sync budget: not stored and
-                # never wanted, so a deferred record cannot drive
-                # fetching or pinning either. Another curator's
-                # admitted record for the same work still can.
-                continue
+            if record.record_id not in self.records:
+                if not admit(record.curator):
+                    # Deferred by a sync budget: not stored and
+                    # never wanted, so a deferred record cannot drive
+                    # fetching or pinning either. Another curator's
+                    # admitted record for the same work still can.
+                    continue
+                extra_exempt = (
+                    self.pin_policy.curators
+                    if self.pin_policy is not None else frozenset())
+                admitted_spam, _reason = self.admission_ledger.admit(
+                    record.curator, extra_exempt=extra_exempt)
+                if not admitted_spam:
+                    report["rejected"] += 1
+                    continue
             if self.add_record(record, save=False, _preverified=True):
                 report["records"] += 1
             if declared_non_book_kind(record.format) \

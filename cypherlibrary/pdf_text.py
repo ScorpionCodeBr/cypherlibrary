@@ -3031,7 +3031,7 @@ def _assign_page_images(
     return images
 
 
-def extract_pdf_text(data: bytes) -> PdfText:
+def extract_pdf_text(data: bytes, progress=None) -> PdfText:
     """Pages of plain text (and the raster images each page
     paints, the internal links each page carries, and the
     document outline) from PDF bytes. Raises
@@ -3041,6 +3041,9 @@ def extract_pdf_text(data: bytes) -> PdfText:
     and a scanned PDF returns pages with images and no text rather
     than an error."""
     objects, ordered = _open_pdf(data)
+    planned_pages = len(ordered)
+    if progress is not None:
+        progress(0, planned_pages)
     budget = [MAX_TOTAL_STREAM_BYTES]
     budget_chars = [MAX_TEXT_CHARS]
     cmap_cache: dict[int, dict[bytes, str]] = {}
@@ -3123,6 +3126,8 @@ def extract_pdf_text(data: bytes) -> PdfText:
             page.note = "part of this page could not be read: " + \
                 "; ".join(sorted(set(notes)))
         result.pages.append(page)
+        if progress is not None:
+            progress(index, planned_pages)
     if len(ordered) >= MAX_PAGES:
         result.truncated = True
     return result

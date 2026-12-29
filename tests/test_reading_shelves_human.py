@@ -159,9 +159,9 @@ def test_chapter_mark_form_also_at_the_end_and_it_works(shelf):
     status, _, page = shelf.request(
         "GET", f"/read/{epub.work_id}?open=1")
     assert status == 200
-    assert page.count('class="chapter-mark"') == 2
+    assert page.count('class="chapter-mark"') == 1
     assert page.rfind('class="chapter-mark"') > page.find("</article>")
-    assert page.count("Marcar onde você parou") == 2
+    assert page.count("Marcar onde você parou") == 1
     # The end form is a real form: its chapter saves the place.
     end_form = page.rsplit('class="chapter-mark"', 1)[1]
     anchor = re.findall(r'<option value="(titulo-\d+)"', end_form)[1]

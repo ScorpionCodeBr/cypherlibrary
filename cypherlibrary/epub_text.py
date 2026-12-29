@@ -41915,7 +41915,7 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
         title_heading=title_heading), elements)
 
 
-def extract_epub_text(data: bytes) -> EpubText:
+def extract_epub_text(data: bytes, progress=None) -> EpubText:
     """``_extract_epub_text`` with the module's promise kept
     at the boundary: a RecursionError from hostile nesting
     anywhere the per-chapter cap does not reach (the package
@@ -41923,13 +41923,13 @@ def extract_epub_text(data: bytes) -> EpubText:
     caller already handles, never a RecursionError reaching
     the reader or full-text search."""
     try:
-        return _extract_epub_text(data)
+        return _extract_epub_text(data, progress=progress)
     except RecursionError as error:
         raise EpubTextError(
             "EPUB markup nests too deeply to read here") from error
 
 
-def _extract_epub_text(data: bytes) -> EpubText:
+def _extract_epub_text(data: bytes, progress=None) -> EpubText:
     """Extract an EPUB's reading order as plain-text chapters.
 
     Raises EpubTextError only when the file is not a readable EPUB
@@ -41981,6 +41981,10 @@ def _extract_epub_text(data: bytes) -> EpubText:
         if not spine:
             raise EpubTextError("EPUB states no reading order (empty spine)")
 
+        planned_chapters = min(len(spine), MAX_CHAPTERS)
+        if progress is not None:
+            progress(0, planned_chapters)
+
         # Archive path -> manifest media type, for vetting the images
         # chapters embed: the manifest must not call a member one
         # type while its name claims another.
@@ -41999,6 +42003,8 @@ def _extract_epub_text(data: bytes) -> EpubText:
         stylesheet_bytes = [0]
 
         for index, idref in enumerate(spine):
+            if progress is not None and index > 0:
+                progress(min(index, planned_chapters), planned_chapters)
             fallback = f"Chapter {index + 1}"
             if len(result.chapters) >= MAX_CHAPTERS:
                 result.truncated = True
@@ -42202,6 +42208,8 @@ def _extract_epub_text(data: bytes) -> EpubText:
                 b for b in chapter.blocks if isinstance(b, str)]
             result.chapters.append(chapter)
             chapter_paths.append(resolved)
+            if progress is not None:
+                progress(min(index + 1, planned_chapters), planned_chapters)
             if result.truncated:
                 break
     # Vet the chapters' raw link references against the whole

@@ -176,6 +176,7 @@ from .starter import (STARTER_COLLECTION_NAME,
                        is_bundled_starter_work,
                        note_stocking_consented,
                        restore_starter_work, seed_starter,
+                       starter_planned_count,
                        stocking_consented,
                        starter_stocking_needed,
                        starter_work_id_for_title)
@@ -8408,7 +8409,10 @@ def _dedupe_by_work(records: list[CatalogRecord]) -> list[CatalogRecord]:
 
 
 def _slug(title: str) -> str:
-    slug = re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-").lower()
+    folded = "".join(
+        ch for ch in unicodedata.normalize("NFKD", title)
+        if not unicodedata.combining(ch))
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", folded).strip("-").lower()
     return slug[:80] or "work"
 
 
@@ -8587,6 +8591,7 @@ class Reader:
         # not yet claimed), by the same one-time name: the real
         # count so far, never a percent or an estimate.
         self._stocking_jobs: dict[str, dict] = {}
+        self._finished_stocking_names: dict[str, float] = {}
         self._stocking_lock = threading.Lock()
         # Searches inside the books, running or kept, by their
         # random name: the query, the shelf they searched, the
@@ -9516,18 +9521,32 @@ class Reader:
             # instead of printing the cap as if it were the ask
             # (hidden clients, 2026-12-24: a 20-digit ask was
             # named as part 1,000,000,000, which nobody typed).
-            return ("<p class=\"meta\">" + self._tf(
+            shortened = len(part_ask) > 50
+            shown_ask = _esc(part_ask[:50]) + ("…" if shortened else "")
+            template = (
+                "You asked for part {0} (shortened), but this book "
+                "has only {1} [[1:part|parts]] — you are on the "
+                "last part (part {2})."
+                if shortened else
                 "You asked for part {0}, but this book has only "
                 "{1} [[1:part|parts]] — you are on the last part "
-                "(part {2}).",
-                _esc(part_ask[:50]), self._num(total),
+                "(part {2}).")
+            return ("<p class=\"meta\">" + self._tf(
+                template, shown_ask, self._num(total),
                 self._num(total)) + "</p>")
         if part_ask:
-            return ("<p class=\"meta\">" + self._tf(
+            shortened = len(part_ask) > 50
+            shown_ask = _esc(part_ask[:50]) + ("…" if shortened else "")
+            template = (
+                "You asked for part “{0}” (shortened), but a book's "
+                "parts are numbered from 1 — you are on the first "
+                "part (part 1 of {1})."
+                if shortened else
                 "You asked for part “{0}”, but a book's parts "
                 "are numbered from 1 — you are on the first "
-                "part (part 1 of {1}).",
-                _esc(part_ask[:50]), self._num(total)) + "</p>")
+                "part (part 1 of {1}).")
+            return ("<p class=\"meta\">" + self._tf(
+                template, shown_ask, self._num(total)) + "</p>")
         if part is None or total < 1 or 1 <= part <= total:
             return ""
         if part > total:
@@ -10309,7 +10328,7 @@ class Reader:
             work_id, entries, entry, kind=kind)
         return (
             before + self._part_notice(part, len(parts), part_ask)
-            + strip + after_strip + passage_strip + form
+            + strip + after_strip + passage_strip
             + self._parts_nav(work_id, chosen, len(parts),
                               opening=True)
             + article
@@ -10319,11 +10338,7 @@ class Reader:
                 work_id, entries, entry, named)
             + "</article>"
             + self._parts_nav(work_id, chosen, len(parts))
-            + footer(chosen, len(parts),
-                     self._chapter_mark_form(
-                         work_id, entries, entry, kind=kind,
-                         brief=True) if entries else form,
-                     end=end))
+            + footer(chosen, len(parts), form, end=end))
 
     def _places_of(self, records, data: bytes, work_id: str):
         """``(entries, total)`` a held work's reading page carries,
@@ -10963,9 +10978,25 @@ class Reader:
                 "slow computer -- you do not need to do anything: "
                 "this page moves on by itself and takes you to "
                 "your shelf as soon as they are there.")
+        with self._stocking_lock:
+            running_job = self._stocking_jobs.get(name)
+        if running_job is not None:
+            done, total = self._stocking_live_count(running_job)
+        else:
+            marker = interrupted_stocking(self.node)
+            if marker is not None:
+                done, total = marker
+            else:
+                done, total = 0, starter_planned_count()
+        count_html = (
+            '<p class="reading-strip" id="estado"><strong>'
+            + self._stocking_count(done, total) + "</strong></p>"
+            + f'<p><progress value="{done}" max="{total}"></progress></p>'
+            if total else "")
         body = (
             self._t("<h1>Putting works on your shelf</h1>")
             + '<p class="reading-strip">' + doing + "</p>"
+            + count_html
             + self._t(
                 "<p class=\"meta\">Nothing is downloaded: these "
                 "works already come with LIV, and they are being "
@@ -11035,6 +11066,20 @@ class Reader:
             name: job for name, job in self._stocking_jobs.items()
             if job["result"] is None
             or job["finished"] + STOCKING_RESULT_SECONDS > now}
+        self._finished_stocking_names = {
+            name: finished for name, finished
+            in self._finished_stocking_names.items()
+            if finished + STOCKING_RESULT_SECONDS > now}
+
+    def stocking_step_finished(self, name: str) -> bool:
+        """True only when ``name`` belonged to a stocking that actually
+        finished on this server and whose landing was already claimed."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name or ""):
+            return False
+        now = time.monotonic()
+        with self._stocking_lock:
+            self._prune_stocking_jobs(now)
+            return name in self._finished_stocking_names
 
     def stocking_status(self, name: str,
                         automatic: bool = True) -> tuple | None:
@@ -11073,14 +11118,28 @@ class Reader:
                         job = other
                         break
                 if job is None:
+                    marker = interrupted_stocking(self.node)
+                    init_done, init_total = (
+                        marker if marker is not None
+                        else (0, starter_planned_count()))
                     job = {"action": step[0], "started": now,
-                           "done": 0, "total": 0, "current": "",
-                           "result": None, "finished": 0.0}
+                           "done": init_done, "total": init_total,
+                           "current": "", "result": None,
+                           "finished": 0.0}
                     starting = job
                 self._stocking_jobs[name] = job
             elif job["result"] is not None:
+                result = job["result"]
                 del self._stocking_jobs[name]
-                return job["result"]
+                if result[0] == "redirect":
+                    while len(self._finished_stocking_names) \
+                            >= MAX_STOCKING_STEPS:
+                        oldest = min(
+                            self._finished_stocking_names,
+                            key=self._finished_stocking_names.__getitem__)
+                        del self._finished_stocking_names[oldest]
+                    self._finished_stocking_names[name] = now
+                return result
         if starting is not None:
             threading.Thread(
                 target=self._stocking_worker, args=(starting,),
@@ -11388,23 +11447,25 @@ class Reader:
             + self._starter_form(continuing=True)
             + "</div>")
 
-    def stocking_step_gone_page(self) -> bytes:
+    def stocking_step_gone_page(self,
+                                finished: bool | None = None) -> bytes:
         """A stocking step that no longer counts, in plain words.
 
-        When the shelf already holds the starter works, the step
-        is gone because the stocking it belonged to already
-        finished -- saying "nothing was done now, use the button
-        again" there lied about a success and pointed at a button
-        the home page no longer shows (hidden clients,
-        2026-12-24). That case gets its own honest page; only a
-        shelf still missing works keeps the try-again words.
+        When the step belonged to a stocking that actually finished
+        (``finished=True``), say honestly that the shelf is already
+        stocked (served with HTTP 200). An invented or expired step
+        (``finished=False``) never claims it belonged to a finished
+        stocking, even when the shelf happens to be stocked already.
+        Calling with ``finished=None`` preserves the direct-call
+        check against ``starter_stocking_needed``.
         """
-        try:
-            needed = starter_stocking_needed(
-                self.node, self._own_curator_key())
-        except Exception:
-            needed = True
-        if not needed:
+        if finished is None:
+            try:
+                finished = not starter_stocking_needed(
+                    self.node, self._own_curator_key())
+            except Exception:
+                finished = False
+        if finished:
             body = (
                 self._t("<h1>Your shelf is already stocked</h1>")
                 + self._t(
@@ -16388,7 +16449,11 @@ class Reader:
              want_page: int = 1, want_error: str = "",
              finished_page: int = 1,
              finished_error: str = "") -> bytes:
-        if kind not in KIND_TABS:
+        unknown_kind = ""
+        if kind and kind not in KIND_TABS:
+            unknown_kind = kind
+            kind = ""
+        elif kind not in KIND_TABS:
             kind = ""
         # Article tabs highlight by relevance by default (likes
         # and comments, decayed); books stay alphabetical, and
@@ -16398,10 +16463,34 @@ class Reader:
         # year the record states, or newest in the catalog -- so a
         # book just imported is findable instead of lost among
         # thirty classics. Relevance stays reachable by address.
-        if sort not in (("relevance", "recent", "title") if kind
-                        else ("author", "title", "year", "recent",
-                              "relevance")):
+        allowed_sorts = (("relevance", "recent", "title") if kind
+                         else ("author", "title", "year", "recent",
+                               "relevance"))
+        unknown_sort = ""
+        if sort and sort not in allowed_sorts:
+            unknown_sort = sort
             sort = "relevance" if kind else "author"
+        elif sort not in allowed_sorts:
+            sort = "relevance" if kind else "author"
+        param_notice = ""
+        if unknown_kind:
+            shown = _esc(unknown_kind[:50]) + (
+                "…" if len(unknown_kind) > 50 else "")
+            param_notice += (
+                '<p class="meta">'
+                + self._tf(
+                    "The shelf tab “{0}” does not exist — "
+                    "showing your books.", shown)
+                + "</p>")
+        if unknown_sort:
+            shown = _esc(unknown_sort[:50]) + (
+                "…" if len(unknown_sort) > 50 else "")
+            param_notice += (
+                '<p class="meta">'
+                + self._tf(
+                    "The order “{0}” does not exist — "
+                    "showing the default order.", shown)
+                + "</p>")
         if error:
             body = (self._t("<h1>Your shelf</h1>")
                     + self._search_form_if_works()
@@ -16624,6 +16713,7 @@ class Reader:
                           ("recent", "Most recent")))
                   + "</p>") if catalog else ""))
             + (self._article_tab_theory(sort) if kind else "")
+            + param_notice
             + order_note
             + note
             # Shelf headings only make sense in the grouped
@@ -18654,6 +18744,10 @@ class Reader:
                            "list_page": list_page, "page": None,
                            "error": False, "finished": 0.0,
                            "started": time.monotonic(),
+                           "done": 0, "total": 0,
+                           "unit": ("sections" if kind == "epub"
+                                    else ("pages" if kind == "pdf"
+                                          else "")),
                            "large_text": large_text,
                            "event": threading.Event()}
                     self._preparing_jobs[name] = job
@@ -18704,7 +18798,8 @@ class Reader:
             '<p class="reading-strip">'
             + strip
             + "</p>"
-            '<p class="meta">'
+            + self._preparing_progress_html(job)
+            + '<p class="meta">'
             + self._preparing_elapsed(job)
             + " "
             + self._t(
@@ -18731,6 +18826,23 @@ class Reader:
         return self._render(title, body, refresh_url=status,
                             refresh_seconds=PREPARING_REFRESH_SECONDS)
 
+    def _preparing_progress_html(self, job: dict) -> str:
+        """Real section/page count from the extractor while preparing."""
+        with self._preparing_lock:
+            done = int(job.get("done", 0))
+            total = int(job.get("total", 0))
+            unit = job.get("unit", "")
+        if total <= 0 or unit not in ("sections", "pages"):
+            return ""
+        text = self._tf(
+            "{0} of {1} [[1:section prepared|sections prepared]]."
+            if unit == "sections" else
+            "{0} of {1} [[1:page prepared|pages prepared]].",
+            self._num(done), self._num(total))
+        return (
+            f'<p class="reading-strip" id="estado"><strong>{text}</strong></p>'
+            f'<p><progress value="{done}" max="{total}"></progress></p>')
+
     def _preparing_elapsed(self, job: dict) -> str:
         """How long this preparation has been running, in words.
 
@@ -18738,11 +18850,8 @@ class Reader:
         reload -- no count, no elapsed time, nothing that moved
         -- while the stocking page right beside it showed its
         count and its clock (hidden clients on 0.40.10, common
-        F2). A preparation has no honest fraction to show: the
-        extractor does not report one, and inventing a percent
-        would be a lie. What is true is the clock, so the page
-        shows it, with the same words the stocking page uses,
-        and it changes at every 2-second reload."""
+        F2). The extractor now reports its real section/page
+        count as it goes, and the clock stays beside it."""
         return self._tf(
             "It started {0} [[0:second|seconds]] ago.",
             self._num(int(time.monotonic()
@@ -18762,6 +18871,11 @@ class Reader:
         # computer between them. The bytes are discarded -- the
         # kept showing is the product; the status address calls
         # read_page again and it answers from the cache.
+        def progress(done: int, total: int) -> None:
+            with self._preparing_lock:
+                job["done"] = done
+                job["total"] = total
+
         with self._preparing_run_lock:
             page = None
             try:
@@ -18769,7 +18883,8 @@ class Reader:
                     job["work_id"], job["part"], job["destination"],
                     job["find"], passage=job["passage"],
                     list_page=job["list_page"],
-                    part_ask=job.get("part_ask", ""))
+                    part_ask=job.get("part_ask", ""),
+                    progress=progress)
             except Exception as error:  # a plain answer, never
                 # a page reloading for ever
                 try:
@@ -18848,7 +18963,8 @@ class Reader:
                     "soon as it is ready. After that, this book "
                     "opens right away on this machine."))
                 + "</p>"
-                '<p class="meta">'
+                + self._preparing_progress_html(job)
+                + '<p class="meta">'
                 + self._preparing_elapsed(job)
                 + " "
                 + self._t(
@@ -19073,7 +19189,8 @@ class Reader:
                   destination: str = "", find: str = "",
                   passage: int = 0,
                   list_page: int = 0,
-                  part_ask: str = "") -> bytes | None:
+                  part_ask: str = "",
+                  progress=None) -> bytes | None:
         """TXT in place as plain text, MD rendered through the closed
         subset in ``markdown.py``, EPUB/PDF in place as extracted
         plain text. Returns None when the work is not held or no
@@ -19143,7 +19260,8 @@ class Reader:
                 end=end)
         entry = self.reading.get(work_id)
         if any(r.format == "epub" for r in records):
-            epub, entries, total = self._epub_body(data, work_id)
+            epub, entries, total = self._epub_body(
+                data, work_id, progress=progress)
             # No characters read is no book read (broken or empty):
             # that page explains itself and gets no end block.
             epub_end = self._showing_end(epub) if total > 0 else ""
@@ -19201,7 +19319,6 @@ class Reader:
             return self._render(
                 title, header + self._part_notice(part, len(parts), part_ask)
                 + strip + passage_strip
-                + self._chapter_mark_form(work_id, entries, entry)
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
                 + f"<article{lang}>"
@@ -19211,20 +19328,17 @@ class Reader:
                     work_id, entries, entry)
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
-                # Marking the place where the reading actually
-                # stops -- at the end -- not only back at the top
-                # of a whole book. The same form, the same
-                # server-side percent; no script either way.
+                # One chapter selector on the page, at the end where
+                # the reading stops (hidden clients on 0.42.13).
                 + footer(chosen, len(parts),
-                         self._chapter_mark_form(
-                             work_id, entries, entry, brief=True),
+                         self._chapter_mark_form(work_id, entries, entry),
                          end=epub_end))
         if any(r.format == "pdf" for r in records):
             # A PDF already reads page by page inside the showing;
             # a long one now also splits into reading parts at its
             # own page boundaries, outline and page links leading
             # to the part that carries their page.
-            showing = self._pdf_body(data, work_id)
+            showing = self._pdf_body(data, work_id, progress=progress)
             # A PDF with no page shown, or only its outline, was
             # not read here; its own note is the whole answer.
             pdf_end = (self._showing_end(showing)
@@ -20015,7 +20129,7 @@ class Reader:
         except OSError:
             pass
 
-    def _epub_body(self, data: bytes, work_id: str):
+    def _epub_body(self, data: bytes, work_id: str, progress=None):
         """Chapters as escaped plain text, with the images
         each chapter embeds shown where the chapter places them in
         reading order, collapsible sections rebuilt as bare
@@ -20069,7 +20183,13 @@ class Reader:
             return kept
         _load_text_extractors()
         try:
-            book = extract_epub_text(data)
+            if progress is not None:
+                try:
+                    book = extract_epub_text(data, progress=progress)
+                except TypeError:
+                    book = extract_epub_text(data)
+            else:
+                book = extract_epub_text(data)
         except EpubTextError:
             # The extractor's English operator detail stays out
             # of the page, exactly as at the add door: the person
@@ -20274,7 +20394,7 @@ class Reader:
         self._keep_showing(work_id, "epub", context, *showing)
         return showing
 
-    def _pdf_body(self, data: bytes, work_id: str) -> str:
+    def _pdf_body(self, data: bytes, work_id: str, progress=None) -> str:
         """Pages as escaped plain text with the raster images each
         page paints shown where the page paints them, in
         content-stream order, a contents list from the document
@@ -20300,7 +20420,13 @@ class Reader:
             return kept[0]
         _load_text_extractors()
         try:
-            book = extract_pdf_text(data)
+            if progress is not None:
+                try:
+                    book = extract_pdf_text(data, progress=progress)
+                except TypeError:
+                    book = extract_pdf_text(data)
+            else:
+                book = extract_pdf_text(data)
         except PdfTextError:
             # As with EPUB above: no English operator detail on
             # the page, only what happened and what to do.
@@ -24024,23 +24150,26 @@ def make_reader_server(
                         self._html(None)
                 else:
                     self._html(answer)
-            elif path.startswith("/channel/downloading/"):
+            elif (path == "/channel/downloading"
+                  or path.startswith("/channel/downloading/")):
                 # One channel download, by the random name only
                 # its waiting page carried: the waiting page again
                 # while it runs, the channel page with the ending
                 # said plainly when it is done, and an honest
-                # "no longer counts" page for a well-formed name
-                # whose download is gone.
-                answer = reader.channel_downloading_status(
-                    path.removeprefix("/channel/downloading/"))
+                # "no longer counts" page for a missing, short, or
+                # expired address (never the generic book-not-found
+                # 404).
+                name = (path.removeprefix("/channel/downloading/")
+                        if path.startswith("/channel/downloading/")
+                        else "")
+                answer = (reader.channel_downloading_status(name)
+                          if name else None)
                 if answer is None:
-                    name = path.removeprefix("/channel/downloading/")
-                    if re.fullmatch(r"[A-Za-z0-9_-]{32,64}", name):
-                        self._html(
-                            reader.channel_downloading_gone_page(),
-                            status=400)
-                    else:
-                        self._html(None)
+                    status = (400 if re.fullmatch(
+                        r"[A-Za-z0-9_-]{32,64}", name) else 404)
+                    self._html(
+                        reader.channel_downloading_gone_page(),
+                        status=status)
                 else:
                     self._html(answer)
             elif path.startswith("/searching/"):
@@ -24164,13 +24293,25 @@ def make_reader_server(
                 # reads: the same state page without the reload
                 # that would steal focus. Anything else in the
                 # query changes nothing and is never reflected.
+                name = path.removeprefix("/stocking/")
                 result = reader.stocking_status(
-                    path.removeprefix("/stocking/"),
+                    name,
                     automatic=parse_qs(parsed.query).get(
                         "manual", [""])[0] != "1")
                 if result is None:
-                    self._html(reader.stocking_step_gone_page(),
-                               status=400)
+                    try:
+                        stocked = not starter_stocking_needed(
+                            reader.node, reader._own_curator_key())
+                    except Exception:
+                        stocked = False
+                    if stocked and reader.stocking_step_finished(name):
+                        self._html(
+                            reader.stocking_step_gone_page(finished=True),
+                            status=200)
+                    else:
+                        self._html(
+                            reader.stocking_step_gone_page(finished=False),
+                            status=400)
                 else:
                     self._send_stocking(result)
             elif path == "/removed":
@@ -24357,13 +24498,15 @@ def make_reader_server(
                             # Too long to parse: keep the asker's
                             # own digits so the notice on the page
                             # names what was asked, not the cap.
-                            part_ask = raw_part[:50]
+                            # Keep 51 chars so _part_notice knows
+                            # when the value was shortened past 50.
+                            part_ask = raw_part[:51]
                     elif raw_part:
                         # Not a number at all (words, -1, 2.5):
                         # the book still opens at the first part,
                         # but the page names what was asked for
                         # instead of landing there in silence.
-                        part_ask = raw_part[:50]
+                        part_ask = raw_part[:51]
                     find = params.get("achar", [""])[0][:MAX_QUERY_LENGTH]
                     def _counted(name):
                         raw = params.get(name, [""])[0].strip()

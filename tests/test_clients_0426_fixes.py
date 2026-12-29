@@ -111,10 +111,9 @@ def test_reading_page_says_each_progress_sentence_once(tmp_path):
         assert page.count("Seu progresso:") == 1
         assert page.count(
             "Guardado só nesta máquina; nunca sincronizado.") == 1
-        # Both chapter forms still exist and work, but the long
-        # explanation (with its own "kept only on this machine")
-        # is printed once, by the top form.
-        assert page.count('class="chapter-mark"') == 2
+        # One chapter selector on the page (at the end where reading
+        # stops), with its explanation printed once.
+        assert page.count('class="chapter-mark"') == 1
         assert page.count("A porcentagem é calculada do próprio "
                           "livro") == 1
         # The work page has no strip: its form keeps the line.
