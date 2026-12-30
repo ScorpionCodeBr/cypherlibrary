@@ -101,7 +101,7 @@ def _read_regular_capped(path: Path, cap: int) -> bytes | None:
     outrun the budget either.
     """
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
     except OSError:
         return None
     try:
