@@ -1,0 +1,141 @@
+name: Windows Installer (.exe) Real Verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/windows/**'
+      - 'scripts/build_windows_installer.py'
+      - 'site/download/*.exe'
+      - '.github/workflows/windows-installer-verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-verify-liv
+  cancel-in-progress: true
+
+jobs:
+  verify-shipped-and-fresh-exe:
+    name: Install, Execute, Upgrade & Uninstall LIV .exe on Windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify SHA-256 of shipped Windows artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem "site\download\*.sha256" | ForEach-Object {
+            $line = (Get-Content $_.FullName -Raw).Trim()
+            $parts = $line -split '\s+'
+            $expected = $parts[0].ToLowerInvariant()
+            $file = Join-Path "site\download" $parts[1]
+            if (-not (Test-Path $file)) { throw "Missing artifact: $file" }
+            $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) {
+              throw "SHA-256 mismatch for $($parts[1]): expected $expected, got $actual"
+            }
+            Write-Host "[OK] SHA-256 verified: $($parts[1])"
+          }
+
+      - name: Silently install, execute, upgrade, and uninstall shipped .exe on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = Get-ChildItem "site\download\CypherLibrary-Setup-*.exe" | Sort-Object Name | Select-Object -Last 1
+          if (-not $exe) { throw "No CypherLibrary-Setup-*.exe found" }
+          Write-Host "Testing shipped installer: $($exe.Name)"
+
+          $instDir = Join-Path $env:LOCALAPPDATA "Programs\CypherLibraryTest"
+          $userData = Join-Path $env:LOCALAPPDATA "CypherLibrary"
+          New-Item -ItemType Directory -Force -Path $userData | Out-Null
+          $sentinel = Join-Path $userData "sentinel_shelf_keep.txt"
+          Set-Content -Path $sentinel -Value "user-books-must-survive-uninstall"
+
+          # 1. Clean silent install
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "/S", "/D=$instDir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Silent install failed with exit code $($p.ExitCode)" }
+
+          # 2. Verify installed layout & registry
+          foreach ($rel in @("python\python.exe", "python\pythonw.exe", "cypherlibrary.pyz", "liv_launcher.pyw", "Desinstalar.exe")) {
+            $full = Join-Path $instDir $rel
+            if (-not (Test-Path $full)) { throw "Expected installed file missing: $full" }
+          }
+          $reg = Get-ItemProperty "HKCU:\Software\CypherLibrary" -ErrorAction Stop
+          Write-Host "[OK] Installed to $($reg.InstallLocation)"
+
+          # 3. Execute bundled embedded Python + installed cypherlibrary.pyz
+          $py = Join-Path $instDir "python\python.exe"
+          $pyz = Join-Path $instDir "cypherlibrary.pyz"
+          & $py $pyz --help | Select-Object -First 5
+          if ($LASTEXITCODE -ne 0) { throw "Installed cypherlibrary.pyz --help failed ($LASTEXITCODE)" }
+          Write-Host "[OK] Bundled Python executed installed cypherlibrary.pyz cleanly"
+
+          # 4. Upgrade-in-place re-install over existing directory
+          $p2 = Start-Process -FilePath $exe.FullName -ArgumentList "/S", "/D=$instDir" -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "Upgrade-in-place install failed ($($p2.ExitCode))" }
+          Write-Host "[OK] Upgrade-in-place install succeeded"
+
+          # 5. Silent uninstall and verify user shelf preserved
+          $uninst = Join-Path $instDir "Desinstalar.exe"
+          $u = Start-Process -FilePath $uninst -ArgumentList "/S", "_?=$instDir" -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "Silent uninstall failed ($($u.ExitCode))" }
+          Start-Sleep -Seconds 2
+          if (-not (Test-Path $sentinel)) { throw "CRITICAL: User shelf data was deleted by uninstaller!" }
+          if (Test-Path "HKCU:\Software\CypherLibrary") { throw "Registry key HKCU:\Software\CypherLibrary was not removed" }
+          Write-Host "[OK] Silent uninstall removed program/registry and preserved user shelf sentinel"
+
+      - name: Run Python safety & core tests natively on Windows
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify safety.py & Windows tests natively on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install pynacl pytest
+          python -m pytest tests/test_safety.py tests/test_clients_04215_fixes.py -q
+
+      - name: Rebuild fresh .exe from main (with safety.py) via NSIS and test it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            $nsisDir = "C:\Program Files (x86)\NSIS"
+            if (Test-Path $nsisDir) {
+              $env:Path += ";$nsisDir"
+            } else {
+              choco install nsis -y --no-progress
+              $env:Path += ";C:\Program Files (x86)\NSIS"
+            }
+          }
+          makensis /VERSION
+          python scripts/build_windows_installer.py . dist-fresh
+          $freshExe = Get-ChildItem "dist-fresh\CypherLibrary-Setup-*.exe" | Select-Object -First 1
+          if (-not $freshExe) { throw "Fresh .exe was not produced" }
+
+          $freshInst = Join-Path $env:LOCALAPPDATA "Programs\CypherLibraryFresh"
+          $pf = Start-Process -FilePath $freshExe.FullName -ArgumentList "/S", "/D=$freshInst" -Wait -PassThru
+          if ($pf.ExitCode -ne 0) { throw "Fresh installer failed ($($pf.ExitCode))" }
+
+          $py = Join-Path $freshInst "python\python.exe"
+          $pyz = Join-Path $freshInst "cypherlibrary.pyz"
+          & $py -c "import sys; sys.path.insert(0, r'$pyz'); import cypherlibrary.safety as s; print('SAFETY_OK', hasattr(s, 'AdmissionPolicy'))"
+          if ($LASTEXITCODE -ne 0) { throw "Fresh .exe failed safety.py import check" }
+
+          $uf = Start-Process -FilePath (Join-Path $freshInst "Desinstalar.exe") -ArgumentList "/S", "_?=$freshInst" -Wait -PassThru
+          if ($uf.ExitCode -ne 0) { throw "Fresh uninstaller failed ($($uf.ExitCode))" }
+          Write-Host "[OK] Freshly rebuilt .exe with safety.py passed install, import, and uninstall on Windows!"
+
+      - name: Upload verified fresh Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: liv-windows-installer-verified
+          path: dist-fresh/*
+          retention-days: 30
