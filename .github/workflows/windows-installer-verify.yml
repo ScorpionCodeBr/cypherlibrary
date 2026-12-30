@@ -18,29 +18,70 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify-shipped-and-fresh-exe:
-    name: Install, Execute, Upgrade & Uninstall LIV .exe on Windows
-    runs-on: windows-latest
-    timeout-minutes: 25
+  build-fresh-exe:
+    name: Build fresh 64-bit LIV .exe (amd64-unicode) via NSIS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify SHA-256 of shipped Windows artifacts
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install NSIS (with amd64-unicode stubs) and build fresh .exe
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nsis
+          makensis -VERSION
+          python3 scripts/build_windows_installer.py . dist-fresh
+          ls -lh dist-fresh/
+
+      - name: Upload freshly built 64-bit LIV installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: liv-windows-installer-verified
+          path: dist-fresh/*
+          retention-days: 30
+
+  verify-shipped-and-fresh-exe:
+    name: Install, Execute, Upgrade & Uninstall LIV .exe on Windows
+    needs: build-fresh-exe
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Prevent CRLF conversion
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download freshly built 64-bit LIV .exe
+        uses: actions/download-artifact@v4
+        with:
+          name: liv-windows-installer-verified
+          path: dist-fresh
+
+      - name: Verify SHA-256 of shipped and fresh Windows artifacts
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Get-ChildItem "site\download\*.sha256" | ForEach-Object {
-            $line = (Get-Content $_.FullName -Raw).Trim()
-            $parts = $line -split '\s+'
-            $expected = $parts[0].ToLowerInvariant()
-            $file = Join-Path "site\download" $parts[1]
-            if (-not (Test-Path $file)) { throw "Missing artifact: $file" }
-            $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne $expected) {
-              throw "SHA-256 mismatch for $($parts[1]): expected $expected, got $actual"
+          foreach ($dir in @("site\download", "dist-fresh")) {
+            Get-ChildItem "$dir\*.sha256" | ForEach-Object {
+              $line = (Get-Content $_.FullName -Raw).Trim()
+              $parts = $line -split '\s+'
+              $expected = $parts[0].ToLowerInvariant()
+              $file = Join-Path $dir $parts[1]
+              if (-not (Test-Path $file)) { throw "Missing artifact: $file" }
+              $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+              if ($actual -ne $expected) {
+                throw "SHA-256 mismatch for $($parts[1]): expected $expected, got $actual"
+              }
+              Write-Host "[OK] SHA-256 verified ($dir): $($parts[1])"
             }
-            Write-Host "[OK] SHA-256 verified: $($parts[1])"
           }
 
       - name: Silently install, execute, upgrade, and uninstall shipped .exe on Windows
@@ -48,7 +89,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $exe = Get-ChildItem "site\download\CypherLibrary-Setup-*.exe" | Sort-Object Name | Select-Object -Last 1
-          if (-not $exe) { throw "No CypherLibrary-Setup-*.exe found" }
+          if (-not $exe) { throw "No shipped CypherLibrary-Setup-*.exe found" }
           Write-Host "Testing shipped installer: $($exe.Name)"
 
           $instDir = Join-Path $env:LOCALAPPDATA "Programs\CypherLibraryTest"
@@ -74,7 +115,7 @@ jobs:
           $pyz = Join-Path $instDir "cypherlibrary.pyz"
           $ver = & $py $pyz --version
           if ($LASTEXITCODE -ne 0) { throw "Installed cypherlibrary.pyz --version failed ($LASTEXITCODE)" }
-          Write-Host "[OK] Bundled Python executed installed cypherlibrary.pyz cleanly: $ver"
+          Write-Host "[OK] Bundled Python executed shipped cypherlibrary.pyz cleanly: $ver"
 
           # 4. Upgrade-in-place re-install over existing directory
           $p2 = Start-Process -FilePath $exe.FullName -ArgumentList "/S", "/D=$instDir" -Wait -PassThru
@@ -88,9 +129,37 @@ jobs:
           Start-Sleep -Seconds 2
           if (-not (Test-Path $sentinel)) { throw "CRITICAL: User shelf data was deleted by uninstaller!" }
           if (Test-Path "HKCU:\Software\CypherLibrary") { throw "Registry key HKCU:\Software\CypherLibrary was not removed" }
-          Write-Host "[OK] Silent uninstall removed program/registry and preserved user shelf sentinel"
+          Write-Host "[OK] Shipped .exe silent uninstall removed program/registry and preserved user shelf sentinel"
 
-      - name: Run Python safety & core tests natively on Windows
+      - name: Silently install, execute (with safety.py), upgrade, and uninstall fresh 64-bit .exe on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $freshExe = Get-ChildItem "dist-fresh\CypherLibrary-Setup-*.exe" | Select-Object -First 1
+          if (-not $freshExe) { throw "Fresh .exe was not found in dist-fresh" }
+          Write-Host "Testing freshly built 64-bit installer: $($freshExe.Name)"
+
+          $freshInst = Join-Path $env:LOCALAPPDATA "Programs\CypherLibraryFresh"
+          $userData = Join-Path $env:LOCALAPPDATA "CypherLibrary"
+          $sentinel = Join-Path $userData "sentinel_shelf_keep.txt"
+
+          $pf = Start-Process -FilePath $freshExe.FullName -ArgumentList "/S", "/D=$freshInst" -Wait -PassThru
+          if ($pf.ExitCode -ne 0) { throw "Fresh installer failed ($($pf.ExitCode))" }
+
+          $py = Join-Path $freshInst "python\python.exe"
+          $pyz = Join-Path $freshInst "cypherlibrary.pyz"
+          $ver = & $py $pyz --version
+          if ($LASTEXITCODE -ne 0) { throw "Fresh cypherlibrary.pyz --version failed ($LASTEXITCODE)" }
+          & $py -c "import sys; sys.path.insert(0, r'$pyz'); import cypherlibrary.safety as s; print('SAFETY_OK', hasattr(s, 'AdmissionPolicy'))"
+          if ($LASTEXITCODE -ne 0) { throw "Fresh .exe failed safety.py import check" }
+
+          $uf = Start-Process -FilePath (Join-Path $freshInst "Desinstalar.exe") -ArgumentList "/S", "_?=$freshInst" -Wait -PassThru
+          if ($uf.ExitCode -ne 0) { throw "Fresh uninstaller failed ($($uf.ExitCode))" }
+          Start-Sleep -Seconds 2
+          if (-not (Test-Path $sentinel)) { throw "CRITICAL: User shelf data was deleted by fresh uninstaller!" }
+          Write-Host "[OK] Fresh 64-bit .exe ($ver) with safety.py passed install, import, and uninstall on Windows!"
+
+      - name: Set up Python for native Windows test suite
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -101,41 +170,3 @@ jobs:
           $ErrorActionPreference = "Stop"
           python -m pip install pynacl pytest
           python -m pytest tests/test_safety.py tests/test_clients_04215_fixes.py -q
-
-      - name: Rebuild fresh .exe from main (with safety.py) via NSIS and test it
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
-            $nsisDir = "C:\Program Files (x86)\NSIS"
-            if (Test-Path $nsisDir) {
-              $env:Path += ";$nsisDir"
-            } else {
-              choco install nsis -y --no-progress
-              $env:Path += ";C:\Program Files (x86)\NSIS"
-            }
-          }
-          makensis /VERSION
-          python scripts/build_windows_installer.py . dist-fresh
-          $freshExe = Get-ChildItem "dist-fresh\CypherLibrary-Setup-*.exe" | Select-Object -First 1
-          if (-not $freshExe) { throw "Fresh .exe was not produced" }
-
-          $freshInst = Join-Path $env:LOCALAPPDATA "Programs\CypherLibraryFresh"
-          $pf = Start-Process -FilePath $freshExe.FullName -ArgumentList "/S", "/D=$freshInst" -Wait -PassThru
-          if ($pf.ExitCode -ne 0) { throw "Fresh installer failed ($($pf.ExitCode))" }
-
-          $py = Join-Path $freshInst "python\python.exe"
-          $pyz = Join-Path $freshInst "cypherlibrary.pyz"
-          & $py -c "import sys; sys.path.insert(0, r'$pyz'); import cypherlibrary.safety as s; print('SAFETY_OK', hasattr(s, 'AdmissionPolicy'))"
-          if ($LASTEXITCODE -ne 0) { throw "Fresh .exe failed safety.py import check" }
-
-          $uf = Start-Process -FilePath (Join-Path $freshInst "Desinstalar.exe") -ArgumentList "/S", "_?=$freshInst" -Wait -PassThru
-          if ($uf.ExitCode -ne 0) { throw "Fresh uninstaller failed ($($uf.ExitCode))" }
-          Write-Host "[OK] Freshly rebuilt .exe with safety.py passed install, import, and uninstall on Windows!"
-
-      - name: Upload verified fresh Windows installer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: liv-windows-installer-verified
-          path: dist-fresh/*
-          retention-days: 30
