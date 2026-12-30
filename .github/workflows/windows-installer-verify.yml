@@ -72,9 +72,9 @@ jobs:
           # 3. Execute bundled embedded Python + installed cypherlibrary.pyz
           $py = Join-Path $instDir "python\python.exe"
           $pyz = Join-Path $instDir "cypherlibrary.pyz"
-          & $py $pyz --help | Select-Object -First 5
-          if ($LASTEXITCODE -ne 0) { throw "Installed cypherlibrary.pyz --help failed ($LASTEXITCODE)" }
-          Write-Host "[OK] Bundled Python executed installed cypherlibrary.pyz cleanly"
+          $ver = & $py $pyz --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed cypherlibrary.pyz --version failed ($LASTEXITCODE)" }
+          Write-Host "[OK] Bundled Python executed installed cypherlibrary.pyz cleanly: $ver"
 
           # 4. Upgrade-in-place re-install over existing directory
           $p2 = Start-Process -FilePath $exe.FullName -ArgumentList "/S", "/D=$instDir" -Wait -PassThru
