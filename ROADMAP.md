@@ -5169,6 +5169,29 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.21 (2026-12-31): resuming a book
+  by the obvious button. Hidden clients on 0.42.20
+  (manual 8.5, technical 8.5, hurried 7.5) found
+  that "Read here" on the shelf, the record page
+  and the search results always opened part 1 even
+  with progress saved — only the home page's
+  Continue block resumed — that the reading page's
+  progress form opened at 0% for a book saved from
+  part 7 of 29, recording "reading, 0%" beside a
+  home page saying "part 7 of 29", and that the
+  chapter selector opened on the first chapter, so
+  one hurried save recorded chapter 1. A work card
+  now carries Continue itself when the book is
+  mid-reading (reading from the start stays on the
+  record page); the progress form standing on the
+  very part a percent-less save came from opens
+  with the percent that part implies; and the
+  chapter selector opens on the last chapter that
+  starts in or before the part being read. Still
+  open, named: a large PDF whose images the reader
+  cannot extract is not yet named as image-less on
+  its reading page, and the empty first screen's
+  volume and repetition.
 - [x] Release 0.42.20 (2026-12-31): the channel's
   new-books list survives a restart. Hidden clients
   on 0.42.19 (manual 8.0, technical 8.5, hurried

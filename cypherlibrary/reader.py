@@ -8174,7 +8174,8 @@ def _record_line(node: Node, record: CatalogRecord,
                  available_on_network: bool = False,
                  show_similar: bool = True,
                  own_key: str = "",
-                 heading_level: int = 3) -> str:
+                 heading_level: int = 3,
+                 reading_entry=None) -> str:
     t = lambda source: translate(language, source)  # noqa: E731
     held = node.has_work(record.work_id)
     kind = getattr(record, "kind", "") or ""
@@ -8238,7 +8239,22 @@ def _record_line(node: Node, record: CatalogRecord,
         word[0].upper() for word in record.title.split()[:2]
         if word and word[0].isalnum()) or "L"
     cover_class = sum(record.work_id.encode()) % 4
-    if held and record.format in _READABLE_FORMATS:
+    # A book mid-reading resumes from its card, by the obvious
+    # button: "Read here" used to open part 1 even with progress
+    # saved, and only the home page's Continue block resumed
+    # (hidden clients on 0.42.20, hurried F1 + common F1). The
+    # card now carries the same Continue the record page leads
+    # with; reading from the start stays on the record page.
+    resuming = (reading_entry is not None
+                and getattr(reading_entry, "status", "") == "reading"
+                and (getattr(reading_entry, "place", "")
+                     or getattr(reading_entry, "part", 0)
+                     or 0 < getattr(reading_entry, "percent", 0) < 100))
+    if held and record.format in _READABLE_FORMATS and resuming:
+        action_label, action_href = (
+            t('Continue where you stopped'),
+            f"/read/{quote(record.work_id)}?to=continuar#continuar")
+    elif held and record.format in _READABLE_FORMATS:
         action_label, action_href = (
             t('Read here'), f"/read/{quote(record.work_id)}")
     elif held:
@@ -8925,6 +8941,19 @@ class Reader:
         status = (values.get("status") if values.get("status")
                   in STATUSES else saved_status)
         percent = values.get("percent", saved_percent)
+        if "percent" not in values and entry is not None \
+                and saved_percent == 0 and entry.part \
+                and entry.part == part and entry.part_total == part_total \
+                and part_total > 1 and part > 1:
+            # Saved from this very part with no percent at all,
+            # the form came back saying "reading, 0%" while the
+            # home page said "you stopped at part 7 of 29" -- two
+            # numbers contradicting each other on the same shelf
+            # (hidden clients on 0.42.20, hurried F2). The field
+            # now opens with the percent this part itself implies
+            # (the start of the part), which the reader can still
+            # change or zero on purpose before saving.
+            percent = round((part - 1) * 100 / part_total)
         note = values.get("note", saved_note)
         options = "".join(
             f"<option value=\"{s}\"{' selected' if s == status else ''}>"
@@ -10045,8 +10074,27 @@ class Reader:
                 "in the text keeps the exact place from now on.")
         return strip + "</p>"
 
+    @staticmethod
+    def _preselect_anchor(entries, anchors, part: int,
+                          fallback: str = "") -> str:
+        """The chapter a mark form should open already chosen:
+        the last indexed chapter that starts in or before the
+        part being read. With no saved place the selector used
+        to open on the first chapter, so one hurried click on
+        "Save this place" recorded chapter 1 (hidden clients on
+        0.42.20, hurried F3)."""
+        if fallback:
+            return fallback
+        chosen = ""
+        for anchor, _heading, _offset in entries:
+            if 1 <= anchors.get(anchor, 0) <= part:
+                if not chosen or anchors[anchor] >= anchors[chosen]:
+                    chosen = anchor
+        return chosen
+
     def _chapter_mark_form(self, work_id, entries, entry,
-                           kind: str = "", brief: bool = False) -> str:
+                           kind: str = "", brief: bool = False,
+                           preselect: str = "") -> str:
         """Mark the place by name, not by typed percent.
 
         No script runs in this reader, so nothing can follow the
@@ -10059,7 +10107,7 @@ class Reader:
         anchor, never a claim about the book."""
         if not entries:
             return ""
-        current = entry.place if entry else ""
+        current = (entry.place if entry else "") or preselect
         named = _chapter_display_labels(entries, self.lang)
         options = "".join(
             f'<option value="{anchor}"'
@@ -10337,7 +10385,10 @@ class Reader:
                     and 0 < entry.percent < 100)),
             work_id, chosen, anchors)
         form = self._chapter_mark_form(
-            work_id, entries, entry, kind=kind)
+            work_id, entries, entry, kind=kind,
+            preselect=self._preselect_anchor(
+                entries, anchors, chosen,
+                fallback=target[0] if target else ""))
         return (
             before + self._part_notice(part, len(parts), part_ask)
             + strip + after_strip + passage_strip
@@ -15385,7 +15436,8 @@ class Reader:
                 _record_line(
                     self.node, record, self.lang,
                     available_on_network=self.network.running,
-                    own_key=self._own_curator_key())
+                    own_key=self._own_curator_key(),
+                             reading_entry=self.reading.get(record.work_id))
                 + '<p class="meta">' + line + "</p>")
         return self._render(self._t("My articles"), "".join(parts))
 
@@ -15973,7 +16025,8 @@ class Reader:
                 available_on_network=self.network.running,
                 own_key=self._own_curator_key(),
                 # Under the labelled shelf's own heading.
-                heading_level=4))
+                heading_level=4,
+                             reading_entry=self.reading.get(record.work_id)))
         return "".join(parts)
 
     # -- showcase (vitrine) --------------------------------------
@@ -16770,7 +16823,8 @@ class Reader:
                 else "".join(_record_line(
                     self.node, r, self.display.language,
                     available_on_network=self.network.running,
-                    own_key=self._own_curator_key())
+                    own_key=self._own_curator_key(),
+                             reading_entry=self.reading.get(r.work_id))
                     for r in records))
                or (self._t(
                    "<p>No articles of this kind on this shelf "
@@ -17309,7 +17363,8 @@ class Reader:
                 _record_line(self.node, hit.record, self.display.language,
                          available_on_network=self.network.running,
                          own_key=self._own_curator_key(),
-                         heading_level=2)
+                         heading_level=2,
+                             reading_entry=self.reading.get(hit.record.work_id))
                 + "<div class=\"meta\">" + how
                 + f"{where}</div><div>{_esc(hit.snippet)}</div>"
                 + f'<div><a href="/read/'
@@ -17597,7 +17652,8 @@ class Reader:
                         self.node, r, self.lang,
                         available_on_network=self.network.running,
                         own_key=self._own_curator_key(),
-                        heading_level=3) for r in shown)
+                        heading_level=3,
+                             reading_entry=self.reading.get(r.work_id)) for r in shown)
                     + ('<p class="meta">' + self._tf(
                         "Showing the first {0} of {1} works.",
                         self._num(len(shown)),
@@ -17703,7 +17759,8 @@ class Reader:
             + ("".join(_record_line(self.node, r, self.lang,
                              available_on_network=self.network.running,
                              own_key=self._own_curator_key(),
-                             heading_level=2)
+                             heading_level=2,
+                             reading_entry=self.reading.get(r.work_id))
                        for r in results)
                or ("" if partial_html else self._t(
                    "<p>No matches with these filters. The filters "
@@ -18385,7 +18442,8 @@ class Reader:
                          + "".join(
                              _record_line(self.node, r, self.lang,
                              available_on_network=self.network.running,
-                             own_key=self._own_curator_key())
+                             own_key=self._own_curator_key(),
+                             reading_entry=self.reading.get(r.work_id))
                              for r in shown)
                          + pager)
         # The look-alikes, under their own heading and in plain
@@ -18456,7 +18514,8 @@ class Reader:
                     _record_line(self.node, r, self.lang,
                     available_on_network=self.network.running,
                     show_similar=False,
-                    own_key=self._own_curator_key())
+                    own_key=self._own_curator_key(),
+                             reading_entry=self.reading.get(r.work_id))
                     for r in shown)
                 + pager)
         if work_id not in self.node.declined or held:
@@ -19510,7 +19569,11 @@ class Reader:
                 # One chapter selector on the page, at the end where
                 # the reading stops (hidden clients on 0.42.13).
                 + footer(chosen, len(parts),
-                         self._chapter_mark_form(work_id, entries, entry),
+                         self._chapter_mark_form(
+                             work_id, entries, entry,
+                             preselect=self._preselect_anchor(
+                                 entries, anchors, chosen,
+                                 fallback=target[0] if target else "")),
                          end=epub_end))
         if any(r.format == "pdf" for r in records):
             # A PDF already reads page by page inside the showing;
@@ -21993,7 +22056,8 @@ class Reader:
                 parts.append(_record_line(self.node, records[0], self.lang,
                                        available_on_network=self.network.running,
                                        own_key=self._own_curator_key(),
-                                       heading_level=2))
+                                       heading_level=2,
+                             reading_entry=self.reading.get(records[0].work_id)))
             else:
                 parts.append(
                     f"<div class=\"work\"><code>{_esc(work_id)}</code> "
@@ -22272,7 +22336,8 @@ class Reader:
             parts.append(self._t("<h2>Catalogued works</h2>") + note + "".join(
                 _record_line(self.node, r, self.lang,
                              available_on_network=self.network.running,
-                             own_key=self._own_curator_key()) for r in shown
+                             own_key=self._own_curator_key(),
+                             reading_entry=self.reading.get(r.work_id)) for r in shown
             ) + pager)
         return self._render(shown_name, "".join(parts))
 
