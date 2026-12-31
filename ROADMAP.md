@@ -5221,6 +5221,34 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.30 (2026-12-31): the showcase's
+  "Read now" shelves that one book, downloads answer
+  a HEAD probe, and a catalog-only book says so.
+  Hidden clients on 0.42.29 (manual 7.5, technical
+  8.5, hurried 6.5) found the showcase click placing
+  all 49 starter works before the one book asked
+  for (hurried HIGH, manual MEDIUM), HEAD refused
+  405 on every route including the resumable
+  download the previous release had just shipped,
+  and a catalog-only work's reading/download
+  addresses answering the generic "may have been
+  removed". `seed_starter_one` now shelves exactly
+  the showcase book under the same signing rules,
+  publishing no collection (the starter collection
+  still lists the whole commons when the starter
+  button runs); HEAD answers the byte doors -- a
+  book's download and the showcase's own files --
+  with the GET's headers and no body, and stays a
+  refusal elsewhere; and a catalog-only address
+  answers 404 with the true state and the doors a
+  copy can arrive through. Still open, named: the
+  home page opening on the showcase instead of the
+  reader's books, reading without "Mark here"
+  saving no place, the stocking page's 5-second
+  refresh against a ~2-second stocking (kept at 5
+  for now: the a11y cost of faster reloads is named
+  in the code, and the showcase fix removes the
+  worst wait), and the 13-destination top bar.
 - [x] Release 0.42.29 (2026-12-31): an empty-shelf
   search says its verdict once, and a book download
   can resume. Hidden clients on 0.42.27 (manual 8.5,

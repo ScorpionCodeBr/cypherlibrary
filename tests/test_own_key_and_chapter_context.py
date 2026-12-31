@@ -125,10 +125,11 @@ def test_the_starter_button_says_whose_key_signs():
         assert page.index("Colocar as obras iniciais na "
                           "prateleira") < page.index(
                               "Um detalhe honesto")
-    # The showcase door stocks the same works, and says so too.
+    # The showcase door stocks that one book (0.42.30), and
+    # says so too, in the same practical words.
     home = reader.vitrine_page().decode()
-    assert "as obras iniciais vêm junto — assinadas com a " \
-        "chave desta prateleira" in home
+    assert "só este livro é colocado na sua prateleira — " \
+        "assinado com a chave da própria prateleira" in home
 
 
 def test_the_honest_words_exist_in_english_too(monkeypatch):

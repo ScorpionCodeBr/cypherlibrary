@@ -163,9 +163,11 @@ def test_head_is_answered_by_liv_never_the_stock_501(shelf):
         status, headers, body = request(base, "HEAD", path)
         # 405, not a GET without a body: reader GETs claim one-time
         # consented stocking steps and prepare books, so a probe
-        # must never run one.
+        # must never run one. (0.42.30: the byte doors -- a book's
+        # /download and the showcase's own files -- do answer
+        # HEAD, with headers only; see test_clients_04229_fixes.)
         assert status == 405, path
-        assert headers["Allow"] == "GET, POST"
+        assert headers["Allow"] == "GET, POST, HEAD"
         assert body == b"" and headers["Content-Length"] == "0"
         assert "Python" not in headers.get("Server", "")
         assert "BaseHTTP" not in headers.get("Server", "")
@@ -183,7 +185,7 @@ def test_head_is_answered_by_liv_never_the_stock_501(shelf):
 def test_other_methods_get_the_same_polite_refusal(shelf, method):
     node, base = shelf
     status, headers, body = request(base, method, "/shelf")
-    assert status == 405 and headers["Allow"] == "GET, POST"
+    assert status == 405 and headers["Allow"] == "GET, POST, HEAD"
     assert b"Python" not in body and b"501" not in body
     assert not node.records  # nothing was changed
 

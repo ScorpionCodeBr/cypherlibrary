@@ -766,6 +766,104 @@ def seed_starter(node, identity, respect_declined: bool = False,
     }
 
 
+def seed_starter_one(node, identity, work_id: str, guard=None) -> dict:
+    """Pin ONE bundled starter work, and no other.
+
+    The showcase's "Read now" used to run the whole
+    ``seed_starter``: a person who clicked to read one book
+    waited while all 49 starter works were decoded, signed and
+    saved first (hidden clients on 0.42.29: hurried persona
+    HIGH, common persona MEDIUM -- two waiting pages before the
+    first line of the book they asked for). Clicking Read is
+    consent for that one book. This shelves exactly it, under
+    the same rules ``seed_starter`` applies to each work --
+    the same preflight refusals (own key blocked or dead on
+    this shelf, decided before anything is touched), the same
+    record in the bundled words, a missing or hurt copy
+    completed unsigned under the record already signed, the
+    operator's own superseded claims for this work dropped --
+    and publishes NO collection: the starter collection lists
+    the whole starter commons, so a one-book click must not
+    sign a one-book list under its name. A later full stocking
+    publishes the collection over every work then held, this
+    one included, exactly as before. No stocking marker is
+    written: one work is one save, with no multi-work count
+    for a reopening to admit.
+    """
+    own_key = identity.public_key_hex
+    if node.trust_list.is_blocked(own_key):
+        raise ValueError(
+            "your curator key is on this shelf's blocklist; "
+            "unblock it ('trust unblock') or seed with another "
+            "key — nothing was signed or pinned")
+    statement = node.key_statement_for(own_key)
+    if statement is not None:
+        successor = (
+            f" Seed with the successor key {statement.successor} "
+            f"({statement.successor_pseudonym}) instead."
+            if statement.successor else "")
+        raise ValueError(
+            f"your curator key is "
+            f"{'revoked' if statement.kind == 'revoke' else 'rotated away'}"
+            f" on this shelf; refusing to sign the starter "
+            f"commons with it.{successor} Nothing was signed or "
+            "pinned")
+    work = next((w for w in _starter_works()
+                 if w.work_id == work_id), None)
+    if work is None:
+        raise ValueError("that is not one of the bundled starter works")
+    with _guard_cm(guard):
+        own = [
+            record for record in node.records_for(work_id)
+            if record.curator == own_key and record.verify()
+        ]
+        newest = max(
+            own, key=lambda r: (r.created_at, r.record_id),
+            default=None)
+        bytes_verify = _held_bytes_verify(node, work)
+        if newest is not None and _starter_record_matches(newest, work) \
+                and bytes_verify:
+            stale = [r for r in own
+                     if not _starter_record_matches(r, work)]
+            if work_id not in node.pinned or stale:
+                node.pinned.add(work_id)
+                node.declined.discard(work_id)
+                for record in stale:
+                    node.records.pop(record.record_id, None)
+                node._save()
+            return {"works": 1, "added": 0, "already": 1,
+                    "total_bytes": work.size}
+        if any(_starter_record_matches(record, work)
+               for record in own):
+            if not bytes_verify:
+                manifest, chunks = split_work(work.data)
+                node.manifests[work_id] = manifest
+                node.chunks.update(chunks)
+            node.pending.pop(work_id, None)
+            node.declined.discard(work_id)
+            node.pinned.add(work_id)
+        else:
+            node.add_work(
+                work.data,
+                identity,
+                save=False,
+                title=work.title,
+                author=work.record_author,
+                language=work.language,
+                format=work.format,
+                year=work.year or None,
+                license=work.record_license,
+                provenance=work.record_provenance,
+                tags=list(work.tags),
+            )
+        for record in own:
+            if not _starter_record_matches(record, work):
+                node.records.pop(record.record_id, None)
+        node._save()
+    return {"works": 1, "added": 1, "already": 0,
+            "total_bytes": work.size}
+
+
 def starter_stocking_needed(node, own_key: str = "") -> bool:
     """Whether stocking would visibly change this shelf, cheaply.
 

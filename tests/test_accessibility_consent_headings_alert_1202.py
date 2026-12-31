@@ -63,11 +63,11 @@ def _no_skipped_level(page):
 
 def test_showcase_consent_stands_before_the_button():
     page = Reader(Node(name="vitrine-1202")).vitrine_page().decode()
-    note = page.find("Na primeira vez, as obras iniciais vêm junto")
+    note = page.find("Na primeira vez, só este livro é colocado")
     button = page.find(">Ler agora</button>")
     form = page.find('action="/showcase/read"')
     assert 0 < note < form < button
-    assert "assinadas com a chave desta prateleira" in page
+    assert "assinado com a chave da própria prateleira" in page
 
 
 def test_showcase_already_here_asks_no_consent_again():
@@ -75,7 +75,7 @@ def test_showcase_already_here_asks_no_consent_again():
     _book(node, SHOWCASE_TITLE)
     page = Reader(node).vitrine_page().decode()
     assert ">Ler agora</a>" in page
-    assert "Na primeira vez, as obras iniciais vêm junto" not in page
+    assert "Na primeira vez, só este livro é colocado" not in page
 
 
 def test_shelf_books_are_headings_and_actions_are_named():

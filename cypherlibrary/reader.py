@@ -177,6 +177,7 @@ from .starter import (STARTER_COLLECTION_NAME,
                        is_bundled_starter_work,
                        note_stocking_consented,
                        restore_starter_work, seed_starter,
+                       seed_starter_one,
                        starter_planned_count,
                        stocking_consented,
                        starter_stocking_needed,
@@ -11178,8 +11179,7 @@ class Reader:
         step = f"/stocking/{name}"
         if action == "showcase":
             doing = self._t(
-                "LIV is putting this book on your shelf. The first "
-                "time, the starter works come with it; that "
+                "LIV is putting this book on your shelf; that "
                 "usually takes a few seconds, and on a slow "
                 "computer it can take longer -- you do not need "
                 "to do anything: this page moves on by itself "
@@ -11197,6 +11197,11 @@ class Reader:
             running_job = self._stocking_jobs.get(name)
         if running_job is not None:
             done, total = self._stocking_live_count(running_job)
+        elif action == "showcase":
+            # This click shelves one book; a marker an interrupted
+            # full stocking left behind is that stocking's count,
+            # not this one's.
+            done, total = 0, 1
         else:
             marker = interrupted_stocking(self.node)
             if marker is not None:
@@ -11348,7 +11353,8 @@ class Reader:
                 if job is None:
                     marker = interrupted_stocking(self.node)
                     init_done, init_total = (
-                        marker if marker is not None
+                        (0, 1) if step[0] == "showcase"
+                        else marker if marker is not None
                         else (0, starter_planned_count()))
                     job = {"action": step[0], "started": now,
                            "done": init_done, "total": init_total,
@@ -11425,6 +11431,10 @@ class Reader:
         """
         with self._stocking_lock:
             done, total = job["done"], job["total"]
+        if job.get("action") == "showcase":
+            # One book, counted by its own job alone: the marker
+            # an interrupted full stocking left counts other works.
+            return done, total
         marker = interrupted_stocking(self.node)
         if marker is not None:
             held, planned = marker
@@ -16270,10 +16280,11 @@ class Reader:
             # could press -- "Read now" before ever hearing what
             # the first press signs (hidden clients, 2026-12-18).
             consent = self._t(
-                "<p class=\"meta\">The first time, the starter "
-                "works come with it — signed with this shelf's "
-                "own key, even though you did not check these "
-                "editions yourself.</p>")
+                "<p class=\"meta\">The first time, this book alone "
+                "is put on your shelf — signed with this shelf's "
+                "own key, even though you did not check this "
+                "edition yourself. The other starter works stay "
+                "one button away, on your shelf.</p>")
         return (
             '<section class="showcase">'
             '<figure style="margin:0">'
@@ -16339,11 +16350,23 @@ class Reader:
         # Clicking Read is consent for this one book, even when
         # its removal outlived its catalog record (so the restore
         # above had nothing to restore under); every other removed
-        # classic stays removed.
+        # classic stays removed. And it shelves THIS book only:
+        # it used to run the whole starter stocking, so a person
+        # who clicked to read one book waited for all 49 works
+        # first (hidden clients on 0.42.29, hurried HIGH /
+        # common MEDIUM). The starter button still stocks the
+        # whole shelf; this door stocks the book it names.
         showcase_id = starter_work_id_for_title(SHOWCASE_TITLE)
         if showcase_id:
             self.node.declined.discard(showcase_id)
-        self.seed_starter_works(progress=progress)
+        if progress is not None:
+            progress(0, 1, SHOWCASE_TITLE)
+        seed_starter_one(self.node, self._curator_identity(),
+                         showcase_id,
+                         guard=lambda: self._add_lock)
+        self.network.note_local_change()
+        if progress is not None:
+            progress(1, 1, "")
         for record in self.node.records.values():
             if record.title == SHOWCASE_TITLE and \
                     self.node.has_work(record.work_id):
@@ -19663,6 +19686,40 @@ class Reader:
             + f"<p><a href=\"/work/{quote(work_id)}\">"
             + self._t("About this work") + "</a></p>")
 
+    def catalog_only_page(self, work_id: str) -> bytes | None:
+        """The catalog-only page, or ``None`` when that is not
+        what happened. A work this shelf knows only as a signed
+        catalog record -- its bytes never arrived here -- used to
+        answer its reading and download addresses with the
+        generic "may have been removed" 404 (hidden clients on
+        0.42.29, technical F5): a wrong explanation for a state
+        the shelf knows exactly, on the very addresses a person
+        follows from the record's own page. This says the state
+        plainly and names the doors that can bring the book:
+        nothing about it was removed, and nothing is fetched
+        behind the person's back to fix it."""
+        records = self.node.records_for(work_id)
+        if not records or self.node.has_work(work_id):
+            return None
+        if self.damaged_page(work_id) is not None:
+            return None
+        title = records[0].title
+        return self._render(
+            title,
+            f"<h1{_lang_attr(records)}>{_esc(title)}</h1>"
+            + self._t(
+                "<p><strong>This book is only in the catalog "
+                "here.</strong> This shelf holds its signed "
+                "record, but not the book itself, so there is "
+                "nothing here to read or download yet -- it was "
+                "not removed; its copy simply never arrived on "
+                "this shelf. A book arrives when a shelf you sync "
+                "with has it, or through <a href=\"/channel\">"
+                "Check for new books</a>; LIV never fetches one "
+                "behind your back.</p>")
+            + f"<p><a href=\"/work/{quote(work_id)}\">"
+            + self._t("About this work") + "</a></p>")
+
     def read_page(self, work_id: str, part: int | None = None,
                   destination: str = "", find: str = "",
                   passage: int = 0,
@@ -22882,7 +22939,8 @@ def make_reader_server(
             for key, value in (extra or {}).items():
                 self.send_header(key, value)
             self.end_headers()
-            self.wfile.write(body)
+            if not getattr(self, "_head_only", False):
+                self.wfile.write(body)
 
         def _send_file(self, path, content_type: str,
                        extra: dict | None = None):
@@ -22899,6 +22957,8 @@ def make_reader_server(
             for key, value in (extra or {}).items():
                 self.send_header(key, value)
             self.end_headers()
+            if getattr(self, "_head_only", False):
+                return
             with open(path, "rb") as handle:
                 while True:
                     chunk = handle.read(1024 * 1024)
@@ -23127,25 +23187,52 @@ def make_reader_server(
                 reader.refresh_from_external_changes()
                 self.run_guarded(self._get, self._send_500)
 
+        def do_HEAD(self):
+            # HEAD answers for the byte doors only -- a book's
+            # download and the showcase's own files -- where a
+            # download manager or a browser probes size and
+            # resumability before committing (hidden clients on
+            # 0.42.29, technical F1: the version that taught
+            # downloads to resume answered that probe 405, so the
+            # probe every resuming client makes failed). Those
+            # GETs change nothing and claim nothing, so answering
+            # with their headers and no body is honest. Every
+            # other address keeps the refusal below: reader GETs
+            # elsewhere claim one-time consented stocking steps,
+            # prepare whole books, and check the channel, so a
+            # probe, a prefetcher, or a health check must never
+            # run one.
+            path = urlparse(self.path).path
+            if path.startswith("/download/") or path in (
+                    "/showcase/book.epub", "/showcase/machado.jpg"):
+                with reader._shelf_gate.shared():
+                    reader.refresh_from_external_changes()
+                    self._head_only = True
+                    self.run_guarded(self._get, self._send_500)
+            else:
+                self._method_not_allowed()
+
         def _method_not_allowed(self):
             self.run_guarded(self._refuse_method, self._send_500)
 
         def _refuse_method(self):
             # Answered by LIV itself, never the stock library's raw
-            # 501 with the Python version in the banner.  HEAD is
-            # a refusal on purpose, not a GET without a body:
-            # reader GETs claim one-time consented stocking steps,
-            # prepare whole books, and check the channel, so a
-            # probe, a prefetcher, or a health check must never run
-            # one.  Constants only, before any guard that would
-            # put a body on a HEAD: nothing about the shelf is
-            # shown and nothing is changed.
+            # 501 with the Python version in the banner.  HEAD
+            # outside the byte doors is a refusal on purpose, not
+            # a GET without a body: reader GETs claim one-time
+            # consented stocking steps, prepare whole books, and
+            # check the channel, so a probe, a prefetcher, or a
+            # health check must never run one.  Constants only,
+            # before any guard that would put a body on a HEAD:
+            # nothing about the shelf is shown and nothing is
+            # changed.
             body = (b"" if self.command == "HEAD" else reader._t(
-                "This window only answers GET and POST. Nothing "
-                "was shown and nothing was changed.").encode(
+                "This window only answers GET, POST, and HEAD "
+                "for a download. Nothing was shown and nothing "
+                "was changed.").encode(
                     "utf-8"))
             self.send_response(405)
-            self.send_header("Allow", "GET, POST")
+            self.send_header("Allow", "GET, POST, HEAD")
             self.send_header("Content-Type",
                              "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -23155,7 +23242,6 @@ def make_reader_server(
             if body:
                 self.wfile.write(body)
 
-        do_HEAD = _method_not_allowed
         do_PUT = _method_not_allowed
         do_DELETE = _method_not_allowed
         do_PATCH = _method_not_allowed
@@ -25118,20 +25204,43 @@ def make_reader_server(
                                      _counted("trecho"),
                                      _counted("lista"),
                                      part_ask=part_ask))
-                    self._html(preparing if preparing is not None
-                               else reader.read_page(
-                                   work_id, part, destination, find,
-                                   passage=_counted("trecho"),
-                                   list_page=_counted("lista"),
-                                   part_ask=part_ask))
+                    page = (preparing if preparing is not None
+                            else reader.read_page(
+                                work_id, part, destination, find,
+                                passage=_counted("trecho"),
+                                list_page=_counted("lista"),
+                                part_ask=part_ask))
+                    if page is None:
+                        # Known only as a catalog record: name
+                        # that state instead of the generic
+                        # "may have been removed", still a 404 --
+                        # nothing here can be read.
+                        page = reader.catalog_only_page(work_id)
+                        self._html(page, status=404 if page
+                                   is not None else 200)
+                    else:
+                        self._html(page)
             elif path.startswith("/download/"):
                 work_id = path.removeprefix("/download/")
                 result = reader.download(work_id) if is_valid_work_id(work_id) else None
                 if result is None:
-                    # A copy damaged here is not a missing book:
-                    # say so, still serving no unverified byte.
-                    self._html(reader.damaged_page(work_id, failed=True)
-                               if is_valid_work_id(work_id) else None)
+                    # A copy damaged here is not a missing book,
+                    # and a catalog-only record is not a removed
+                    # one: say which, still serving no unverified
+                    # byte. The catalog-only answer keeps the 404
+                    # -- nothing here can be downloaded -- with
+                    # the true explanation on it.
+                    fallback = None
+                    fallback_status = 200
+                    if is_valid_work_id(work_id):
+                        fallback = reader.damaged_page(
+                            work_id, failed=True)
+                        if fallback is None:
+                            fallback = reader.catalog_only_page(
+                                work_id)
+                            if fallback is not None:
+                                fallback_status = 404
+                    self._html(fallback, status=fallback_status)
                 else:
                     data, content_type, filename = result
                     # A download a browser or a download manager

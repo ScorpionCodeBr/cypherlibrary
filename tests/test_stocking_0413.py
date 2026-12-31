@@ -178,7 +178,9 @@ def test_fresh_showcase_click_waits_honestly_then_the_book(tmp_path):
             base, "POST", "/showcase/read", {"token": _token(home)})
         assert status == 200
         assert "está colocando este livro na sua prateleira" in waiting
-        assert "as obras iniciais vêm junto" in waiting
+        # 0.42.30: the click shelves this book alone, and the
+        # page no longer promises the whole starter shelf.
+        assert "as obras iniciais vêm junto" not in waiting
         assert "Toda outra obra que você removeu continua " \
                "removida" in waiting
         assert not node.records
