@@ -5192,6 +5192,34 @@ not code.
   cannot extract is not yet named as image-less on
   its reading page, and the empty first screen's
   volume and repetition.
+- [x] Release 0.42.25 (2026-12-31): a search during
+  the placing of the starter works no longer answers
+  as if the missing book did not exist. Hidden
+  clients on 0.42.24 (manual 6.5, technical 7.5,
+  hurried 5.5) found, at high severity from two
+  personas, that searching while the starter works
+  were being placed -- running beside the search,
+  interrupted with the reader's consent already
+  given, or not yet claimed because the reader
+  landed on the search page first -- answered "no
+  matches" or "this shelf keeps no books yet", with
+  the starter button offered as a first run over a
+  consent already given. The catalog search page
+  now carries the same stocking strip as the
+  showcase, the shelf and the work page, before any
+  result or non-result: it states the live count
+  while placing, admits an interrupted placing and
+  offers to continue it, and claims a consented
+  step still waiting for its waiting page's refresh
+  so arriving here first starts the work. The
+  zero-result branch no longer contradicts or
+  repeats the strip. Still open, named: a single
+  EPUB chapter past the extractor's stated cap
+  reads as download-only with no readable text,
+  the empty first screen's volume and repetition,
+  the home page opening on the showcase, the
+  12-destination top bar, and the double wait
+  (placing, then preparing) before a first book.
 - [x] Release 0.42.24 (2026-12-31): an EPUB with no
   usable chapter list earns reading places, and the
   waiting pages are short and calm. Hidden clients

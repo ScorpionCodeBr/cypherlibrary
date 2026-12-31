@@ -17675,6 +17675,22 @@ class Reader:
                     ", ".join(_esc(typed) + " → " + _esc(derived)
                               for typed, derived in expansions))
                 + "</p>")
+        # The stocking state is said on the search page too,
+        # before any result or non-result (hidden clients on
+        # 0.42.24, common F1 HIGH and hurried: a search during
+        # the placing answered "no matches" / "this shelf keeps
+        # no books yet" as if the missing book did not exist,
+        # while the placing was running beside it or stood
+        # interrupted with the reader's consent already given).
+        # The strip also claims a consented step still waiting
+        # for its waiting page's refresh, exactly as landing on
+        # the showcase or the shelf does, so arriving here first
+        # starts the work instead of abandoning it. With a
+        # stocking running or interrupted, the strip is the
+        # truth the zero branch below must not contradict or
+        # repeat: no "keeps no books yet", no starter button
+        # offered as a first run over a consent already given.
+        stocking_strip = self._stocking_strip()
         # Zero in the catalog is never a dead end. Words (above
         # all a quoted phrase) may live inside a book already
         # held here, where the catalog search never looks, so the
@@ -17762,7 +17778,23 @@ class Reader:
                         + '">' + _esc(suggestion) + "</a>")
                     + "</strong></p>")
             running = self._running_stocking()
-            if running is not None:
+            if running is not None and stocking_strip:
+                # The strip above already says the placing,
+                # with the live count and the way back to the
+                # state page; the long wording that used to
+                # stand here said the same placing again, in
+                # other words, with the count repeated. What
+                # the strip does not say, and this branch must,
+                # is the one sentence that keeps the zero
+                # honest: the search only sees what is already
+                # in place.
+                next_steps = (
+                    "<p>" + self._t(
+                        "This search only sees the works "
+                        "already in place, so a book still on "
+                        "its way in can be missing here for a "
+                        "few more seconds.") + "</p>")
+            elif running is not None:
                 # A search during the placing of the starter
                 # works used to answer as if nothing were
                 # happening -- "this shelf keeps no books yet"
@@ -17791,6 +17823,16 @@ class Reader:
                       f'href="/stocking/{sname}">'
                     + self._t("Watch the starter works being placed")
                     + "</a></p>")
+            elif stocking_strip and not held_any:
+                # An interrupted placing, or a consent given
+                # and not yet begun, with nothing held yet: the
+                # strip above admits it and offers to continue.
+                # The "keeps no books yet" branch below would
+                # offer the starter works as a first run over
+                # that consent, and read as if no book were on
+                # its way -- the false negative the hidden
+                # clients met on 0.42.24.
+                next_steps = ""
             elif held_any and _tokens(query):
                 quoted = any(mark in query
                              for mark in ('"', "“", "”", "«", "»"))
@@ -17837,6 +17879,7 @@ class Reader:
             self._t("<h1>Search</h1>")
             + _search_form(query, filters=filters,
                            language=self.lang, node=self.node)
+            + stocking_strip
             + f"<p class=\"meta\">{header}</p>"
             + cut_notice
             + expansions_html

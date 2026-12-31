@@ -131,9 +131,15 @@ def test_search_during_stocking_says_so():
             "done": 3, "total": 49, "current": "",
             "result": None, "finished": 0.0}
     page = reader.search("machado").decode()
-    assert "estão sendo colocadas na sua prateleira agora mesmo" in page
+    # Since 0.42.25 the placing is stated by the stocking
+    # strip the search page now carries (count once, with the
+    # way back to the state page), and the zero branch adds
+    # only the sentence the strip does not carry: this search
+    # only sees the works already in place.
+    assert page.count("estão sendo colocadas na sua prateleira") == 1
     assert "3 de 49" in page
     assert f'href="/stocking/{name}"' in page
-    assert "Acompanhar a colocação das obras iniciais" in page
+    assert "Ver como está andando" in page
+    assert "Esta busca só vê as obras já colocadas" in page
     # The start is not offered again while it is already running.
     assert "Esta prateleira ainda não guarda nenhum livro" not in page
