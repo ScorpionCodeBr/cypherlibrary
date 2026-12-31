@@ -1355,6 +1355,7 @@ _PT_BR: dict[str, str] = {
     "Go back to updating by itself": "Voltar a atualizar sozinha",
     "How this reading was made": "Como esta leitura foi feita",
     "The starter works are being put on your shelf: {0} of {1} [[1:work ready|works ready]].": "As obras iniciais estão sendo colocadas na sua prateleira: {0} de {1} [[1:obra pronta|obras prontas]].",
+    "Another book is being prepared first — yours is waiting its turn. It starts as soon as that one finishes, and this page moves on by itself when your book is ready.": "Outro livro está sendo preparado primeiro — o seu está esperando a vez. Ele começa assim que o outro terminar, e esta página avança sozinha quando o seu livro ficar pronto.",
     "Counting this book's sections — the count appears here as soon as LIV knows it.": "Contando as seções deste livro — a contagem aparece aqui assim que o LIV souber dela.",
     "Counting this book's pages — the count appears here as soon as LIV knows it.": "Contando as páginas deste livro — a contagem aparece aqui assim que o LIV souber dela.",
     "Counting what there is to prepare — the count appears here as soon as LIV knows it.": "Contando o que há para preparar — a contagem aparece aqui assim que o LIV souber dela.",

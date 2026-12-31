@@ -18848,6 +18848,7 @@ class Reader:
                                     else ("pages" if kind == "pdf"
                                           else "")),
                            "large_text": large_text,
+                           "begun": False,
                            "reported": threading.Event(),
                            "event": threading.Event()}
                     self._preparing_jobs[name] = job
@@ -18944,6 +18945,23 @@ class Reader:
             done = int(job.get("done", 0))
             total = int(job.get("total", 0))
             unit = job.get("unit", "")
+            begun = bool(job.get("begun", True))
+        if not begun:
+            # Queued behind another book's preparation (one
+            # preparation at a time, so a weak computer is never
+            # halved): say that, with the same indeterminate bar
+            # -- never the counting sentence, which promises a
+            # count that cannot appear until this book's turn
+            # comes (hidden clients on 0.42.18, hurried F1).
+            return (
+                '<p class="reading-strip" id="estado"><strong>'
+                + self._t(
+                    "Another book is being prepared first — "
+                    "yours is waiting its turn. It starts as "
+                    "soon as that one finishes, and this page "
+                    "moves on by itself when your book is ready.")
+                + "</strong></p>"
+                + "<p><progress></progress></p>")
         if total <= 0 or unit not in ("sections", "pages"):
             # No count yet is not no progress bar: an
             # indeterminate bar and a plain sentence say the
@@ -19009,6 +19027,15 @@ class Reader:
             job["reported"].set()
 
         with self._preparing_run_lock:
+            # The preparation has really begun only now: while
+            # this worker waited for the run lock, the job's page
+            # said it was waiting its turn, not counting a book
+            # nobody had started (hidden clients on 0.42.18: a
+            # PDF queued behind other preparations showed the
+            # counting sentence at every poll for 21 seconds and
+            # never a fraction, which reads as a hang).
+            with self._preparing_lock:
+                job["begun"] = True
             page = None
             try:
                 page = self.read_page(

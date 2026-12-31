@@ -5169,6 +5169,36 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.19 (2026-12-31): a queued
+  preparation says it is waiting its turn, and a
+  PDF's first preparation is about a third faster.
+  Hidden clients on 0.42.18 (manual 7.5, technical
+  9.0, hurried 7.0) measured first readings of
+  18.9 s (an EPUB) and 21.3 s (a 16 MB PDF), the
+  PDF's waiting page showing the counting sentence
+  at every poll and never a fraction. Profiling the
+  exact books showed the extractor's count does
+  flow steadily once a preparation starts -- but
+  preparations run one at a time, so a book clicked
+  while another was preparing sat in the queue
+  under a page claiming it was already being
+  counted; that page now says the book is waiting
+  its turn until its preparation really begins.
+  The same profiling showed PDF extraction
+  tokenizing every content stream twice, once for
+  the text and once to list the page's images; the
+  text pass now collects the painting order in the
+  same pass (pinned equal to the old derivation on
+  crafted streams, and the extracted text, images
+  and links of the 653-page book are byte-identical
+  by digest), cutting its first preparation from
+  a median 11.2 s to 7.3 s on this machine. Still
+  open, named: first-reading speed on a busy
+  machine (a cold large book still costs seconds of
+  preparation; a prepared one opens at once), the
+  channel's new-books list vanishing across a
+  restart until the next check, and the empty
+  first screen's volume and repetition.
 - [x] Release 0.42.18 (2026-12-31): a cut search
   and an over-long header block are named on the
   page. Hidden clients on 0.42.17 (manual 8.5,

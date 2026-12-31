@@ -10,7 +10,7 @@ the EPUB/PDF extractors and the bundled classics first. Each name
 imports its submodule on first access and is then cached here.
 """
 
-__version__ = "0.42.18"
+__version__ = "0.42.19"
 
 _LAZY = {
     "BackupError": ("backup", "BackupError"),

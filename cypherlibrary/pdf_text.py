@@ -1622,7 +1622,8 @@ def _clean_line(value: str) -> str:
 def _page_flow(content: bytes, fonts: dict[str, dict[bytes, str]],
                budget_chars: list[int],
                xobjects: dict[str, int],
-               painted: set) -> list:
+               painted: set,
+               painted_collector: dict | None = None) -> list:
     """One page content stream in drawing order: shown-text lines
     (strings) and painted-image keys (an XObject reference or an
     inline image's hash) interleaved
@@ -1638,6 +1639,18 @@ def _page_flow(content: bytes, fonts: dict[str, dict[bytes, str]],
     current: list[str] = []
     font = ""
     operands: list[tuple[str, object]] = []
+    # The collector, when asked for, records exactly the list
+    # ``_page_images`` would derive from the same tokens -- same
+    # name tracking (names accumulate until an operator or an
+    # inline image clears them), same first-painting wins rule
+    # (the shared ``painted`` set) -- so registration in
+    # ``extract_pdf_text`` no longer tokenizes every content
+    # stream a second time just to list the page's images. The
+    # serving path (``extract_pdf_image``) still derives the
+    # list with ``_page_images`` itself; the two derivations are
+    # the same rules over the same tokens, and the regression
+    # tests pin them equal on crafted streams.
+    collector_names: list[str] = []
 
     def flush() -> None:
         line = _clean_line("".join(current))
@@ -1657,19 +1670,38 @@ def _page_flow(content: bytes, fonts: dict[str, dict[bytes, str]],
 
     for kind, value in _tokenize(content):
         if kind == "inline_image":
+            collector_names.clear()
             if value is not None:
                 key = _inline_key(value)  # type: ignore[arg-type]
                 if key not in painted:
                     flush()
                     painted.add(key)
                     blocks.append(key)
+                if painted_collector is not None \
+                        and key not in painted_collector:
+                    painted_collector[key] = value
             operands.clear()
             continue
         if kind != "operator":
+            if kind == "name" and painted_collector is not None:
+                collector_names.append(str(value))
             operands.append((kind, value))
             if len(operands) > 64:
                 operands.pop(0)
             continue
+        if painted_collector is not None:
+            if value == "Do" and collector_names:
+                ref = xobjects.get(collector_names[-1])
+                key = ("xobject", ref)
+                if ref is not None and key not in painted_collector:
+                    # Recorded in painting order, first painting
+                    # only -- the collector's own key set is the
+                    # dedup, exactly as ``_page_images``' seen
+                    # set is, independent of the text flow's
+                    # ``painted`` set (the two can differ on a
+                    # pathological operand stack).
+                    painted_collector[key] = None
+            collector_names.clear()
         operator = value
         strings = [v for k, v in operands if k == "string"]
         numbers = [v for k, v in operands if k == "number"]
@@ -3001,7 +3033,8 @@ def pdf_structure_problem(data: bytes) -> str:
 def _assign_page_images(
         objects: dict[int, _PdfObject], resources: bytes | None,
         contents: list[bytes], registry: dict,
-        result: PdfText) -> dict:
+        result: PdfText,
+        painted_list: list | None = None) -> dict:
     """The page's listed images by key, registering new ones in
     book order under the per-book cap (past it, pages keep
     their text and the result is marked truncated). Each entry
@@ -3009,9 +3042,14 @@ def _assign_page_images(
     image's translated object). Registration follows painting
     order over the whole page, independent of the text budget,
     so the index an image is listed under is the index
-    :func:`extract_pdf_image` re-derives for it."""
+    :func:`extract_pdf_image` re-derives for it.
+    ``painted_list`` is that painting order already derived by
+    the text flow over the same tokens (see ``_page_flow``);
+    without it, it is derived here with ``_page_images``."""
     images: dict = {}
-    for key, inline in _page_images(objects, resources, contents):
+    for key, inline in (painted_list if painted_list is not None
+                        else _page_images(objects, resources,
+                                          contents)):
         target = inline if inline is not None else objects.get(key[1])
         if target is None:
             continue
@@ -3072,6 +3110,7 @@ def extract_pdf_text(data: bytes, progress=None) -> PdfText:
         contents: list[bytes] = []
         raw_blocks: list = []
         painted: set = set()
+        painted_collector: dict = {}
         xobjects = _xobject_refs(objects, resources)
         for ref in _refs_after(obj.body, b"Contents"):
             content_obj = objects.get(ref)
@@ -3087,7 +3126,8 @@ def extract_pdf_text(data: bytes, progress=None) -> PdfText:
                 continue
             contents.append(content)
             raw_blocks.extend(_page_flow(
-                content, fonts, budget_chars, xobjects, painted))
+                content, fonts, budget_chars, xobjects, painted,
+                painted_collector))
         if budget_chars[0] <= 0:
             result.truncated = True
         # Registration sees every painted image on the page, even
@@ -3099,7 +3139,8 @@ def extract_pdf_text(data: bytes, progress=None) -> PdfText:
         by_key = {
             key: image for key, (image, _) in _assign_page_images(
                 objects, resources, contents, image_registry,
-                result).items()
+                result,
+                painted_list=list(painted_collector.items())).items()
         }
         page.blocks = [
             block if isinstance(block, str) else by_key[block]
