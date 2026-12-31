@@ -406,9 +406,9 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.29</strong> — buscar
-  numa prateleira vazia diz o veredito uma vez só, e
-  baixar um livro pode continuar de onde parou.
+  cadastro. <strong>Versão atual: 0.42.30</strong> — o “Ler agora”
+  da Vitrine coloca só aquele livro na sua prateleira,
+  sem esperar as outras 48 obras iniciais.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -436,22 +436,23 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.29.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.30.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, buscar numa prateleira vazia diz
-  “nenhum resultado” uma vez só, no topo, sem repetir
-  a mesma frase no meio e no fim da página. E baixar
-  um livro aceita continuar de onde parou: o navegador
-  ou o gerenciador de downloads pode pedir o pedaço
-  que falta, em vez de começar do zero.</p>
-  <p>Na versão anterior, um endereço de prateleira mal
-  escrito é recusado em palavras antes de qualquer
-  conexão — espaço no nome, porta que não é número,
-  credencial embutida, pedaço depois do # — e a
-  recusa nunca repete a credencial. O verificador de
-  release recusa do mesmo jeito um manifesto com
-  aninhamento absurdo. E a primeira página de espera
-  do abastecimento avança em um segundo.</p>
+  <p>Nesta versão, o “Ler agora” da Vitrine coloca só
+  o livro da Vitrine na sua prateleira — as outras
+  obras iniciais continuam a um botão de distância,
+  na sua prateleira — e quem baixa um livro pode
+  sondar o download (tamanho e retomada) sem baixar
+  o livro inteiro antes. E um livro que esta
+  prateleira só conhece pelo catálogo diz exatamente
+  isso nas suas páginas de ler e baixar, em vez de
+  “pode ter sido removido”.</p>
+  <p>Na versão anterior, buscar numa prateleira vazia
+  passou a dizer “nenhum resultado” uma vez só, no
+  topo, e baixar um livro passou a aceitar continuar
+  de onde parou: o navegador ou o gerenciador de
+  downloads pode pedir o pedaço que falta, em vez de
+  começar do zero.</p>
   <p>Na versão anterior, um EPUB sem lista de capítulos que o
   LIV possa usar — um capítulo enorme só, ou capítulos
   sem título — não fica mais sem marcador: o LIV põe
@@ -855,7 +856,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.29-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.30-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -872,11 +873,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>036325ff40e4cf8eb8f20fb7bd50ea14952f6b8473bb93fc7bffbc66effe29df</code>;
+  <code>a7aeb18aeb0af74e80281f628f3cff2ba70e050595c9ad7ac93d5f449bb4e8bf</code>;
   pacote compactado
-  <code>4a053023152d6e79ffce135439adca8bf6b4b52b8f3ae9b88e6c034f59313017</code>;
+  <code>7cf5341556cfaedc060fea4155067b7d810ea5f54da357fec6893d4384a90e48</code>;
   arquivo único
-  <code>3908f394ac9d85a908137035264709f5ea90e0098530e4fb0e7c6025c44aa295</code>.</p>
+  <code>d46a4c5882dc83efc5f2130afdc6312d12ddc8aae7c9c4216ca094fd0b3d7824</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
