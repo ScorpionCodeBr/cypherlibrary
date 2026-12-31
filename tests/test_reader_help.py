@@ -123,7 +123,7 @@ def test_starter_button_stocks_empty_shelf_in_one_click(tmp_path):
         assert "putting the starter works on your shelf" in waiting
         assert not node.records
         step = re.search(
-            r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
+            r'<meta http-equiv="refresh" content="1; url=([^"]+)">',
             waiting).group(1)
         # Claiming the step starts the stocking in the background
         # and answers its real count (2026-12-18); follow the

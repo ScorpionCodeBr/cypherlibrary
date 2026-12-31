@@ -149,7 +149,7 @@ def test_full_disk_on_starter_button_is_explained_in_portuguese(
         # that must explain itself.
         assert status == 200
         step = re.search(
-            r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
+            r'<meta http-equiv="refresh" content="1; url=([^"]+)">',
             waiting).group(1)
         # The work runs in the background now (2026-12-18): follow
         # the state page to the refusal it lands on.

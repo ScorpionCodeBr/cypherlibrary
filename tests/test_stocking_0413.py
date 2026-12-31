@@ -67,7 +67,7 @@ def _token(page):
 
 def _step(waiting):
     return re.search(
-        r'<meta http-equiv="refresh" content="0; url=([^"]+)">',
+        r'<meta http-equiv="refresh" content="1; url=([^"]+)">',
         waiting).group(1)
 
 

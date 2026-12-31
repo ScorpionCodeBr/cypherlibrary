@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .statefile import JsonNestingError, loads_bounded_json
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -122,7 +123,14 @@ def load_manifest_file(path: Path) -> dict[str, Any]:
         raise ValueError(
             f"manifesto excede o teto de {MAX_MANIFEST_BYTES} bytes: {p}")
     try:
-        parsed = json.loads(raw.decode("utf-8"))
+        # The bounded parser every other hostile-input importer
+        # uses (hidden clients, 0.42.27, technical F2): a manifest
+        # nested thousands of levels deep made the plain parser
+        # die with a raw RecursionError traceback, while the same
+        # file in import-catalog was refused in plain words.
+        parsed = loads_bounded_json(raw)
+    except JsonNestingError as error:
+        raise ValueError(str(error)) from error
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ValueError(f"manifesto não é JSON UTF-8 válido: {error}") from error
     if not isinstance(parsed, dict):

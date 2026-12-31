@@ -5221,6 +5221,34 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.28 (2026-12-31): hostile
+  spellings are refused in words, and the first
+  stocking waiting page no longer hammers the
+  shelf. Hidden clients on 0.42.27 (manual 8.5,
+  technical 7.5, hurried 8.5) found `sync` letting
+  a space/tab/control character in the host, a
+  non-numeric port, embedded credentials and a
+  fragment past its check -- the HTTP stack then
+  answered with a raw traceback, or dialed the
+  credential as part of the host and echoed it;
+  `check-release` dying with a raw RecursionError
+  on a manifest nested thousands of levels deep,
+  while the same file was refused in plain words
+  by import-catalog; and the first stocking
+  waiting page refreshing at zero seconds (228
+  requests in 2.9 seconds for one wait). Sync now
+  judges every URL with `is_valid_peer_address`,
+  the judge peer announcements already use, before
+  anything dials, and its refusal strips any
+  userinfo it shows; the release manifest goes
+  through `loads_bounded_json`, the bounded parser
+  every other hostile-input importer uses; and the
+  first waiting page waits one second -- still
+  effectively immediate, and bounded to one
+  request per second. Still open, named: the
+  showcase "Read now" placing all 49 starter works
+  before one book, resumable downloads (Range),
+  and the empty-shelf search repeating its verdict.
 - [x] Release 0.42.26 (2026-12-31): a single EPUB
   chapter past the extractor's ordinary 2 MiB byte
   cap now reads here when its markup is well-formed

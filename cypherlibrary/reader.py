@@ -227,6 +227,16 @@ MAX_STOCKING_STEPS = 8
 # count can therefore be up to five seconds old on the
 # automatic page -- said on the page, never dressed as live.
 STOCKING_REFRESH_SECONDS = 5
+# The FIRST waiting page -- the one the stocking click itself
+# answers -- used to move on with a refresh of zero seconds.
+# Following that refresh the way a browser does hammered the
+# shelf with the full page again and again (hidden clients,
+# 0.42.27, hurried persona F1: 228 requests in 2.9 seconds,
+# ~5.2 MB of local traffic for one wait, on exactly the weak
+# computers this project is for). One second still moves on
+# effectively at once for a person, and bounds any re-serving
+# of this page to one request per second.
+STOCKING_FIRST_REFRESH_SECONDS = 1
 STOCKING_RESULT_SECONDS = 600
 # A search inside the books, running behind a state page when it
 # is slow enough to owe one. The first search of a session reads,
@@ -11175,7 +11185,8 @@ class Reader:
             + self._t("Continue now") + "</a></p>")
         return self._render(
             self._t("Putting works on your shelf"), body,
-            refresh_url=step)
+            refresh_url=step,
+            refresh_seconds=STOCKING_FIRST_REFRESH_SECONDS)
 
     def claim_stocking_step(self, name: str) -> str | None:
         """The consented step under this name, exactly once.

@@ -376,7 +376,7 @@ _COMMAND_MODULES = {
     "fetch-list": ("fetchlist",),
     "search": ("search",),
     "get": ("work",),
-    "sync": ("work",),
+    "sync": ("peers", "work"),
     "sync-known": ("work",),
     "export-catalog": ("bundle",),
     "import-catalog": ("bundle",),
@@ -5076,22 +5076,27 @@ def _main_impl(argv: list[str] | None = None) -> int:
         if tls_ca is False:
             return 1
         for url in args.url:
-            try:
-                parsed = urllib.parse.urlparse(url)
-            except ValueError:
-                # urlparse itself refuses some spellings a person
-                # can type (an unclosed IPv6 bracket, above all):
-                # that is a bad address, not a crash.
-                parsed = None
-            if parsed is None or parsed.scheme not in ("http", "https") \
-                    or not parsed.netloc:
+            # The same judge the peer announcements use (hidden
+            # clients, 0.42.27, technical F1/F3): it refuses, before
+            # anything dials, whitespace/control characters in the
+            # host, a non-numeric or out-of-range port, embedded
+            # credentials and a fragment -- spellings the old
+            # scheme/netloc check let through to the HTTP stack,
+            # which answered with a raw traceback (InvalidURL) or
+            # dialed the credential as part of the host and echoed
+            # it back in the failure message.
+            if not is_valid_peer_address(url):
+                # Never echo embedded credentials back to the
+                # terminal or a log: show the address with any
+                # userinfo stripped.
+                shown = re.sub(r"(://)[^/@\s]*@", r"\1", url)
                 _refused_pt(
-                    f"Não é um endereço de prateleira: {url!r}. "
+                    f"Não é um endereço de prateleira: {shown!r}. "
                     "Escreva o endereço completo de uma prateleira "
                     "que esteja servindo, por exemplo: "
                     "sync http://peer.example:8788. Nada foi "
                     "sincronizado.",
-                    f"Not a shelf address: {url!r}. Give the full "
+                    f"Not a shelf address: {shown!r}. Give the full "
                     "address of a serving shelf, e.g. "
                     "sync http://peer.example:8788")
                 return 1
