@@ -1134,6 +1134,47 @@ _PAGE_CSP = (
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 
+
+def _parse_byte_range(header: str | None, total: int):
+    """One HTTP byte range against ``total`` bytes.
+
+    Returns ``(start, end)`` inclusive for a satisfiable single
+    range, ``"unsatisfiable"`` for a well-formed range that
+    cannot be served, and ``None`` when the header is absent,
+    malformed or multi-range -- the caller then serves the
+    whole body, as the RFC allows. Digit runs are length-capped
+    before ``int()`` so a hostile header of ten thousand digits
+    costs nothing (hidden clients on 0.42.27, hurried F3:
+    downloads could not be resumed at all)."""
+    if not header or total <= 0:
+        return "unsatisfiable" if header and total <= 0 else None
+    unit, _, spec = header.partition("=")
+    if unit.strip().lower() != "bytes" or "," in spec:
+        return None
+    first, dash, last = spec.strip().partition("-")
+    if not dash or len(first) > 18 or len(last) > 18:
+        return None
+    if first and not (first.isascii() and first.isdigit()):
+        return None
+    if last and not (last.isascii() and last.isdigit()):
+        return None
+    if not first and not last:
+        return None
+    if not first:
+        suffix = int(last)
+        if suffix == 0:
+            return "unsatisfiable"
+        return (max(0, total - suffix), total - 1)
+    start = int(first)
+    if start >= total:
+        return "unsatisfiable"
+    if not last:
+        return (start, total - 1)
+    end = int(last)
+    if end < start:
+        return None
+    return (start, min(end, total - 1))
+
 _FAVICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
     '<rect width="64" height="64" rx="10" fill="#0d5c46"/>'
@@ -17836,11 +17877,11 @@ class Reader:
                 # standing promise to the empty search, kept
                 # since the 0.19.0 hidden clients).
                 paths_html = self._t(
-                    "<p>No matches with these filters. The filters "
-                    "above may be hiding works this shelf already "
-                    "knows — clear the filters to see everything "
-                    "here. Search only sees what this shelf already "
-                    "knows; new public-domain books arrive through "
+                    "<p>The filters above may be hiding works this "
+                    "shelf already knows — clear the filters to see "
+                    "everything here. Search only sees what this "
+                    "shelf already knows; new public-domain books "
+                    "arrive through "
                     "<a href=\"/channel\">New books</a>, so check "
                     "there first, or <a href=\"/add\">add a book "
                     "you already have</a>. There is no living "
@@ -17848,7 +17889,7 @@ class Reader:
                     "<a href=\"/network\">network</a> is not where "
                     "a missing book comes from today.</p>"
                     if filters is not None and filters.active else
-                    "<p>No matches. Search only sees what this shelf "
+                    "<p>Search only sees what this shelf "
                     "already knows. New public-domain books arrive "
                     "through <a href=\"/channel\">New books</a>, "
                     "so check there first, or "
@@ -17937,7 +17978,15 @@ class Reader:
                        if filters is not None and filters.active
                        else ""))
             elif not held_any:
+                # On an empty shelf the verdict at the top has
+                # already said the shelf keeps no books yet, so
+                # repeating that sentence here only made the page
+                # say the same thing twice (hidden clients on
+                # 0.42.27, common M1). The starter form stands
+                # alone there; on a stocked-but-nothing-held
+                # shelf the sentence still introduces it.
                 next_steps = (
+                    self._starter_form() if empty_shelf_zero else
                     "<p><strong>" + self._t(
                         "This shelf keeps no books yet. The "
                         "starter works already come with LIV — "
@@ -25085,12 +25134,46 @@ def make_reader_server(
                                if is_valid_work_id(work_id) else None)
                 else:
                     data, content_type, filename = result
-                    self._send(data, content_type, extra={
-                        "Content-Disposition": f'attachment; filename="{filename}"',
-                        # Even if a viewer ignores the attachment, the
-                        # bytes get no origin privileges.
-                        "Content-Security-Policy": "sandbox",
-                    })
+                    # A download a browser or a download manager
+                    # can resume: one byte range is served as
+                    # 206, an unsatisfiable one as 416, and
+                    # anything else as the whole verified book
+                    # (hidden clients on 0.42.27, hurried F3 --
+                    # before this, an interrupted download of a
+                    # large book started again from zero).
+                    byte_range = _parse_byte_range(
+                        self.headers.get("Range"), len(data))
+                    if byte_range == "unsatisfiable":
+                        self._send(b"", content_type, status=416,
+                                   extra={
+                                       "Accept-Ranges": "bytes",
+                                       "Content-Range":
+                                           f"bytes */{len(data)}",
+                                       "Content-Disposition":
+                                           f'attachment; filename="{filename}"',
+                                       "Content-Security-Policy":
+                                           "sandbox",
+                                   })
+                    elif byte_range is not None:
+                        start, end = byte_range
+                        self._send(data[start:end + 1], content_type,
+                                   status=206, extra={
+                                       "Accept-Ranges": "bytes",
+                                       "Content-Range":
+                                           f"bytes {start}-{end}/{len(data)}",
+                                       "Content-Disposition":
+                                           f'attachment; filename="{filename}"',
+                                       "Content-Security-Policy":
+                                           "sandbox",
+                                   })
+                    else:
+                        self._send(data, content_type, extra={
+                            "Accept-Ranges": "bytes",
+                            "Content-Disposition": f'attachment; filename="{filename}"',
+                            # Even if a viewer ignores the attachment, the
+                            # bytes get no origin privileges.
+                            "Content-Security-Policy": "sandbox",
+                        })
             elif path.startswith("/image/"):
                 # /image/<work-id>/<index>: the index names an image
                 # the book embeds or paints, vetted in epub_text /

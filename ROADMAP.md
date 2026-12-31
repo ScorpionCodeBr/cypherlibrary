@@ -5221,6 +5221,26 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.29 (2026-12-31): an empty-shelf
+  search says its verdict once, and a book download
+  can resume. Hidden clients on 0.42.27 (manual 8.5,
+  technical 7.5, hurried 8.5) found the empty-shelf
+  search repeating itself -- "No matches" twice and
+  "keeps no books yet" twice, with the starter block
+  in between -- and downloads with no way to resume,
+  so an interrupted download of a large book started
+  again from zero. The verdict now stands once at
+  the top, the starter form follows without repeating
+  the sentence, and the real-paths paragraph no
+  longer opens with a second "No matches"; downloads
+  answer `Accept-Ranges: bytes`, serve one byte
+  range as 206 with `Content-Range`, refuse an
+  unsatisfiable range as 416, and ignore a malformed
+  or multi-range header by serving the whole verified
+  book. Still open, named: the showcase "Read now"
+  placing all 49 starter works before one book, and
+  the home page opening on the showcase instead of
+  the reader's books.
 - [x] Release 0.42.28 (2026-12-31): hostile
   spellings are refused in words, and the first
   stocking waiting page no longer hammers the
