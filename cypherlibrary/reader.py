@@ -72,7 +72,8 @@ from .catalog import (ARTICLE_KINDS, MAX_COLLECTION_DESCRIPTION,
                       year_words)
 from .channel import (DEFAULT_CHANNEL_URL, ChannelError,
                       check_channel, download_book,
-                      new_books)
+                      load_channel_state, new_books,
+                      save_channel_state)
 from .display import (
     ALIGNMENTS,
     LINE_SPACINGS,
@@ -8614,6 +8615,17 @@ class Reader:
         self._channel_jobs: dict[str, dict] = {}
         self._channel_lock = threading.Lock()
         self._channel_run_lock = threading.Lock()
+        # The last verified channel list, kept beside the shelf
+        # (channel.json) so reopening the reader shows the books
+        # the last check found instead of an empty page that only
+        # a fresh check refills (hidden clients on 0.42.19). An
+        # in-memory shelf, or a damaged/absent file, starts with
+        # no list, exactly as a new shelf does.
+        self._channel_books = None
+        self._channel_url = DEFAULT_CHANNEL_URL
+        kept = load_channel_state(node.path)
+        if kept is not None:
+            self._channel_books, self._channel_url = kept
         # Non-book files waiting for their confirmation, by their
         # one-time name: (fields, filename, bytes, kind, expiry).
         self._pending_uploads: dict[str, tuple] = {}
@@ -16219,6 +16231,14 @@ class Reader:
         self._channel_url = url
         books = check_channel(url)
         self._channel_books = books
+        # Keep the verified list beside the shelf so it survives
+        # a restart. A shelf that cannot be written still shows
+        # the list for this session; the save failing must not
+        # turn a good check into an error page.
+        try:
+            save_channel_state(self.node.path, books, url)
+        except OSError:
+            pass
         return books
 
     def channel_download(self, sha256: str) -> dict:

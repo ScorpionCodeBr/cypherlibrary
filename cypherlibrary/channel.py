@@ -94,6 +94,135 @@ def build_catalog(books: list[dict], identity: Identity,
     }
 
 
+def _book_from_row(row: object) -> ChannelBook:
+    """One catalog row, validated exactly as the signed catalog
+    validates it. Shared by :func:`parse_catalog` and the
+    persisted channel state, so a list read back from disk is
+    held to the same shape as a list just verified."""
+    if not isinstance(row, dict):
+        raise ChannelError("a catalog row is malformed; "
+                           "refusing the catalog")
+    try:
+        book = ChannelBook(
+            title=str(row["title"]), author=str(row["author"]),
+            year=int(row["year"]),
+            language=str(row["language"]),
+            format=str(row["format"]), size=int(row["size"]),
+            sha256=str(row["sha256"]),
+            edition=str(row["edition"]),
+            license=str(row["license"]),
+            provenance=str(row["provenance"]),
+            file=str(row["file"]))
+    except (KeyError, TypeError, ValueError) as error:
+        raise ChannelError(
+            "a catalog row is missing fields; refusing the "
+            "catalog") from error
+    if non_book_kind(book.format):
+        # This catalog promises books, and automatic download
+        # may fetch from it with no click: a row declaring a
+        # program, an archive, or no book format at all refuses
+        # the catalog whole, like any other row that does not
+        # check out.
+        raise ChannelError(
+            "a catalog row is not a known book format; "
+            "refusing the catalog")
+    if (not book.title or book.size <= 0
+            or book.size > MAX_BOOK_BYTES
+            or len(book.sha256) != 64
+            or book.file.startswith("/")
+            or ".." in book.file.split("/")):
+        raise ChannelError(
+            "a catalog row does not check out; refusing the "
+            "catalog")
+    return book
+
+
+def _book_row(book: ChannelBook) -> dict:
+    return {
+        "title": book.title, "author": book.author,
+        "year": book.year, "language": book.language,
+        "format": book.format, "size": book.size,
+        "sha256": book.sha256, "edition": book.edition,
+        "license": book.license, "provenance": book.provenance,
+        "file": book.file,
+    }
+
+
+# -- the last verified list, kept on the shelf -------------------
+#
+# A checked list used to live only in the reader process: closing
+# and reopening LIV emptied the channel page back to its starting
+# state, and the reader had to check again to see the books they
+# had already been shown (hidden clients on 0.42.19, confirmed by
+# two personas). The verified list is therefore kept beside the
+# shelf in ``channel.json`` and read back at startup. It is the
+# shelf's own copy of a catalog whose signature was verified when
+# it was fetched — loading it re-validates every row's shape but
+# does not (and cannot) re-verify the signature, so it carries
+# exactly the trust of the shelf's other state files: whoever can
+# rewrite the shelf directory can rewrite this list, and even a
+# rewritten list cannot shelve wrong bytes, because a download
+# still has to match the row's signed size and sha256 before
+# anything is signed over it. Losing the file loses only the
+# list; checking again rebuilds it. A backup does not carry it,
+# like the other derived files.
+CHANNEL_STATE_FORMAT = "cypherlibrary-channel-state/1"
+CHANNEL_STATE_FILENAME = "channel.json"
+
+
+def save_channel_state(path, books: list[ChannelBook],
+                       url: str = DEFAULT_CHANNEL_URL) -> None:
+    """Keep the last verified list beside the shelf (no-op for an
+    in-memory shelf). Written through the shared state writer:
+    bounded, atomic, never through a planted symlink."""
+    if path is None:
+        return
+    from pathlib import Path
+
+    from .statefile import write_state_text
+    payload = {
+        "format": CHANNEL_STATE_FORMAT,
+        "url": str(url),
+        "books": [_book_row(book) for book in books],
+    }
+    write_state_text(
+        Path(path) / CHANNEL_STATE_FILENAME,
+        json.dumps(payload, ensure_ascii=False, sort_keys=True))
+
+
+def load_channel_state(path) -> tuple[list[ChannelBook], str] | None:
+    """The kept list and the address it came from, or ``None``.
+
+    Absent, unreadable, oversized, wrongly shaped, or holding a
+    row the signed catalog itself would refuse: ``None`` — the
+    channel page starts empty, as a new shelf does, and no book
+    is ever invented from a damaged file."""
+    if path is None:
+        return None
+    from pathlib import Path
+
+    from .statefile import read_state_json
+    try:
+        data = read_state_json(Path(path) / CHANNEL_STATE_FILENAME,
+                               MAX_CATALOG_BYTES)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) \
+            or data.get("format") != CHANNEL_STATE_FORMAT:
+        return None
+    rows = data.get("books")
+    if not isinstance(rows, list):
+        return None
+    try:
+        books = [_book_from_row(row) for row in rows]
+    except ChannelError:
+        return None
+    url = data.get("url")
+    if not isinstance(url, str) or not url:
+        url = DEFAULT_CHANNEL_URL
+    return books, url
+
+
 def parse_catalog(raw: bytes,
                   public_key_hex: str = CURATION_PUBLIC_KEY_HEX,
                   ) -> list[ChannelBook]:
@@ -137,45 +266,7 @@ def parse_catalog(raw: bytes,
     rows = doc.get("books")
     if not isinstance(rows, list):
         raise ChannelError("the catalog lists no books; refusing it")
-    books = []
-    for row in rows:
-        if not isinstance(row, dict):
-            raise ChannelError("a catalog row is malformed; "
-                               "refusing the catalog")
-        try:
-            book = ChannelBook(
-                title=str(row["title"]), author=str(row["author"]),
-                year=int(row["year"]),
-                language=str(row["language"]),
-                format=str(row["format"]), size=int(row["size"]),
-                sha256=str(row["sha256"]),
-                edition=str(row["edition"]),
-                license=str(row["license"]),
-                provenance=str(row["provenance"]),
-                file=str(row["file"]))
-        except (KeyError, TypeError, ValueError) as error:
-            raise ChannelError(
-                "a catalog row is missing fields; refusing the "
-                "catalog") from error
-        if non_book_kind(book.format):
-            # This catalog promises books, and automatic download
-            # may fetch from it with no click: a row declaring a
-            # program, an archive, or no book format at all refuses
-            # the catalog whole, like any other row that does not
-            # check out.
-            raise ChannelError(
-                "a catalog row is not a known book format; "
-                "refusing the catalog")
-        if (not book.title or book.size <= 0
-                or book.size > MAX_BOOK_BYTES
-                or len(book.sha256) != 64
-                or book.file.startswith("/")
-                or ".." in book.file.split("/")):
-            raise ChannelError(
-                "a catalog row does not check out; refusing the "
-                "catalog")
-        books.append(book)
-    return books
+    return [_book_from_row(row) for row in rows]
 
 
 def new_books(node, books: list[ChannelBook]) -> list[ChannelBook]:

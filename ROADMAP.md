@@ -5169,6 +5169,29 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.20 (2026-12-31): the channel's
+  new-books list survives a restart. Hidden clients
+  on 0.42.19 (manual 8.0, technical 8.5, hurried
+  8.0) confirmed, two personas independently, that
+  closing and reopening the reader emptied the
+  channel page: the list a check had found lived
+  only in the reader process, and only a fresh
+  check brought it back. The verified list is now
+  kept beside the shelf in `channel.json` — written
+  by a manual check and by a network round alike,
+  through the shared bounded atomic state writer —
+  and read back at startup under the same row
+  validation the signed catalog itself applies, so
+  a damaged or planted file starts the page empty
+  and invents no book; a download from the kept
+  list still has to match its row's signed size
+  and sha256 before anything is shelved. Still
+  open, named: a large PDF whose images the reader
+  cannot extract is not yet named as image-less on
+  its reading page, "Read here" from the shelf or
+  search still opens at part 1 despite saved
+  progress, and the empty first screen's volume
+  and repetition.
 - [x] Release 0.42.19 (2026-12-31): a queued
   preparation says it is waiting its turn, and a
   PDF's first preparation is about a third faster.

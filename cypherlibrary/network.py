@@ -1655,9 +1655,16 @@ class NetworkService:
 
     def _channel_round(self) -> None:
         from .channel import (check_channel, download_book,
-                              new_books)
+                              new_books, save_channel_state)
         books = check_channel()
         self.channel_books = books
+        # The reader reopens on the kept list, not on this
+        # process's memory: a list found by a network round is
+        # kept beside the shelf like one found by a click.
+        try:
+            save_channel_state(self.node.path, books)
+        except OSError:
+            pass
         fresh = new_books(self.node, books)
         self.channel_new_count = len(fresh)
         if self.settings.channel_auto:
