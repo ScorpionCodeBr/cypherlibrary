@@ -11071,6 +11071,18 @@ class Reader:
             in self._finished_stocking_names.items()
             if finished + STOCKING_RESULT_SECONDS > now}
 
+    def _running_stocking(self) -> tuple[str, dict] | None:
+        """The stocking running on this server right now, if any:
+        its status address name and its job. A finished stocking
+        is not running, however fresh its landing."""
+        now = time.monotonic()
+        with self._stocking_lock:
+            self._prune_stocking_jobs(now)
+            for name, job in self._stocking_jobs.items():
+                if job["result"] is None:
+                    return name, job
+        return None
+
     def stocking_step_finished(self, name: str) -> bool:
         """True only when ``name`` belonged to a stocking that actually
         finished on this server and whose landing was already claimed."""
@@ -17562,7 +17574,37 @@ class Reader:
                             {**params, "q": suggestion}))
                         + '">' + _esc(suggestion) + "</a>")
                     + "</strong></p>")
-            if held_any and _tokens(query):
+            running = self._running_stocking()
+            if running is not None:
+                # A search during the placing of the starter
+                # works used to answer as if nothing were
+                # happening -- "this shelf keeps no books yet"
+                # and the starter button offered again -- while
+                # the home page beside it counted the same
+                # placing honestly (hidden clients on 0.42.16,
+                # common MÉDIA 2). Say what is happening, with
+                # the live count, and never offer the start
+                # again: the missing book may simply not have
+                # landed yet.
+                sname, sjob = running
+                sdone, stotal = self._stocking_live_count(sjob)
+                next_steps = (
+                    "<p><strong>"
+                    + self._tf(
+                        "The starter works are being put on "
+                        "your shelf right now: {0} of {1} "
+                        "[[1:work ready|works ready]] so far. "
+                        "This search only sees the works "
+                        "already in place, so a book still on "
+                        "its way in can be missing here for a "
+                        "few more seconds.",
+                        self._num(sdone), self._num(stotal))
+                    + "</strong></p>"
+                    + f'<p><a class="work-action" '
+                      f'href="/stocking/{sname}">'
+                    + self._t("Watch the starter works being placed")
+                    + "</a></p>")
+            elif held_any and _tokens(query):
                 quoted = any(mark in query
                              for mark in ('"', "“", "”", "«", "»"))
                 next_steps = (
@@ -18730,9 +18772,18 @@ class Reader:
         starting = None
         with self._preparing_lock:
             self._prune_preparing_jobs(time.monotonic())
+            # A finished job is never reused as "still
+            # preparing": its address keeps the book it built,
+            # but /read/ itself must fall through to the kept
+            # showing (or a direct rendering) -- reusing the
+            # finished job here pinned a restored book on a
+            # "9 of 9 sections prepared" page for ever while
+            # the job's own address already served the book
+            # (hidden clients on 0.42.16, common MÉDIA 1).
             name = job = None
             for candidate, kept in self._preparing_jobs.items():
-                if kept["key"] == key and not kept["error"]:
+                if kept["key"] == key and not kept["error"] \
+                        and not kept["event"].is_set():
                     name, job = candidate, kept
                     break
             if job is None:
@@ -18762,6 +18813,7 @@ class Reader:
                                     else ("pages" if kind == "pdf"
                                           else "")),
                            "large_text": large_text,
+                           "reported": threading.Event(),
                            "event": threading.Event()}
                     self._preparing_jobs[name] = job
                     starting = job
@@ -18774,6 +18826,18 @@ class Reader:
             threading.Thread(
                 target=self._preparing_worker, args=(starting,),
                 daemon=True, name="liv-preparing").start()
+            # The first painting used to carry no count at all:
+            # the extractor states the book's section/page total
+            # as its first act, a breath after the worker starts,
+            # but this page was already built by then, so the
+            # count only appeared at the first 2-second reload
+            # (hidden clients on 0.42.16, common + hurried, 45 of
+            # 45 books). Give that first report a short moment to
+            # land before building the page; when it does not
+            # land (a preparation queued behind another, a very
+            # slow disk), the page below says the count is still
+            # being taken instead of inventing one.
+            starting["reported"].wait(0.35)
         status = f"/preparing/{name}"
         title = records[0].title
         if large_text:
@@ -18846,7 +18910,26 @@ class Reader:
             total = int(job.get("total", 0))
             unit = job.get("unit", "")
         if total <= 0 or unit not in ("sections", "pages"):
-            return ""
+            # No count yet is not no progress bar: an
+            # indeterminate bar and a plain sentence say the
+            # preparation is under way and the count is still
+            # being taken -- never an invented fraction
+            # (hidden clients on 0.42.16: the first painting of
+            # 45 of 45 books carried neither bar nor fraction).
+            counting = (
+                "Counting this book's sections — the count "
+                "appears here as soon as LIV knows it."
+                if unit == "sections" else
+                "Counting this book's pages — the count "
+                "appears here as soon as LIV knows it."
+                if unit == "pages" else
+                "Counting what there is to prepare — the count "
+                "appears here as soon as LIV knows it.")
+            return (
+                '<p class="reading-strip" id="estado"><strong>'
+                + self._t(counting)
+                + "</strong></p>"
+                + "<p><progress></progress></p>")
         text = self._tf(
             "{0} of {1} [[1:section prepared|sections prepared]]."
             if unit == "sections" else
@@ -18888,6 +18971,7 @@ class Reader:
             with self._preparing_lock:
                 job["done"] = done
                 job["total"] = total
+            job["reported"].set()
 
         with self._preparing_run_lock:
             page = None

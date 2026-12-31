@@ -5169,6 +5169,28 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.17 (2026-12-31): the first
+  painting of a book's preparation page carries
+  its progress, a restored book opens again, and
+  search tells the truth during stocking. Hidden
+  clients on 0.42.16 found the preparation page's
+  first painting with neither bar nor fraction in
+  45 of 45 books (the count only appeared at the
+  first reload), a removed-and-restored book pinned
+  on a finished preparation's page for ever through
+  its reading address, and a search made while the
+  starter works were being placed answering as if
+  nothing were happening, starter button offered
+  again. The first page now waits a short moment
+  for the extractor's first count and otherwise
+  shows an indeterminate bar with a plain counting
+  sentence; a finished preparation is never reused
+  as still preparing; and a search during stocking
+  names the placing under way with its live count.
+  Still open, named: first-reading speed (median
+  4.35 s on 0.42.16, worst 33 s), the empty first
+  screen's volume and repetition, and the low
+  findings carried from 0.42.16.
 - [x] Release 0.42.16 (2026-12-31): the search box
   moves to the top of the first screen, and the
   network strip stops leading it. Hidden clients on
