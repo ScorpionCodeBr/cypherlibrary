@@ -15962,6 +15962,19 @@ class Reader:
         """
         stats = self.node.stats()
         stocking = self._stocking_strip()
+        first_run = not self.node.manifests and not stocking
+        # The search box belongs at the top of the first screen,
+        # beside the counts: on an empty shelf it used to sit
+        # after the whole first-run guide and the showcase card
+        # (~96% of the page), so a new reader who did not scroll
+        # to the very end concluded there was no search at all
+        # (hidden clients on 0.42.15). And on that same empty
+        # shelf the network strip -- with its connect invitation
+        # -- came BEFORE the starter works, as if joining a
+        # network were the first step; the guide itself says the
+        # network is the last door, so on a first run the strip
+        # now follows the guide. A stocked shelf keeps the strip
+        # up top, where its live status belongs.
         body = (
             self._t("<h1>Showcase</h1>")
             + "<p class=\"meta\">"
@@ -15972,19 +15985,19 @@ class Reader:
                 self._num(stats["works_held"]),
                 self._num(stats["records"]))
             + "</p>"
+            + self._search_form_if_works()
             + self._damage_strip()
             + self._reading_recovery_strip()
-            + self._network_strip()
+            + ("" if first_run else self._network_strip())
             + stocking
-            + (self._first_run_guide()
-               if not self.node.manifests and not stocking else "")
+            + (self._first_run_guide() if first_run else "")
+            + (self._network_strip() if first_run else "")
             # A book in hand beats the showcase: opening the LIV
             # mid-novel lands one click from the saved chapter,
             # not on a hunt through the shelf. Nothing in
             # progress, nothing shown.
             + self._continue_reading(limit=5)[0]
             + self._showcase_html()
-            + self._search_form_if_works()
             + _kind_tabs(self.node, "", self.display.language)
             + self._t(
                 "<p class=\"meta\">Open a shelf above: books "

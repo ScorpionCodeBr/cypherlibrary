@@ -5169,6 +5169,28 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.16 (2026-12-31): the search box
+  moves to the top of the first screen, and the
+  network strip stops leading it. Hidden clients on
+  0.42.15 measured the plain search box at ~96% of
+  the empty first screen -- after the first-run guide
+  and the whole showcase card -- and the network
+  strip's connect invitation before the starter
+  works. The showcase page now offers the search box
+  right under the counts on every shelf, and on a
+  first run the network strip follows the guide that
+  names the network as the last, optional door; a
+  stocked shelf keeps the strip up top, where its
+  live status belongs. This release also ships the
+  0.42.15 open-findings fixes that reached main after
+  0.42.15 was published (first-opening progress with
+  section/page counts, one chapter selector, named
+  invented shelf values, local anti-spam and
+  content-safety controls), verified here by the full
+  gate. Still open, named: the empty first screen's
+  volume and repetition, the web search truncating
+  at 500 results without saying so on the page, and
+  the low findings carried from 0.42.15.
 - [x] Release 0.42.15 (2026-12-25): the empty first
   screen has a search box. The common hidden client
   on 0.42.13 (ALTA) found no search box at all on the
