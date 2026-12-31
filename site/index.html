@@ -406,10 +406,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.23</strong> — o botão
-  “Marcar aqui” também nas partes do meio de um
-  capítulo longo, e o Continuar respeita a parte
-  onde você parou dentro dele.
+  cadastro. <strong>Versão atual: 0.42.24</strong> — um EPUB
+  sem lista de capítulos (um capítulo enorme só, por
+  exemplo) ganha lugares de leitura pelo texto, com
+  “Marcar aqui” em toda parte; e as páginas de
+  espera ficaram curtas e calmas.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -437,14 +438,19 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.23.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.24.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, toda parte de um livro longo tem o
-  botão “Marcar aqui”: nas partes do meio de um capítulo
-  comprido, ele aparece no alto da parte, com o nome do
-  capítulo onde você está. E marcar esse capítulo não
-  apaga mais a parte onde você parou — o Continuar
-  volta para ela, não para o começo do capítulo.</p>
+  <p>Nesta versão, um EPUB sem lista de capítulos que o
+  LIV possa usar — um capítulo enorme só, ou capítulos
+  sem título — não fica mais sem marcador: o LIV põe
+  lugares de leitura pelo texto e toda parte ganha o
+  botão “Marcar aqui”. E as páginas de espera perderam
+  as ressalvas e o aviso de “um minuto ou mais”:
+  dizem primeiro o caso comum — alguns segundos.</p>
+  <p>Na versão anterior, toda parte de um livro longo tem o
+  botão “Marcar aqui”, inclusive no meio de um capítulo
+  comprido, e marcar o capítulo não apaga a parte onde
+  você parou — o Continuar volta para ela.</p>
   <p>Na versão anterior, baixar um livro do canal responde na
   hora, com página de andamento que recarrega sozinha, e
   clicar de novo no mesmo livro entra no mesmo download,
@@ -470,17 +476,13 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>Em versões anteriores, a falha ao baixar do canal
   passou a falar a mesma frase clara da verificação, sem
   texto técnico, e o clique duplo em "Baixar cópia
-  verificada" deixou de baixar duas vezes ou de guardar
-  o mesmo livro em duas fichas.</p>
-  <p>Na versão anterior àquela, uma página antiga de
-  progresso deixada aberta em outra aba não apaga mais o
-  progresso mais novo, a mesma nota de duas abas não é
-  assinada duas vezes, e as listagens do terminal falam
-  português primeiro.</p>
+  verificada" deixou de baixar duas vezes. Uma página
+  antiga de progresso aberta em outra aba não apaga o
+  progresso mais novo, e a mesma nota de duas abas não
+  é assinada duas vezes.</p>
   <p>Na versão anterior àquela, um pacote de catálogo hostil podia ocupar a
   prateleira conferindo umas 90.000 falsificações; agora cada
-  importação verifica no máximo 2.000 assinaturas novas, e o
-  excesso é adiado e contado, nunca guardado. Livro novo: <em>Minha
+  importação verifica no máximo 2.000 assinaturas novas. Livro novo: <em>Minha
   Formação</em>, de Joaquim Nabuco, na impressão de 1900.
   Agora são 53 clássicos, 58 arquivos, 45 obras em
   português no programa, 49 iniciais. Ainda não
@@ -871,7 +873,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.23-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.24-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -888,11 +890,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>a59eabad6bc9e70e3629193f1ad796ced92097aae92d7186d1bb82acf518a65f</code>;
+  <code>2e0532afae9a900996645505420a837ef4b3efba5c232dc536a5d2ca1184a375</code>;
   pacote compactado
-  <code>c41d3a1826658d63f620e8b9457a5ddf8bdd8d79729a1a09a331a909f7379f13</code>;
+  <code>791fda974c82a4099c2c03b06c13116239bd825c7a8f9d50c19d816f7a98b85e</code>;
   arquivo único
-  <code>5ccf7cf10c67845903819e3996c90d8b8c64d38da7ccf65031c60209b3aa5fb0</code>.</p>
+  <code>48cc98d342da560b6cb78ebc81b3f58143ee3fd4126a609e40b34a3841dee341</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
