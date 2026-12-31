@@ -118,7 +118,13 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # "shown where the page paints them" when none could be shown,
 # and names the paintings left out; a showing kept by
 # renderer/10 would keep the false promise forever.
-RENDERER_VERSION = "renderer/11"
+# renderer/12: an EPUB whose headings earn no index carries
+# generated reading places (ponto-N anchors, the same shape a
+# text's places have) through the text, so its kept entries are
+# no longer only chapter anchors; a showing kept by
+# renderer/11 has no places in it and would serve a book that
+# cannot be marked anywhere forever, so it is rebuilt once.
+RENDERER_VERSION = "renderer/12"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.
@@ -141,7 +147,7 @@ _FIELDS = frozenset({"work_id", "kind", "lang", "context", "version",
                      "html", "entries", "total", "mac"})
 _LANG = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 _CONTEXT = re.compile(r"[0-9a-f]{64}|")
-_ANCHOR = re.compile(r"titulo-[0-9]{1,6}")
+_ANCHOR = re.compile(r"titulo-[0-9]{1,6}|ponto-[0-9]{1,6}")
 
 
 def context_digest(title: str, author: str) -> str:

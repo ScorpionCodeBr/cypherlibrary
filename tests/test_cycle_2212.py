@@ -107,7 +107,12 @@ def test_preparing_page_says_closing_loses_the_preparation(
         conn.close()
         assert "está preparando este livro" in page
         assert "Se você fechar o LIV" in page
-        assert "só a preparação se perde" in page
+        # Since 0.42.24 the warning is one short sentence
+        # (hidden clients on 0.42.23: the stacked caveats
+        # scared more than they informed): closing restarts
+        # the preparation, the book itself stays safe.
+        assert "começa de novo na próxima vez" in page
+        assert "continua guardado na sua prateleira" in page
     finally:
         server.shutdown()
         server.server_close()

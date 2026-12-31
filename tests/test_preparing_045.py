@@ -83,12 +83,15 @@ def test_first_opening_prepares_in_background_then_book_then_direct(
         status, headers, page = fetch(base, f"/read/{record.work_id}")
         assert status == 200
         assert "está preparando este livro" in page
-        assert "pode levar um minuto ou mais" in page
-        assert "alguns segundos" not in page
+        # Calm and honest (hidden clients on 0.42.23): the usual
+        # case first -- a few seconds -- with the slow-computer
+        # case stated without the old "a minute or more" threat,
+        # and no caveat paragraphs stacked before the book.
+        assert "geralmente alguns segundos" in page
+        assert "um minuto ou mais" not in page
         assert "você não precisa fazer nada" in page
-        # Honest, not eternal -- and since 0.4.7 an unrelated
-        # update alone no longer charges it again.
-        assert "Uma atualização sozinha não cobra isto de novo" in page
+        assert "Uma atualização sozinha não cobra isto de novo" \
+            not in page
         # The page reloads every 2 seconds to the job's own
         # address -- never at 0 seconds into the blocking
         # opening (the 0.40.2 hidden-client failure).
@@ -287,7 +290,11 @@ def test_waiting_page_shows_the_running_clock(monkeypatch):
         status, _, page = fetch(base, f"/read/{record.work_id}")
         assert status == 200 and "está preparando" in page
         assert "Começou há 0 segundos" in page
-        assert "Nenhuma estimativa é prometida" in page
+        # The elapsed line stands alone since 0.42.24: the
+        # meta-paragraph explaining that no estimate is
+        # promised was stacked waiting-page text (hidden
+        # clients on 0.42.23) and is gone.
+        assert "Nenhuma estimativa é prometida" not in page
         url = status_url(page)
         time.sleep(1.2)
         status, _, later = fetch(base, url)

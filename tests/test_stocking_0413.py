@@ -453,20 +453,24 @@ def test_alphabetical_order_folds_accents():
         < page.index("Zelo Publico")
 
 
-def test_waiting_pages_do_not_promise_a_few_seconds():
+def test_waiting_pages_stay_calm_and_short():
+    # Hidden clients on 0.42.23 (common + hurried, MEDIUM): the
+    # stacked waits read as a threat -- "a minute or more" up
+    # front. The usual case is a few seconds and is now said
+    # first, the slow case without a number to fear.
     reader = Reader(Node())
     for action in ("starter", "showcase"):
         page = reader.stocking_page(action).decode()
-        assert "um minuto ou mais" in page
+        assert "um minuto ou mais" not in page
         assert "avança sozinha" in page
-        assert "alguns segundos" not in page
+        assert "alguns segundos" in page
         strip = page.split('class="reading-strip">')[1] \
             .split("</p>")[0]
         assert "%" not in strip
     reader.display.language = "en"
     page = reader.stocking_page("starter").decode()
-    assert "a minute or more on a slow computer" in page
-    assert "few seconds" not in page
+    assert "minute or more" not in page
+    assert "few seconds" in page
 
 
 def test_removing_an_article_says_article():

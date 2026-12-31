@@ -5192,6 +5192,41 @@ not code.
   cannot extract is not yet named as image-less on
   its reading page, and the empty first screen's
   volume and repetition.
+- [x] Release 0.42.24 (2026-12-31): an EPUB with no
+  usable chapter list earns reading places, and the
+  waiting pages are short and calm. Hidden clients
+  on 0.42.23 (manual 5.5, technical 7, hurried 6)
+  found, at high severity from all three, that an
+  EPUB whose headings earn no index -- a single
+  giant chapter, chapters with no headings at all --
+  reached the reading page with no entries at all:
+  zero "Mark here" controls in every part, no place
+  selector, and Continue that could only land at the
+  top. Such a book now earns the generated reading
+  places every other format already gets (a place at
+  a paragraph start every few pages, deterministic
+  in the verified bytes), its selector names places
+  and says they are places, and Continue lands at
+  the marked place in its own part; a book with a
+  real heading index keeps its chapters untouched.
+  The same clients called the stacked first-read
+  waits scary (medium): the preparing and stocking
+  pages led with "a minute or more" and stacked
+  caveat paragraphs before the book. They now lead
+  with the usual case -- a few seconds, longer on a
+  slow computer, no number to fear -- the closing
+  warning is one short sentence, and the
+  re-preparation caveats left the waiting page.
+  Still open, named: the empty first screen's volume
+  and repetition (805 words, the starter invitation
+  said twice around its button), the home page
+  opening on the showcase rather than the reader's
+  own books, the 12-destination top bar, the footer
+  progress form prefilled with the part's opening
+  percent beside "Mark here" unexplained, and
+  file-metadata years/licenses shown as the file
+  states them on the simple record of a hand-added
+  book.
 - [x] Release 0.42.23 (2026-12-31): every part of a
   long book carries "Mark here", and marking a
   chapter keeps the part the reader stopped in.

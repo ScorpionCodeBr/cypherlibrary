@@ -10161,6 +10161,14 @@ class Reader:
                 "worked out from the book itself; Continue "
                 "reading then opens right at that place. Kept "
                 "only on this machine."),
+            "epub": self._t(
+                "This EPUB has no chapter list LIV can mark "
+                "by, so LIV puts reading places through the "
+                "text, at paragraph starts a few pages apart "
+                "-- nothing in the text is changed. The percent "
+                "is worked out from the book itself; Continue "
+                "reading then opens right at that place. Kept "
+                "only on this machine."),
         }.get(kind)
         return (
             '<details class="chapter-mark"><summary>'
@@ -11106,18 +11114,20 @@ class Reader:
         if action == "showcase":
             doing = self._t(
                 "LIV is putting this book on your shelf. The first "
-                "time, the starter works come with it; on a slow "
-                "computer that can take a minute or more -- you "
-                "do not need to do anything: this page moves on "
-                "by itself and takes you to the book as soon as "
-                "it is ready.")
+                "time, the starter works come with it; that "
+                "usually takes a few seconds, and on a slow "
+                "computer it can take longer -- you do not need "
+                "to do anything: this page moves on by itself "
+                "and takes you to the book as soon as it is "
+                "ready.")
         else:
             doing = self._t(
                 "LIV is putting the starter works on your shelf. "
-                "The first time can take a minute or more on a "
-                "slow computer -- you do not need to do anything: "
-                "this page moves on by itself and takes you to "
-                "your shelf as soon as they are there.")
+                "The first time usually takes a few seconds; on "
+                "a slow computer it can take longer -- you do "
+                "not need to do anything: this page moves on by "
+                "itself and takes you to your shelf as soon as "
+                "they are there.")
         with self._stocking_lock:
             running_job = self._stocking_jobs.get(name)
         if running_job is not None:
@@ -19036,32 +19046,26 @@ class Reader:
             strip = self._t(
                 "LIV is preparing this part for reading. This "
                 "text is very large, so opening a part of it "
-                "takes a while -- you do not need to do "
-                "anything: this page moves on by itself and "
-                "takes you to the part as soon as it is ready. "
-                "Each part of a very large text is prepared "
-                "when you open it, so turning to another part "
-                "shows this page again while that part is "
-                "prepared.")
+                "takes a little longer -- usually a few seconds. "
+                "You do not need to do anything: this page moves "
+                "on by itself and takes you to the part as soon "
+                "as it is ready. Each part of a very large text "
+                "is prepared when you open it, so turning to "
+                "another part can show this page again.")
             again = self._t(
                 "If you would rather not wait part by part, "
                 "the verified download on the book's record "
                 "page is the whole file at once.")
         else:
             strip = self._t(
-                "LIV is preparing this book for reading. The first "
-                "opening takes longer; on a slow computer it can "
-                "take a minute or more -- you do not need to do "
-                "anything: this page moves on by itself and takes "
-                "you to the book as soon as it is ready. After "
-                "that, this book opens right away on this "
-                "machine.")
-            again = self._t(
-                "An update alone does not charge this again. A "
-                "book can be prepared again if the way books are "
-                "shown changes, if you switch language, or if its "
-                "kept showing was cleared or made room for other "
-                "books.")
+                "LIV is preparing this book for reading. The "
+                "first opening takes longer -- usually a few "
+                "seconds; on a slow computer it can take longer. "
+                "You do not need to do anything: this page moves "
+                "on by itself and takes you to the book as soon "
+                "as it is ready. After that, this book opens "
+                "right away on this machine.")
+            again = ""
         body = (
             f"<h1>{_esc(title)}</h1>"
             '<p class="reading-strip">'
@@ -19070,23 +19074,14 @@ class Reader:
             + self._preparing_progress_html(job)
             + '<p class="meta">'
             + self._preparing_elapsed(job)
-            + " "
-            + self._t(
-                "No estimate is promised: this page reloads by "
-                "itself every few seconds, and the time above is "
-                "the real time this preparation has been running.")
             + "</p>"
-            '<p class="meta">'
-            + again
-            + "</p>"
-            '<p class="meta">'
+            + ('<p class="meta">' + again + "</p>" if again else "")
+            + '<p class="meta">'
             + self._t(
-                "If you close LIV while this preparation is still "
-                "running, the part already prepared is not kept: "
-                "the preparation starts again from the beginning "
-                "next time you open this book. The book itself "
-                "stays safe on your shelf either way -- only the "
-                "preparation is lost.")
+                "If you close LIV while this preparation is "
+                "still running, it starts again next time you "
+                "open this book -- the book itself stays safe "
+                "on your shelf either way.")
             + "</p>"
             f'<p><a class="work-action" href="{_esc(status)}">'
             + self._t("Open now") + "</a></p>"
@@ -19262,30 +19257,25 @@ class Reader:
                 + (self._t(
                     "LIV is preparing this part for reading. This "
                     "text is very large, so opening a part of it "
-                    "takes a while -- you do not need to do "
-                    "anything: this page moves on by itself and "
-                    "takes you to the part as soon as it is ready. "
-                    "Each part of a very large text is prepared "
-                    "when you open it, so turning to another part "
-                    "shows this page again while that part is "
-                    "prepared.")
+                    "takes a little longer -- usually a few "
+                    "seconds. You do not need to do anything: "
+                    "this page moves on by itself and takes you "
+                    "to the part as soon as it is ready. Each "
+                    "part of a very large text is prepared when "
+                    "you open it, so turning to another part can "
+                    "show this page again.")
                    if job.get("large_text") else self._t(
                     "LIV is preparing this book for reading. The "
-                    "first opening takes longer; on a slow "
-                    "computer it can take a minute or more -- you "
-                    "do not need to do anything: this page moves "
-                    "on by itself and takes you to the book as "
-                    "soon as it is ready. After that, this book "
-                    "opens right away on this machine."))
+                    "first opening takes longer -- usually a few "
+                    "seconds; on a slow computer it can take "
+                    "longer. You do not need to do anything: this "
+                    "page moves on by itself and takes you to "
+                    "the book as soon as it is ready. After that, "
+                    "this book opens right away on this machine."))
                 + "</p>"
                 + self._preparing_progress_html(job)
                 + '<p class="meta">'
                 + self._preparing_elapsed(job)
-                + " "
-                + self._t(
-                    "No estimate is promised: this page reloads by "
-                    "itself every few seconds, and the time above is "
-                    "the real time this preparation has been running.")
                 + "</p>"
                 f'<p><a class="work-action" '
                 f'href="/preparing/{name}">'
@@ -19580,6 +19570,15 @@ class Reader:
             # No characters read is no book read (broken or empty):
             # that page explains itself and gets no end block.
             epub_end = self._showing_end(epub) if total > 0 else ""
+            # A book whose headings earned no index carries
+            # generated reading places instead of chapters (see
+            # _epub_body): its controls are the places controls,
+            # its selector names places, and its Continue span
+            # rides the block that carries the place, exactly as
+            # on the TXT/MD/PDF page.
+            places_mode = bool(entries) and not any(
+                anchor.startswith("titulo-")
+                for anchor, _heading, _at in entries)
             named = _chapter_display_labels(entries, self.lang)
             target = None
             exact = False
@@ -19611,6 +19610,8 @@ class Reader:
                 # printed title, not the heading itself; leaving
                 # the span out sent Continue back to the top.
                 epub = re.sub(
+                    rf'(<[a-z][\w-]*\b[^>]*\sid="{re.escape(target[0])}")'
+                    if places_mode else
                     rf'(<(?:h[1-6]|p|span) id="{re.escape(target[0])}")',
                     r'<span id="continuar"></span>\1', epub, count=1)
             parts = _split_showing(epub, MAX_READ_CHARS)
@@ -19652,7 +19653,8 @@ class Reader:
             anchors = _anchor_parts(parts)
             strip = self._rewrite_anchor_links(
                 self._reading_strip(entry, target, exact,
-                                    part_place=part_place),
+                                    part_place=part_place,
+                                    places=places_mode),
                 work_id, chosen, anchors)
             return self._render(
                 title, header + self._part_notice(part, len(parts), part_ask)
@@ -19660,11 +19662,17 @@ class Reader:
                 + self._parts_nav(work_id, chosen, len(parts),
                                   opening=True)
                 + f"<article{lang}>"
-                + self._with_mark_here(
-                    self._rewrite_anchor_links(
-                        shown, work_id, chosen, anchors),
-                    work_id, entries, entry,
-                    anchors=anchors, chosen=chosen)
+                + (self._with_place_marks(
+                       self._rewrite_anchor_links(
+                           shown, work_id, chosen, anchors),
+                       work_id, entries, entry, named,
+                       anchors=anchors, chosen=chosen)
+                   if places_mode else
+                   self._with_mark_here(
+                       self._rewrite_anchor_links(
+                           shown, work_id, chosen, anchors),
+                       work_id, entries, entry,
+                       anchors=anchors, chosen=chosen))
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
                 # One chapter selector on the page, at the end where
@@ -19672,6 +19680,7 @@ class Reader:
                 + footer(chosen, len(parts),
                          self._chapter_mark_form(
                              work_id, entries, entry,
+                             kind="epub" if places_mode else "",
                              preselect=self._preselect_anchor(
                                  entries, anchors, chosen,
                                  fallback=target[0] if target else "")),
@@ -20734,6 +20743,24 @@ class Reader:
                    [(heading_ids[id(block)], heading, at)
                     for block, heading, _, at in entries],
                    total)
+        if not showing[1] and showing[2] >= PLACE_INTERVAL_CHARS:
+            # An EPUB whose headings earn no index (a single
+            # giant chapter, a book whose chapters carry no
+            # headings at all) used to reach the reading page
+            # with no entries at all: no "Mark here" in any
+            # part, no place selector, and a Continue that could
+            # only land at the top (hidden clients on 0.42.23,
+            # all three personas: 0 mark-here controls in every
+            # part of a one-chapter EPUB). Such a book earns the
+            # reading places every other format already gets --
+            # a place at a paragraph start every few pages
+            # through the text -- under the same deterministic
+            # rule, so a place saved by anchor is the same place
+            # on every opening. A short book earns none and
+            # keeps its page exactly as it was.
+            placed = _html_places(showing[0], "epub", self.lang)
+            if placed[1]:
+                showing = placed
         self._keep_showing(work_id, "epub", context, *showing)
         return showing
 
