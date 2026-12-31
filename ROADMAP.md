@@ -5192,6 +5192,30 @@ not code.
   cannot extract is not yet named as image-less on
   its reading page, and the empty first screen's
   volume and repetition.
+- [x] Release 0.42.23 (2026-12-31): every part of a
+  long book carries "Mark here", and marking a
+  chapter keeps the part the reader stopped in.
+  Hidden clients on 0.42.22 (manual 8.5, technical
+  6.5, hurried 8.0) found, at high severity from the
+  technical client, that the middle parts of one
+  giant EPUB chapter carried no "Mark here" at all
+  while the footer still promised one under a
+  chapter; and that marking that chapter erased a
+  part saved by the progress form, so Continue
+  returned to the chapter's first part. A part with
+  no chapter start of its own now opens with the
+  containing chapter's (or reading place's) control
+  at its top, named for that chapter; a part before
+  the first chapter still gets none. Marking a
+  chapter at the saved position keeps the saved
+  part, and Continue prefers that really-saved part
+  over the chapter's start, as the TXT/MD/PDF page
+  already did. Still open, named: the stacked
+  first-read wait (shelf seeding, then a long
+  chapter's preparing page), the empty first
+  screen's volume and repetition, and file-metadata
+  years/licenses shown as the file states them on
+  the simple record of a hand-added book.
 - [x] Release 0.42.22 (2026-12-31): the first save
   cannot trap, the chapter selector follows the
   reading, and a PDF's unshown images are named.

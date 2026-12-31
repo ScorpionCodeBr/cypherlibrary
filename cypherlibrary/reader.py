@@ -10228,7 +10228,7 @@ class Reader:
             + f'">{self._t("Mark here")}</button></form>')
 
     def _with_mark_here(self, shown: str, work_id: str, entries,
-                        entry) -> str:
+                        entry, anchors=None, chosen: int = 0) -> str:
         """One small "Mark here" under each indexed chapter of
         the part being read, so the place is saved where the
         person is instead of on an expedition to the top or the
@@ -10257,11 +10257,13 @@ class Reader:
             return shown
         named = _chapter_display_labels(entries, self.lang)
         marked = entry.place if entry else ""
+        placed = []
 
         def control(match):
             anchor = match.group(2) or match.group(3)
             if anchor not in named:
                 return match.group(0)
+            placed.append(anchor)
             return match.group(0) + self._mark_here_control(
                 work_id, anchor, named[anchor], marked)
 
@@ -10270,15 +10272,35 @@ class Reader:
         # stands under both, never between them -- unless that
         # next heading is an indexed place of its own, which
         # keeps its own.
-        return re.sub(
+        shown = re.sub(
             r'<(h[1-6]|p) id="(titulo-[0-9]+)"[^>]*>.*?</\1>'
             r'(?:<h[1-6](?![^>]* id="titulo-)[^>]*>.*?</h[1-6]>)?'
             r'|<span id="(titulo-[0-9]+)"></span>'
             r'(?:<h[1-6][^>]*>.*?</h[1-6]>)?',
             control, shown, flags=re.DOTALL)
+        if not placed and anchors and chosen:
+            # A part in the middle of one long chapter starts no
+            # chapter of its own, so it used to carry no control
+            # at all: the person reading there had to leave the
+            # text for the selector at the end (hidden clients,
+            # queue after 0.42.22). The chapter that contains
+            # this part lends it its control, at the top of the
+            # part, named for that chapter -- the same place the
+            # end selector already preselects for this part. A
+            # part before the first chapter contains none and
+            # still gets none, rather than a button that would
+            # save a chapter the reader is not in.
+            containing = self._preselect_anchor(
+                entries, anchors, chosen)
+            if containing and containing in named:
+                shown = self._mark_here_control(
+                    work_id, containing, named[containing],
+                    marked) + shown
+        return shown
 
     def _with_place_marks(self, shown: str, work_id: str, entries,
-                          entry, named) -> str:
+                          entry, named, anchors=None,
+                          chosen: int = 0) -> str:
         """One small "Mark here" at each reading place of the part
         being read: under a heading or a page title, as an EPUB
         chapter carries its own, and just before the paragraph a
@@ -10292,11 +10314,13 @@ class Reader:
         marked = entry.place if entry else ""
         pieces = []
         cursor = 0
+        placed = []
         for match in re.finditer(
                 r'<([a-z][\w-]*)\b[^>]*\sid="([^"]+)"[^>]*>', shown):
             anchor = match.group(2)
             if match.start() < cursor or anchor not in named:
                 continue
+            placed.append(anchor)
             control = self._mark_here_control(
                 work_id, anchor, named[anchor], marked, places=True)
             if re.fullmatch(r"h[2-6]", match.group(1)):
@@ -10313,7 +10337,20 @@ class Reader:
                 pieces.append(control)
                 cursor = match.start()
         pieces.append(shown[cursor:])
-        return "".join(pieces)
+        shown = "".join(pieces)
+        if not placed and anchors and chosen:
+            # The places twin of the EPUB rule above: a part
+            # between two reading places carried no control, so
+            # the place that contains this part lends it its
+            # control at the top, named for that place. A part
+            # before the first place gets none.
+            containing = self._preselect_anchor(
+                entries, anchors, chosen)
+            if containing and containing in named:
+                shown = self._mark_here_control(
+                    work_id, containing, named[containing],
+                    marked, places=True) + shown
+        return shown
 
     @staticmethod
     def _continue_place(entry, entries, total: int, named):
@@ -10422,7 +10459,8 @@ class Reader:
             + self._with_place_marks(
                 self._rewrite_anchor_links(
                     shown, work_id, chosen, anchors),
-                work_id, entries, entry, named)
+                work_id, entries, entry, named,
+                anchors=anchors, chosen=chosen)
             + "</article>"
             + self._parts_nav(work_id, chosen, len(parts))
             + footer(chosen, len(parts), form, end=end))
@@ -10478,10 +10516,25 @@ class Reader:
                 percent = (min(99, round(offset * 100 / total))
                            if total > 0 else 0)
                 note = self.reading.get(work_id)
+                # A mark that does not move the position keeps
+                # the part saved with it, the same rule the
+                # progress form follows: marking the giant
+                # chapter whose start is 0% from the part where
+                # the reader actually stopped used to erase that
+                # part, so Continue fell back to the chapter's
+                # first part and the form on the reader's part
+                # opened at 0% again (hidden clients on 0.42.22,
+                # technical F2). A mark that moves the position
+                # lets the old part go, as it always did.
+                keep_part = keep_total = 0
+                if note is not None and note.percent == percent \
+                        and note.part:
+                    keep_part, keep_total = note.part, note.part_total
                 return self.reading.set(
                     work_id, "reading", percent,
                     note.note if note else "",
-                    place=anchor, place_label=named[found])
+                    place=anchor, place_label=named[found],
+                    part=keep_part, part_total=keep_total)
         raise ValueError("that chapter is not in this book's index")
 
     def chapter_jump(self, work_id: str, query: str):
@@ -19563,6 +19616,29 @@ class Reader:
             parts = _split_showing(epub, MAX_READ_CHARS)
             part_place = (None if target is not None
                           else self._continue_part(parts, entry))
+            if target is not None and entry is not None \
+                    and entry.part and entry.part_total == len(parts) \
+                    and _anchor_parts(parts).get(target[0], 0) \
+                    < entry.part:
+                # The marked chapter starts in an earlier part
+                # than the part saved with the same position:
+                # the reader stopped inside that chapter, parts
+                # past its start, and the saved part is the finer
+                # truth (hidden clients on 0.42.22, technical
+                # F2 -- Continue returned to part 1 for a reader
+                # who had stopped in part 4 of one giant chapter).
+                # The TXT/MD/PDF page already prefers a really
+                # saved part this way; the EPUB page now agrees.
+                # The Continue span put at the chapter's start
+                # above must go with the target it served, or
+                # _choose_part would still land there.
+                parts = [piece.replace(
+                    '<span id="continuar"></span>', "", 1)
+                    if 'id="continuar"' in piece else piece
+                    for piece in parts]
+                part_place = (entry.part, len(parts), True)
+                target = None
+                exact = False
             chosen = self._choose_part(
                 parts, part, destination,
                 continue_part=part_place[0] if part_place else 0)
@@ -19587,7 +19663,8 @@ class Reader:
                 + self._with_mark_here(
                     self._rewrite_anchor_links(
                         shown, work_id, chosen, anchors),
-                    work_id, entries, entry)
+                    work_id, entries, entry,
+                    anchors=anchors, chosen=chosen)
                 + "</article>"
                 + self._parts_nav(work_id, chosen, len(parts))
                 # One chapter selector on the page, at the end where

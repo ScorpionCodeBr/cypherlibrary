@@ -406,10 +406,10 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.22</strong> — salvar o seu
-  lugar pela primeira vez, sem armadilha: o formulário
-  sobre a parte lida já abre com a situação e a
-  porcentagem dela.
+  cadastro. <strong>Versão atual: 0.42.23</strong> — o botão
+  “Marcar aqui” também nas partes do meio de um
+  capítulo longo, e o Continuar respeita a parte
+  onde você parou dentro dele.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -437,15 +437,14 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.22.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.23.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, o primeiro salvamento nasce certo:
-  sobre a parte lida, o formulário já abre em “lendo”,
-  com a porcentagem que a parte implica — nada de
-  gravar “quero ler, 0%” sem querer. A lista de
-  capítulos abre no capítulo da parte sendo lida, não
-  no antigo já salvo. E um PDF cujas imagens este
-  leitor não mostra diz isso, com a contagem.</p>
+  <p>Nesta versão, toda parte de um livro longo tem o
+  botão “Marcar aqui”: nas partes do meio de um capítulo
+  comprido, ele aparece no alto da parte, com o nome do
+  capítulo onde você está. E marcar esse capítulo não
+  apaga mais a parte onde você parou — o Continuar
+  volta para ela, não para o começo do capítulo.</p>
   <p>Na versão anterior, baixar um livro do canal responde na
   hora, com página de andamento que recarrega sozinha, e
   clicar de novo no mesmo livro entra no mesmo download,
@@ -872,7 +871,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.22-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.23-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -889,11 +888,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>11410b94fd1a2fbeb610c03ec79be6665ab810db01443a163f490f00f993bb18</code>;
+  <code>a59eabad6bc9e70e3629193f1ad796ced92097aae92d7186d1bb82acf518a65f</code>;
   pacote compactado
-  <code>85d9004d1d4bf6d7404e60be13b5e8309c711507d5af99e65b3ebb48df1278f5</code>;
+  <code>c41d3a1826658d63f620e8b9457a5ddf8bdd8d79729a1a09a331a909f7379f13</code>;
   arquivo único
-  <code>05e5ab8834ac3bf6e207e579320683230d87adbfc83e024091b36ed8171e3d3d</code>.</p>
+  <code>5ccf7cf10c67845903819e3996c90d8b8c64d38da7ccf65031c60209b3aa5fb0</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
