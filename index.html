@@ -406,9 +406,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.30</strong> — o “Ler agora”
+  cadastro. <strong>Versão atual: 0.42.31</strong> — o “Ler agora”
   da Vitrine coloca só aquele livro na sua prateleira,
-  sem esperar as outras 48 obras iniciais.
+  sem esperar as outras 48 obras iniciais, e o lugar onde
+  você parou de ler fica guardado sozinho, sem precisar
+  marcar nada.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -436,9 +438,16 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.30.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.31.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, o “Ler agora” da Vitrine coloca só
+  <p>Nesta versão, andar pelas partes de um livro já
+  guarda o lugar onde você parou — reabrir o livro
+  continua daí, sem precisar do botão “Marcar aqui” —
+  e depois do “Ler agora” da Vitrine a prateleira não
+  mostra mais um aviso falso de obras iniciais
+  interrompidas. Os arquivos da Vitrine também aceitam
+  continuar um download de onde parou, como os livros.</p>
+  <p>Na versão anterior, o “Ler agora” da Vitrine coloca só
   o livro da Vitrine na sua prateleira — as outras
   obras iniciais continuam a um botão de distância,
   na sua prateleira — e quem baixa um livro pode
@@ -856,7 +865,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.30-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.31-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -873,11 +882,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>a7aeb18aeb0af74e80281f628f3cff2ba70e050595c9ad7ac93d5f449bb4e8bf</code>;
+  <code>695c9de506a41c29454273e3467550695b76db65704bf891f56d9afc0dfa772f</code>;
   pacote compactado
-  <code>7cf5341556cfaedc060fea4155067b7d810ea5f54da357fec6893d4384a90e48</code>;
+  <code>3c015dd6f4ca2da3267ab19929d2538532b8fb348b823bd4bf9d985e43872b70</code>;
   arquivo único
-  <code>d46a4c5882dc83efc5f2130afdc6312d12ddc8aae7c9c4216ca094fd0b3d7824</code>.</p>
+  <code>d0ddc0feee29b44f89a3423d2bf484a9ed0769e28d1ef6f75bcd5d92adb666c2</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
