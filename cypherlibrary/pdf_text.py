@@ -212,6 +212,12 @@ class PdfPage:
 class PdfText:
     pages: list[PdfPage] = field(default_factory=list)
     truncated: bool = False
+    # Paintings of images this module could not serve (an
+    # unsupported codec, an over-cap stream, ...), counted per
+    # page painting: they vanish from the flow, and the reader
+    # must be able to say they were left out instead of
+    # promising pictures it never shows.
+    unshown_images: int = 0
     # The document outline in reading (preorder) order, flat with
     # a depth per entry; empty when the book carries none that
     # vets to its own pages.
@@ -3142,6 +3148,8 @@ def extract_pdf_text(data: bytes, progress=None) -> PdfText:
                 result,
                 painted_list=list(painted_collector.items())).items()
         }
+        result.unshown_images += max(
+            0, len(painted_collector) - len(by_key))
         page.blocks = [
             block if isinstance(block, str) else by_key[block]
             for block in raw_blocks

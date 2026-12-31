@@ -5192,6 +5192,31 @@ not code.
   cannot extract is not yet named as image-less on
   its reading page, and the empty first screen's
   volume and repetition.
+- [x] Release 0.42.22 (2026-12-31): the first save
+  cannot trap, the chapter selector follows the
+  reading, and a PDF's unshown images are named.
+  Hidden clients on 0.42.21 (manual 9.0, technical
+  8.5, hurried 8.5) confirmed the 0.42.21 resume
+  fixes and found their residue: with no save at
+  all yet, the progress form on a reading part
+  still opened at "want to read, 0%" and one click
+  recorded that from part 7; after a first place
+  was saved, the chapter selector stuck on that
+  old chapter while the person read on; and a PDF
+  whose paintings this reader cannot serve still
+  promised its images "shown where the page paints
+  them" with not one picture shown. The form
+  standing on a reading part now opens with the
+  status and percent that part implies (the stale
+  base still says nothing was saved); the selector
+  opens on the last chapter starting in or before
+  the part being read, the saved place only when
+  no chapter does; the extractor counts unshown
+  paintings and the reading note names the count
+  instead of promising them (renderer/11). Still
+  open, named: a "Mark here" control on parts with
+  no chapter start, and the empty first screen's
+  volume and repetition.
 - [x] Release 0.42.20 (2026-12-31): the channel's
   new-books list survives a restart. Hidden clients
   on 0.42.19 (manual 8.0, technical 8.5, hurried

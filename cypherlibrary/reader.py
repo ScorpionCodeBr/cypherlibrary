@@ -8954,6 +8954,23 @@ class Reader:
             # (the start of the part), which the reader can still
             # change or zero on purpose before saving.
             percent = round((part - 1) * 100 / part_total)
+        if entry is None and 1 <= part <= part_total:
+            # No save yet, but this form stands on a reading part:
+            # the first save used to record "want to read, 0%"
+            # from part 7 of a book the person was plainly reading
+            # (hidden clients on 0.42.21, hurried F1 -- the residue
+            # of the 0.42.20 fix, which only implied a percent once
+            # a percent-less save already existed). The form now
+            # opens with the status and the percent this part
+            # itself implies, which the reader can still change
+            # or zero on purpose before saving. The base below
+            # still says nothing was saved when the page opened,
+            # so a stale first form cannot rewind a newer save.
+            if "status" not in values:
+                status = "reading"
+            if "percent" not in values:
+                percent = (round((part - 1) * 100 / part_total)
+                           if part_total > 1 else 0)
         note = values.get("note", saved_note)
         options = "".join(
             f"<option value=\"{s}\"{' selected' if s == status else ''}>"
@@ -10082,15 +10099,19 @@ class Reader:
         part being read. With no saved place the selector used
         to open on the first chapter, so one hurried click on
         "Save this place" recorded chapter 1 (hidden clients on
-        0.42.20, hurried F3)."""
-        if fallback:
-            return fallback
+        0.42.20, hurried F3). The saved place (``fallback``) only
+        opens the selector when no chapter starts in or before
+        this part: it used to win outright, so after a first
+        place was saved the selector stuck on that old chapter
+        while the person read on, and a hurried save re-saved
+        the old chapter in silence (hidden clients on 0.42.21,
+        hurried F2)."""
         chosen = ""
         for anchor, _heading, _offset in entries:
             if 1 <= anchors.get(anchor, 0) <= part:
                 if not chosen or anchors[anchor] >= anchors[chosen]:
                     chosen = anchor
-        return chosen
+        return chosen or fallback
 
     def _chapter_mark_form(self, work_id, entries, entry,
                            kind: str = "", brief: bool = False,
@@ -10107,7 +10128,10 @@ class Reader:
         anchor, never a claim about the book."""
         if not entries:
             return ""
-        current = (entry.place if entry else "") or preselect
+        # The preselection computed for the part being read wins
+        # over the saved place: the saved place is where the
+        # person stopped last time, not where they are now.
+        current = preselect or (entry.place if entry else "")
         named = _chapter_display_labels(entries, self.lang)
         options = "".join(
             f'<option value="{anchor}"'
@@ -20689,12 +20713,33 @@ class Reader:
                 "an image codec, or use fonts, this reader cannot "
                 "decode. Download the verified copy to open it in "
                 "a local reader app.</p>") + "</div>")
-        if book.has_text:
+        if book.has_text and book.images:
             intro = self._t(
                 "Read here as plain text extracted from the PDF: "
                 "pages in reading order, with the raster images each "
                 "page paints shown where the page paints them, "
                 "without layout."
+            )
+        elif book.has_text and book.unshown_images:
+            # The promise above was false for a book whose every
+            # painting this reader cannot serve (hidden clients on
+            # 0.42.21, technical: a classic with 1,927 image
+            # entries and not one picture on any part, while the
+            # note promised them "shown where the page paints
+            # them"). The omission is named, with its count.
+            intro = self._t(
+                "Read here as plain text extracted from the PDF: "
+                "pages in reading order, without layout."
+            ) + " " + self._tf(
+                "{0} [[0:image|images]] this PDF paints could not "
+                "be shown here, so the reading below has no "
+                "pictures from [[0:it|them]]; download the verified "
+                "copy to see [[0:it|them]].",
+                self._num(book.unshown_images))
+        elif book.has_text:
+            intro = self._t(
+                "Read here as plain text extracted from the PDF: "
+                "pages in reading order, without layout."
             )
         elif book.images:
             intro = self._t(

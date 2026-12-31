@@ -114,7 +114,11 @@ CACHE_FORMAT = "cypherlibrary-render-cache/1"
 # is named by its act; a showing kept by renderer/9 would serve
 # the speech-per-chapter index forever. The reading's blocks
 # and every kept entry's anchor are unchanged.
-RENDERER_VERSION = "renderer/10"
+# renderer/11: a PDF's reading note no longer promises images
+# "shown where the page paints them" when none could be shown,
+# and names the paintings left out; a showing kept by
+# renderer/10 would keep the false promise forever.
+RENDERER_VERSION = "renderer/11"
 # Releases that rendered this identical showing and stamped it
 # with the software version instead. None did: 0.4.4-0.4.6
 # rendered renderer/1, and their entries must not load here.
