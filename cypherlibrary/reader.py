@@ -51,6 +51,7 @@ Two trust rules shape this module:
 
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 import sys
@@ -10491,6 +10492,8 @@ class Reader:
             movable=part is None and destination != "continuar",
             passage=passage, list_page=list_page,
             chapter_labels=named or None, left_out=left_out)
+        if part is not None:
+            self._note_part_visit(work_id, chosen, len(parts), entry)
         if target is not None:
             shown = re.sub(
                 rf'(<[a-z][\w-]*\b[^>]*\sid="{re.escape(target[0])}")',
@@ -11268,6 +11271,17 @@ class Reader:
                 return "error", self._friendly(error)
             except OSError:
                 return "error", self._disk_refusal()
+            # A finished one-book shelving settles its own consent:
+            # seed_starter_one writes no stocking marker and clears
+            # nothing, so the consent this click left on disk used
+            # to outlive the book it shelved, and the shelf's strip
+            # then admitted an "interrupted" starter stocking that
+            # never ran (hidden clients on 0.42.30, common +
+            # hurried, MEDIUM, convergent).
+            try:
+                clear_stocking_consented(self.node)
+            except OSError:
+                pass
             return "redirect", f"/read/{quote(work_id)}"
         try:
             report = self.seed_starter_works(progress=progress)
@@ -11647,8 +11661,38 @@ class Reader:
             # reopened on a plain empty shelf). A shelf already
             # stocked has nothing to admit, whatever a stale
             # file says.
-            if stocking_consented(self.node) is None:
+            consented = stocking_consented(self.node)
+            if consented is None:
                 return ""
+            if consented == "showcase":
+                # The consent on disk was for ONE book, not the
+                # starter works: a shelf already holding that book
+                # has nothing to admit, and one that stopped before
+                # it must be told about that book, in its own words
+                # (hidden clients on 0.42.30: the starter-works
+                # wording below was shown, falsely, after a
+                # successful one-book shelving).
+                if self.held_showcase_work_id() is not None:
+                    return ""
+                return (
+                    '<div class="reading-strip"><p><strong>'
+                    + self._t(
+                        "Putting this book on your shelf was "
+                        "interrupted.")
+                    + "</strong> "
+                    + self._t(
+                        "It stopped before the book was ready, so "
+                        "nothing was lost and nothing is half-kept "
+                        "here; reading it now puts just this book "
+                        "on your shelf.")
+                    + "</p>"
+                    + '<form action="/showcase/read" method="post">'
+                    + f'<input type="hidden" name="token" '
+                    + f'value="{self.form_token}">'
+                    + f'<p><button type="submit">'
+                    + self._t("Read now")
+                    + "</button></p></form>"
+                    + "</div>")
             try:
                 if not starter_stocking_needed(
                         self.node, self._own_curator_key()):
@@ -19720,6 +19764,47 @@ class Reader:
             + f"<p><a href=\"/work/{quote(work_id)}\">"
             + self._t("About this work") + "</a></p>")
 
+    def _note_part_visit(self, work_id: str, chosen: int,
+                         total: int, entry) -> None:
+        """Save the place a part navigation just proved.
+
+        Moving to a later part of a book IS reading it: a reader
+        who walks the parts and never presses "Mark here" still
+        stopped somewhere, and reopening the book at its first
+        part told them their place did not exist (hidden clients
+        on 0.42.30, hurried F1, HIGH). Only an explicit part
+        navigation records -- merely opening a book, landing on a
+        saved place, or arriving from a search changes nothing --
+        and the record only ever moves forward within the same
+        split: going back to an earlier part to re-read never
+        rolls a saved place back, a marked place and its note are
+        kept as they are, and a finished book stays finished. A
+        state that cannot be saved (full, or the disk refused)
+        never breaks the reading page itself.
+        """
+        if total <= 1 or not 2 <= chosen <= total:
+            return
+        if entry is not None:
+            if entry.status == "finished":
+                return
+            if entry.part and entry.part_total == total \
+                    and entry.part >= chosen:
+                return
+        percent = (chosen - 1) * 100 // total
+        if entry is not None:
+            percent = max(percent, entry.percent)
+        percent = min(percent, 99)
+        try:
+            self.reading.set(
+                work_id, "reading", percent,
+                note=entry.note if entry is not None else "",
+                place=entry.place if entry is not None else "",
+                place_label=(entry.place_label
+                             if entry is not None else ""),
+                part=chosen, part_total=total)
+        except (ValueError, OSError):
+            pass
+
     def read_page(self, work_id: str, part: int | None = None,
                   destination: str = "", find: str = "",
                   passage: int = 0,
@@ -19880,6 +19965,9 @@ class Reader:
                 chapter_labels=named,
                 left_out=(self._search_left_out(epub, epub_end)
                           if find else ""))
+            if part is not None:
+                self._note_part_visit(work_id, chosen, len(parts),
+                                      entry)
             anchors = _anchor_parts(parts)
             strip = self._rewrite_anchor_links(
                 self._reading_strip(entry, target, exact,
@@ -20036,6 +20124,8 @@ class Reader:
             movable=part is None and destination != "continuar",
             passage=passage, list_page=list_page,
             left_out=text_left_out)
+        if part is not None:
+            self._note_part_visit(work_id, chosen, len(parts), entry)
         body = (
             header + damage
             + self._part_notice(part, len(parts), part_ask)
@@ -22942,6 +23032,47 @@ def make_reader_server(
             if not getattr(self, "_head_only", False):
                 self.wfile.write(body)
 
+        def _send_ranged(self, body: bytes, content_type: str,
+                         extra: dict | None = None,
+                         etag: str | None = None):
+            """Bytes a client can resume, at every byte door.
+
+            One satisfiable range is a 206, an unsatisfiable one a
+            416, anything else the whole body -- the contract the
+            book download has kept since 0.42.29, now shared with
+            the showcase's own files, which answered a Range with
+            the whole book again (hidden clients on 0.42.30,
+            technical F4 / hurried). A strong ``ETag`` rides along
+            when the caller names one, and an ``If-Range`` that
+            does not match it earns the whole current body, never
+            a slice of a different one (RFC 9110 13.1.5; technical
+            F3). A HEAD keeps the same headers, no body, as _send.
+            """
+            headers = dict(extra or {})
+            if etag is not None:
+                headers["ETag"] = etag
+            byte_range = _parse_byte_range(
+                self.headers.get("Range"), len(body))
+            if byte_range is not None:
+                if_range = self.headers.get("If-Range")
+                if if_range is not None and (
+                        etag is None
+                        or if_range.strip() != etag):
+                    byte_range = None
+            headers["Accept-Ranges"] = "bytes"
+            if byte_range == "unsatisfiable":
+                headers["Content-Range"] = f"bytes */{len(body)}"
+                self._send(b"", content_type, status=416,
+                           extra=headers)
+            elif byte_range is not None:
+                start, end = byte_range
+                headers["Content-Range"] = (
+                    f"bytes {start}-{end}/{len(body)}")
+                self._send(body[start:end + 1], content_type,
+                           status=206, extra=headers)
+            else:
+                self._send(body, content_type, extra=headers)
+
         def _send_file(self, path, content_type: str,
                        extra: dict | None = None):
             """One file, streamed: a shelf can be gigabytes, and
@@ -24933,15 +25064,20 @@ def make_reader_server(
             elif path == "/channel":
                 self._html(reader.channel_page())
             elif path == "/showcase/machado.jpg":
-                self._send(portrait_bytes(), "image/jpeg")
+                data = portrait_bytes()
+                self._send_ranged(
+                    data, "image/jpeg",
+                    etag='"' + hashlib.sha256(data).hexdigest() + '"')
             elif path == "/showcase/book.epub":
                 from .classics_bundled import BUNDLED_CLASSICS, unpack
                 data = next(unpack(e) for e in BUNDLED_CLASSICS
                             if e[0] == SHOWCASE_TITLE)
-                self._send(data, "application/epub+zip", extra={
-                    "Content-Disposition":
-                        'attachment; filename="memorias-postumas-'
-                        'de-bras-cubas.epub"'})
+                self._send_ranged(
+                    data, "application/epub+zip", extra={
+                        "Content-Disposition":
+                            'attachment; filename="memorias-postumas-'
+                            'de-bras-cubas.epub"'},
+                    etag='"' + hashlib.sha256(data).hexdigest() + '"')
             elif path == "/network/invite":
                 try:
                     data = reader.network.invite_bytes()
@@ -25249,40 +25385,21 @@ def make_reader_server(
                     # anything else as the whole verified book
                     # (hidden clients on 0.42.27, hurried F3 --
                     # before this, an interrupted download of a
-                    # large book started again from zero).
-                    byte_range = _parse_byte_range(
-                        self.headers.get("Range"), len(data))
-                    if byte_range == "unsatisfiable":
-                        self._send(b"", content_type, status=416,
-                                   extra={
-                                       "Accept-Ranges": "bytes",
-                                       "Content-Range":
-                                           f"bytes */{len(data)}",
-                                       "Content-Disposition":
-                                           f'attachment; filename="{filename}"',
-                                       "Content-Security-Policy":
-                                           "sandbox",
-                                   })
-                    elif byte_range is not None:
-                        start, end = byte_range
-                        self._send(data[start:end + 1], content_type,
-                                   status=206, extra={
-                                       "Accept-Ranges": "bytes",
-                                       "Content-Range":
-                                           f"bytes {start}-{end}/{len(data)}",
-                                       "Content-Disposition":
-                                           f'attachment; filename="{filename}"',
-                                       "Content-Security-Policy":
-                                           "sandbox",
-                                   })
-                    else:
-                        self._send(data, content_type, extra={
-                            "Accept-Ranges": "bytes",
-                            "Content-Disposition": f'attachment; filename="{filename}"',
+                    # large book started again from zero). The
+                    # work's own content ID is its strong validator:
+                    # the bytes under it cannot change, so an
+                    # If-Range naming it is the only one a slice
+                    # answers (0.42.30, technical F3).
+                    self._send_ranged(
+                        data, content_type,
+                        extra={
+                            "Content-Disposition":
+                                f'attachment; filename="{filename}"',
                             # Even if a viewer ignores the attachment, the
                             # bytes get no origin privileges.
                             "Content-Security-Policy": "sandbox",
-                        })
+                        },
+                        etag=f'"{work_id}"')
             elif path.startswith("/image/"):
                 # /image/<work-id>/<index>: the index names an image
                 # the book embeds or paints, vetted in epub_text /

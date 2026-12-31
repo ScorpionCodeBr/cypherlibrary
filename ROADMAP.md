@@ -5221,6 +5221,38 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.31 (2026-12-31): walking the
+  parts saves the place, and no false interruption
+  is admitted. Hidden clients on 0.42.30 (manual
+  7.5, technical 7.5, hurried 6) found reading
+  without "Mark here" saving no place at all
+  (hurried HIGH: part 4 of 7, home, reopen -- part
+  1, no Continue card); a false "starter works
+  interrupted" strip on every page after the
+  showcase's one-book success, whose Continue
+  button would have stocked all 49 works the
+  reader had just declined (manual + hurried
+  MEDIUM, convergent); a one-address sync dying
+  with a raw BadStatusLine traceback against a
+  peer that answers non-HTTP (technical MEDIUM);
+  and the showcase's own files ignoring Range with
+  no validator anywhere (technical LOW x2). An
+  explicit part navigation now records the place,
+  forward only -- a marked place, its note, and a
+  finished book are untouched, and merely opening a
+  book records nothing; a finished showcase run
+  settles its consent, and the strip answers a
+  showcase consent about that one book only; the
+  peer fetch refuses a non-HTTP answer in integrity
+  words; and every byte door shares the ranged
+  answer under a strong ETag, a mismatched If-Range
+  earning the whole current body. Still open,
+  named: the home page opening on the showcase
+  instead of the reader's books, the double wait
+  (placing, then preparing) before a first book,
+  the stocking page's 5-second refresh, downloads
+  materialising the whole work in memory (no
+  streaming yet), and the 13-destination top bar.
 - [x] Release 0.42.30 (2026-12-31): the showcase's
   "Read now" shelves that one book, downloads answer
   a HEAD probe, and a catalog-only book says so.

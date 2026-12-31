@@ -19,6 +19,7 @@ import base64
 from collections import ChainMap, Counter
 import contextlib
 import hashlib
+import http.client
 import json
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import math
@@ -6109,6 +6110,20 @@ class Node:
                         with open_url(url, timeout=timeout) as response:
                             body = response.read(max_bytes + 1)
                     break
+                except http.client.HTTPException as error:
+                    # A peer that answers something that is not an
+                    # HTTP response at all (a captive portal, the
+                    # wrong server, a line of plain text) raises
+                    # BadStatusLine and its kin, which are neither
+                    # URLError nor OSError: left raw, a one-address
+                    # sync met them as a full Python traceback
+                    # (hidden clients on 0.42.30, technical F1).
+                    # In the integrity error's words, like every
+                    # other answer that is not the catalog it
+                    # claims to be.
+                    raise IntegrityError(
+                        "peer did not answer as an HTTP shelf: "
+                        f"{type(error).__name__}") from error
                 except urllib.error.HTTPError as error:
                     if error.code != 429:
                         raise
