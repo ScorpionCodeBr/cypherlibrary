@@ -16792,7 +16792,8 @@ class Reader:
             if not job["event"].is_set()
             or job["finished"] + FULL_TEXT_SEARCH_RESULT_SECONDS > now}
 
-    def _full_text_search(self, query: str, page: int) -> bytes:
+    def _full_text_search(self, query: str, page: int,
+                          query_cut: bool = False) -> bytes:
         """A search inside the books, with a sign of life.
 
         The same query over the same shelf is the same job --
@@ -16814,6 +16815,10 @@ class Reader:
                 if (kept["query"] == query and kept["shelf"] == shelf
                         and not kept["error"]):
                     name, job = candidate, kept
+                    if query_cut:
+                        # Same truncated ask, but this time the
+                        # page must say it was cut (0.42.17).
+                        job["query_cut"] = True
                     break
             if job is None:
                 while len(self._full_text_jobs) \
@@ -16834,6 +16839,7 @@ class Reader:
                     while name in self._full_text_jobs:
                         name = secrets.token_urlsafe(32)
                     job = {"query": query, "shelf": shelf,
+                           "query_cut": query_cut,
                            "created": time.monotonic(), "started": 0.0,
                            "phase": "", "done": 0, "total": 0,
                            "current": "", "report": None,
@@ -16904,7 +16910,8 @@ class Reader:
             return self._full_text_error_page(job["query"])
         return self._full_text_report_page(
             job["query"], job["report"], page,
-            shelf_changed=self._full_text_shelf_key() != job["shelf"])
+            shelf_changed=self._full_text_shelf_key() != job["shelf"],
+            query_cut=bool(job.get("query_cut")))
 
     def full_text_search_status(self, name: str, page: int = 1,
                                 automatic: bool = True) -> bytes | None:
@@ -17122,7 +17129,8 @@ class Reader:
 
     def _full_text_report_page(self, query: str, report,
                                page: int = 1,
-                               shelf_changed: bool = False) -> bytes:
+                               shelf_changed: bool = False,
+                               query_cut: bool = False) -> bytes:
         """One full-text report as its results page, paged.
 
         The identical page however the report arrived -- inside
@@ -17175,6 +17183,13 @@ class Reader:
                if report.skipped else "")
             + self._t(". Catalog-only works are never fetched "
                       "to search them.</p>"),
+            ("<p class=\"meta\">" + self._tf(
+                "Your search was longer than {0} characters, "
+                "so only the first {0} were searched — the "
+                "rest was not looked for. If the ending "
+                "mattered, shorten the words and search "
+                "again.", self._num(MAX_QUERY_LENGTH)) + "</p>"
+             if query_cut else ""),
             '<p class="meta">' + self._t(
                 "Quotes find the exact phrase, like "
                 "\u201colhos de ressaca\u201d; without quotes, "
@@ -17379,6 +17394,14 @@ class Reader:
         filters: SearchFilters | None = None, error: str = "",
         page: int = 1, raw_filters: dict | None = None,
     ) -> bytes:
+        # A search longer than the cap used to be cut in
+        # silence: the page reflected the first 500 characters
+        # as if they were the whole ask, and answered a
+        # different search than the one typed (hidden clients
+        # on 0.42.17, tech). The cut stays -- an unbounded ask
+        # is a hostile cost -- but the page now names it, on
+        # the catalog page and on the inside-the-books page.
+        query_cut = len(query) > MAX_QUERY_LENGTH
         query = query[:MAX_QUERY_LENGTH]
         if error:
             # The error may name a filter or the page number, so
@@ -17412,7 +17435,8 @@ class Reader:
                         "remember from the text.</p>"))
             return self._render(self._t("Search"), body)
         if full_text:
-            return self._full_text_search(query, page)
+            return self._full_text_search(query, page,
+                                          query_cut=query_cut)
         # The search already scores every record before its
         # limit cuts the list, so asking for all matches costs
         # no extra scan and lets the pages walk distinct
@@ -17636,11 +17660,22 @@ class Reader:
                         "nothing is downloaded — and anything "
                         "you removed stays removed.")
                     + "</strong></p>" + self._starter_form())
+        cut_notice = ""
+        if query_cut:
+            cut_notice = (
+                "<p class=\"meta\">" + self._tf(
+                    "Your search was longer than {0} characters, "
+                    "so only the first {0} were searched — the "
+                    "rest was not looked for. If the ending "
+                    "mattered, shorten the words and search "
+                    "again.", self._num(MAX_QUERY_LENGTH))
+                + "</p>")
         body = (
             self._t("<h1>Search</h1>")
             + _search_form(query, filters=filters,
                            language=self.lang, node=self.node)
             + f"<p class=\"meta\">{header}</p>"
+            + cut_notice
             + expansions_html
             + did_you_mean
             + partial_html
@@ -22337,6 +22372,39 @@ def make_reader_server(
                         + "</a></p>")
                     self._send(body, "text/html; charset=utf-8",
                                status=501,
+                               extra={"Content-Security-Policy":
+                                      _PAGE_CSP})
+                    return
+                except Exception:
+                    pass
+            if code == 431:
+                # A header line (or the header block) past the
+                # HTTP layer's own limit -- a stray client or a
+                # proxy piling on headers -- used to get the
+                # stock server's bare English 431 page, the last
+                # reader answer still in English and still
+                # quoting the internal byte limit (hidden
+                # clients on 0.42.17, tech). It gets the
+                # reader's own page instead, like 414: what
+                # happened, that nothing changed, the way back;
+                # no internal limit is named.
+                try:
+                    body = reader._render(
+                        reader._t("That request's headings are too long"),
+                        reader._t(
+                            "<h1>That request's headings are too long</h1>"
+                            "<p>The headings that came with the "
+                            "request are longer than LIV can "
+                            "take, so nothing was opened and "
+                            "nothing was changed. Open LIV the "
+                            "usual way, from its window or its "
+                            "address in your browser, and the "
+                            "shelf will answer as always.</p>")
+                        + '<p><a href="/shelf">'
+                        + reader._t("Back to your shelf")
+                        + "</a></p>")
+                    self._send(body, "text/html; charset=utf-8",
+                               status=431,
                                extra={"Content-Security-Policy":
                                       _PAGE_CSP})
                     return

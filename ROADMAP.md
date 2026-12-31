@@ -5169,6 +5169,31 @@ not code.
   a short /channel/downloading address answering a
   generic 404, and download filenames dropping
   accents.
+- [x] Release 0.42.18 (2026-12-31): a cut search
+  and an over-long header block are named on the
+  page. Hidden clients on 0.42.17 (manual 8.5,
+  technical 8.0, hurried 5.0) found a catalog or
+  inside-the-books search longer than 500
+  characters truncated by the server in silence --
+  the form reflected the first 500 as if they were
+  the whole ask -- and a request whose headings ran
+  past the HTTP layer's own limit still answered
+  with the stock server's bare English 431 page,
+  quoting the internal byte limit. The cut stays,
+  and both search pages now say only the first 500
+  characters were searched and the rest was not
+  looked for; the 431 answer is the reader's own
+  page, like 414 and 501 before it, naming no
+  internal limit. The same report's `parte=`
+  finding did not reproduce on the exact artifact:
+  out-of-range and non-numeric asks are already
+  named by the part notice. Still open, named:
+  first-reading speed (first opening of a large
+  book still costs tens of seconds of preparation;
+  prepared parts answer in 0.2-1.2 s), the
+  "Read now" button stocking all 49 starter works
+  before the one book asked for, cold start, and
+  the empty first screen's volume and repetition.
 - [x] Release 0.42.17 (2026-12-31): the first
   painting of a book's preparation page carries
   its progress, a restored book opens again, and
