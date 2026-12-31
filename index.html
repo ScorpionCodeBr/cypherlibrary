@@ -406,11 +406,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.24</strong> — um EPUB
-  sem lista de capítulos (um capítulo enorme só, por
-  exemplo) ganha lugares de leitura pelo texto, com
-  “Marcar aqui” em toda parte; e as páginas de
-  espera ficaram curtas e calmas.
+  cadastro. <strong>Versão atual: 0.42.25</strong> — buscar
+  durante o abastecimento das obras iniciais não
+  responde mais como se o livro não existisse: a
+  busca diz que a colocação está andando, ou que foi
+  interrompida, e oferece continuar.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -438,9 +438,16 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.24.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.25.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, um EPUB sem lista de capítulos que o
+  <p>Nesta versão, a busca durante o abastecimento das
+  obras iniciais diz a verdade: a faixa no topo da busca
+  mostra a contagem da colocação andando, admite uma
+  colocação interrompida com o botão de continuar, e
+  chegar à busca primeiro também começa o trabalho que
+  você já pediu — nada de “nenhum resultado” como se o
+  livro que falta não estivesse a caminho.</p>
+  <p>Na versão anterior, um EPUB sem lista de capítulos que o
   LIV possa usar — um capítulo enorme só, ou capítulos
   sem título — não fica mais sem marcador: o LIV põe
   lugares de leitura pelo texto e toda parte ganha o
@@ -495,14 +502,9 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   abre a prateleira preparada e mostra o que tem dentro.
   Só a sua confirmação explícita faz dela a
   prateleira que o ícone abre, trocando pastas inteiras, nunca
-  sobrescrevendo nem misturando: a prateleira que estava aberta
-  fica no disco ao lado, inteira e nomeada na tela, até você mesmo
-  apagar. Limites ditos em voz alta: a cópia continua sem
-  criptografia e sem assinatura — a prévia prova que ela é
-  consistente e que abre, nunca de quem ela era —, restaurar
-  precisa de espaço para a cópia outra vez no disco, e cópia maior
-  que o teto declarado continua pelo terminal, com os comandos na
-  página. Uma peça de teatro passa a ser indexada pelos atos e
+  sobrescrevendo nem misturando. Limites ditos em voz alta: a
+  cópia continua sem criptografia e sem assinatura, e restaurar
+  precisa de espaço para a cópia outra vez no disco. Uma peça de teatro passa a ser indexada pelos atos e
   cenas dela: <em>A Morgadinha</em>, que lia como 688
   capítulos-fala, agora tem 119 divisões, com a leitura e as
   âncoras sem mudança. Palavras comuns buscadas juntas param de
@@ -519,15 +521,12 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   sinal de vida: se ela não termina em um segundo, ganha uma tela
   própria com a contagem real, obra a obra, nas duas passagens —
   nunca uma barra chutando tempo — e o resultado pronto fica
-  guardado por dez minutos, jogado fora com honestidade se a
-  prateleira mudar. O Continuar lendo passa a continuar de verdade
-  num TXT, MD ou PDF que você mesmo trouxe, com "Marcar aqui" e o
-  percentual antigo mostrado como aproximado, dito em voz alta. O
+  guardado por dez minutos se a prateleira não mudar. O Continuar lendo passa a continuar de verdade
+  num TXT, MD ou PDF que você mesmo trouxe, com "Marcar aqui". O
   doctor nunca mais inventa um par numa rede que não existe: ele
   nomeia os caminhos de volta de verdade, em português primeiro.
   Um arquivo de progresso de leitura danificado é anunciado e
-  guardado de lado, e os lugares que dá para provar sãos voltam —
-  ninguém recomeça do zero em silêncio. O índice de texto cresceu:
+  guardado de lado — ninguém recomeça do zero em silêncio. O índice de texto cresceu:
   blocos comprimidos e autenticados, despejo por uso, 100 de 100
   obras sintéticas indexadas onde antes eram 33, sem reextrair
   nada nas buscas seguintes; o orçamento de varredura continua o
@@ -873,7 +872,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.24-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.25-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -890,11 +889,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>2e0532afae9a900996645505420a837ef4b3efba5c232dc536a5d2ca1184a375</code>;
+  <code>019aa3708cca0896c8f27699d5e3d841b7adc400bb2fc3a83b941dcab8e76351</code>;
   pacote compactado
-  <code>791fda974c82a4099c2c03b06c13116239bd825c7a8f9d50c19d816f7a98b85e</code>;
+  <code>a9f30a9156769a77f3f3f01a13d29ab504ee041fe73a710c24827809d571d402</code>;
   arquivo único
-  <code>48cc98d342da560b6cb78ebc81b3f58143ee3fd4126a609e40b34a3841dee341</code>.</p>
+  <code>b5151b5fa501d5cfcef3f5545d02e5337e57376c359f009c3db385832f980124</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
