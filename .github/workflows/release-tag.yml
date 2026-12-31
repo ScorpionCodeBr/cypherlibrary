@@ -1,0 +1,122 @@
+name: Publish Release Tag (deterministic)
+
+# Closes the recurring gap where a version ships on main (gate green,
+# site live) but nobody creates the GitHub tag/release, so the profile
+# and portal release links 404. Deterministic: no AI, no extra secrets.
+# Reads the version from pyproject.toml; if the release already exists
+# it exits green doing nothing (idempotent); otherwise it finds the
+# "Release <version>" commit on main, verifies the installer asset and
+# its published hash from that very commit, and creates the lightweight
+# tag + release with those assets. Fail-closed: any divergence (no
+# release commit, missing asset, hash mismatch) fails the run and
+# publishes nothing.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - pyproject.toml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release-tag
+  cancel-in-progress: false
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Publish the tag/release for the pyproject version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' pyproject.toml | head -n1)"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::pyproject.toml version '$VERSION' is not X.Y.Z; refusing to publish."
+            exit 1
+          fi
+          TAG="v$VERSION"
+          echo "pyproject version: $VERSION (tag $TAG)"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; nothing to do (idempotent)."
+            exit 0
+          fi
+
+          # Locate the release commit on main: subject "Release <version>: ...".
+          COMMIT="$(git log origin/main --format='%H %s' | awk -v p="Release $VERSION: " 'index($0, p) {print $1; exit}')"
+          if [ -z "$COMMIT" ]; then
+            echo "::error::No 'Release $VERSION:' commit found on main; refusing to publish."
+            exit 1
+          fi
+          SUBJECT="$(git log -1 --format=%s "$COMMIT")"
+          echo "Release commit: $COMMIT ($SUBJECT)"
+
+          # The release commit itself must carry this exact version.
+          COMMIT_VERSION="$(git show "$COMMIT:pyproject.toml" | sed -n 's/^version = "\([^"]*\)"/\1/p' | head -n1)"
+          if [ "$COMMIT_VERSION" != "$VERSION" ]; then
+            echo "::error::pyproject at $COMMIT is $COMMIT_VERSION, not $VERSION; refusing to publish."
+            exit 1
+          fi
+
+          WORK="$(mktemp -d)"
+          EXE="CypherLibrary-Setup-$VERSION.exe"
+          if ! git show "$COMMIT:site/download/$EXE" > "$WORK/$EXE"; then
+            echo "::error::site/download/$EXE missing at $COMMIT; refusing to publish."
+            exit 1
+          fi
+          if ! git show "$COMMIT:site/download/$EXE.sha256" > "$WORK/$EXE.sha256"; then
+            echo "::error::site/download/$EXE.sha256 missing at $COMMIT; refusing to publish."
+            exit 1
+          fi
+
+          EXPECTED="$(awk '{print $1}' "$WORK/$EXE.sha256")"
+          ACTUAL="$(sha256sum "$WORK/$EXE" | awk '{print $1}')"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::Installer hash mismatch at $COMMIT (file says $EXPECTED, bytes are $ACTUAL); refusing to publish."
+            exit 1
+          fi
+          cp "$WORK/$EXE.sha256" "$WORK/SHA256SUMS.txt"
+
+          # Notes: the ROADMAP entry for this release, verbatim, plus the
+          # commit subject. Fail closed if the entry is absent.
+          if ! git show "$COMMIT:ROADMAP.md" | awk -v v="$VERSION" '
+            $0 ~ "- \\[x\\] Release " v " " {capture=1}
+            capture && $0 ~ /^- \[x\] Release [0-9]/ && $0 !~ "- \\[x\\] Release " v " " {exit}
+            capture {print}
+          ' > "$WORK/roadmap.txt" || [ ! -s "$WORK/roadmap.txt" ]; then
+            echo "::error::No ROADMAP entry for Release $VERSION at $COMMIT; refusing to publish."
+            exit 1
+          fi
+          {
+            echo "## Highlights"
+            echo
+            sed -e 's/^- \[x\] //' -e 's/^  //' "$WORK/roadmap.txt"
+            echo
+            echo "Tag and release published automatically by the Publish Release Tag workflow from commit $COMMIT."
+          } > "$WORK/notes.md"
+
+          # Personal-data guard: never publish the author's personal name.
+          if grep -qiE '[ÁA]les+on' "$WORK/notes.md"; then
+            echo "::error::Release notes failed the personal-data scan; refusing to publish."
+            exit 1
+          fi
+
+          TITLE_SUFFIX="${SUBJECT#Release $VERSION: }"
+          TITLE_SUFFIX="$(printf '%s' "$TITLE_SUFFIX" | sed 's/^./\U&/')"
+          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+            echo "Tag $TAG already exists without a release; creating the release on it."
+            gh release create "$TAG" --title "LIV $TAG — $TITLE_SUFFIX" --notes-file "$WORK/notes.md" "$WORK/$EXE" "$WORK/SHA256SUMS.txt"
+          else
+            gh release create "$TAG" --target "$COMMIT" --title "LIV $TAG — $TITLE_SUFFIX" --notes-file "$WORK/notes.md" "$WORK/$EXE" "$WORK/SHA256SUMS.txt"
+          fi
+          echo "Published release $TAG at $COMMIT."
