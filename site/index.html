@@ -406,11 +406,12 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.26</strong> — um capítulo
-  único de EPUB maior que o limite antigo de leitura
-  agora lê aqui mesmo, quando a marcação dele cabe
-  nos limites declarados: um livro de um capítulo só
-  não aparece mais sem texto nenhum.
+  cadastro. <strong>Versão atual: 0.42.27</strong> — o aviso
+  de assinatura antes do botão das obras iniciais
+  aparece uma vez só, em linguagem de consequência
+  prática, e a busca numa prateleira ainda vazia
+  responde o veredito curto no topo da página, antes
+  do botão de colocar as obras.
   Vitrine com Machado de
   Assis, artigos interativos, clássicos dentro do programa e
   canal de livros novos e a regra dita em voz alta: obra sua, ou de domínio público.
@@ -438,9 +439,24 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.26.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.27.exe" download>Baixar o LIV para Windows · 22,9 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a busca durante o abastecimento das
+  <p>Nesta versão, o botão que coloca as obras iniciais
+  traz um aviso de assinatura só, antes do clique, e
+  ele diz o que muda na prática: as fichas das obras
+  dirão que foi você quem as catalogou. O detalhe
+  completo continua na página, dobrado, depois do
+  botão. E buscar numa prateleira que ainda não
+  guarda nenhum livro responde no topo — “nenhum
+  resultado, esta prateleira ainda não guarda nenhum
+  livro” — com o botão de colocar as obras logo em
+  seguida, sem nota técnica de radical e sem repetir
+  o parágrafo genérico no fim da página.</p>
+  <p>Na versão anterior, um capítulo único de EPUB maior
+  que o limite antigo de leitura passou a ler aqui
+  mesmo, quando a marcação dele cabe nos limites
+  declarados: um livro de um capítulo só não aparece
+  mais sem texto nenhum. E a busca durante o abastecimento das
   obras iniciais diz a verdade: a faixa no topo da busca
   mostra a contagem da colocação andando, admite uma
   colocação interrompida com o botão de continuar, e
@@ -465,28 +481,6 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   mais apagar o arquivo de leitura ilegível: é dele que a
   recuperação lê, guardando o original danificado com
   nome datado.</p>
-  <p>Na versão anterior, a ficha da obra diz uma vez só onde
-  você parou, sem dobrar o ponto final de um título que
-  já termina com ponto, e o reparo confere cada arquivo
-  derivado pelo formato que o próprio programa lê: o
-  arquivo de leitura saudável, que é uma lista, não é
-  mais chamado de danificado nem de “não carregado”.</p>
-  <p>Na versão anterior, as frases de contagem e de progresso
-  aparecem uma vez só em cada página. Na espera do
-  abastecimento e da busca dentro dos livros, a contagem
-  em palavras fica na faixa do topo e a barra mostra só a
-  proporção; na leitura, o seu progresso é dito na faixa
-  do topo e não de novo no formulário do fim, e a
-  explicação do formulário de capítulo sai uma vez só,
-  no alto — os formulários continuam inteiros e
-  funcionando nos dois lugares.</p>
-  <p>Em versões anteriores, a falha ao baixar do canal
-  passou a falar a mesma frase clara da verificação, sem
-  texto técnico, e o clique duplo em "Baixar cópia
-  verificada" deixou de baixar duas vezes. Uma página
-  antiga de progresso aberta em outra aba não apaga o
-  progresso mais novo, e a mesma nota de duas abas não
-  é assinada duas vezes.</p>
   <p>Na versão anterior àquela, um pacote de catálogo hostil podia ocupar a
   prateleira conferindo umas 90.000 falsificações; agora cada
   importação verifica no máximo 2.000 assinaturas novas. Livro novo: <em>Minha
@@ -872,7 +866,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.26-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.27-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -889,11 +883,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>4d8c00369c97ba8ba245bb3d3829be833ab6e4671c4e80966e5405d7e44f5d0c</code>;
+  <code>98ec783e72540038aa4504fbee016f4b3131e382adf1f03718621a84caa7c355</code>;
   pacote compactado
-  <code>57f28a14da2fe02d5fa73a784ff16d3c0d5a512fb372c03061dc51983008a4b4</code>;
+  <code>67b061398887544e366e4451bb7ce9532415edf83d95d18ca4ffe934a0ae0945</code>;
   arquivo único
-  <code>1d7330e95b54626870e7d8f7faff7009bed68c49c144ac3e6ce652b0bac4ca5a</code>.</p>
+  <code>268ab9aa7983547cfebda5abfbbbb8cf08cacff21d6ed62f760f4bf0847f28c3</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão

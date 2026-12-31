@@ -115,9 +115,16 @@ def test_the_starter_button_says_whose_key_signs():
             "pessoalmente" in page
         assert "catalogado por você (esta prateleira)" in page
         assert "Nada sai deste computador" in page
-        # Before the click, not after it.
-        assert page.index("Um detalhe honesto") < page.index(
-            "Colocar as obras iniciais na prateleira")
+        # One warning only before the click, in practical
+        # words (hidden clients on 0.42.26): the sentence that
+        # says what changes for the reader stands before the
+        # button; the full detail stands once, folded, after it.
+        assert page.index("as fichas dirão que foi você") \
+            < page.index("Colocar as obras iniciais na prateleira")
+        assert page.count("Um detalhe honesto") == 1
+        assert page.index("Colocar as obras iniciais na "
+                          "prateleira") < page.index(
+                              "Um detalhe honesto")
     # The showcase door stocks the same works, and says so too.
     home = reader.vitrine_page().decode()
     assert "as obras iniciais vêm junto — assinadas com a " \

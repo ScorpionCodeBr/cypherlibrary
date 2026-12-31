@@ -5192,6 +5192,35 @@ not code.
   cannot extract is not yet named as image-less on
   its reading page, and the empty first screen's
   volume and repetition.
+- [x] Release 0.42.27 (2026-12-31): the starter
+  button carries one signing warning, in practical
+  words, and an empty shelf's search answers at the
+  top. Hidden clients on 0.42.26 (manual 7,
+  technical 8.5, hurried 7.5) found the signing
+  warning twice before the one button that unlocks
+  reading -- the short sentence and the folded full
+  detail, both in front of the click, in key jargon,
+  without saying what signing changes in practice --
+  and a search on an empty shelf buried its verdict
+  under the whole placing block, beside the
+  technical word-stem note. The sentence before the
+  button now says the practical consequence (their
+  cards will say you catalogued them), the full
+  detail stands once, folded, after the button, and
+  the optional/removable sentence moved below the
+  button too, keeping the words before the first
+  click under the standing cap. A search that finds
+  nothing on a shelf that keeps nothing now states
+  the short verdict at the top, before the button,
+  prints no stem note over zero works, and does not
+  repeat the generic no-matches paragraph at the
+  bottom; a stocked shelf's miss keeps every word it
+  had. Still open, named: the home page opening on
+  the showcase instead of the reader's books, the
+  double wait (placing, then preparing) before a
+  first book, the first global full-text search
+  restarting its count, and the 12-plus-destination
+  top bar.
 - [x] Release 0.42.26 (2026-12-31): a single EPUB
   chapter past the extractor's ordinary 2 MiB byte
   cap now reads here when its markup is well-formed

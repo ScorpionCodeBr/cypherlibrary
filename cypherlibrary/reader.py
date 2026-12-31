@@ -10976,6 +10976,19 @@ class Reader:
         # page, folded under its own summary, still before the
         # button in the document and one tap from anyone who
         # wants it in full. No truth was removed or softened.
+        #
+        # One warning only before the button (hidden clients on
+        # 0.42.26, common F3 and hurried F2): the short sentence
+        # and the folded detail both stood before the click, so a
+        # new reader met the signing warning twice before the one
+        # button that unlocks reading, in key jargon, without
+        # being told what it changes in practice. Now the single
+        # sentence before the button says the practical
+        # consequence -- the cards will say you catalogued these
+        # works -- and the full detail stands folded AFTER the
+        # button: still on the page, still one tap away, no truth
+        # removed, but no longer a second warning in front of the
+        # click.
         return (
             '<form action="/starter-works" method="post">'
             f'<input type="hidden" name="token" '
@@ -10983,9 +10996,16 @@ class Reader:
             + self._t(
                 "<p class=\"meta\">Their catalog records are signed "
                 "with this shelf's own key, even though you did "
-                "not check these editions yourself; nothing "
+                "not check these editions yourself — "
+                "their cards will say you catalogued them; nothing "
                 "leaves this computer unless you switch the "
                 "network on.</p>")
+            + self._t(
+                "<p><button class=\"primary\" type=\"submit\">Continue from "
+                "where it stopped</button></p></form>"
+                if continuing else
+                "<p><button class=\"primary\" type=\"submit\">Put the starter works "
+                "on my shelf</button></p></form>")
             + ("" if compact else
                "<details><summary>"
                + self._t("The honest detail, in full")
@@ -11002,12 +11022,6 @@ class Reader:
                    "shelf)”. Nothing leaves this computer unless "
                    "you switch the network on.</p>")
                + "</details>")
-            + self._t(
-                "<p><button class=\"primary\" type=\"submit\">Continue from "
-                "where it stopped</button></p></form>"
-                if continuing else
-                "<p><button class=\"primary\" type=\"submit\">Put the starter works "
-                "on my shelf</button></p></form>")
         )
 
     def seed_starter_works(self, progress=None) -> dict:
@@ -11726,9 +11740,11 @@ class Reader:
                 "<p><strong>Complete public-domain classics in "
                 "Portuguese already come with LIV</strong> — one "
                 "click puts the starter works on your shelf, "
-                "ready to read offline. It is optional, and works "
-                "you do not want can be removed.</p>")
+                "ready to read offline.</p>")
             + self._starter_form()
+            + self._t(
+                "<p class=\"meta\">It is optional, and works "
+                "you do not want can be removed.</p>")
             + "<details><summary>"
             + self._t("What comes with LIV, and why nothing "
                       "arrives by itself")
@@ -16223,8 +16239,8 @@ class Reader:
             + self._t(
                 "<p>Joaquim Maria Machado de Assis (1839–1908) "
                 "was born poor in Rio de Janeiro, learned "
-                "languages almost alone, and became the greatest "
-                "writer Brazil has produced — the quiet, ironic "
+                "languages alone, and became the greatest "
+                "writer Brazil has produced — the ironic "
                 "chronicler of a society that smiled while it "
                 "rotted. He founded the Brazilian Academy of "
                 "Letters and wrote sentences that still cut "
@@ -16232,12 +16248,11 @@ class Reader:
             + self._t(
                 "<p><em>Memórias Póstumas de Brás Cubas</em> is "
                 "told by a dead man. Brás Cubas, having died, "
-                "decides to narrate his life with nothing left "
-                "to lose: the loves that failed, the ambition "
+                "decides to narrate his life: the loves that failed, the ambition "
                 "that shrank, the famous plaster that never "
                 "cured anything. Chapters last a page, a "
                 "paragraph, a single line — and the reader is "
-                "teased, warned and flattered by name. It is "
+                "teased, warned and flattered. It is "
                 "funny, cruel and strangely tender, and it "
                 "changed Brazilian literature forever.</p>")
             + consent
@@ -17703,6 +17718,9 @@ class Reader:
         next_steps = ""
         did_you_mean = ""
         partial_html = ""
+        verdict_html = ""
+        paths_html = ""
+        empty_shelf_zero = False
         if total == 0:
             held_any = any(self.node.has_work(work_id)
                            for work_id in self.node.manifests)
@@ -17778,6 +17796,56 @@ class Reader:
                         + '">' + _esc(suggestion) + "</a>")
                     + "</strong></p>")
             running = self._running_stocking()
+            if not held_any and not self.node.records \
+                    and running is None and not stocking_strip:
+                # A search on a shelf that keeps nothing yet:
+                # the verdict belongs at the top, short, before
+                # the starter button -- not buried under the
+                # whole placing block as the generic "No
+                # matches" paragraph at the bottom of the page
+                # (hidden clients on 0.42.26, common F2). The
+                # technical word-stem note ("Also searched for:
+                # assis -> assi") names a search trick a new
+                # reader cannot act on over zero works, so it is
+                # not printed here; it still stands on a stocked
+                # shelf, where it can explain a real miss. The
+                # filters stay folded, as the form already folds
+                # them when nothing narrows the search.
+                empty_shelf_zero = True
+                expansions_html = ""
+                verdict_html = self._t(
+                    "<p><strong>No matches — this shelf keeps "
+                    "no books yet.</strong></p>")
+                # The real paths a missing book can still take
+                # (the new-books channel, adding a book you
+                # already have, the honest state of the
+                # network) are not dropped: they stand once,
+                # after the starter button, instead of as the
+                # page's buried last word (the paths are a
+                # standing promise to the empty search, kept
+                # since the 0.19.0 hidden clients).
+                paths_html = self._t(
+                    "<p>No matches with these filters. The filters "
+                    "above may be hiding works this shelf already "
+                    "knows — clear the filters to see everything "
+                    "here. Search only sees what this shelf already "
+                    "knows; new public-domain books arrive through "
+                    "<a href=\"/channel\">New books</a>, so check "
+                    "there first, or <a href=\"/add\">add a book "
+                    "you already have</a>. There is no living "
+                    "network of volunteers yet, so the opt-in "
+                    "<a href=\"/network\">network</a> is not where "
+                    "a missing book comes from today.</p>"
+                    if filters is not None and filters.active else
+                    "<p>No matches. Search only sees what this shelf "
+                    "already knows. New public-domain books arrive "
+                    "through <a href=\"/channel\">New books</a>, "
+                    "so check there first, or "
+                    "<a href=\"/add\">add a book you already "
+                    "have</a>. There is no living network of "
+                    "volunteers yet, so the opt-in "
+                    "<a href=\"/network\">network</a> is not where "
+                    "a missing book comes from today.</p>")
             if running is not None and stocking_strip:
                 # The strip above already says the placing,
                 # with the live count and the way back to the
@@ -17881,18 +17949,20 @@ class Reader:
                            language=self.lang, node=self.node)
             + stocking_strip
             + f"<p class=\"meta\">{header}</p>"
+            + verdict_html
             + cut_notice
             + expansions_html
             + did_you_mean
             + partial_html
             + next_steps
+            + paths_html
             + ("".join(_record_line(self.node, r, self.lang,
                              available_on_network=self.network.running,
                              own_key=self._own_curator_key(),
                              heading_level=2,
                              reading_entry=self.reading.get(r.work_id))
                        for r in results)
-               or ("" if partial_html else self._t(
+               or ("" if partial_html or empty_shelf_zero else self._t(
                    "<p>No matches with these filters. The filters "
                    "above may be hiding works this shelf already "
                    "knows — clear the filters to see everything "
