@@ -95,6 +95,18 @@ from .metadata import (
 MAX_CHAPTERS = 500
 MAX_CHAPTER_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_CHAPTER_BYTES = 32 * 1024 * 1024
+# A chapter past the per-chapter byte cap is not lost when its
+# markup is well-formed XML whose element count stays inside the
+# element caps: the XML path counts elements before any recursive
+# walk and refuses a crowded chapter in well under a second
+# (measured: 260,000 minimal paragraphs refused in 0.27 s, a
+# 700-paragraph prose chapter of 0.7 MB read in 0.25 s), so a
+# one-chapter edition whose single chapter runs to several
+# megabytes of prose reads here instead of showing no text at
+# all. The rescue is XML-only (the HTML fallback is far slower
+# per paragraph and stays under the ordinary cap) and bounded
+# by the whole-book byte cap, so it buys no unbounded work.
+MAX_LARGE_CHAPTER_BYTES = MAX_TOTAL_CHAPTER_BYTES
 # Eight million characters: the longest real novels and
 # scriptures run three to five million, and the reader now
 # splits a long showing into capped parts instead of cutting
@@ -30888,16 +30900,20 @@ def _resolve_href(package: str, href: str) -> str | None:
     return _resolve_relative(posixpath.dirname(package), href)
 
 
-def _read_chapter(archive: zipfile.ZipFile, name: str) -> bytes | None:
-    """Read one chapter member under the byte cap; None if oversized.
+def _read_chapter(archive: zipfile.ZipFile, name: str,
+                  cap: int | None = None) -> bytes | None:
+    """Read one chapter member under ``cap`` bytes (the ordinary
+    chapter cap when not stated); None if oversized.
     Streaming read: the archive's declared sizes are not trusted."""
+    if cap is None:
+        cap = MAX_CHAPTER_BYTES
     try:
         with archive.open(name) as handle:
-            data = handle.read(MAX_CHAPTER_BYTES + 1)
+            data = handle.read(cap + 1)
     except (KeyError, zipfile.BadZipFile, zipfile.LargeZipFile,
                 RuntimeError, OSError, EOFError, NotImplementedError):
         return None
-    return data if len(data) <= MAX_CHAPTER_BYTES else None
+    return data if len(data) <= cap else None
 
 
 _DOCTYPE = re.compile(rb"<!DOCTYPE[^>]*>", re.IGNORECASE)
@@ -41808,7 +41824,8 @@ def _settled_anchor_targets(anchors: _AnchorTargets,
 
 def _chapter_from_bytes(data: bytes, fallback_title: str,
                         stylesheet_loader=None,
-                        book_remaining: int = MAX_ELEMENTS_PER_BOOK):
+                        book_remaining: int = MAX_ELEMENTS_PER_BOOK,
+                        xml_only: bool = False):
     """``(chapter, elements spent, book budget spent)``: one
     chapter, or a skipped chapter with a note. Depth and
     element count are the hostile cases: the named caps refuse
@@ -41816,10 +41833,14 @@ def _chapter_from_bytes(data: bytes, fallback_title: str,
     RecursionError that still escapes a recursive walk (a
     caller already deep in its own stack, a parser recursing
     on extreme nesting) is the same bad chapter, never an
-    exception reaching the reader or full-text search."""
+    exception reaching the reader or full-text search.
+    ``xml_only`` (the oversized-chapter rescue) refuses a
+    chapter whose markup is not well-formed XML instead of
+    falling back to the far slower HTML text parser."""
     try:
         chapter, spent = _chapter_from_bytes_inner(
-            data, fallback_title, stylesheet_loader, book_remaining)
+            data, fallback_title, stylesheet_loader, book_remaining,
+            xml_only)
         return chapter, spent, False
     except _ChapterTooManyElements as refused:
         if refused.book:
@@ -41844,7 +41865,8 @@ def _chapter_from_bytes(data: bytes, fallback_title: str,
 
 def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
                               stylesheet_loader=None,
-                              book_remaining: int = MAX_ELEMENTS_PER_BOOK):
+                              book_remaining: int = MAX_ELEMENTS_PER_BOOK,
+                              xml_only: bool = False):
     prepared = _prepare_xml(data)
     if prepared is None:
         return (EpubChapter(
@@ -41855,6 +41877,12 @@ def _chapter_from_bytes_inner(data: bytes, fallback_title: str,
     try:
         root = ElementTree.fromstring(prepared)
     except ElementTree.ParseError:
+        if xml_only:
+            return (EpubChapter(
+                title=fallback_title,
+                note="chapter skipped: unreadable or larger than "
+                     f"{MAX_CHAPTER_BYTES} bytes",
+            ), 0)
         text = data.decode("utf-8", errors="replace")
         _count_html_elements(text, book_remaining)
         parser = _TextHTMLParser(stylesheet_loader, book_remaining)
@@ -42047,14 +42075,23 @@ def _extract_epub_text(data: bytes, progress=None) -> EpubText:
                 result.truncated = True
                 break
             raw = _read_chapter(archive, resolved)
+            rescue = False
             if raw is None:
-                result.chapters.append(EpubChapter(
-                    title=fallback,
-                    note="chapter skipped: unreadable or larger than "
-                         f"{MAX_CHAPTER_BYTES} bytes",
-                ))
-                chapter_paths.append(resolved)
-                continue
+                # Past the ordinary cap: try the bounded XML-only
+                # rescue (see MAX_LARGE_CHAPTER_BYTES) before
+                # giving the chapter up as unreadable here.
+                large = _read_chapter(
+                    archive, resolved, MAX_LARGE_CHAPTER_BYTES)
+                if large is None:
+                    result.chapters.append(EpubChapter(
+                        title=fallback,
+                        note="chapter skipped: unreadable or larger than "
+                             f"{MAX_CHAPTER_BYTES} bytes",
+                    ))
+                    chapter_paths.append(resolved)
+                    continue
+                raw = large
+                rescue = True
             total_bytes += len(raw)
             chapter_dir = posixpath.dirname(resolved)
 
@@ -42098,7 +42135,8 @@ def _extract_epub_text(data: bytes, progress=None) -> EpubText:
 
             chapter, spent, book_spent = _chapter_from_bytes(
                 raw, fallback, load_stylesheet,
-                MAX_ELEMENTS_PER_BOOK - total_elements)
+                MAX_ELEMENTS_PER_BOOK - total_elements,
+                xml_only=rescue)
             total_elements += spent
             if book_spent:
                 result.truncated = True

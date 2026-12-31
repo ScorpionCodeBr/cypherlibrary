@@ -146,6 +146,7 @@ def test_oversized_chapter_and_text_cap(monkeypatch):
     import cypherlibrary.epub_text as epub_text
 
     monkeypatch.setattr(epub_text, "MAX_CHAPTER_BYTES", 200)
+    monkeypatch.setattr(epub_text, "MAX_LARGE_CHAPTER_BYTES", 200)
     data = make_book([
         ("big", "big.xhtml", chapter("Grande", "<p>" + "x" * 500 + "</p>")),
         ("ok", "ok.xhtml", chapter("Ok", "<p>Curto.</p>")),

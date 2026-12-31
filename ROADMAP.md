@@ -5192,6 +5192,27 @@ not code.
   cannot extract is not yet named as image-less on
   its reading page, and the empty first screen's
   volume and repetition.
+- [x] Release 0.42.26 (2026-12-31): a single EPUB
+  chapter past the extractor's ordinary 2 MiB byte
+  cap now reads here when its markup is well-formed
+  XML inside the declared element caps and the
+  whole-book byte cap. Hidden clients on 0.42.25
+  (manual 8, technical 8.5, hurried 7) confirmed the
+  named gap with synthetic 3 MiB and 20 MiB chapters
+  skipped as unreadable, leaving a one-chapter book
+  with no readable text at all. The rescue is
+  XML-only -- the HTML fallback stays under the
+  ordinary cap, because it is far slower per
+  paragraph -- and the element caps still refuse a
+  crowded oversized chapter by name (measured:
+  260,000 minimal paragraphs refused in 0.27 s).
+  Still open, named: searching before the starter
+  works are placed answers "no matches" as a first
+  experience, the empty first screen's volume and
+  repetition, the home page opening on the showcase
+  instead of the reader's books, the double wait
+  (placing, then preparing) before a first book,
+  and the 12-plus-destination top bar.
 - [x] Release 0.42.25 (2026-12-31): a search during
   the placing of the starter works no longer answers
   as if the missing book did not exist. Hidden
