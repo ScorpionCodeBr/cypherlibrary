@@ -5221,6 +5221,39 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.34 (2026-12-31): the shelf
+  keeps the starter promise, and a stocking only
+  settles its own consent. Hidden clients on
+  0.42.33 (common 7.5, technical 7.5, hurried 7.5)
+  found the promise broken in two places. Common
+  ALTA-1: the stocking page says the other starter
+  works are "one button away, on your shelf", but
+  once the first work landed the Shelf carried no
+  starter-works button at all -- the form survived
+  only buried in Help, so the starter collection
+  went invisible. The Shelf itself now offers the
+  same button, under the same name, while starter
+  works are still missing and no stocking strip is
+  already speaking. Hurried MEDIA-ALTA: relaunch
+  with an interrupted starter consent pending,
+  click the showcase book instead of continuing,
+  and the finished one-book shelving cleared the
+  OTHER action's consent from disk -- noting the
+  new click overwrote it, and finishing cleared
+  what was left -- so the continuation offer
+  vanished from home and shelf in silence. A
+  consent is now noted and cleared only by its
+  own action; the first pending consent stands
+  until its own action settles it. Regressions:
+  tests/test_clients_04233_shelf_starter.py.
+  Still open, named: the home page opening on
+  the showcase instead of the reader's books; the
+  double wait (placing, then preparing) before a
+  first book; downloads materialising the whole
+  work in memory (no streaming yet); a peer
+  dripping its headers byte by byte past the
+  body's total bound; slowloris inbound with no
+  total bound.
 - [x] Release 0.42.33 (2026-12-31): the stocking
   click itself starts the work. The 0.42.32 entry
   recorded the hurried client's double-click finding

@@ -11296,7 +11296,7 @@ class Reader:
             # never ran (hidden clients on 0.42.30, common +
             # hurried, MEDIUM, convergent).
             try:
-                clear_stocking_consented(self.node)
+                clear_stocking_consented(self.node, action="showcase")
             except OSError:
                 pass
             return "redirect", f"/read/{quote(work_id)}"
@@ -11432,7 +11432,8 @@ class Reader:
             # finished stocking already cleared the consent itself
             # (seed_starter's _clear_stocking).
             try:
-                clear_stocking_consented(self.node)
+                clear_stocking_consented(self.node,
+                                         action=job["action"])
             except OSError:
                 pass
 
@@ -16985,6 +16986,47 @@ class Reader:
                      + "</p>")
         stats = self.node.stats()
         stocking = self._stocking_strip()
+        # The promise kept (hidden clients on 0.42.33, common
+        # ALTA-1): the stocking page tells the reader the other
+        # starter works are "one button away, on your shelf" --
+        # but the shelf carried no such button once the first
+        # work landed; the form survived only buried in Help, so
+        # the starter collection went invisible. While starter
+        # works are still missing and no stocking strip is already
+        # speaking (running, interrupted, consented), the shelf
+        # itself offers the same button, under the same name.
+        starter_offer = ""
+        if not stocking and not starter_notice and not kind \
+                and (stats["works_held"] or stats["records"]):
+            # A shelf holding nothing at all is a first run: the
+            # guide below already offers this same button there,
+            # and a second copy doubled the signing warning the
+            # page is capped at saying once. The broken promise
+            # was the stocked shelf's -- one work in hand, the
+            # rest of the starter works nowhere offered.
+            try:
+                if starter_stocking_needed(
+                        self.node, self._own_curator_key()):
+                    starter_offer = (
+                        '<div class="empty-shelf">'
+                        + self._t(
+                            "<p><strong>The starter works that "
+                            "come with LIV are not all on your "
+                            "shelf yet.</strong> One click puts "
+                            "the ones still missing here — "
+                            "nothing is downloaded, and anything "
+                            "you removed stays removed.</p>")
+                        # Compact: the short consent sentence
+                        # rides with the button, as everywhere;
+                        # the folded full detail stays one tap
+                        # away in Help, and repeating it here
+                        # would also name a "you (this shelf)"
+                        # on shelves that have signed nothing
+                        # and hold only a stranger's work.
+                        + self._starter_form(compact=True)
+                        + "</div>")
+            except Exception:
+                starter_offer = ""
         body = (
             self._t("<h1>Your shelf</h1>")
             + "<p class=\"meta\">"
@@ -17023,6 +17065,7 @@ class Reader:
             + (self._form_error(_esc(starter_error))
                if starter_error else "")
             + stocking
+            + starter_offer
             + continue_reading
             + want_shelf
             + _kind_tabs(self.node, kind, self.display.language)

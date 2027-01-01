@@ -91,8 +91,20 @@ _CONSENTED_ACTIONS = ("starter", "showcase")
 
 
 def note_stocking_consented(node, action: str) -> None:
-    """Record, on disk, that a stocking was consented to here."""
+    """Record, on disk, that a stocking was consented to here.
+
+    A consent already on disk for ANOTHER action is unfinished
+    business owed to an earlier click; noting a new click over it
+    erased that debt in silence (hidden clients on 0.42.33,
+    hurried F1: relaunch, click the showcase book, and the
+    interrupted starter stocking's continuation vanished). The
+    first pending consent stands until its own action settles it;
+    re-noting the same action stays idempotent.
+    """
     if action not in _CONSENTED_ACTIONS:
+        return
+    existing = stocking_consented(node)
+    if existing is not None and existing != action:
         return
     if getattr(node, "path", None):
         node.path.mkdir(parents=True, exist_ok=True)
@@ -100,7 +112,20 @@ def note_stocking_consented(node, action: str) -> None:
                          json.dumps({"action": action}))
 
 
-def clear_stocking_consented(node) -> None:
+def clear_stocking_consented(node, action: str | None = None) -> None:
+    """Clear the consent on disk -- only its own action's, when named.
+
+    A finished one-book shelving used to clear ANY consent here,
+    including a starter stocking's interrupted consent left by an
+    earlier click: the reader relaunched, clicked the showcase
+    book instead of continuing, and the pending continuation --
+    and its button -- vanished in silence (hidden clients on
+    0.42.33, hurried F1). ``action`` names the consent the caller
+    is settling; a consent recorded for another action is not
+    theirs to settle and stays on disk.
+    """
+    if action is not None and stocking_consented(node) != action:
+        return
     if getattr(node, "path", None):
         try:
             (node.path / CONSENTED_MARKER).unlink()
@@ -499,8 +524,9 @@ def _clear_stocking(node) -> None:
         except (FileNotFoundError, NotADirectoryError):
             pass
     # A stocking that finishes also settles the consent that
-    # preceded it, from whichever door ran it.
-    clear_stocking_consented(node)
+    # preceded it -- its own (the starter works'), never a
+    # one-book consent recorded for another door.
+    clear_stocking_consented(node, action="starter")
 
 
 
