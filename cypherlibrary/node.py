@@ -576,7 +576,49 @@ def _rate_limit_wait(error: urllib.error.HTTPError) -> float | None:
     return wait
 
 
-def _read_response_body(response, max_bytes: int, timeout: float) -> bytes:
+def _open_response(open_url, url: str, timeout: float,
+                   deadline: float | None):
+    """Open one peer response under the same total deadline.
+
+    ``open_url`` returns no control until the response headers are
+    complete, and the socket timeout it carries is an inactivity
+    timeout: a peer dripping header bytes one at a time -- each
+    byte honestly inside that window -- held a sync for as long as
+    it cared to drip (hidden clients on 0.42.36 measured an 82 s
+    header drip ending rc 0). The open therefore runs on a daemon
+    worker thread and the caller waits only until ``deadline``;
+    past it the attempt fails with IntegrityError like any other
+    response that does not finish in its total bound. The worker
+    is a daemon, so an abandoned drip cannot hold the process, and
+    it owns no state but its own socket: when the peer finally
+    closes or the socket times out, the thread ends on its own.
+    Errors raised by the opener (HTTPError for a 429 included)
+    travel back unchanged, so the caller's handling is identical.
+    """
+    if deadline is None:
+        return open_url(url, timeout=timeout)
+    box: dict = {}
+
+    def target() -> None:
+        try:
+            box["response"] = open_url(url, timeout=timeout)
+        except BaseException as error:  # noqa: BLE001 - re-raised below
+            box["error"] = error
+
+    worker = threading.Thread(target=target, daemon=True)
+    worker.start()
+    worker.join(max(0.0, deadline - time.monotonic()))
+    if worker.is_alive():
+        raise IntegrityError(
+            "peer response headers did not finish within its "
+            "total time bound")
+    if "error" in box:
+        raise box["error"]
+    return box["response"]
+
+
+def _read_response_body(response, max_bytes: int, timeout: float,
+                        deadline: float | None = None) -> bytes:
     """One peer response's body, under a total time bound.
 
     Reads with ``read1`` where the response offers it, so control
@@ -591,7 +633,8 @@ def _read_response_body(response, max_bytes: int, timeout: float) -> bytes:
     """
     if not timeout or timeout <= 0:
         return response.read(max_bytes + 1)
-    deadline = time.monotonic() + timeout * RESPONSE_TOTAL_TIMEOUT_FACTOR
+    if deadline is None:
+        deadline = time.monotonic() + timeout * RESPONSE_TOTAL_TIMEOUT_FACTOR
     read1 = getattr(response, "read1", None)
     parts: list[bytes] = []
     total = 0
@@ -6155,11 +6198,20 @@ class Node:
             attempt = 0
             total_wait = 0.0
             while True:
+                # One total deadline spans headers (and any
+                # redirects the opener follows) and body, so the
+                # two phases cannot each spend a full bound.
+                deadline = time.monotonic() + (
+                    timeout * RESPONSE_TOTAL_TIMEOUT_FACTOR
+                    if timeout and timeout > 0 else None)
                 try:
                     with gate.attempt() if gate else contextlib.nullcontext():
-                        with open_url(url, timeout=timeout) as response:
+                        with _open_response(
+                                open_url, url, timeout,
+                                deadline) as response:
                             body = _read_response_body(
-                                response, max_bytes, timeout)
+                                response, max_bytes, timeout,
+                                deadline=deadline)
                     break
                 except http.client.HTTPException as error:
                     # A peer that answers something that is not an

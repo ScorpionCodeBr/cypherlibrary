@@ -17,11 +17,10 @@ pending for another peer. An honest peer that is merely slow --
 every byte arriving, the whole body inside the bound -- syncs
 exactly as before, byte for byte.
 
-Honest limit, stated rather than smoothed over: the bound covers
-a response's body. A peer that drips its *headers* one byte at a
-time is still bounded only by the inactivity timeout inside the
-HTTP parser, because the opener returns no control until the
-headers are complete.
+Honest limit, stated rather than smoothed over at the time: the
+bound then covered a response's body only. A peer dripping its
+*headers* was closed in 0.42.38 -- one deadline now spans
+headers, redirects and body (tests/test_header_drip_04238.py).
 """
 
 import socket

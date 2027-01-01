@@ -5273,6 +5273,40 @@ not code.
   header drip held a sync 82 s, a body drip
   142 s, both ending rc 0); slowloris inbound
   with no total bound.
+- [x] Release 0.42.38 (2027-01-01): a dripping
+  peer's headers meet the total bound too. The
+  0.42.31 fix bounded a response's body, and
+  stated its own remaining limit: a peer dripping
+  its headers one byte at a time was bounded
+  only by the socket inactivity timeout inside
+  the HTTP parser, because the opener returns no
+  control until the headers are complete --
+  measured on 0.42.36 as an 82-second header
+  drip ending rc 0. The open now runs under the
+  same total deadline as the body: one deadline
+  (``RESPONSE_TOTAL_TIMEOUT_FACTOR`` inactivity
+  windows) spans headers, any redirects the
+  opener follows, and the body, so a header
+  drip fails the round with an integrity error
+  naming the headers, and its works stay pending
+  for another peer. Errors the opener raises --
+  a 429 included -- travel back unchanged, and a
+  slow-but-honest peer whose headers arrive in
+  small pieces inside the bound syncs byte for
+  byte as before. Honest limit: an abandoned
+  open keeps running on a daemon worker thread
+  until the peer closes or its socket times out;
+  the sync no longer waits for it, but the thread
+  and socket are reclaimed by the peer's
+  behaviour, not by the deadline. Regressions:
+  tests/test_header_drip_04238.py. Still open,
+  named: the --help dump of technical
+  subcommands; the home page opening on the
+  showcase instead of the reader's books; the
+  double wait (placing, then preparing) before a
+  first book; downloads materialising the whole
+  work in memory (no streaming yet); slowloris
+  inbound with no total bound.
 - [x] Release 0.42.36 (2027-01-01): a copy the
   reader already holds is not sent again, and the
   first stocking click no longer pays for the
