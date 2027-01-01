@@ -5344,6 +5344,35 @@ not code.
   a first book; downloads materialising the
   whole work in memory (no streaming yet);
   slowloris inbound with no total bound.
+- [x] Release 0.42.43 (2027-01-01): a resumed
+  full-text search no longer re-pays the word
+  indexes of the books it already read. Hidden
+  clients on 0.42.41 (hurried, MÉDIA F1)
+  measured a Ctrl-C at 3 s keeping 13 of 49
+  books' extracted text, yet the resume saved
+  only ~8%: its searching phase swept all 49
+  from zero, because the word index a warm
+  search answers from was built only in that
+  second phase. Now a freshly extracted work's
+  word index is built while its verified
+  segments are in hand and persisted with its
+  text, so an interrupted search leaves each
+  finished book fully ready. Measured on the
+  49-work starter shelf: the resumed search's
+  searching phase fell from ~5.4 s to ~0.4 s;
+  what remains is the honest extraction of the
+  books never read. Results unchanged (same
+  segments, same builder, only earlier).
+  Regressions: tests/test_clients_04242_fixes.py.
+  Still open, named: the stocking double-click
+  starting two signings (hurried F2); the
+  --help dump of technical subcommands; the
+  home page opening on the showcase instead of
+  the reader's books; the double wait (placing,
+  then preparing) before a first book; downloads
+  materialising the whole work in memory (no
+  streaming yet); slowloris inbound with no
+  total bound.
 - [x] Release 0.42.41 (2027-01-01): the first
   full-text search from the command line is no
   longer silent, and interrupting it no longer

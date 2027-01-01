@@ -4762,6 +4762,28 @@ class Node:
                     return None
                 self.fulltext_index.put(work_id, fmt, found[0],
                                         found[1])
+                # The word index is built now, while the verified
+                # segments are in hand, and persisted with the
+                # text: it used to be built only in the searching
+                # phase, so a search interrupted while reading
+                # left every finished book half-ready and the
+                # resumed search paid the whole build again for
+                # all of them (clients 0.42.41, hurried F1: a
+                # resume saved ~8%). Building here costs the cold
+                # search nothing it did not already pay in its
+                # second phase; it only stops paying it twice.
+                built = build_word_index(found[0])
+                if built is not None:
+                    with self._word_index_lock:
+                        total = sum(len(index) for index
+                                    in self._word_indexes.values()
+                                    if index)
+                        if total + len(built) \
+                                <= MAX_WORD_INDEX_TOKENS_TOTAL:
+                            self._word_indexes[(work_id, fmt)] = \
+                                built
+                    self.fulltext_index.put_word_index(
+                        work_id, fmt, built)
                 fresh_extractions += 1
                 if fresh_extractions % 5 == 0:
                     # Persist as we go: a first search over a whole
