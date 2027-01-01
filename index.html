@@ -406,7 +406,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.41</strong> — o “Ler agora”
+  cadastro. <strong>Versão atual: 0.42.42</strong> — o “Ler agora”
   da Vitrine coloca só aquele livro na sua prateleira,
   sem esperar as outras 48 obras iniciais, e o lugar onde
   você parou de ler fica guardado sozinho, sem precisar
@@ -438,16 +438,17 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.41.exe" download>Baixar o LIV para Windows · 23,0 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.42.exe" download>Baixar o LIV para Windows · 23,0 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a promessa vale também na porta de
-  entrada: depois do primeiro livro, a página inicial
-  volta a oferecer as obras iniciais que ainda faltam.
-  O download do livro
-  da Vitrine ganhou a mesma proteção dos downloads da
-  prateleira, e fechar o programa no meio de uma
-  colocação não deixa arquivos temporários de chave
-  esquecidos na prateleira: ao abrir, o LIV os recolhe.</p>
+  <p>Nesta versão, um PDF que este leitor não consegue
+  mostrar — por exemplo, um arquivo montado para custar
+  caro, com o conteúdo comprimido muito além do que pode
+  ser lido — não fica mais “preparando” para sempre: a
+  preparação termina e a página diz, com honestidade, que
+  nada pôde ser extraído dele aqui, apontando o download
+  da cópia verificada. E essa resposta fica guardada:
+  abrir o mesmo livro de novo mostra a mesma página na
+  hora, sem preparar tudo outra vez.</p>
   <p>Na versão anterior, o clique em “Colocar as obras
   iniciais” já começava a colocação na mesma hora:
   clicar duas vezes, fechar a aba ou a página de
@@ -873,7 +874,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.41-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.42-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -890,11 +891,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>043da487a60fe91e2cf40f36e4b0a0fd97f7e6bfa9f88890b1a5e5cb3ce4b5cf</code>;
+  <code>5c1f17bd64b6dede7d7cd04bde8c5dad07f93e10faad7ff35c2865bbe2fad03c</code>;
   pacote compactado
-  <code>dd1386135544087d597edba5cea3886e114937708eea9be7b6a6b87a2b30eb16</code>;
+  <code>88d9fdb8f258b61a89afa5275d453e3d83588c83dba070e36368084c729e6071</code>;
   arquivo único
-  <code>11759b688138758f80a03274b873d452537618ac70dddff8cee727b9ff9ae22a</code>.</p>
+  <code>95d0bd867d6595484e6d9639e8bf2e4f35bb8d120e04cabc3eaddacb9912f2b6</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
