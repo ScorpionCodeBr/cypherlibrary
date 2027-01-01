@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import threading
 from dataclasses import dataclass
 
 from .statefile import write_state_text
@@ -411,15 +412,29 @@ def _bundled_classic_works() -> tuple[StarterWork, ...]:
 
 
 _STARTER_WORKS: tuple[StarterWork, ...] | None = None
+_STARTER_WORKS_LOCK = threading.Lock()
 
 
 def _starter_works() -> tuple[StarterWork, ...]:
     """Built on first use: building it imports the bundled classics
     (megabytes of encoded books), which no launch should pay for
-    before the reader actually seeds or lists the starter shelf."""
+    before the reader actually seeds or lists the starter shelf.
+
+    The build is single-flight: the reader warms it in a background
+    thread when it opens, and a click that arrives while that build
+    is still running used to build the whole list a second time in
+    its own thread -- two decoders of the same megabytes fighting
+    over the interpreter, so the first stocking POST answered in
+    1.3-4.5 s on the exact published 0.42.36 (hidden clients,
+    hurried) while a repeat answered in 0.065 s. Under the lock a
+    second caller waits for the one build already in flight and
+    then shares its result; the list built is the same tuple,
+    element for element."""
     global _STARTER_WORKS
     if _STARTER_WORKS is None:
-        _STARTER_WORKS = _SEED_WORKS + _bundled_classic_works()
+        with _STARTER_WORKS_LOCK:
+            if _STARTER_WORKS is None:
+                _STARTER_WORKS = _SEED_WORKS + _bundled_classic_works()
     return _STARTER_WORKS
 
 

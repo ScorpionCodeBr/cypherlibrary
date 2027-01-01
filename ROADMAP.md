@@ -5221,6 +5221,58 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.37 (2027-01-01): the first
+  stocking click shares the warm-up's one build,
+  a tag is no longer dressed up as a title, and
+  the release tag is published by the workflow
+  again. Hidden clients on 0.42.36 (common 8.5,
+  technical 8.5, hurried 7) named three findings.
+  (1) The hurried client's first POST
+  /starter-works still answered in 1.3-4.5 s
+  (repeat: 0.065 s): the 0.42.36 warm-up built the
+  starter list in a background thread, but
+  ``_starter_works`` had no lock, so a click
+  landing during the warm-up built the whole
+  bundled list a second time in its own thread,
+  two decoders of the same megabytes in parallel.
+  The build is now single-flight under a lock --
+  a second caller waits for the one build in
+  flight and shares its tuple, element for
+  element. (2) The common client searched
+  "Guerra e Paz" -- a title this shelf does not
+  hold -- and was handed Iaiá Garcia as the
+  closest this shelf has, because that record
+  carries the tag "Guerra do Paraguai": a partial
+  that keeps one significant word, drops another
+  significant word, and keeps a word answering
+  only through a tag is now refused; a kept word
+  answering in a title, an author, or the code
+  field (year, language, format -- all printed
+  on the card) still carries a partial alone.
+  (3) The deterministic Publish Release Tag
+  workflow had failed on every release since it
+  was created (exit 141 immediately after
+  printing the version): an early-exit pipe
+  consumer -- ``awk '... exit'`` on the git-log
+  pipe, ``head`` on the version pipes, ``grep
+  -q`` on ls-remote -- kills its producer with
+  SIGPIPE under ``set -o pipefail``. Every
+  extraction in the workflow now either reads a
+  file directly or consumes its producer's full
+  output, and a test guards the workflow text
+  against the pattern returning. Regressions:
+  tests/test_clients_04236_fixes.py. Still open,
+  named: the --help dump of technical
+  subcommands; the home page opening on the
+  showcase instead of the reader's books; the
+  double wait (placing, then preparing) before a
+  first book; downloads materialising the whole
+  work in memory (no streaming yet); a peer
+  dripping its headers byte by byte past the
+  body's total bound (measured on 0.42.36: a
+  header drip held a sync 82 s, a body drip
+  142 s, both ending rc 0); slowloris inbound
+  with no total bound.
 - [x] Release 0.42.36 (2027-01-01): a copy the
   reader already holds is not sent again, and the
   first stocking click no longer pays for the

@@ -39,7 +39,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' pyproject.toml | head -n1)"
+          # No early-exit consumer (head, awk "... exit", grep -q) may sit
+          # downstream of a pipe here: under `set -o pipefail` the producer
+          # then dies with SIGPIPE (exit 141) and the whole run fails before
+          # doing anything — that is what killed every run up to v0.42.36.
+          # Extractions below either read a file directly or consume the
+          # producer's full output.
+          VERSION="$(awk -F'"' '/^version = "/{print $2; exit}' pyproject.toml)"
           if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::pyproject.toml version '$VERSION' is not X.Y.Z; refusing to publish."
             exit 1
@@ -53,7 +59,7 @@ jobs:
           fi
 
           # Locate the release commit on main: subject "Release <version>: ...".
-          COMMIT="$(git log origin/main --format='%H %s' | awk -v p="Release $VERSION: " 'index($0, p) {print $1; exit}')"
+          COMMIT="$(git log origin/main --format='%H %s' | awk -v p="Release $VERSION: " 'index($0, p) && !found {print $1; found=1}')"
           if [ -z "$COMMIT" ]; then
             echo "::error::No 'Release $VERSION:' commit found on main; refusing to publish."
             exit 1
@@ -62,7 +68,7 @@ jobs:
           echo "Release commit: $COMMIT ($SUBJECT)"
 
           # The release commit itself must carry this exact version.
-          COMMIT_VERSION="$(git show "$COMMIT:pyproject.toml" | sed -n 's/^version = "\([^"]*\)"/\1/p' | head -n1)"
+          COMMIT_VERSION="$(git show "$COMMIT:pyproject.toml" | awk -F'"' '/^version = "/{v=$2} END {print v}')"
           if [ "$COMMIT_VERSION" != "$VERSION" ]; then
             echo "::error::pyproject at $COMMIT is $COMMIT_VERSION, not $VERSION; refusing to publish."
             exit 1
@@ -91,7 +97,7 @@ jobs:
           # commit subject. Fail closed if the entry is absent.
           if ! git show "$COMMIT:ROADMAP.md" | awk -v v="$VERSION" '
             $0 ~ "- \\[x\\] Release " v " " {capture=1}
-            capture && $0 ~ /^- \[x\] Release [0-9]/ && $0 !~ "- \\[x\\] Release " v " " {exit}
+            capture && $0 ~ /^- \[x\] Release [0-9]/ && $0 !~ "- \\[x\\] Release " v " " {capture=0}
             capture {print}
           ' > "$WORK/roadmap.txt" || [ ! -s "$WORK/roadmap.txt" ]; then
             echo "::error::No ROADMAP entry for Release $VERSION at $COMMIT; refusing to publish."
@@ -113,7 +119,8 @@ jobs:
 
           TITLE_SUFFIX="${SUBJECT#Release $VERSION: }"
           TITLE_SUFFIX="$(printf '%s' "$TITLE_SUFFIX" | sed 's/^./\U&/')"
-          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+          EXISTING_TAG="$(git ls-remote --tags origin "refs/tags/$TAG")"
+          if [ -n "$EXISTING_TAG" ]; then
             echo "Tag $TAG already exists without a release; creating the release on it."
             gh release create "$TAG" --title "LIV $TAG — $TITLE_SUFFIX" --notes-file "$WORK/notes.md" "$WORK/$EXE" "$WORK/SHA256SUMS.txt"
           else

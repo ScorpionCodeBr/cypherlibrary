@@ -1272,4 +1272,31 @@ def partial_search(
                            limit=max(1, len(records)), filters=filters)
     if not found:
         return None
+    # One significant word kept, another significant word dropped,
+    # and the kept word answers only through a tag: that is a
+    # subject a book is filed under, not the book the reader named.
+    # Measured on the exact published 0.42.36 (hidden clients,
+    # common): "Guerra e Paz" -- Tolstoy, not on the shelf -- was
+    # answered with Iaiá Garcia as "the closest this shelf has",
+    # because that record carries the tag "Guerra do Paraguai";
+    # the reader asked for a title and was handed an unrelated
+    # novel for a reason no card face shows. A kept word that
+    # answers in a title, an author, or the code field (a year, a
+    # language, a format -- all printed on the card) still carries
+    # a partial by itself, exactly as before; a tag-only word does
+    # not, and the honest answer is no partial at all.
+    kept_significant = [token for index, token in enumerate(tokens)
+                        if winner >> index & 1 and _significant(token)]
+    dropped_significant = [
+        word for word in dropped
+        if any(_significant(token) for token in _tokens(word))]
+    if len(kept_significant) == 1 and dropped_significant:
+        token = kept_significant[0]
+        forms = _token_forms(token)
+        if not any(
+                _match_kind_forms(forms, text)
+                for record in found
+                for weight, text in _record_parts(record).fields
+                if weight != 2):
+            return None
     return PartialSearch(kept, dropped, kept_query, found)
