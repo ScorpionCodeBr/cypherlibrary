@@ -58,7 +58,9 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import threading
+import time
 from dataclasses import dataclass
 
 from .statefile import write_state_text
@@ -546,6 +548,70 @@ def _clear_stocking(node) -> None:
 
 
 
+STOCKING_LOCK = "stocking.lock"
+_IN_MEMORY_STOCKING_LOCK = threading.RLock()
+
+
+@contextlib.contextmanager
+def _stocking_process_lock(node):
+    """One stocking at a time for this shelf, across processes.
+
+    A double click on the starter stocking used to arrive as two
+    processes (hidden clients on 0.42.41, hurried F2): each loaded
+    the empty shelf, each signed its own starter series, and the
+    last save silently discarded the other's series -- two jobs,
+    up to twice the wait, and half the signed work vanished with
+    no word in either output. The reader already serializes its
+    own stocking in-process; this lock extends that promise to
+    every process holding the shelf (the CLI beside the reader,
+    or two CLI windows). It is an OS file lock, so a process
+    killed mid-stocking releases it with the process -- no stale
+    lock file can ever refuse a later stocking. While a second
+    stocking waits, the first finishes; on acquiring the lock the
+    waiter reloads the shelf from disk, so it finds the finished
+    stocking already here and reports it as such (already-current)
+    instead of signing a second series. An in-memory shelf has no
+    other process to race, so it takes a plain thread lock.
+    """
+    path = getattr(node, "path", None)
+    if not path:
+        with _IN_MEMORY_STOCKING_LOCK:
+            yield
+        return
+    path.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path / STOCKING_LOCK,
+                 os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        try:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except ImportError:  # Windows: byte-range lock, retried.
+            import msvcrt
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.1)
+        reload_from_disk = getattr(node, "reload_from_disk", None)
+        if reload_from_disk is not None:
+            reload_from_disk()
+        yield
+    finally:
+        try:
+            try:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            except ImportError:
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        os.close(fd)
+
+
 def _guard_cm(guard):
     """The caller's lock for one change at a time, or nothing.
 
@@ -565,6 +631,18 @@ def _guard_cm(guard):
     return guard() if guard is not None else contextlib.nullcontext()
 def seed_starter(node, identity, respect_declined: bool = False,
                  progress=None, guard=None) -> dict:
+    """Stock the starter shelf under the cross-process stocking
+    lock (see ``_stocking_process_lock``): a concurrent second
+    stocking waits, reloads, and reports the finished work as
+    already here instead of signing a second series."""
+    with _stocking_process_lock(node):
+        return _seed_starter_locked(
+            node, identity, respect_declined=respect_declined,
+            progress=progress, guard=guard)
+
+
+def _seed_starter_locked(node, identity, respect_declined: bool = False,
+                         progress=None, guard=None) -> dict:
     """Pin the bundled starter works and publish their collection.
 
     Returns a report: works added vs already recorded by this
@@ -808,6 +886,16 @@ def seed_starter(node, identity, respect_declined: bool = False,
 
 
 def seed_starter_one(node, identity, work_id: str, guard=None) -> dict:
+    """Shelf one starter work under the same cross-process
+    stocking lock as ``seed_starter``, so a one-book click and a
+    full stocking in another process never sign over each other."""
+    with _stocking_process_lock(node):
+        return _seed_starter_one_locked(
+            node, identity, work_id, guard=guard)
+
+
+def _seed_starter_one_locked(node, identity, work_id: str,
+                             guard=None) -> dict:
     """Pin ONE bundled starter work, and no other.
 
     The showcase's "Read now" used to run the whole

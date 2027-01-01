@@ -201,8 +201,10 @@ DERIVED_FILES = ("fulltext_index.json", "fulltext_index.key",
 # machine never finished, so reopening here can admit and continue
 # it; a restored shelf simply holds the works it holds, and the
 # starter button finishes the rest without any marker's say-so.
+# stocking.lock likewise: it is only the live cross-process
+# stocking lock's file; its bytes mean nothing anywhere else.
 LOCAL_FILES = ("pcp-mapping.json", "relay.json", "stocking.json",
-               "stocking-consented.json")
+               "stocking-consented.json", "stocking.lock")
 
 # Restore caps, checked against declared sizes before anything is
 # extracted and against actual bytes while streaming. Generous —

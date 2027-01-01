@@ -5373,6 +5373,30 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [x] Release 0.42.44 (2027-01-01): a double
+  click on the starter stocking is one job, not
+  two. Hidden clients on 0.42.41 (hurried, MÉDIA
+  F2) ran two stocking processes at once: each
+  loaded the empty shelf, each signed its own
+  starter series, and the last save silently
+  discarded the other's series. Stocking now
+  takes an OS file lock on the shelf
+  (``stocking.lock``, released by the OS if the
+  holder dies, so no stale lock can refuse a
+  later stocking): the second stocking waits,
+  reloads the shelf from disk, and reports the
+  finished work as already here. The one-book
+  showcase shelving takes the same lock.
+  Regressions: tests/test_clients_04243_fixes.py
+  (two stale-snapshot nodes in threads, and two
+  concurrent CLI processes). Still open, named:
+  the --help dump of technical subcommands; the
+  home page opening on the showcase instead of
+  the reader's books; the double wait (placing,
+  then preparing) before a first book; downloads
+  materialising the whole work in memory (no
+  streaming yet); slowloris inbound with no
+  total bound.
 - [x] Release 0.42.41 (2027-01-01): the first
   full-text search from the command line is no
   longer silent, and interrupting it no longer
