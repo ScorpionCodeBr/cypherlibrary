@@ -72,6 +72,12 @@ def test_read_prints_url_and_how_to_stop_when_piped(tmp_path):
     port = _free_port()
     proc = _launch(["read", "--port", str(port)], tmp_path)
     try:
+        # Since 0.42.49 the first line says, in Portuguese, that
+        # the reader is opening -- the load of a stocked shelf
+        # takes seconds and silence read as a hang. The URL line
+        # follows when the server is actually listening.
+        first = _read_line(proc)
+        assert first == "Abrindo o leitor…"
         line = _read_line(proc)
         assert f"Reader at http://127.0.0.1:{port}" in line
         assert "Ctrl+C to stop" in line
@@ -96,6 +102,7 @@ def test_read_wildcard_bind_shows_loopback_url(tmp_path):
     proc = _launch(
         ["read", "--host", "0.0.0.0", "--port", str(port)], tmp_path)
     try:
+        assert _read_line(proc) == "Abrindo o leitor…"
         line = _read_line(proc)
         assert f"http://127.0.0.1:{port}" in line
         assert "0.0.0.0" not in line

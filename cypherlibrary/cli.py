@@ -3111,6 +3111,14 @@ def _main_impl(argv: list[str] | None = None) -> int:
             return default
         return None if value == -1 else value
 
+    if getattr(args, "command", None) == "read":
+        # The reader's first seconds used to be silence: loading a
+        # stocked shelf takes seconds, and a person who just asked
+        # to read saw a blank terminal that read as a hang (hidden
+        # clients on 0.42.48, common and hurried). Say it is opening,
+        # in Portuguese, before the load -- the address line follows
+        # when the server is actually listening.
+        print("Abrindo o leitor…", flush=True)
     try:
         node = Node(
             name=args.name, path=data_dir,
@@ -4853,8 +4861,11 @@ def _main_impl(argv: list[str] | None = None) -> int:
             print("Abastecendo a prateleira com o acervo inicial…",
                   flush=True)
             identity = _load_or_create_identity(data_dir)
+            _seed_last = [0, 0]
 
             def _seed_progress(done, planned, title):
+                _seed_last[0] = done
+                _seed_last[1] = planned
                 if title:
                     print(f"Abastecendo: {done} de {planned} — "
                           f"{_printable(title)}", flush=True)
@@ -4873,6 +4884,29 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 report = seed_starter(node, identity,
                                       progress=_seed_progress,
                                       wait_notice=_seed_waiting)
+            except KeyboardInterrupt:
+                # Ctrl-C on a seed used to fall through to the
+                # generic interruption line, with no numbers --
+                # although every finished work is already saved
+                # (hidden clients on 0.42.48, common and hurried:
+                # interrupted at 18 of 49 and told nothing). The
+                # full-text search already says its counts on
+                # Ctrl-C; the seed says the same shape here.
+                done, planned = _seed_last
+                if planned:
+                    remaining = max(planned - done, 0)
+                    print("Abastecimento interrompido. Já ficaram "
+                          f"prontas e guardadas {done} de {planned} "
+                          f"obra(s); faltam {remaining}. Rodar o "
+                          "mesmo abastecimento de novo continua de "
+                          "onde parou e só coloca as que faltam.",
+                          file=sys.stderr)
+                else:
+                    print("Abastecimento interrompido antes da "
+                          "primeira obra. Nada foi apagado: rodar "
+                          "o mesmo abastecimento de novo continua "
+                          "de onde faz sentido.", file=sys.stderr)
+                return 130
             except ValueError as error:
                 print(f"Recusado: {_printable(str(error))}",
                       file=sys.stderr)

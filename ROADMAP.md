@@ -5373,6 +5373,35 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [ ] Release 0.42.49 (staged, not yet
+  published): Ctrl-C on the starter seed now
+  states the numbers, and the reader says it
+  is opening. Hidden clients on 0.42.48
+  measured (common and hurried, MEDIA) a seed
+  interrupted with 18 of 49 works ready
+  printing only the generic interruption
+  line, although the search on the same
+  version already said its counts; and
+  (hurried, MEDIA) the reader taking
+  3.44-5.01 s to start with the banner only
+  at ~1.95 s. The seed handler now tracks the
+  last progress count and, on Ctrl-C, prints
+  ready/total/remaining in Portuguese and
+  returns 130; ``read`` prints "Abrindo o
+  leitor..." (flushed) before the shelf
+  loads. Regressions:
+  tests/test_clients_04249_fixes.py; the two
+  reader-startup tests now expect the opening
+  line first and the URL line second. Still
+  open, named: the --help dump of technical
+  subcommands; HEAD answered 405 while Allow
+  advertises it; the Host guard ignoring the
+  port; the home page opening on the
+  showcase; the double wait before a first
+  book; downloads materialising the whole
+  work in memory (no streaming yet); the
+  cold first search (~12-21 s, progress
+  visible).
 - [x] Release 0.42.48 (2027-01-01): the
   full-text search now shows, while it works,
   the count that is already saved -- and a
