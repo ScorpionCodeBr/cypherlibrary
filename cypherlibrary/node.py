@@ -4738,9 +4738,12 @@ class Node:
                              in held[MAX_WORKS_SCANNED:]]
         held = held[:MAX_WORKS_SCANNED]
 
+        fresh_extractions = 0
+
         def load(work_id, fmt):
             """Verified segments for one work, or None when the bytes
             fail verification or do not parse as claimed."""
+            nonlocal fresh_extractions
             try:
                 data = self.get_work(work_id)  # verifies every hash
             except (IntegrityError, KeyError):
@@ -4759,6 +4762,14 @@ class Node:
                     return None
                 self.fulltext_index.put(work_id, fmt, found[0],
                                         found[1])
+                fresh_extractions += 1
+                if fresh_extractions % 5 == 0:
+                    # Persist as we go: a first search over a whole
+                    # shelf is the slow one, and interrupting it
+                    # (Ctrl-C, a closed terminal) must not throw
+                    # away every book already read -- the next
+                    # search resumes from the index on disk.
+                    self.fulltext_index.save_if_dirty()
             return found
 
         # Measure first. Segments stay in hand only while their

@@ -5307,6 +5307,44 @@ not code.
   first book; downloads materialising the whole
   work in memory (no streaming yet); slowloris
   inbound with no total bound.
+- [x] Release 0.42.41 (2027-01-01): the first
+  full-text search from the command line is no
+  longer silent, and interrupting it no longer
+  throws its work away. Hidden clients on
+  0.42.40 (hurried, HIGH) measured the first
+  ``search --full-text`` at 13.2 s of total
+  silence -- the reader's waiting page had a
+  progress callback, the CLI passed none -- and
+  a Ctrl-C at 2 s after which the rerun paid
+  the whole cost again, because extracted text
+  reached disk only at the search's very end.
+  The CLI now narrates real counts on stderr
+  (first line at once, then every ten works and
+  at each phase's end; stdout stays the answer
+  alone), the index is persisted every five
+  fresh extractions, and Ctrl-C saves what was
+  read, says so in Portuguese, and exits 130.
+  Measured on a cold 49-work starter shelf:
+  first progress line at 0.77 s, cold search
+  11.73 s (same cost, now visible), an interrupt
+  at 3 s leaving a 3.8 MB index on disk and the
+  rerun finishing in 9.81 s from it. Hidden
+  clients on 0.42.40 otherwise: common 9/10,
+  technical 8/10 provisional (hostile EPUB/PDF/
+  bundle/search costs all bounded; the live
+  reader battery is named below). Regressions:
+  tests/test_clients_04240_fixes.py. Still open,
+  named: the technical client's live reader
+  battery (wrong Host, tokenless POSTs, odd
+  paths, isolated zip-bomb extraction cost);
+  the cold cost itself behind the waiting page;
+  the --help dump of technical subcommands; the
+  home page opening on the showcase instead of
+  the reader's books; the double wait (placing,
+  then preparing) before a first book;
+  downloads materialising the whole work in
+  memory (no streaming yet); slowloris inbound
+  with no total bound.
 - [x] Release 0.42.40 (2027-01-01): the showcase's
   conditional answer no longer pays for the bytes
   it does not send. Hidden clients on 0.42.39

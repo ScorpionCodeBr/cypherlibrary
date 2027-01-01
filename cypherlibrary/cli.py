@@ -3650,7 +3650,28 @@ def _main_impl(argv: list[str] | None = None) -> int:
             return 2
 
     if args.command == "search" and args.full_text:
-        report = node.search_full_text(args.query, limit=args.limit)
+        def _ft_progress(phase, done, total, current):
+            # The first search inside the books is the slow one;
+            # silence reads as a hang. Real counts on stderr, so
+            # stdout stays the answer alone: the first line at
+            # once, then every ten works and at each phase's end.
+            if done and done != total and done % 10:
+                return
+            step = ("Lendo as obras" if phase == "reading"
+                    else "Procurando nas obras")
+            print(f"{step}: {done} de {total}"
+                  + (f" — {_printable(current)}" if current else "")
+                  + "…", file=sys.stderr, flush=True)
+
+        try:
+            report = node.search_full_text(
+                args.query, limit=args.limit, progress=_ft_progress)
+        except KeyboardInterrupt:
+            node.fulltext_index.save_if_dirty()
+            print("Busca interrompida. O que já foi lido ficou "
+                  "guardado: rodar a mesma busca de novo continua "
+                  "de onde parou.", file=sys.stderr)
+            return 130
         part_ids = {r.work_id for r in
                     report.partial + report.in_part}
         if not report.hits:
