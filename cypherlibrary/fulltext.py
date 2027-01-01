@@ -1906,6 +1906,10 @@ class FullTextIndex:
         with self._lock:
             return len(self.entries)
 
+    def __contains__(self, work_id: str) -> bool:
+        with self._lock:
+            return work_id in self.entries
+
     @property
     def total_chars(self) -> int:
         with self._lock:

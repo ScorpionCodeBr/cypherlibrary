@@ -3650,13 +3650,22 @@ def _main_impl(argv: list[str] | None = None) -> int:
             return 2
 
     if args.command == "search" and args.full_text:
+        _ft_last_print = [0.0]
+
         def _ft_progress(phase, done, total, current):
             # The first search inside the books is the slow one;
             # silence reads as a hang. Real counts on stderr, so
             # stdout stays the answer alone: the first line at
-            # once, then every ten works and at each phase's end.
-            if done and done != total and done % 10:
+            # once, then every ten works, at each phase's end --
+            # and at least once a second while works are still
+            # being read, so the count never sits frozen at
+            # "0 de 49" for seconds while a big book is read
+            # (hurried client, 0.42.45).
+            now = time.monotonic()
+            if done and done != total and done % 10 \
+                    and now - _ft_last_print[0] < 1.0:
                 return
+            _ft_last_print[0] = now
             step = ("Lendo as obras" if phase == "reading"
                     else "Procurando nas obras")
             print(f"{step}: {done} de {total}"
@@ -3668,9 +3677,24 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 args.query, limit=args.limit, progress=_ft_progress)
         except KeyboardInterrupt:
             node.fulltext_index.save_if_dirty()
-            print("Busca interrompida. O que já foi lido ficou "
-                  "guardado: rodar a mesma busca de novo continua "
-                  "de onde parou.", file=sys.stderr)
+            ready, total_held = node.fulltext_resume_counts()
+            remaining = max(total_held - ready, 0)
+            if total_held and remaining == 0:
+                print("Busca interrompida. Todas as "
+                      f"{total_held} obra(s) guardadas aqui já "
+                      "ficaram lidas e guardadas: rodar a mesma "
+                      "busca de novo só procura, sem ler de novo.",
+                      file=sys.stderr)
+            elif total_held:
+                print("Busca interrompida. Já ficaram lidas e "
+                      f"guardadas {ready} de {total_held} obra(s); "
+                      f"faltam {remaining}. Rodar a mesma busca de "
+                      "novo continua de onde parou e só lê as que "
+                      "faltam.", file=sys.stderr)
+            else:
+                print("Busca interrompida. O que já foi lido "
+                      "ficou guardado: rodar a mesma busca de novo "
+                      "continua de onde parou.", file=sys.stderr)
             return 130
         part_ids = {r.work_id for r in
                     report.partial + report.in_part}

@@ -41,10 +41,13 @@ def test_index_is_saved_as_the_first_search_goes(tmp_path, monkeypatch):
                         counting_save)
     report = node.search_full_text("amor")
     assert report.total_hits == 7
-    # Seven fresh extractions: at least one mid-search save (at the
-    # fifth) plus the final one -- never only at the end.
+    # Seven fresh extractions: saves happen as the search goes,
+    # never only at the end. Since 0.42.47 the first extraction
+    # is saved as it lands (the every-fifth-only rule could lose
+    # the first four books to a hard stop), so the first save
+    # already holds one book.
     assert len(saves) >= 2
-    assert saves[0] >= 5
+    assert saves[0] == 1
 
 
 def test_interrupted_search_resumes_from_disk(tmp_path):

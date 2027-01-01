@@ -4691,6 +4691,20 @@ class Node:
                     work_id, fmt, built)
             return built
 
+    def fulltext_resume_counts(self) -> tuple[int, int]:
+        """(ready, total) for an interrupted full-text search.
+
+        ``total`` is the works this shelf holds; ``ready`` is how
+        many of them already have extracted text in the local
+        full-text index -- the works a resumed search does not
+        have to read again. Said in numbers, never as a bare
+        "continues where it stopped" (hurried client, 0.42.45:
+        the phrase hid that an early interruption had saved
+        only a fifth of the work)."""
+        held = {wid for wid in self.manifests if self.has_work(wid)}
+        ready = sum(1 for wid in held if wid in self.fulltext_index)
+        return ready, len(held)
+
     def search_full_text(self, query: str, limit: int = 50,
                          progress=None) -> FullTextReport:
         """Search inside held TXT/MD/EPUB/PDF works (never catalog-only
@@ -4739,11 +4753,12 @@ class Node:
         held = held[:MAX_WORKS_SCANNED]
 
         fresh_extractions = 0
+        last_index_save = time.monotonic()
 
         def load(work_id, fmt):
             """Verified segments for one work, or None when the bytes
             fail verification or do not parse as claimed."""
-            nonlocal fresh_extractions
+            nonlocal fresh_extractions, last_index_save
             try:
                 data = self.get_work(work_id)  # verifies every hash
             except (IntegrityError, KeyError):
@@ -4785,13 +4800,27 @@ class Node:
                     self.fulltext_index.put_word_index(
                         work_id, fmt, built)
                 fresh_extractions += 1
-                if fresh_extractions % 5 == 0:
+                now = time.monotonic()
+                if fresh_extractions <= 10 \
+                        or fresh_extractions % 5 == 0 \
+                        or now - last_index_save >= 1.0:
                     # Persist as we go: a first search over a whole
                     # shelf is the slow one, and interrupting it
                     # (Ctrl-C, a closed terminal) must not throw
                     # away every book already read -- the next
-                    # search resumes from the index on disk.
+                    # search resumes from the index on disk. The
+                    # old every-fifth rule alone could lose the
+                    # first four books of a search to a hard stop
+                    # (kill, power, a closed laptop) -- exactly the
+                    # early interruption the hurried client kept
+                    # paying for almost in full (0.42.45: a resume
+                    # saved only 18-28%). Now every one of the
+                    # first ten extractions is saved as it lands,
+                    # and after that a save happens at least once
+                    # a second of extraction work, so a hard stop
+                    # loses at most about a second of reading.
                     self.fulltext_index.save_if_dirty()
+                    last_index_save = now
             return found
 
         # Measure first. Segments stay in hand only while their

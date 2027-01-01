@@ -5373,6 +5373,43 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [x] Release 0.42.47 (2027-01-01): a resumed
+  full-text search now says, in numbers, what
+  was saved and what is left, and a hard stop
+  early in the first search no longer throws
+  away the books already read. Hidden clients
+  on 0.42.45 (hurried, MÉDIA) measured a resume
+  saving only 18-28% after an early
+  interruption, while the interrupt message
+  said only that the search "continues where
+  it stopped". The index used to be persisted
+  only every fifth fresh extraction, so a
+  hard stop (kill, power, a closed terminal --
+  no cleanup handler runs) could lose the
+  first four books read; now every one of the
+  first ten extractions is saved as it lands
+  and later saves happen at least once a
+  second of extraction work. The node exposes
+  ``fulltext_resume_counts`` (ready, total)
+  and the CLI interrupt message states them
+  ("Já ficaram lidas e guardadas X de Y
+  obra(s); faltam Z"), including the
+  all-ready case; the CLI progress lines also
+  refresh at least once a second instead of
+  sitting frozen between every-tenth lines.
+  Regressions: tests/test_clients_04247_fixes.py
+  (a hard stop after three books loses none of
+  them, with no cleanup save; counts are real;
+  the CLI message states them). Still open,
+  named: the technician battery A-G on the
+  current release (awaiting the author's word,
+  already communicated); the --help dump of
+  technical subcommands; the home page opening
+  on the showcase instead of the reader's
+  books; the double wait (placing, then
+  preparing) before a first book; downloads
+  materialising the whole work in memory (no
+  streaming yet); the reader's cold start.
 - [x] Release 0.42.46 (2027-01-01): the
   starter stocking no longer runs in silence,
   and its result speaks Portuguese. Hidden
