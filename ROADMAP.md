@@ -5307,6 +5307,31 @@ not code.
   first book; downloads materialising the whole
   work in memory (no streaming yet); slowloris
   inbound with no total bound.
+- [x] Release 0.42.39 (2027-01-01): the single-file
+  download's checksum sidecar tells the truth
+  again. Release 0.42.38 shipped a new
+  ``cypherlibrary.pyz`` whose printed fingerprint
+  on the download page was correct, but the
+  ``cypherlibrary.pyz.sha256`` sidecar beside it
+  still carried the 0.42.37 hash, so anyone who
+  verified the single file against its sidecar --
+  and the automated Windows-installer verification
+  on the published site -- saw a mismatch on a
+  good file. The sidecar test existed and passed
+  before the artefacts were assembled; it was not
+  re-run after assembly, which is how the stale
+  file shipped. This release rebuilds every
+  artefact under the new number, regenerates all
+  three sidecars from the exact shipped bytes,
+  and the release gate now re-runs the sidecar
+  and site checks after assembly, on the final
+  tree. Still open, named: the --help dump of
+  technical subcommands; the home page opening on
+  the showcase instead of the reader's books; the
+  double wait (placing, then preparing) before a
+  first book; downloads materialising the whole
+  work in memory (no streaming yet); slowloris
+  inbound with no total bound.
 - [x] Release 0.42.36 (2027-01-01): a copy the
   reader already holds is not sent again, and the
   first stocking click no longer pays for the
