@@ -5221,6 +5221,40 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.32 (2026-12-31): a dripping peer
+  can no longer hold a sync open. Hidden clients on
+  0.42.31 (manual 8, technical 8, hurried 7.5) found
+  one pathological cost (technical F1, MEDIUM): the
+  sync socket timeout is an inactivity timeout that
+  every arriving byte restarts, so a peer dripping
+  one byte per second was refused only when it gave
+  up itself (35.7 seconds), and a body drip that
+  never ends would have held the round without any
+  bound at all. One response now also has a total
+  time bound -- six inactivity windows, checked
+  between arrivals of bytes -- and a body that does
+  not finish fails the round in integrity words,
+  its works left pending for another peer; measured
+  against the same drip server, the published
+  0.42.31 was still waiting at a 20-second
+  observation cap where 0.42.32 refuses in 3.5
+  seconds at a half-second inactivity timeout, and
+  a slow-but-honest peer at ~13 KB/s syncs byte for
+  byte as before. The hurried client's headline
+  finding (a double click cancelling the starter
+  stocking) did not reproduce when the waiting
+  page's own address is followed the way a browser
+  follows it -- both clicks land on the one step,
+  and the shelf fills to 49 either way; it is
+  recorded as a test-harness artefact, not a flaw.
+  Still open, named: a peer dripping its *headers*
+  byte by byte is bounded only by the inactivity
+  timeout inside the HTTP parser; the home page
+  opening on the showcase instead of the reader's
+  books; the double wait (placing, then preparing)
+  before a first book; downloads materialising the
+  whole work in memory (no streaming yet); and the
+  first global full-text search's cold ~12 seconds.
 - [x] Release 0.42.31 (2026-12-31): walking the
   parts saves the place, and no false interruption
   is admitted. Hidden clients on 0.42.30 (manual

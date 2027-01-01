@@ -289,6 +289,23 @@ MAX_RATE_LIMIT_WAIT_SECONDS = 5.0
 # forever either.
 MAX_RATE_LIMIT_TOTAL_WAIT_SECONDS = 15.0
 MAX_RATE_LIMIT_ATTEMPTS = 60
+# Sync client: one response also has a TOTAL time bound, not only
+# the socket's inactivity timeout. That timeout restarts with
+# every byte, so a peer dripping one byte at a time -- each byte
+# honestly inside the inactivity window -- held a sync for as long
+# as it cared to drip: the catalog's byte cap is 64 MiB, so at a
+# byte a second the round was unbounded for any human purpose, and
+# ``sync-known`` meets such peers one after another (hidden
+# clients on 0.42.31, technical F1: a 1-byte/second drip was only
+# refused when the peer itself gave up, 35.7 seconds in). A
+# response must now finish within this many inactivity windows in
+# total; a peer slower than that fails this round like a peer that
+# answers garbage, and its works stay pending for another peer or
+# another round. Honest slow peers keep ample room: even the
+# largest catalog the cap allows arrives in the bound on any link
+# that moves a few hundred kilobytes a second, and a chunk is a
+# fraction of a megabyte.
+RESPONSE_TOTAL_TIMEOUT_FACTOR = 6
 # Chunk fetching pipelines a bounded number of requests per work:
 # sequential fetching pays a full round trip per 256 KiB chunk, so a
 # large book from a distant shelf crawls even when both ends have
@@ -558,6 +575,39 @@ def _rate_limit_wait(error: urllib.error.HTTPError) -> float | None:
         return None
     return wait
 
+
+def _read_response_body(response, max_bytes: int, timeout: float) -> bytes:
+    """One peer response's body, under a total time bound.
+
+    Reads with ``read1`` where the response offers it, so control
+    returns after each arrival of bytes and the deadline is checked
+    between arrivals: a single buffered ``read`` would sit inside
+    the library filling its buffer while a dripping peer resets the
+    inactivity timeout byte by byte (see
+    ``RESPONSE_TOTAL_TIMEOUT_FACTOR``). The bytes returned are
+    exactly the bytes the response carried, in order, up to the
+    caller's cap plus one -- the same contract ``read`` gave, so
+    every caller's over-cap check sees the same body it saw before.
+    """
+    if not timeout or timeout <= 0:
+        return response.read(max_bytes + 1)
+    deadline = time.monotonic() + timeout * RESPONSE_TOTAL_TIMEOUT_FACTOR
+    read1 = getattr(response, "read1", None)
+    parts: list[bytes] = []
+    total = 0
+    while total <= max_bytes:
+        want = min(65536, max_bytes + 1 - total)
+        block = read1(want) if read1 is not None \
+            else response.read(want)
+        if not block:
+            break
+        parts.append(block[:want])
+        total += len(parts[-1])
+        if time.monotonic() > deadline:
+            raise IntegrityError(
+                "peer response did not finish within its total "
+                "time bound")
+    return b"".join(parts)
 
 
 class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
@@ -6108,7 +6158,8 @@ class Node:
                 try:
                     with gate.attempt() if gate else contextlib.nullcontext():
                         with open_url(url, timeout=timeout) as response:
-                            body = response.read(max_bytes + 1)
+                            body = _read_response_body(
+                                response, max_bytes, timeout)
                     break
                 except http.client.HTTPException as error:
                     # A peer that answers something that is not an
