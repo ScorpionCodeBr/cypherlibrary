@@ -248,7 +248,11 @@ says plainly which is which.
   the handshake runs in the handler thread under a 60-second
   socket-inactivity bound shared by shelf, reader, and relay, never
   in the accept loop, where one idle raw connection would stall
-  every later HTTPS peer), `429`/`503` with `Retry-After` for
+  every later HTTPS peer), a 60-second *total* deadline for each
+  request head on top of the inactivity bound (a trickling
+  slow-loris head loses its connection however its bytes are
+  spaced; the bound covers the head, not a body that keeps
+  moving inside the inactivity window), `429`/`503` with `Retry-After` for
   excess (excess HTTPS connections are closed instead), and a sync
   client that waits out pacing with bounded retries. A flood can
   still fill every connection slot for one inactivity window;

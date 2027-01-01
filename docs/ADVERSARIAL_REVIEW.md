@@ -703,9 +703,13 @@ independent review itself; v1.0 is complete software).
   inactivity bound on all three handlers, connection errors end
   quietly, non-GET shelf methods answer `405` inside the rate
   limit instead of the stock unmetered `501`. Remaining: a flood
-  can fill every slot for one inactivity window, and a client
-  trickling a byte just inside each window holds its slot longer,
-  bounded by the existing header/body caps.
+  can fill every slot for one inactivity window. The trickle
+  itself was closed later (0.42.45): a request head now has a
+  60-second total deadline on every bounded server, so a client
+  trickling a byte just inside each inactivity window loses the
+  connection when the head has not completed in total time; a
+  body that keeps moving inside the window remains bounded
+  only by inactivity and the existing body caps.
 
 - **Release verify caps counted only what was accepted.** Reproduced:
   300,000 directory members produced 300,001 problems (the member cap

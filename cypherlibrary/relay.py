@@ -64,7 +64,11 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .httpserver import HANDLER_TIMEOUT_SECONDS, BoundedThreadingHTTPServer
+from .httpserver import (
+    HANDLER_TIMEOUT_SECONDS,
+    BoundedThreadingHTTPServer,
+    HeadDeadline,
+)
 from .ratelimit import CATALOG as RATE_CATALOG
 from .ratelimit import CHUNK as RATE_CHUNK
 from .ratelimit import RateLimiter
@@ -295,7 +299,7 @@ def make_relay_server(relay: Relay, host: str = "127.0.0.1",
         raise RelayError("max_concurrent_requests must be at least 1")
     limiter = RateLimiter() if rate_limiter is None else rate_limiter or None
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(HeadDeadline, BaseHTTPRequestHandler):
         timeout = HANDLER_TIMEOUT_SECONDS
 
         def log_message(self, *args):

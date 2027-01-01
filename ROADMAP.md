@@ -5373,6 +5373,37 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [x] Release 0.42.45 (2027-01-01): a request
+  head that never finishes now loses its
+  connection, however slowly its bytes arrive.
+  Hidden clients on 0.42.33 (technical, MÉDIA)
+  measured a slow-loris trickle (one byte every
+  few seconds, always inside the inactivity
+  window) holding a serving slot past 150 s;
+  re-measured on 0.42.44, a 12 s trickle still
+  held the reader's only slot while a complete
+  request was refused 503. Every handler on the
+  bounded servers (shelf, reader, relay,
+  rendezvous, punch bridge) now carries a total
+  head deadline (60 s for the request line plus
+  headers, ``HeadDeadline`` in httpserver.py):
+  a watchdog shuts the socket down when the
+  head has not completed in total time, the
+  blocked read ends, and the slot frees. A
+  slow-but-complete head inside the bound and
+  keep-alive reuse are untouched. Regressions:
+  tests/test_slowloris_head_deadline.py.
+  Honest limit: the total deadline covers the
+  head; a body that keeps moving inside the
+  inactivity window is still bounded only by
+  inactivity and the handlers' size caps.
+  Still open, named: the --help dump of
+  technical subcommands; the home page opening
+  on the showcase instead of the reader's
+  books; the double wait (placing, then
+  preparing) before a first book; downloads
+  materialising the whole work in memory (no
+  streaming yet).
 - [x] Release 0.42.44 (2027-01-01): a double
   click on the starter stocking is one job, not
   two. Hidden clients on 0.42.41 (hurried, MÉDIA
@@ -5396,7 +5427,7 @@ not code.
   then preparing) before a first book; downloads
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
-  total bound.
+  total bound (closed in 0.42.45).
 - [x] Release 0.42.41 (2027-01-01): the first
   full-text search from the command line is no
   longer silent, and interrupting it no longer

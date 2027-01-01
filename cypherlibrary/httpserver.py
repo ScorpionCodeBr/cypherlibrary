@@ -32,10 +32,18 @@ Honest limits: the cap bounds threads, not bandwidth — a flood can
 still fill every slot for one timeout window and honest peers get
 ``503``/closed connections until it passes; the listen backlog is
 finite, so a SYN flood is the operating system's problem, as with
-any server.  The timeout is inactivity, not a total deadline: a
-client trickling one byte just inside each window can hold a slot
-for a long time, bounded by the header/body caps the handlers
-already enforce.
+any server.  The inactivity timeout alone was not enough: a
+client trickling one byte just inside each window kept a slot
+for as long as it cared to (measured past 150 s, and in this
+round a 12 s trickle still held the reader's only slot while a
+complete request got a 503).  :class:`HeadDeadline` therefore
+adds a *total* deadline for the request head (request line plus
+headers): however the bytes are spaced, a head that is not
+complete within ``REQUEST_HEAD_TOTAL_SECONDS`` loses the
+connection.  Honest limit: the total deadline covers the head;
+a body that keeps moving inside the inactivity window, and a
+response the client keeps reading, are still bounded only by
+inactivity and the handlers' own size caps.
 """
 
 from __future__ import annotations
@@ -55,6 +63,15 @@ from pathlib import Path
 # thread instead of holding it forever.  Long-polls and peer waits
 # are not socket operations, so this does not cut them short.
 HANDLER_TIMEOUT_SECONDS = 60
+
+# Total bound for one request head (request line + headers),
+# however slowly its bytes arrive.  A real head is a few hundred
+# bytes a browser or a peer sends at once; a full minute of total
+# elapsed time is generous, and unlike the inactivity timeout it
+# cannot be reset by trickling one byte per window.  A server may
+# override it per instance with a ``head_total_seconds`` attribute
+# (the tests do, to keep the trickle fast).
+REQUEST_HEAD_TOTAL_SECONDS = 60
 
 # How long refusing an excess plain-HTTP connection may take.  The
 # refusal is one small send in the accept loop; a client that will
@@ -174,7 +191,86 @@ _CLIENT_GONE = (BrokenPipeError, ConnectionResetError,
                 ConnectionAbortedError, TimeoutError, ssl.SSLError)
 
 
-class CleanFailure:
+class HeadDeadline:
+    """Handler mixin: a request head has a total deadline.
+
+    The socket timeout bounds *inactivity* only, and a blocked
+    ``readline`` happily spends it one recv at a time: a client
+    sending one byte every few seconds resets the window forever
+    and holds its connection slot (and thread) for as long as it
+    likes -- the classic slow-loris shape, reproduced against
+    the reader before this mixin.  The mixin arms a watchdog
+    thread per connection at the start of each request: if
+    ``parse_request`` has not returned within the total bound,
+    the watchdog shuts the socket down, the blocked read sees
+    end-of-stream, and the handler unwinds and frees the slot.
+    A completed head disarms the watchdog until the next request
+    on the same connection (keep-alive), and the watchdog exits
+    when the connection closes, so it costs one sleeping daemon
+    thread per live connection and nothing per request.
+    """
+
+    def setup(self):
+        super().setup()
+        self._head_deadline = None
+        self._head_complete = True
+        self._connection_closed = False
+        self._head_watchdog = threading.Thread(
+            target=self._watch_head_deadline,
+            name="liv-head-deadline", daemon=True)
+        self._head_watchdog.start()
+
+    def _head_total_seconds(self) -> float:
+        server = getattr(self, "server", None)
+        for candidate in (getattr(server, "head_total_seconds", None),
+                          getattr(self, "head_total_seconds", None)):
+            if isinstance(candidate, (int, float)) \
+                    and not isinstance(candidate, bool) \
+                    and candidate > 0:
+                return float(candidate)
+        return float(REQUEST_HEAD_TOTAL_SECONDS)
+
+    def _watch_head_deadline(self):
+        while not self._connection_closed:
+            if self._head_complete or self._head_deadline is None:
+                time.sleep(0.05)
+                continue
+            remaining = self._head_deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(0.05, remaining))
+                continue
+            # The head never completed in total time: cut the
+            # connection.  The blocked read returns end-of-stream
+            # and the handler closes quietly, freeing the slot.
+            self._head_complete = True
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def handle_one_request(self):
+        self._head_deadline = \
+            time.monotonic() + self._head_total_seconds()
+        self._head_complete = False
+        try:
+            super().handle_one_request()
+        finally:
+            self._head_complete = True
+
+    def parse_request(self):
+        try:
+            return super().parse_request()
+        finally:
+            self._head_complete = True
+
+    def handle(self):
+        try:
+            super().handle()
+        finally:
+            self._connection_closed = True
+
+
+class CleanFailure(HeadDeadline):
     """Handler mixin: a bug answers 500, it never cuts the wire.
 
     Mix in before ``BaseHTTPRequestHandler`` and run the real work

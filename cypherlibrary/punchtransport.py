@@ -100,7 +100,11 @@ from .holepunch import (
     resolve_peer,
     validate_token,
 )
-from .httpserver import HANDLER_TIMEOUT_SECONDS, BoundedThreadingHTTPServer
+from .httpserver import (
+    HANDLER_TIMEOUT_SECONDS,
+    BoundedThreadingHTTPServer,
+    HeadDeadline,
+)
 from .ratelimit import CATALOG as RATE_CATALOG
 from .ratelimit import CHUNK as RATE_CHUNK
 from .ratelimit import RateLimiter
@@ -787,7 +791,7 @@ def make_punch_bridge(client: PunchClient, timeout: float = 30.0):
     refused locally and never reach the UDP transport.
     """
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(HeadDeadline, BaseHTTPRequestHandler):
         timeout = HANDLER_TIMEOUT_SECONDS
 
         def log_message(self, *args):

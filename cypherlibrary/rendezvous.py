@@ -75,7 +75,11 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler
 
 from .holepunch import PunchError, parse_peer_spec
-from .httpserver import HANDLER_TIMEOUT_SECONDS, BoundedThreadingHTTPServer
+from .httpserver import (
+    HANDLER_TIMEOUT_SECONDS,
+    BoundedThreadingHTTPServer,
+    HeadDeadline,
+)
 from .identity import verify_signature
 from .punchinvite import PunchInvite, PunchInviteError, parse_invite
 from .ratelimit import CATALOG as RATE_CATALOG
@@ -532,7 +536,7 @@ def make_rendezvous_server(store: RendezvousStore,
         raise RendezvousError("max_concurrent_requests must be at least 1")
     limiter = RateLimiter() if rate_limiter is None else rate_limiter or None
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(HeadDeadline, BaseHTTPRequestHandler):
         timeout = HANDLER_TIMEOUT_SECONDS
 
         def log_message(self, *args):
