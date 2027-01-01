@@ -4810,28 +4810,62 @@ def _main_impl(argv: list[str] | None = None) -> int:
                 print(report["note"])
             return 0
         if args.commons_command == "seed":
+            # The first line comes out before any work: a seed
+            # that took seconds in silence read as a hang
+            # (hidden clients on 0.42.45, common and hurried),
+            # and the result used to be English-only while the
+            # rest of this shelf's own summary lines speak
+            # Portuguese. Progress and the waiting notice keep
+            # the person told while it runs.
+            print("Abastecendo a prateleira com o acervo inicial…",
+                  flush=True)
             identity = _load_or_create_identity(data_dir)
+
+            def _seed_progress(done, planned, title):
+                if title:
+                    print(f"Abastecendo: {done} de {planned} — "
+                          f"{_printable(title)}", flush=True)
+                else:
+                    print(f"Abastecendo: {done} de {planned} — "
+                          "terminando a lista da coleção",
+                          flush=True)
+
+            def _seed_waiting():
+                print("Outro abastecimento já está em andamento "
+                      "nesta prateleira — esperando ele terminar; "
+                      "o que ele fizer será aproveitado e nada "
+                      "será duplicado.", flush=True)
+
             try:
-                report = seed_starter(node, identity)
+                report = seed_starter(node, identity,
+                                      progress=_seed_progress,
+                                      wait_notice=_seed_waiting)
             except ValueError as error:
-                print(f"Refused: {_printable(str(error))}",
+                print(f"Recusado: {_printable(str(error))}",
                       file=sys.stderr)
                 return 1
-            print(f"Starter commons {report['collection_action']}: "
-                  f"{report['works']} work(s), "
+            action = {"published": "publicado",
+                      "updated": "atualizado",
+                      "already-current": "já estava atual"}.get(
+                          report['collection_action'],
+                          report['collection_action'])
+            print(f"Acervo inicial {action}: "
+                  f"{report['works']} obra(s), "
                   f"{report['total_bytes']} bytes "
-                  f"({report['added']} added, "
-                  f"{report['already']} already here), all pinned.")
+                  f"({report['added']} adicionada(s), "
+                  f"{report['already']} já estavam aqui), "
+                  "todas fixadas na prateleira.")
             print(f"  {report['follow_id']}")
-            print(f"Read them with '{data_flag} read --open', hand "
-                  "the collection on with "
+            print(f"Leia com '{data_flag} read --open', passe a "
+                  "coleção adiante com "
                   f"'{data_flag} commons build "
-                  f"{report['follow_id']} starter.json', or serve "
-                  "this shelf so others can sync the works. The "
-                  "shelf carries the bundled Portuguese "
-                  "public-domain classics plus seed works written "
-                  "for CypherLibrary and dedicated to the public "
-                  "domain (CC0).")
+                  f"{report['follow_id']} starter.json', ou sirva "
+                  "esta prateleira para outras pessoas "
+                  "sincronizarem as obras. A prateleira traz os "
+                  "clássicos brasileiros de domínio público "
+                  "incluídos no programa e as obras iniciais "
+                  "escritas para o CypherLibrary e dedicadas ao "
+                  "domínio público (CC0).")
             return 0
         if args.commons_command == "build":
             dest = Path(args.file)

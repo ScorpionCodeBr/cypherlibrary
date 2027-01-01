@@ -59,8 +59,8 @@ def test_cli_double_seed_is_one_job(tmp_path):
              for _ in range(2)]
     outputs = [p.communicate(timeout=300)[0] for p in procs]
     assert [p.returncode for p in procs] == [0, 0]
-    assert sum("Starter commons published" in out for out in outputs) == 1
-    assert sum("already-current" in out for out in outputs) == 1
+    assert sum("Acervo inicial publicado" in out for out in outputs) == 1
+    assert sum("já estava atual" in out for out in outputs) == 1
     check = Node("check", shelf)
     assert len(check.records) == 49
     assert len({c.series for c in check.collections.values()}) == 1

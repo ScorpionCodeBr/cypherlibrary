@@ -82,11 +82,11 @@ def test_cli_seed_twice(tmp_path, capsys):
     data = str(tmp_path / "shelf")
     assert cli_main(["--data", data, "commons", "seed"]) == 0
     out = capsys.readouterr().out
-    assert "Starter commons published" in out
+    assert "Acervo inicial publicado" in out
     assert "cl1ser-" in out
     assert cli_main(["--data", data, "commons", "seed"]) == 0
     out = capsys.readouterr().out
-    assert "already-current" in out
-    assert "0 added, 49 already here" in out
+    assert "já estava atual" in out
+    assert "0 adicionada(s), 49 já estavam aqui" in out
     assert cli_main(["--data", data, "search", "biblioteca"]) == 0
     assert "biblioteca viva" in capsys.readouterr().out

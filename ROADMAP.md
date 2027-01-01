@@ -5373,6 +5373,39 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [x] Release 0.42.46 (2027-01-01): the
+  starter stocking no longer runs in silence,
+  and its result speaks Portuguese. Hidden
+  clients on 0.42.45 measured a plain
+  ``commons seed`` mute for 3.88 s, a repeated
+  seed mute for 2.26–2.89 s, and the second
+  process of a double click waiting 6.33 s
+  mute on the stocking lock, while the result
+  line was English-only ("Starter commons
+  published / already-current"). The CLI seed
+  now prints its first line before any work
+  and one progress line per work; a stocking
+  that has to wait on the cross-process lock
+  says so once, through a ``wait_notice``
+  callback on ``seed_starter`` /
+  ``seed_starter_one``, and explains the
+  finished work will be reused, not
+  duplicated; the result line is Portuguese
+  ("Acervo inicial publicado / já estava
+  atual", with added/already counts in
+  Portuguese). Regressions:
+  tests/test_clients_04246_fixes.py (notice
+  fires exactly once while the lock is held,
+  never when it is free; CLI output from the
+  first line). Still open, named: the --help
+  dump of technical subcommands; the home
+  page opening on the showcase instead of
+  the reader's books; the double wait
+  (placing, then preparing) before a first
+  book; downloads materialising the whole
+  work in memory (no streaming yet); the
+  resumed search's early-interruption
+  savings and its honest remaining count.
 - [x] Release 0.42.45 (2027-01-01): a request
   head that never finishes now loses its
   connection, however slowly its bytes arrive.

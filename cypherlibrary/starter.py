@@ -553,7 +553,7 @@ _IN_MEMORY_STOCKING_LOCK = threading.RLock()
 
 
 @contextlib.contextmanager
-def _stocking_process_lock(node):
+def _stocking_process_lock(node, wait_notice=None):
     """One stocking at a time for this shelf, across processes.
 
     A double click on the starter stocking used to arrive as two
@@ -584,16 +584,32 @@ def _stocking_process_lock(node):
     try:
         try:
             import fcntl
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                # Another stocking holds the shelf. Waiting in
+                # silence for seconds read as a hang (hidden
+                # clients on 0.42.45, hurried: the second process
+                # of a double click waited 6.33 s mute); say so
+                # once, then wait for the real lock.
+                if wait_notice is not None:
+                    wait_notice()
+                fcntl.flock(fd, fcntl.LOCK_EX)
         except ImportError:  # Windows: byte-range lock, retried.
             import msvcrt
-            while True:
-                try:
-                    os.lseek(fd, 0, os.SEEK_SET)
-                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-                    break
-                except OSError:
-                    time.sleep(0.1)
+            try:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            except OSError:
+                if wait_notice is not None:
+                    wait_notice()
+                while True:
+                    try:
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.1)
         reload_from_disk = getattr(node, "reload_from_disk", None)
         if reload_from_disk is not None:
             reload_from_disk()
@@ -630,12 +646,15 @@ def _guard_cm(guard):
     order."""
     return guard() if guard is not None else contextlib.nullcontext()
 def seed_starter(node, identity, respect_declined: bool = False,
-                 progress=None, guard=None) -> dict:
+                 progress=None, guard=None, wait_notice=None) -> dict:
     """Stock the starter shelf under the cross-process stocking
     lock (see ``_stocking_process_lock``): a concurrent second
     stocking waits, reloads, and reports the finished work as
-    already here instead of signing a second series."""
-    with _stocking_process_lock(node):
+    already here instead of signing a second series.
+    ``wait_notice``, when given, is called once if the wait for
+    another stocking actually happens, so a person watching the
+    command is told why nothing is moving yet."""
+    with _stocking_process_lock(node, wait_notice=wait_notice):
         return _seed_starter_locked(
             node, identity, respect_declined=respect_declined,
             progress=progress, guard=guard)
@@ -885,11 +904,12 @@ def _seed_starter_locked(node, identity, respect_declined: bool = False,
     }
 
 
-def seed_starter_one(node, identity, work_id: str, guard=None) -> dict:
+def seed_starter_one(node, identity, work_id: str, guard=None,
+                     wait_notice=None) -> dict:
     """Shelf one starter work under the same cross-process
     stocking lock as ``seed_starter``, so a one-book click and a
     full stocking in another process never sign over each other."""
-    with _stocking_process_lock(node):
+    with _stocking_process_lock(node, wait_notice=wait_notice):
         return _seed_starter_one_locked(
             node, identity, work_id, guard=guard)
 
