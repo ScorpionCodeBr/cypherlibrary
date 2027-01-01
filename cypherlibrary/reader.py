@@ -11148,6 +11148,7 @@ class Reader:
             # one job, one waiting page, however many clicks.
             self._prune_stocking_jobs(now)
             name = None
+            start_now = False
             for job_name, job in self._stocking_jobs.items():
                 if job["result"] is None \
                         and job["action"] == action:
@@ -11157,8 +11158,10 @@ class Reader:
                 for step_name, step in self._stocking_steps.items():
                     if step[0] == action:
                         name = step_name
+                        start_now = True
                         break
             if name is None:
+                start_now = True
                 while len(self._stocking_steps) >= MAX_STOCKING_STEPS:
                     oldest = min(
                         self._stocking_steps,
@@ -11179,6 +11182,20 @@ class Reader:
             note_stocking_consented(self.node, action)
         except OSError:
             pass
+        if start_now:
+            # The work starts with the click itself, not with the
+            # waiting page's refresh (hidden clients on 0.42.31,
+            # hurried F1 ALTA + F2 MEDIA): a double click whose
+            # second answer replaced the first page, a tab closed
+            # in the refresh's breath, or a browser that never
+            # followed the refresh all used to leave the consented
+            # step unclaimed until it expired -- the click was
+            # silently undone and the shelf stayed empty with no
+            # error anywhere. The token-guarded POST is the
+            # consent; claiming the step here, in the same breath,
+            # makes the click the start, and the waiting page is
+            # from now on only a window on work already running.
+            self.stocking_status(name)
         step = f"/stocking/{name}"
         if action == "showcase":
             doing = self._t(

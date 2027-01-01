@@ -5221,6 +5221,32 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.33 (2026-12-31): the stocking
+  click itself starts the work. The 0.42.32 entry
+  recorded the hurried client's double-click finding
+  as a harness artefact because a browser following
+  the waiting page's refresh lands safely -- true,
+  and unchanged. What remained real underneath it
+  (hurried F2, MEDIUM): the consented step was only
+  claimed by that refresh, so a tab closed in the
+  refresh's breath, or any answer that never led to
+  the step address, silently undid the click and the
+  shelf stayed empty with no error anywhere. The
+  token-guarded POST now claims its own step in the
+  same breath -- the click is the start, the waiting
+  page only a window on work already running -- and
+  regression tests stock a shelf from one click and
+  from a double click without following any refresh
+  at all (49 works, exactly once). Closing the
+  program mid-stocking now also keeps the works
+  already shelved and the interruption admission, as
+  before. Still open, named: the home page opening
+  on the showcase instead of the reader's books; the
+  double wait (placing, then preparing) before a
+  first book; downloads materialising the whole work
+  in memory (no streaming yet); the first global
+  full-text search's cold ~12 seconds; a peer
+  dripping its headers byte by byte.
 - [x] Release 0.42.32 (2026-12-31): a dripping peer
   can no longer hold a sync open. Hidden clients on
   0.42.31 (manual 8, technical 8, hurried 7.5) found

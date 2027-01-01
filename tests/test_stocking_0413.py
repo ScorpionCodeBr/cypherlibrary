@@ -133,7 +133,10 @@ def test_fresh_starter_click_is_answered_at_once_then_stocks(
         strip = waiting.split('class="reading-strip">')[1] \
             .split("</p>")[0]
         assert "%" not in strip
-        assert not node.records and not node.manifests
+        # The work may already be under way -- since 0.42.33 the
+        # click starts it in the same breath (hidden clients on
+        # 0.42.31, hurried F1); what this page still promises is
+        # only that the answer itself did not wait for it.
         step = _step(waiting)
         assert re.fullmatch(r"/stocking/[A-Za-z0-9_-]{32,64}", step)
         assert f'href="{step}">' in waiting
@@ -239,30 +242,34 @@ def test_steps_expire_and_stay_few():
     # 2026-12-24): they all share the first step, so the steps
     # stay not just few but one for the same action.
     assert len(set(steps)) == 1
-    assert len(reader._stocking_steps) == 1
-    # The shared step still counts, exactly once.
-    assert reader.claim_stocking_step(steps[-1]) == "starter"
+    # Since 0.42.33 the click claims its own step at once (hidden
+    # clients on 0.42.31, hurried F1): no unclaimed step is left
+    # waiting for a refresh that may never come -- the name is
+    # already spent and the one job is what the clicks share.
+    assert len(reader._stocking_steps) == 0
     assert reader.claim_stocking_step(steps[-1]) is None
+    assert len(reader._stocking_jobs) == 1
     # An expired step is the same nothing as an invented one.
-    page = reader.stocking_page("starter").decode()
-    name = _step(page).removeprefix("/stocking/")
-    action, _ = reader._stocking_steps[name]
-    reader._stocking_steps[name] = (action, 0.0)
-    assert reader.claim_stocking_step(name) is None
+    with reader._stocking_lock:
+        reader._stocking_steps["expired-" + "x" * 32] = (
+            "starter", 0.0)
+    assert reader.claim_stocking_step("expired-" + "x" * 32) is None
     # The cap still binds when steps for other actions pile up:
-    # a new step makes room by dropping the oldest.
+    # a new step makes room by dropping the oldest, and the click
+    # then claims it, so the pile ends one below the cap.
     import time as _time
     now = _time.monotonic()
     with reader._stocking_lock:
         reader._stocking_steps.clear()
+        reader._stocking_jobs.clear()
         for index in range(MAX_STOCKING_STEPS):
             reader._stocking_steps[f"seeded-{index:02d}-" + "x" * 32] = (
                 "showcase", now + 600 + index)
     page = reader.stocking_page("starter").decode()
     newest = _step(page).removeprefix("/stocking/")
-    assert len(reader._stocking_steps) == MAX_STOCKING_STEPS
+    assert len(reader._stocking_steps) == MAX_STOCKING_STEPS - 1
     assert "seeded-00-" + "x" * 32 not in reader._stocking_steps
-    assert reader.claim_stocking_step(newest) == "starter"
+    assert reader.claim_stocking_step(newest) is None
 
 
 def test_waiting_page_speaks_english_too():
