@@ -19353,12 +19353,25 @@ class Reader:
             # the job's own address already served the book
             # (hidden clients on 0.42.16, common MÉDIA 1).
             name = job = None
+            done_page = None
             for candidate, kept in self._preparing_jobs.items():
                 if kept["key"] == key and not kept["error"] \
                         and not kept["event"].is_set():
                     name, job = candidate, kept
                     break
-            if job is None:
+                if kept["key"] == key and not kept["error"] \
+                        and kept["event"].is_set() \
+                        and kept["page"] is not None:
+                    # A finished job for this very ask already
+                    # built the book's page. Serving it ends the
+                    # opening; starting a fresh job instead would
+                    # answer the preparing page again -- and for a
+                    # showing that cannot be kept (an extraction
+                    # error), /read/ would prepare for ever and
+                    # never serve the book (hidden clients on
+                    # 0.42.41, technical A1).
+                    done_page = kept["page"]
+            if job is None and done_page is None:
                 while len(self._preparing_jobs) >= MAX_PREPARING_JOBS:
                     finished = [
                         n for n, j in self._preparing_jobs.items()
@@ -19390,6 +19403,10 @@ class Reader:
                            "event": threading.Event()}
                     self._preparing_jobs[name] = job
                     starting = job
+        if job is None and done_page is not None:
+            # The finished job's page, served as the book itself:
+            # no new preparation, no preparing page again.
+            return done_page
         if job is None:
             # More preparations than this computer is asked to
             # hold: fall back to the direct opening, which is
@@ -21233,7 +21250,14 @@ class Reader:
         instead of pretending."""
         # Same kept showing as EPUB: the caller re-verified the
         # bytes, and a PDF showing depends on them and the language
-        # alone. Errors and empty extractions are never kept.
+        # alone. Errors are never kept; an extraction that opened
+        # the book and found nothing readable in it is kept, since
+        # that verdict is as much a function of the verified bytes
+        # as any text -- unkept, every opening of such a book paid
+        # the whole preparation again and answered with the
+        # preparing page for ever (hidden clients on 0.42.41,
+        # technical A1: a hostile PDF whose one content stream
+        # passes the reading cap, so nothing in it can be shown).
         kept = self.node.render_cache.get(
             work_id, "pdf", self.lang,
             self._showing_context(work_id, "pdf"))
@@ -21262,12 +21286,16 @@ class Reader:
                     "of the same work.") + "</p></div>")
         if not book.has_text and not book.images and not book.outline \
                 and not any(page.links for page in book.pages):
-            return ('<div class="reading-chrome">' + self._t(
+            showing = ('<div class="reading-chrome">' + self._t(
                 "<p>No text or page images could be extracted "
                 "from this PDF here — its pages may be scanned in "
                 "an image codec, or use fonts, this reader cannot "
                 "decode. Download the verified copy to open it in "
                 "a local reader app.</p>") + "</div>")
+            self._keep_showing(work_id, "pdf",
+                               self._showing_context(work_id, "pdf"),
+                               showing, [], 0)
+            return showing
         if book.has_text and book.images:
             intro = self._t(
                 "Read here as plain text extracted from the PDF: "

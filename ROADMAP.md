@@ -5307,6 +5307,43 @@ not code.
   first book; downloads materialising the whole
   work in memory (no streaming yet); slowloris
   inbound with no total bound.
+- [x] Release 0.42.42 (2027-01-01): a PDF this
+  reader cannot show no longer prepares for
+  ever. Hidden clients on 0.42.41 (technical,
+  MÉDIA A1) measured a hostile PDF -- one Flate
+  content stream inflating to ~193 MB -- stuck
+  on the preparing page through 222 polls of
+  ``/read/`` over 60 s and 180 s more, while the
+  full-text search over the same file answered
+  in 0.98 s. Reproduced on the exact artifact:
+  extraction refuses the stream at the reading
+  cap and the book extracts to nothing, and
+  that verdict was never kept, so no showing
+  reached the render cache; every ``/read/``
+  started a fresh preparation job and answered
+  with the preparing page again. Now the
+  nothing-readable verdict of an opened PDF is
+  kept like any other showing (a pure function
+  of the verified bytes and the language), and
+  a finished preparation job's page is served
+  as the book itself when the same ask returns,
+  instead of a new job preparing the same book
+  again -- so any unkept showing still ends its
+  opening. Measured on the client's own bomb
+  file against the built shelf: polling
+  ``/read/`` reaches the honest page, and the
+  second opening is direct. Regressions:
+  tests/test_clients_04241_fixes.py. Still open,
+  named: the search resume re-scanning works
+  already indexed (hurried F1); the stocking
+  double-click starting two signings (hurried
+  F2); the --help dump of technical
+  subcommands; the home page opening on the
+  showcase instead of the reader's books; the
+  double wait (placing, then preparing) before
+  a first book; downloads materialising the
+  whole work in memory (no streaming yet);
+  slowloris inbound with no total bound.
 - [x] Release 0.42.41 (2027-01-01): the first
   full-text search from the command line is no
   longer silent, and interrupting it no longer
