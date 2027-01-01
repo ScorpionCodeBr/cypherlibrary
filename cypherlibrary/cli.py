@@ -3651,26 +3651,35 @@ def _main_impl(argv: list[str] | None = None) -> int:
 
     if args.command == "search" and args.full_text:
         _ft_last_print = [0.0]
+        _ft_last_shown = [None]
 
         def _ft_progress(phase, done, total, current):
             # The first search inside the books is the slow one;
             # silence reads as a hang. Real counts on stderr, so
-            # stdout stays the answer alone: the first line at
-            # once, then every ten works, at each phase's end --
-            # and at least once a second while works are still
-            # being read, so the count never sits frozen at
-            # "0 de 49" for seconds while a big book is read
-            # (hurried client, 0.42.45).
+            # stdout stays the answer alone. Every change of the
+            # count is printed as it happens -- the node calls
+            # again the moment a work is finished and saved, so
+            # the number on screen is the number already saved,
+            # never books behind it -- and while one slow work
+            # holds the count still, the node's half-second
+            # heartbeat repeats the line at least once a second
+            # saying it is still on that work, so the count never
+            # sits frozen at "0 de 49" for seconds (hidden
+            # clients, 0.42.45 and 0.42.47).
             now = time.monotonic()
-            if done and done != total and done % 10 \
-                    and now - _ft_last_print[0] < 1.0:
+            shown = (phase, done, total, current)
+            repeat = shown == _ft_last_shown[0]
+            if repeat and now - _ft_last_print[0] < 0.9:
                 return
+            if not repeat:
+                _ft_last_shown[0] = shown
             _ft_last_print[0] = now
             step = ("Lendo as obras" if phase == "reading"
                     else "Procurando nas obras")
             print(f"{step}: {done} de {total}"
                   + (f" — {_printable(current)}" if current else "")
-                  + "…", file=sys.stderr, flush=True)
+                  + (" — ainda nesta obra…" if repeat else "…"),
+                  file=sys.stderr, flush=True)
 
         try:
             report = node.search_full_text(

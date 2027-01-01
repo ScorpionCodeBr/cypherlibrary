@@ -5373,6 +5373,55 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [x] Release 0.42.48 (2027-01-01): the
+  full-text search now shows, while it works,
+  the count that is already saved -- and a
+  slow book can no longer freeze it. Hidden
+  clients on 0.42.47 measured (hurried, ALTA)
+  the visible count sitting at "0 de 49" for
+  ~2 s and lagging the saved count (visible 4
+  while 6 were saved; 30 while 33), and
+  (technical, MEDIA) progress intervals of
+  1.19-1.91 s with jumps 0 -> 6 -> 9 and no
+  sign of life inside one book. Two causes:
+  the node called progress only *before* each
+  work, and the CLI printed at most once a
+  second or every tenth work, so completions
+  never reached the screen. The node now
+  calls progress again the moment a work is
+  finished -- in the reading phase, after its
+  index is saved -- and repeats the call
+  every half second from a heartbeat thread
+  while a single work is still being read or
+  searched (a heartbeat that raises never
+  breaks the search); the CLI prints every
+  change of count and turns a repeated count,
+  once a second, into an "ainda nesta obra"
+  line. Regressions:
+  tests/test_clients_04248_fixes.py (the
+  visible count is the saved count when each
+  book lands; a 1.3 s book gets heartbeat
+  calls with no gap of a second; the CLI
+  prints every count, not every tenth).
+  Gate fix before publishing: the call that
+  moves the count names the NEXT work, never
+  the finished one -- ``current`` means "the
+  work now in hand" to the reader's status
+  page ("Agora: ..."), and naming the
+  finished book broke the sign-of-life
+  status tests in the full suite; a
+  regression pins the naming.
+  Still open, named: the reader's cold start
+  (~3.95 s to the first page with no
+  "abrindo..." line) and the occupied-port
+  warning taking ~2.64 s; the seed's Ctrl-C
+  without numbers; the --help dump of
+  technical subcommands; the home page
+  opening on the showcase instead of the
+  reader's books; the double wait (placing,
+  then preparing) before a first book;
+  downloads materialising the whole work in
+  memory (no streaming yet).
 - [x] Release 0.42.47 (2027-01-01): a resumed
   full-text search now says, in numbers, what
   was saved and what is left, and a hard stop

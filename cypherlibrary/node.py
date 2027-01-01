@@ -4733,11 +4733,49 @@ class Node:
         budget cuts, a token the index must not answer, and a
         work past a declared cap all take the scan itself,
         unchanged. ``progress(phase, done, total, current)``,
-        when given, is called before each work of each phase --
-        ``"reading"`` (verify and extract) and ``"searching"``
-        (index and match) -- and once at each phase's end, with
+        when given, is called before and after each work of
+        each phase -- ``"reading"`` (verify and extract) and
+        ``"searching"`` (index and match) -- once at each
+        phase's end, and again every half second while a
+        single work is still being read or searched, with
         real counts and the work's own title, never a percent:
-        the slow first search can show it is working."""
+        the slow first search can show it is working, the
+        count it shows is the count already saved, and no
+        book, however slow, can freeze it."""
+        def heartbeat(phase, done, total, current):
+            """Context manager: while one work takes its time, call
+            ``progress`` again every half second with the counts as
+            they stand, so no single slow book can freeze the
+            visible count for seconds (hidden clients on 0.42.47:
+            the count sat at "0 de 49" for ~2 s and the promised
+            once-a-second sign of life never came inside a book).
+            A heartbeat call that raises never breaks the search:
+            only the calls on the main thread -- before and after
+            each work -- may interrupt it."""
+            if progress is None:
+                return contextlib.nullcontext()
+            stopped = threading.Event()
+
+            def _beat():
+                while not stopped.wait(0.5):
+                    try:
+                        progress(phase, done, total, current)
+                    except Exception:
+                        return
+
+            thread = threading.Thread(target=_beat, daemon=True)
+
+            @contextlib.contextmanager
+            def _running():
+                thread.start()
+                try:
+                    yield
+                finally:
+                    stopped.set()
+                    thread.join(timeout=1.0)
+
+            return _running()
+
         report = FullTextReport()
         held, report.does_not_open_here = self._held_for_search()
         still_held = {wid for wid in self.manifests
@@ -4838,7 +4876,22 @@ class Node:
                 report.skipped += 1
                 report.skipped_works.append(record)
                 continue
-            found = load(work_id, fmt)
+            with heartbeat("reading", done, len(held), record.title):
+                found = load(work_id, fmt)
+            if progress is not None:
+                # The work is finished and, when it was fresh, its
+                # index is already saved: say so at once, so the
+                # visible count is the saved count, never one book
+                # behind it (hidden clients on 0.42.47: visible 4
+                # while 6 were already saved). The call names the
+                # NEXT work -- the one about to be read -- because
+                # ``current`` has always meant "the work now in
+                # hand" to the reader's status page; naming the
+                # finished one would say "Agora: <finished book>"
+                # over a count that already includes it.
+                _next = held[done + 1][3].title \
+                    if done + 1 < len(held) else ""
+                progress("reading", done + 1, len(held), _next)
             if found is None:
                 report.skipped += 1
                 report.skipped_works.append(record)
@@ -4861,32 +4914,43 @@ class Node:
             if progress is not None:
                 progress("searching", done, len(measured),
                          record.title)
-            report.scanned += 1
-            if budget < length:
-                report.partial.append(record)
-            if in_part:
-                # The book itself was read in part, budget or not:
-                # named apart, never counted as searched whole.
-                report.in_part.append(record)
-            if segments is None:
-                found = load(work_id, fmt)
-                if found is None:
-                    continue  # verified a moment ago; never invent
-                segments = found[0]
-            # The word index holds the whole book's counts, so a
-            # work this search's budget cuts never answers from
-            # it: the cut text takes the scan, and its count stays
-            # a count of what was searched.
-            word_index = self._word_index_for(work_id, fmt, segments) \
-                if budget >= length else None
-            segments, _cut = truncate_segments(segments, budget)
-            matched = match_segments(segments, query,
-                                     word_index=word_index)
-            if matched:
-                snippet, location, occurrences, rank, kind = matched
-                report.hits.append(FullTextHit(
-                    record=record, snippet=snippet, location=location,
-                    occurrences=occurrences, rank=rank, kind=kind))
+            with heartbeat("searching", done, len(measured),
+                           record.title):
+                report.scanned += 1
+                if budget < length:
+                    report.partial.append(record)
+                if in_part:
+                    # The book itself was read in part, budget or not:
+                    # named apart, never counted as searched whole.
+                    report.in_part.append(record)
+                if segments is None:
+                    found = load(work_id, fmt)
+                    if found is None:
+                        continue  # verified a moment ago; never invent
+                    segments = found[0]
+                # The word index holds the whole book's counts, so a
+                # work this search's budget cuts never answers from
+                # it: the cut text takes the scan, and its count stays
+                # a count of what was searched.
+                word_index = self._word_index_for(work_id, fmt,
+                                                  segments) \
+                    if budget >= length else None
+                segments, _cut = truncate_segments(segments, budget)
+                matched = match_segments(segments, query,
+                                         word_index=word_index)
+                if matched:
+                    snippet, location, occurrences, rank, kind = matched
+                    report.hits.append(FullTextHit(
+                        record=record, snippet=snippet,
+                        location=location, occurrences=occurrences,
+                        rank=rank, kind=kind))
+            if progress is not None:
+                # Same rule as the reading phase: the count moves
+                # at once, and the call names the next work in
+                # hand, never the one just finished.
+                _next = measured[done + 1][1].title \
+                    if done + 1 < len(measured) else ""
+                progress("searching", done + 1, len(measured), _next)
         if progress is not None:
             progress("searching", len(measured), len(measured), "")
         report.truncated = bool(report.partial or report.unsearched
