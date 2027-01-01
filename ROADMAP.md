@@ -5307,6 +5307,35 @@ not code.
   first book; downloads materialising the whole
   work in memory (no streaming yet); slowloris
   inbound with no total bound.
+- [x] Release 0.42.40 (2027-01-01): the showcase's
+  conditional answer no longer pays for the bytes
+  it does not send. Hidden clients on 0.42.39
+  (technical, LOW) measured a 304 from
+  ``/showcase/book.epub`` at 33-81 ms against
+  1-2 ms on the shelf download: the route unpacked
+  the bundled book and hashed it before the
+  If-None-Match header was ever read. The bundled
+  entry already pins the exact bytes' sha256, and
+  the portrait copy is pinned in the showcase
+  module, so both showcase routes now answer a
+  matching conditional request from the pinned tag
+  alone -- nothing unpacked, decoded, or hashed --
+  while a mismatched validator still earns the
+  whole body, hash re-checked on the way out. The
+  portrait's decoded bytes are also kept once per
+  process instead of decoded on every request.
+  Measured on the exact shipped file: a showcase
+  304 answers in about 1.3 ms. Regressions:
+  tests/test_clients_04239_fixes.py. Still open,
+  named: the first full-text search and the first
+  opening of each book still pay their per-work
+  cold cost behind the waiting page; the --help
+  dump of technical subcommands; the home page
+  opening on the showcase instead of the reader's
+  books; the double wait (placing, then preparing)
+  before a first book; downloads materialising the
+  whole work in memory (no streaming yet);
+  slowloris inbound with no total bound.
 - [x] Release 0.42.39 (2027-01-01): the single-file
   download's checksum sidecar tells the truth
   again. Release 0.42.38 shipped a new

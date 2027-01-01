@@ -212,7 +212,7 @@ from .search import (SearchFilters, _tokens,
 from .spelling import _old_spelling
 from .showcase import (PORTRAIT_CREDIT, SHOWCASE_AUTHOR,
                        SHOWCASE_TITLE, SHOWCASE_YEAR,
-                       portrait_bytes)
+                       portrait_bytes, portrait_etag)
 from .work import IntegrityError, is_hex, is_valid_work_id, work_id_for
 
 MAX_QUERY_LENGTH = 500
@@ -25205,26 +25205,51 @@ def make_reader_server(
             elif path == "/channel":
                 self._html(reader.channel_page())
             elif path == "/showcase/machado.jpg":
-                data = portrait_bytes()
-                self._send_ranged(
-                    data, "image/jpeg",
-                    etag='"' + hashlib.sha256(data).hexdigest() + '"')
+                # A conditional request is answered from the
+                # pinned tag alone (hidden clients on 0.42.39,
+                # technical LOW): until 0.42.40 the portrait was
+                # decoded and hashed first -- some 30 ms -- even
+                # when the answer was a 304 with no body.
+                etag = portrait_etag()
+                if _if_none_match_matches(
+                        self.headers.get("If-None-Match"), etag):
+                    self._send(b"", "image/jpeg", status=304,
+                               extra={"ETag": etag})
+                else:
+                    self._send_ranged(
+                        portrait_bytes(), "image/jpeg", etag=etag)
             elif path == "/showcase/book.epub":
                 from .classics_bundled import BUNDLED_CLASSICS, unpack
-                data = next(unpack(e) for e in BUNDLED_CLASSICS
-                            if e[0] == SHOWCASE_TITLE)
-                self._send_ranged(
-                    data, "application/epub+zip", extra={
-                        "Content-Disposition":
-                            'attachment; filename="memorias-postumas-'
-                            'de-bras-cubas.epub"',
-                        # The same sandbox the shelf's own
-                        # downloads send (hidden clients on
-                        # 0.42.34, technical F1): two routes
-                        # serving the same bytes do not get two
-                        # hardening levels.
-                        "Content-Security-Policy": "sandbox"},
-                    etag='"' + hashlib.sha256(data).hexdigest() + '"')
+                entry = next(e for e in BUNDLED_CLASSICS
+                             if e[0] == SHOWCASE_TITLE)
+                # The entry itself pins the exact bytes' sha256
+                # (entry[7], re-checked by unpack when the bytes
+                # are actually served), so a conditional request
+                # earns its 304 without unpacking or hashing the
+                # book first -- the 33-81 ms the hidden clients
+                # measured on 0.42.39 against 1-2 ms on the shelf
+                # download.
+                etag = '"' + entry[7] + '"'
+                extra = {
+                    "Content-Disposition":
+                        'attachment; filename="memorias-postumas-'
+                        'de-bras-cubas.epub"',
+                    # The same sandbox the shelf's own
+                    # downloads send (hidden clients on
+                    # 0.42.34, technical F1): two routes
+                    # serving the same bytes do not get two
+                    # hardening levels.
+                    "Content-Security-Policy": "sandbox"}
+                if _if_none_match_matches(
+                        self.headers.get("If-None-Match"), etag):
+                    headers = dict(extra)
+                    headers["ETag"] = etag
+                    self._send(b"", "application/epub+zip",
+                               status=304, extra=headers)
+                else:
+                    self._send_ranged(
+                        unpack(entry), "application/epub+zip",
+                        extra=extra, etag=etag)
             elif path == "/network/invite":
                 try:
                     data = reader.network.invite_bytes()

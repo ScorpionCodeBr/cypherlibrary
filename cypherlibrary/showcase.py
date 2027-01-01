@@ -2763,5 +2763,34 @@ _PORTRAIT_PACKED = (
 )
 
 
+_PORTRAIT_BYTES: bytes | None = None
+_PORTRAIT_ETAG: str | None = None
+
+
 def portrait_bytes() -> bytes:
-    return zlib.decompress(base64.b85decode(_PORTRAIT_PACKED))
+    """The portrait, decompressed once per process.
+
+    Until 0.42.40 every request paid the b85 decode and the
+    zlib decompression again (measured ~28 ms), including a
+    conditional request that would be answered 304 with no
+    body at all. The packed portrait is a constant of the
+    shipped software, so the decoded bytes are kept."""
+    global _PORTRAIT_BYTES
+    if _PORTRAIT_BYTES is None:
+        _PORTRAIT_BYTES = zlib.decompress(
+            base64.b85decode(_PORTRAIT_PACKED))
+    return _PORTRAIT_BYTES
+
+
+def portrait_etag() -> str:
+    """The portrait's strong ETag, from its pinned sha256.
+
+    The module docstring pins the portrait copy by sha256, so
+    a conditional request can be answered without decoding
+    anything: the tag is that pinned hash, quoted."""
+    global _PORTRAIT_ETAG
+    if _PORTRAIT_ETAG is None:
+        _PORTRAIT_ETAG = (
+            '"e5291ef3cf429abf878ef5f51a270bed6d23bb606c6935'
+            'ff857c5240848d2739"')
+    return _PORTRAIT_ETAG
