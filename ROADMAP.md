@@ -5221,6 +5221,46 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.36 (2027-01-01): a copy the
+  reader already holds is not sent again, and the
+  first stocking click no longer pays for the
+  classics' arrival. Hidden clients on 0.42.35
+  (common 9, technical 9.5, hurried 9) named two
+  LOW findings. (1) Every byte door sent a strong
+  ETag, but an exact If-None-Match still received
+  200 with the whole body (244,281 bytes in the
+  measured case) instead of 304 with none; the
+  ranged answer now honours If-None-Match --
+  exact, in a list, weak-prefixed, or * -- before
+  any Range, on the shelf download and the
+  showcase download alike (RFC 9110 13.1.2 and
+  13.2.2). (2) POST /starter-works answered in
+  1.09-1.14 s because the first click in a fresh
+  process paid the bundled classics' import
+  (measured 0.67-0.73 s from the shipped .pyz
+  against 0.06-0.10 s from a source checkout);
+  the reader server now warms the starter-works
+  build in a background thread at startup, the
+  same remedy the text extractors already had,
+  so the cost is normally paid while the first
+  page is being read, not inside the click. A
+  stocked shelf's repeat POST measured 0.045 s
+  locally, and the exact .pyz's second click
+  0.002 s; a click landing in the first fraction
+  of a second, while the warm-up is still
+  running, can still wait for its remainder
+  (measured 1.032 s for a click 0.2 s after a
+  cold start in the acceptance run).
+  Regressions: tests/test_clients_04235_fixes.py.
+  Still open, named: the --help dump of technical
+  subcommands; the home page opening on the
+  showcase instead of the reader's books; the
+  double wait (placing, then preparing) before a
+  first book; downloads materialising the whole
+  work in memory (no streaming yet); a peer
+  dripping its headers byte by byte past the
+  body's total bound; slowloris inbound with no
+  total bound.
 - [x] Release 0.42.35 (2027-01-01): the home
   keeps the starter promise too, the showcase
   download sends the same hardening as the shelf's,

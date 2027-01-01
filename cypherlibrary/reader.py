@@ -138,6 +138,28 @@ def _warm_text_extractors() -> None:
         pass
 
 
+def _warm_starter_works() -> None:
+    """Build the starter-works list before anyone clicks it.
+
+    The list is built lazily so no launch pays for it, but the
+    build imports the bundled classics -- measured 0.67-0.73 s
+    from the shipped .pyz against 0.06-0.10 s from a source
+    checkout -- and the first click that needed the list paid
+    all of it: POST /starter-works answered in 1.09-1.14 s on a
+    fresh shelf (hidden clients on 0.42.35, hurried), a silence
+    that invites the second click. Same remedy as the text
+    extractors above: the reader server warms the build in a
+    background thread the moment it starts serving, so the cost
+    is paid while the person reads the first page, never inside
+    their click. A failure here is not fatal -- the first real
+    use rebuilds the list in its own thread, as before."""
+    try:
+        from .starter import _starter_works
+        _starter_works()
+    except Exception:
+        pass
+
+
 def _load_text_extractors_locked() -> None:
     global _TEXT_EXTRACTORS_LOADED
     if _TEXT_EXTRACTORS_LOADED:
@@ -1176,6 +1198,31 @@ def _parse_byte_range(header: str | None, total: int):
     if end < start:
         return None
     return (start, min(end, total - 1))
+
+
+def _if_none_match_matches(header: str | None, etag: str) -> bool:
+    """Whether an ``If-None-Match`` header names ``etag``.
+
+    Weak comparison, as RFC 9110 13.1.2 prescribes for this
+    header: a ``W/`` prefix on a listed tag does not save it, a
+    comma list is searched whole, and ``*`` matches any current
+    representation. Until 0.42.35 the reader sent a strong
+    ``ETag`` on every byte door but never read this header back,
+    so a client that already held the exact bytes was sent the
+    whole body again (hidden clients on 0.42.35, technical F1).
+    """
+    if not header:
+        return False
+    for part in header.split(","):
+        tag = part.strip()
+        if tag == "*":
+            return True
+        if tag.startswith("W/"):
+            tag = tag[2:].strip()
+        if tag == etag:
+            return True
+    return False
+
 
 _FAVICON_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -23135,6 +23182,16 @@ def make_reader_server(
             headers = dict(extra or {})
             if etag is not None:
                 headers["ETag"] = etag
+                if _if_none_match_matches(
+                        self.headers.get("If-None-Match"), etag):
+                    # The client's copy is this exact body: 304,
+                    # no bytes, and the validator rides along so
+                    # the copy stays provable. This answer wins
+                    # over any Range riding beside it (RFC 9110
+                    # 13.2.2: If-None-Match is evaluated first).
+                    self._send(b"", content_type, status=304,
+                               extra=headers)
+                    return
             byte_range = _parse_byte_range(
                 self.headers.get("Range"), len(body))
             if byte_range is not None:
@@ -25592,6 +25649,11 @@ def make_reader_server(
     # session must not pay their compile.
     threading.Thread(target=_warm_text_extractors, daemon=True,
                      name="liv-warm-extractors").start()
+    # Warm the starter-works list the same way (see
+    # _warm_starter_works): the first stocking click of the
+    # session must not pay the bundled classics' import.
+    threading.Thread(target=_warm_starter_works, daemon=True,
+                     name="liv-warm-starter").start()
     server.reader = reader  # type: ignore[attr-defined]
     _close = server.server_close
 
