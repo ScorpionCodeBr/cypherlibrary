@@ -38,6 +38,7 @@ import os
 import secrets
 import stat
 import tempfile
+import time
 from pathlib import Path
 
 from . import _ed25519
@@ -197,6 +198,40 @@ def load_identity_file(
             f"({error})") from error
 
 
+#: A key-creation temporary that outlives this is an orphan: the
+#: write, fsync and link of a real creation finish in well under
+#: a second, so a ``.tmp`` sibling older than this can only be
+#: what a killed process left behind (hidden clients on 0.42.34:
+#: interrupting the server mid-stocking left ``.curator.key-*.tmp``
+#: files holding key material sitting in the shelf folder).
+STALE_KEY_TMP_SECONDS = 60.0
+
+
+def _sweep_stale_key_tmps(key_file: Path) -> None:
+    """Remove orphaned key-creation temporaries beside ``key_file``.
+
+    Best effort and conservative: only regular files (never a
+    symlink) matching this key's own temporary pattern and older
+    than :data:`STALE_KEY_TMP_SECONDS` are unlinked, so a creation
+    genuinely in flight in another process is never touched.
+    """
+    try:
+        siblings = list(key_file.parent.glob(f".{key_file.name}-*.tmp"))
+    except OSError:
+        return
+    now = time.time()
+    for sibling in siblings:
+        try:
+            info = sibling.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                continue
+            if now - info.st_mtime < STALE_KEY_TMP_SECONDS:
+                continue
+            sibling.unlink()
+        except OSError:
+            pass
+
+
 def load_or_create_identity_file(
     path: str | Path,
 ) -> tuple[Identity, bool]:
@@ -216,6 +251,7 @@ def load_or_create_identity_file(
     """
     key_file = Path(path)
     existing = load_identity_file(key_file)
+    _sweep_stale_key_tmps(key_file)
     if existing is not None:
         return existing, False
     key_file.parent.mkdir(parents=True, exist_ok=True)

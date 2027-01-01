@@ -5221,6 +5221,40 @@ not code.
   first book, the first global full-text search
   restarting its count, and the 12-plus-destination
   top bar.
+- [x] Release 0.42.35 (2027-01-01): the home
+  keeps the starter promise too, the showcase
+  download sends the same hardening as the shelf's,
+  and a killed key creation leaves nothing behind.
+  Hidden clients on 0.42.34 (common 9, technical 9,
+  hurried 9) converged on three LOW findings. (1)
+  After the first book landed, the home / Showcase
+  stopped offering the remaining starter works --
+  only the Shelf did -- so completing the
+  collection from the front door meant discovering
+  the offer lived elsewhere. The offer is now one
+  shared helper (_starter_offer) that both the
+  Shelf and the home render while starter works
+  are missing and no stocking strip is speaking.
+  (2) /showcase/book.epub sent no
+  Content-Security-Policy while the shelf's own
+  downloads send CSP: sandbox; both doors now send
+  it. (3) Killing the server mid-stocking left
+  orphaned .curator.key-*.tmp files -- key material
+  -- in the shelf folder; opening a shelf now
+  sweeps key temporaries older than 60 seconds
+  (a real creation's write+fsync+link finishes in
+  well under a second, so only a dead process's
+  leftovers are ever old enough), never touching a
+  fresh temporary or another key's files.
+  Regressions: tests/test_clients_04234_fixes.py.
+  Still open, named: the home page opening on
+  the showcase instead of the reader's books; the
+  double wait (placing, then preparing) before a
+  first book; downloads materialising the whole
+  work in memory (no streaming yet); a peer
+  dripping its headers byte by byte past the
+  body's total bound; slowloris inbound with no
+  total bound.
 - [x] Release 0.42.34 (2026-12-31): the shelf
   keeps the starter promise, and a stocking only
   settles its own consent. Hidden clients on

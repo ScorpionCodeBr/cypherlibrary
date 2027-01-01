@@ -11079,6 +11079,39 @@ class Reader:
                + "</details>")
         )
 
+    def _starter_offer(self) -> str:
+        """The starter-works offer for a shelf that has begun.
+
+        One copy of the offer, shared by the Shelf and the
+        Showcase home (hidden clients on 0.42.34: the 0.42.34 fix
+        put the button on the Shelf, but the home -- the door a
+        reader actually returns through -- stopped offering the
+        remaining starter works after the first book landed, so
+        completing the collection meant discovering the offer
+        lived elsewhere). Empty when nothing is missing, and
+        silent on any doubt: an offer that cannot be checked is
+        not made. The compact form rides with the short consent
+        sentence, as on the Shelf; the folded full detail stays
+        one tap away in Help.
+        """
+        try:
+            if not starter_stocking_needed(
+                    self.node, self._own_curator_key()):
+                return ""
+        except Exception:
+            return ""
+        return (
+            '<div class="empty-shelf">'
+            + self._t(
+                "<p><strong>The starter works that "
+                "come with LIV are not all on your "
+                "shelf yet.</strong> One click puts "
+                "the ones still missing here — "
+                "nothing is downloaded, and anything "
+                "you removed stays removed.</p>")
+            + self._starter_form(compact=True)
+            + "</div>")
+
     def seed_starter_works(self, progress=None) -> dict:
         """Stock this shelf with the bundled starter works.
 
@@ -16267,6 +16300,16 @@ class Reader:
         stats = self.node.stats()
         stocking = self._stocking_strip()
         first_run = not self.node.manifests and not stocking
+        # The home keeps the starter promise too (hidden clients
+        # on 0.42.34, all three personas): once the first work
+        # landed, the Showcase stopped offering the remaining
+        # starter works and only the Shelf did -- a reader who
+        # returns through the home found no way to complete the
+        # collection there. A first run already offers the button
+        # in its guide, and a stocking already running speaks for
+        # itself, so the offer joins only a shelf that has begun.
+        starter_offer = ("" if first_run or stocking
+                         else self._starter_offer())
         # The search box belongs at the top of the first screen,
         # beside the counts: on an empty shelf it used to sit
         # after the whole first-run guide and the showcase card
@@ -16296,6 +16339,7 @@ class Reader:
             + stocking
             + (self._first_run_guide() if first_run else "")
             + (self._network_strip() if first_run else "")
+            + starter_offer
             # A book in hand beats the showcase: opening the LIV
             # mid-novel lands one click from the saved chapter,
             # not on a hunt through the shelf. Nothing in
@@ -17003,30 +17047,10 @@ class Reader:
             # and a second copy doubled the signing warning the
             # page is capped at saying once. The broken promise
             # was the stocked shelf's -- one work in hand, the
-            # rest of the starter works nowhere offered.
-            try:
-                if starter_stocking_needed(
-                        self.node, self._own_curator_key()):
-                    starter_offer = (
-                        '<div class="empty-shelf">'
-                        + self._t(
-                            "<p><strong>The starter works that "
-                            "come with LIV are not all on your "
-                            "shelf yet.</strong> One click puts "
-                            "the ones still missing here — "
-                            "nothing is downloaded, and anything "
-                            "you removed stays removed.</p>")
-                        # Compact: the short consent sentence
-                        # rides with the button, as everywhere;
-                        # the folded full detail stays one tap
-                        # away in Help, and repeating it here
-                        # would also name a "you (this shelf)"
-                        # on shelves that have signed nothing
-                        # and hold only a stranger's work.
-                        + self._starter_form(compact=True)
-                        + "</div>")
-            except Exception:
-                starter_offer = ""
+            # rest of the starter works nowhere offered. The
+            # offer itself is _starter_offer, shared with the
+            # Showcase home since 0.42.35.
+            starter_offer = self._starter_offer()
         body = (
             self._t("<h1>Your shelf</h1>")
             + "<p class=\"meta\">"
@@ -25136,7 +25160,13 @@ def make_reader_server(
                     data, "application/epub+zip", extra={
                         "Content-Disposition":
                             'attachment; filename="memorias-postumas-'
-                            'de-bras-cubas.epub"'},
+                            'de-bras-cubas.epub"',
+                        # The same sandbox the shelf's own
+                        # downloads send (hidden clients on
+                        # 0.42.34, technical F1): two routes
+                        # serving the same bytes do not get two
+                        # hardening levels.
+                        "Content-Security-Policy": "sandbox"},
                     etag='"' + hashlib.sha256(data).hexdigest() + '"')
             elif path == "/network/invite":
                 try:
