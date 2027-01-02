@@ -406,7 +406,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.51</strong> — o “Ler agora”
+  cadastro. <strong>Versão atual: 0.42.52</strong> — o “Ler agora”
   da Vitrine coloca só aquele livro na sua prateleira,
   sem esperar as outras 48 obras iniciais, e o lugar onde
   você parou de ler fica guardado sozinho.
@@ -437,14 +437,18 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.51.exe" download>Baixar o LIV para Windows · 23,0 MB</a>
-  <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,3 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, a busca dentro dos livros mostra,
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.52.exe" download>Baixar o LIV para Windows · 23,0 MB</a>
+  <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,4 MB (para quem já tem Python)</a></p>
+  <p>Nesta versão, se você fechar o LIV no meio da
+  colocação das obras iniciais, ela continua sozinha
+  quando você abrir o LIV de novo, sem clicar em
+  nada. E a primeira linha do programa, ao abrir, é
+  só em português, com o endereço e como parar.</p>
+  <p>Na versão anterior, a busca dentro dos livros mostra,
   enquanto trabalha, quantas obras já ficaram
-  guardadas — e um livro demorado não congela a
-  contagem: a linha se repete dizendo que ele ainda
-  está sendo lido. Interromper a busca diz em números
-  o que já ficou guardado e o que falta, sem perder
+  guardadas — um livro demorado não congela a
+  contagem, e interromper a busca diz em números o
+  que já ficou guardado e o que falta, sem perder
   os livros já lidos.</p>
   <p>Na versão anterior, colocar as obras iniciais
   virou um trabalho só, mesmo com clique duplo.</p>
@@ -481,14 +485,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   botão “Marcar aqui”, inclusive no meio de um capítulo
   comprido, e marcar o capítulo não apaga a parte onde
   você parou — o Continuar volta para ela.</p>
-  <p>Na versão anterior, baixar um livro do canal responde na
-  hora, com página de andamento que recarrega sozinha, e
-  clicar de novo no mesmo livro entra no mesmo download,
-  sem baixar duas vezes. O reparo da prateleira não manda
-  mais apagar o arquivo de leitura ilegível: é dele que a
-  recuperação lê, guardando o original danificado com
-  nome datado.</p>
-  <p>Na versão anterior àquela, um pacote de catálogo hostil podia ocupar a
+  <p>Na versão anterior, um pacote de catálogo hostil podia ocupar a
   prateleira conferindo umas 90.000 falsificações; agora cada
   importação verifica no máximo 2.000 assinaturas novas. Livro novo: <em>Minha
   Formação</em>, de Joaquim Nabuco, na impressão de 1900.
@@ -873,7 +870,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.51-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.52-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -890,11 +887,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>9985dd4aa6737c11804b1bab09899518c2add27bb69f4f689df469dc7bbfe5e0</code>;
+  <code>678a06b961e8afa0eafbb9de8f147bfbffa436900efff7b65fffbfd1c4f1dd1e</code>;
   pacote compactado
-  <code>0148c82c9d6d3125eb43ab7e411251f2997df4244f5dc3aea2b8ff0c77429382</code>;
+  <code>fd89d7a0ce554dc7c276345dca5f2c1b7b1ed13e4c3b1348b38aef1dd31e0951</code>;
   arquivo único
-  <code>e05dc97467d63c4f0b6c7a458d5229a060fb61a2679140c94e96d0ae13ce0067</code>.</p>
+  <code>ccfb974df0485ac9af242f1c49b4cdc0668817511647b62b46e18ab9219d1434</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão

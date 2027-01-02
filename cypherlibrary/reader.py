@@ -11410,15 +11410,20 @@ class Reader:
         with ``respect_declined``). A one-book (showcase) consent
         never resumes this way -- reading that book is its own
         door -- and a shelf with nothing missing starts nothing.
-        Any doubt answers nothing: the old Continue offer remains
-        exactly as it was. Returns the resumed job's state-page
-        name, or None when nothing was resumed.
+        Both witnesses are required: the starter consent on disk
+        AND the interruption marker a stocking that actually ran
+        left standing; a consent that never started keeps its
+        Continue offer instead of starting itself on an opening
+        (the full suite at the 0.42.52 gate caught the wider
+        reading). Any doubt answers nothing: the old Continue
+        offer remains exactly as it was. Returns the resumed
+        job's state-page name, or None when nothing was resumed.
         """
         try:
             if self._running_stocking() is not None:
                 return None
             if interrupted_stocking(self.node) is None \
-                    and stocking_consented(self.node) != "starter":
+                    or stocking_consented(self.node) != "starter":
                 return None
             if not starter_stocking_needed(
                     self.node, self._own_curator_key()):

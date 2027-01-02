@@ -5373,8 +5373,7 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
-- [ ] Release 0.42.52 (staged, not yet
-  published): a starter stocking an earlier
+- [x] Release 0.42.52 (2027-01-02): a starter stocking an earlier
   opening consented to and never finished
   now resumes by itself when the reader
   opens -- in the background, under the

@@ -115,6 +115,24 @@ def test_no_resume_without_an_interruption(tmp_path, works):
     assert node.stats()["works_held"] == 0
 
 
+def test_no_resume_for_consent_without_an_interruption(
+        tmp_path, works):
+    """A starter consent on disk with no interruption marker is
+    a consent that never started (or already finished): the
+    Continue offer stays on the shelf, and opening the reader
+    starts nothing on its own. Caught by the full suite at the
+    0.42.52 gate -- the resume first fired on consent alone and
+    silently replaced the offer the 0.42.33 shelf promised to
+    keep (test_showcase_click_keeps_pending_starter_consent)."""
+    path = tmp_path / "shelf"
+    node = Node(path=path, name="consent-only-shelf")
+    note_stocking_consented(node, "starter")
+    reader = Reader(node, data_dir=str(path))
+    assert reader.resume_interrupted_stocking() is None
+    assert reader._running_stocking() is None
+    assert node.stats()["works_held"] == 0
+
+
 def test_no_resume_for_a_one_book_consent(tmp_path, works):
     path = tmp_path / "shelf"
     node = Node(path=path, name="showcase-shelf")
