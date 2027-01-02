@@ -62,6 +62,10 @@ def test_seed_interrupt_states_ready_total_and_remaining(
 
 def test_seed_interrupt_before_first_work_says_so(
         tmp_path, capsys, monkeypatch):
+    # Superseded in 0.42.50: before the first work the interrupt
+    # now states the numbers too (0 of the starter set, all of
+    # them remaining) -- see test_clients_04250_fixes.py.  This
+    # test keeps the 130 and the continue-from-here promise.
     data = str(tmp_path / "shelf")
 
     def fake_seed(node, identity, progress=None, wait_notice=None):
@@ -70,7 +74,8 @@ def test_seed_interrupt_before_first_work_says_so(
     _patch_seed(monkeypatch, fake_seed)
     assert cli_main(["--data", data, "commons", "seed"]) == 130
     err = capsys.readouterr().err
-    assert "antes da primeira obra" in err
+    assert "guardadas 0 de " in err
+    assert "continua de onde parou" in err
 
 
 def test_read_says_it_is_opening_before_the_shelf_loads(

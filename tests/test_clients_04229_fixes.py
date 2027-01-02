@@ -144,7 +144,9 @@ def test_head_stays_a_refusal_off_the_byte_doors(shelf):
         status, headers, data = request(base, "HEAD", path)
         assert status == 405, path
         assert data == b""
-        assert headers["Allow"] == "GET, POST, HEAD"
+        # 0.42.50: Allow is honest per route; HEAD is refused here,
+        # so it is not announced off the byte doors.
+        assert headers["Allow"] == "GET, POST"
 
 
 def test_catalog_only_addresses_name_the_state(tmp_path):

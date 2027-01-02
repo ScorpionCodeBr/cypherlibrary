@@ -190,11 +190,11 @@ def test_health_marks_pledged_works(tmp_path, capsys):
 def test_cli_pledge_add_remove_and_bad_date(tmp_path, capsys):
     target = "cl1ser-" + "a" * 32 + "@" + "b" * 64
     assert main(["--data", str(tmp_path), "pledge", "add", target,
-                 "--until", "2027-01-01", "--note", "starter"]) == 0
+                 "--until", "2028-01-01", "--note", "starter"]) == 0
     assert "Pledged" in capsys.readouterr().out
     assert main(["--data", str(tmp_path), "pledge", "list"]) == 0
     out = capsys.readouterr().out
-    assert "unknown" in out and "until 2027-01-01" in out
+    assert "unknown" in out and "until 2028-01-01" in out
     assert main(["--data", str(tmp_path), "pledge", "add", target,
                  "--until", "not-a-date"]) == 1
     assert main(["--data", str(tmp_path), "pledge", "add",

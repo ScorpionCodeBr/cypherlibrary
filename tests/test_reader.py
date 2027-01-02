@@ -150,8 +150,12 @@ def test_loopback_reader_refuses_rebound_host(shelf):
     try:
         status, _, body = fetch(base, "/", host="evil.example")
         assert status == 403 and b"Biblioteca" not in body
-        status, _, _ = fetch(base, "/", host="localhost:8789")
+        # 0.42.50: an explicit port in Host must be the served port.
+        served_port = base.rsplit(":", 1)[1]
+        status, _, _ = fetch(base, "/", host=f"localhost:{served_port}")
         assert status == 200
+        status, _, _ = fetch(base, "/", host="localhost:1")
+        assert status == 403
     finally:
         server.shutdown()
 

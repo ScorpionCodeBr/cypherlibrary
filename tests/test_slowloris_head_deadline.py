@@ -137,5 +137,9 @@ def test_keep_alive_second_request_on_one_connection_is_served():
         server.server_close()
 
 
-def test_the_default_head_total_is_a_minute():
-    assert REQUEST_HEAD_TOTAL_SECONDS == 60
+def test_the_default_head_total_is_fifteen_seconds():
+    # Was a full minute until the 0.42.49 technical hidden client
+    # measured a trickling head still uncut at 40 s on both the
+    # reader and the shelf server and named 10-15 s as the honest
+    # bound for a head a browser or peer sends at once.
+    assert REQUEST_HEAD_TOTAL_SECONDS == 15

@@ -5373,8 +5373,38 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
-- [ ] Release 0.42.49 (staged, not yet
-  published): Ctrl-C on the starter seed now
+- [x] Release 0.42.50 (2027-01-01): a
+  trickling request head now loses its
+  connection at a 15-second total deadline
+  (it was 60 s, and the 1-byte/s trickle
+  restarted the idle timeout), the 405
+  Allow header is honest per route (the
+  byte doors announce "GET, HEAD", the
+  other addresses "GET, POST" -- HEAD is
+  no longer advertised where it is
+  refused), the Host guard compares an
+  explicit port against the port actually
+  served, and Ctrl-C on the starter seed
+  before the first work now states the
+  numbers ("0 de N; faltam N"). Hidden
+  clients on 0.42.49 measured the slowloris
+  head alive past 40 s, HEAD refused with
+  Allow announcing HEAD, and a Host with
+  a foreign port accepted. Regressions:
+  tests/test_clients_04250_fixes.py; the
+  older Allow expectations in
+  test_bc_window_head_zero_and_pen_name
+  and test_clients_04229_fixes updated to
+  the honest per-route announcement, and
+  test_reader now checks the served port.
+  Still open, named: Ctrl-C during the
+  interpreter's own import (~0.3 s) can
+  still show a traceback -- no LIV code
+  runs that early; the --help dump of
+  technical subcommands; the startup
+  silence before the opening line.
+- [x] Release 0.42.49 (2027-01-01):
+  Ctrl-C on the starter seed now
   states the numbers, and the reader says it
   is opening. Hidden clients on 0.42.48
   measured (common and hurried, MEDIA) a seed

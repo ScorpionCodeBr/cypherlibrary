@@ -66,12 +66,17 @@ HANDLER_TIMEOUT_SECONDS = 60
 
 # Total bound for one request head (request line + headers),
 # however slowly its bytes arrive.  A real head is a few hundred
-# bytes a browser or a peer sends at once; a full minute of total
-# elapsed time is generous, and unlike the inactivity timeout it
-# cannot be reset by trickling one byte per window.  A server may
-# override it per instance with a ``head_total_seconds`` attribute
-# (the tests do, to keep the trickle fast).
-REQUEST_HEAD_TOTAL_SECONDS = 60
+# bytes a browser or a peer sends at once; fifteen seconds of
+# total elapsed time is generous for that, and unlike the
+# inactivity timeout it cannot be reset by trickling one byte
+# per window.  The bound was a full minute until hidden clients
+# on 0.42.49 measured a one-byte-per-second trickle still holding
+# reader and shelf connections at 40 s and asked for a cut at
+# 10-15 s: a head that needs longer than this is not a browser
+# or a peer, it is a held slot.  A server may override it per
+# instance with a ``head_total_seconds`` attribute (the tests
+# do, to keep the trickle fast).
+REQUEST_HEAD_TOTAL_SECONDS = 15
 
 # How long refusing an excess plain-HTTP connection may take.  The
 # refusal is one small send in the accept loop; a client that will

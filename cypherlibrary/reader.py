@@ -23004,7 +23004,20 @@ def _is_loopback_bind(host: str) -> bool:
     return _is_loopback_name(host)
 
 
-def _host_header_is_loopback(header: str | None) -> bool:
+def _host_header_is_loopback(header: str | None,
+                             expected_port: int | None = None) -> bool:
+    """Loopback name -- and, when known, this server's own port.
+
+    The port half was missing until the 0.42.48/0.42.49 technical
+    hidden client reconfirmed it twice: ``Host: 127.0.0.1:9999``
+    was answered by a reader serving on another port, so the
+    guard compared the name only and let a page aim the browser
+    at a loopback address this shelf is not.  A Host that names
+    a port must name the port actually being served; a Host
+    with no port keeps the old name-only answer (browsers omit
+    default ports), and callers that do not know their port may
+    omit ``expected_port`` and keep the name-only behaviour.
+    """
     if not header:
         return False
     host = header.strip().lower()
@@ -23015,11 +23028,17 @@ def _host_header_is_loopback(header: str | None) -> bool:
         rest = host[closing + 1:]
         if rest and not (rest.startswith(":") and rest[1:].isdigit()):
             return False
+        if rest and expected_port is not None \
+                and int(rest[1:]) != expected_port:
+            return False
         return _is_loopback_name(host[1:closing])
     if host.count(":") > 1:  # bare IPv6 without brackets is not a Host
         return False
     name, colon, port = host.partition(":")
     if colon and not port.isdigit():
+        return False
+    if colon and expected_port is not None \
+            and int(port) != expected_port:
         return False
     return _is_loopback_name(name)
 
@@ -23413,7 +23432,13 @@ def make_reader_server(
                 extra={"Content-Security-Policy": _PAGE_CSP})
 
         def _host_ok(self) -> bool:
-            if loopback_only and not _host_header_is_loopback(self.headers.get("Host")):
+            served_port = None
+            try:
+                served_port = int(self.server.server_address[1])
+            except (AttributeError, IndexError, TypeError, ValueError):
+                served_port = None
+            if loopback_only and not _host_header_is_loopback(
+                    self.headers.get("Host"), served_port):
                 # DNS-rebinding guard: a public hostname resolving to
                 # loopback must not read the shelf through the browser.
                 self._forbidden(form=False)
@@ -23531,8 +23556,20 @@ def make_reader_server(
                 "for a download. Nothing was shown and nothing "
                 "was changed.").encode(
                     "utf-8"))
+            # Allow must name only what this address actually
+            # answers: until 0.42.49 every 405 announced
+            # "GET, POST, HEAD" while HEAD outside the byte doors
+            # was itself refused 405 (technical hidden client,
+            # reconfirmed on two releases).  The byte doors answer
+            # GET and HEAD; every other address answers GET/POST.
+            refused_path = urlparse(self.path).path
+            if refused_path.startswith("/download/") or refused_path in (
+                    "/showcase/book.epub", "/showcase/machado.jpg"):
+                allow = "GET, HEAD"
+            else:
+                allow = "GET, POST"
             self.send_response(405)
-            self.send_header("Allow", "GET, POST, HEAD")
+            self.send_header("Allow", allow)
             self.send_header("Content-Type",
                              "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))

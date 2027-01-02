@@ -166,8 +166,10 @@ def test_head_is_answered_by_liv_never_the_stock_501(shelf):
         # must never run one. (0.42.30: the byte doors -- a book's
         # /download and the showcase's own files -- do answer
         # HEAD, with headers only; see test_clients_04229_fixes.)
+        # (0.42.50: Allow is honest per route -- off the byte doors
+        # HEAD is refused, so it is no longer announced here.)
         assert status == 405, path
-        assert headers["Allow"] == "GET, POST, HEAD"
+        assert headers["Allow"] == "GET, POST"
         assert body == b"" and headers["Content-Length"] == "0"
         assert "Python" not in headers.get("Server", "")
         assert "BaseHTTP" not in headers.get("Server", "")
@@ -185,7 +187,7 @@ def test_head_is_answered_by_liv_never_the_stock_501(shelf):
 def test_other_methods_get_the_same_polite_refusal(shelf, method):
     node, base = shelf
     status, headers, body = request(base, method, "/shelf")
-    assert status == 405 and headers["Allow"] == "GET, POST, HEAD"
+    assert status == 405 and headers["Allow"] == "GET, POST"
     assert b"Python" not in body and b"501" not in body
     assert not node.records  # nothing was changed
 

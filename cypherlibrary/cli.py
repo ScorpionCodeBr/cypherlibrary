@@ -4902,10 +4902,31 @@ def _main_impl(argv: list[str] | None = None) -> int:
                           "onde parou e só coloca as que faltam.",
                           file=sys.stderr)
                 else:
-                    print("Abastecimento interrompido antes da "
-                          "primeira obra. Nada foi apagado: rodar "
-                          "o mesmo abastecimento de novo continua "
-                          "de onde faz sentido.", file=sys.stderr)
+                    # Before the first progress call the counts
+                    # are still honest numbers, not a mystery: no
+                    # work has finished, and the starter set's
+                    # size is known (hidden clients on 0.42.49,
+                    # hurried F2: interruptions at 1-2 s -- the
+                    # loading phase, ~41% of a fresh seed -- got
+                    # no numbers at all).
+                    try:
+                        from .starter import starter_planned_count
+                        total = starter_planned_count()
+                    except Exception:
+                        total = 0
+                    if total:
+                        print("Abastecimento interrompido. Já "
+                              f"ficaram prontas e guardadas 0 de "
+                              f"{total} obra(s); faltam {total}. "
+                              "Nada foi apagado: rodar o mesmo "
+                              "abastecimento de novo continua de "
+                              "onde parou.", file=sys.stderr)
+                    else:
+                        print("Abastecimento interrompido antes "
+                              "da primeira obra. Nada foi apagado: "
+                              "rodar o mesmo abastecimento de novo "
+                              "continua de onde faz sentido.",
+                              file=sys.stderr)
                 return 130
             except ValueError as error:
                 print(f"Recusado: {_printable(str(error))}",
