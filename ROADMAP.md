@@ -5373,6 +5373,26 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [x] Release 0.42.51 (2027-01-01): a HEAD
+  answer from the byte doors now carries
+  the honest ``Allow: GET, HEAD`` header
+  (200, ranged 206 and 404 alike), and
+  Ctrl-C with the reader open ends it the
+  same way as at startup: the server closes
+  and the command returns 130 with the
+  Portuguese interruption line, instead of
+  exiting 0 in silence. Hidden clients on
+  0.42.50 measured a HEAD download answer
+  with no Allow header at all, and a
+  Ctrl-C on the open reader leaving exit 0
+  and no message. Regressions:
+  tests/test_clients_04251_fixes.py.
+  Still open, named: the reader announcing
+  "open" about a second before the first
+  page answers; the --help dump of
+  technical subcommands; the multi-client
+  slowloris and bomb battery still to be
+  completed by the hidden technician.
 - [x] Release 0.42.50 (2027-01-01): a
   trickling request head now loses its
   connection at a 15-second total deadline

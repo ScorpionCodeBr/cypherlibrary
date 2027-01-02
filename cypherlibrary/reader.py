@@ -23200,6 +23200,14 @@ def make_reader_server(
                   extra: dict | None = None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
+            if getattr(self, "_head_only", False):
+                # A successful HEAD at a byte door states what the
+                # door answers, like the 405 refusal already did
+                # (hidden clients on 0.42.50, technical: HEAD
+                # /download answered 200 with no Allow at all, so a
+                # resuming client could not learn HEAD was welcome
+                # from the answer that welcomed it).
+                self.send_header("Allow", "GET, HEAD")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
@@ -25773,10 +25781,14 @@ def serve_reader(node: Node, host: str = "127.0.0.1", port: int = 8789,
               flush=True)
     try:
         server.serve_forever()
-    except KeyboardInterrupt:
-        pass
     finally:
         server.server_close()
+    # KeyboardInterrupt is NOT swallowed here: until 0.42.50 an
+    # open reader stopped by Ctrl-C exited 0 in silence, while the
+    # same key during startup answered 130 with a sentence (hidden
+    # clients on 0.42.50, hurried). Letting it rise gives both
+    # moments the one ending the command line already promises:
+    # 130 and "interrupted by you", nothing deleted.
 
 
 def serve_reader_in_thread(node: Node, host: str = "127.0.0.1", port: int = 0,
