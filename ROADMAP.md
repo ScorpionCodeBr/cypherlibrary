@@ -5373,6 +5373,25 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [ ] Release 0.42.53 (staged, not yet
+  published): the top-level ``--help`` now
+  leads, right after its Portuguese frame,
+  with a short Portuguese quick guide to
+  the few commands an ordinary reader
+  needs -- open the reader, ``commons
+  seed`` for the starter commons, ``search``,
+  ``list``, ``stats`` and ``doctor`` --
+  before the full technical list, which
+  stays complete and unchanged (hidden
+  clients on 0.42.45-0.42.51 kept finding
+  the 359-line English wall undiscoverable:
+  ``commons`` at line 152, ``read`` at
+  line 301). Regressions:
+  tests/test_clients_04253_fixes.py. Still
+  open, named: translating the per-command
+  help texts themselves; the multi-client
+  slowloris and bomb battery still to be
+  completed by the hidden technician.
 - [x] Release 0.42.52 (2027-01-02): a starter stocking an earlier
   opening consented to and never finished
   now resumes by itself when the reader

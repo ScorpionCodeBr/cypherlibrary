@@ -1046,7 +1046,22 @@ class _Parser(argparse.ArgumentParser):
                 "abaixo ficam em inglês técnico, como o programa "
                 "os aceita. Quem só quer ler não precisa de "
                 "comando nenhum — rode o LIV sem comando e ele "
-                "abre o leitor.\n\n" + super().format_help())
+                "abre o leitor.\n\n"
+                "Comandos mais usados, em português:\n"
+                "  (sem comando) ou read — abre o leitor para ler "
+                "os seus livros.\n"
+                "  commons seed — baixa o acervo inicial de "
+                "clássicos em português para a sua prateleira.\n"
+                "  search <palavra> — procura uma obra pelo "
+                "título, pelo autor ou por uma frase dentro dos "
+                "livros guardados.\n"
+                "  list — mostra as obras da sua prateleira.\n"
+                "  stats — mostra quantas obras e quanto espaço "
+                "a sua prateleira tem.\n"
+                "  doctor — confere se está tudo íntegro na sua "
+                "prateleira, sem mudar nada.\n"
+                "A lista completa, em inglês técnico, vem a "
+                "seguir.\n\n" + super().format_help())
 
 
 def _main_impl(argv: list[str] | None = None) -> int:
