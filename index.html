@@ -406,7 +406,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <h2>Baixar o LIV, sua biblioteca descentralizada e colaborativa</h2>
   <p>O leitor e tudo o que a prateleira faz: guardar, catalogar,
   buscar, ler, comentar, escrever e replicar. Sem conta, sem
-  cadastro. <strong>Versão atual: 0.42.52</strong> — o “Ler agora”
+  cadastro. <strong>Versão atual: 0.42.53</strong> — o “Ler agora”
   da Vitrine coloca só aquele livro na sua prateleira,
   sem esperar as outras 48 obras iniciais, e o lugar onde
   você parou de ler fica guardado sozinho.
@@ -437,9 +437,15 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   <p>O Windows pode mostrar um aviso azul ao abrir o instalador — é
   esperado — o caminho é "Mais informações" e depois "Executar
   assim mesmo", explicado inteiro nesta seção, mais abaixo.</p>
-  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.52.exe" download>Baixar o LIV para Windows · 23,0 MB</a>
+  <p><a class="cta" href="download/CypherLibrary-Setup-0.42.53.exe" download>Baixar o LIV para Windows · 23,0 MB</a>
   <a class="cta" href="download/cypherlibrary.pyz" download>Baixar o LIV · arquivo único · 13,4 MB (para quem já tem Python)</a></p>
-  <p>Nesta versão, se você fechar o LIV no meio da
+  <p>Nesta versão, quem pede a ajuda do programa no
+  terminal encontra logo no topo, em português, os
+  comandos mais usados explicados em uma linha cada
+  um — abrir o leitor, colocar as obras iniciais,
+  buscar, listar, ver o resumo e conferir a
+  prateleira — antes da lista técnica completa.</p>
+  <p>Na versão anterior, se você fechar o LIV no meio da
   colocação das obras iniciais, ela continua sozinha
   quando você abrir o LIV de novo, sem clicar em
   nada. E a primeira linha do programa, ao abrir, é
@@ -450,15 +456,9 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   contagem, e interromper a busca diz em números o
   que já ficou guardado e o que falta, sem perder
   os livros já lidos.</p>
-  <p>Na versão anterior, colocar as obras iniciais
-  virou um trabalho só, mesmo com clique duplo.</p>
   <p>Na versão anterior, o clique em “Colocar as obras
-  iniciais” já começava a colocação na mesma hora:
-  clicar duas vezes, fechar a aba ou a página de
-  espera não desfaz mais o clique em silêncio — as
-  obras entram na prateleira uma única vez, e a
-  página de espera só acompanha um trabalho que já
-  está andando.</p>
+  iniciais” já começava a colocação na mesma hora, e
+  virou um trabalho só, mesmo com clique duplo.</p>
   <p>Na versão anterior, o “Ler agora” da Vitrine coloca só
   o livro da Vitrine na sua prateleira — as outras
   obras iniciais continuam a um botão de distância,
@@ -870,7 +870,7 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   Windows, não nossa. As impressões digitais (SHA-256) dos
   arquivos estão na nota logo abaixo, para quem quiser conferir
   antes de executar. Quem preferir sem instalador pode
-  baixar o <a href="download/CypherLibrary-0.42.52-windows.zip" download>pacote
+  baixar o <a href="download/CypherLibrary-0.42.53-windows.zip" download>pacote
   compactado</a> e abrir o <code>CypherLibrary.cmd</code> de dentro
   dele.</p>
   <p><strong>Em qualquer sistema</strong> (Windows, Linux, macOS), o
@@ -887,11 +887,11 @@ form.guardar button:hover{background:var(--gold);color:#081a12}
   e melhorar.</p>
   <p class="note">Impressões digitais destes arquivos (SHA-256):
   instalador Windows
-  <code>678a06b961e8afa0eafbb9de8f147bfbffa436900efff7b65fffbfd1c4f1dd1e</code>;
+  <code>354a450856157c25916eb05990a9bdf5a581a98b6a172d9d9363ec9abdca6fe8</code>;
   pacote compactado
-  <code>fd89d7a0ce554dc7c276345dca5f2c1b7b1ed13e4c3b1348b38aef1dd31e0951</code>;
+  <code>1386bd5ef2a2830eb5c1f06929d96fc8a08496c031f23c140928475160a105a6</code>;
   arquivo único
-  <code>ccfb974df0485ac9af242f1c49b4cdc0668817511647b62b46e18ab9219d1434</code>.</p>
+  <code>19b3bd68281818dd8be2cce6e19c7211d1ba5facefb1ee23a0648694b1720685</code>.</p>
   <p><strong>Como conferir</strong>: no Windows, abra o
   <strong>PowerShell</strong>, rode <code>Get-FileHash -Algorithm
   SHA256</code> e o caminho do arquivo e compare com a impressão
