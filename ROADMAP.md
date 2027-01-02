@@ -5373,8 +5373,7 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
-- [ ] Release 0.42.53 (staged, not yet
-  published): the top-level ``--help`` now
+- [x] Release 0.42.53 (2027-01-02): the top-level ``--help`` now
   leads, right after its Portuguese frame,
   with a short Portuguese quick guide to
   the few commands an ordinary reader
