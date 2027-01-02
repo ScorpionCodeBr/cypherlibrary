@@ -11391,6 +11391,54 @@ class Reader:
                             + (f"&kept-removed={skipped}"
                                if skipped > 0 else ""))
 
+    def resume_interrupted_stocking(self) -> str | None:
+        """Resume, on this opening, a starter stocking that a
+        previous opening consented to and never finished.
+
+        The consent is the token-guarded click's, and it already
+        lives on disk (see ``note_stocking_consented``): closing
+        LIV mid-stocking used to leave that consent admitted on
+        the shelf with a Continue button, and nothing moved until
+        a person who might never read the whole shelf found and
+        pressed it -- so a shelf closed at 27 of 49 works stayed
+        at 27 of 49 forever, unexplained (hidden clients on
+        0.42.51, common F1). Reopening IS the person coming back
+        to the work they asked for: the stocking resumes in the
+        background under the same job machinery as a fresh click,
+        the strip shows it running with the real count, and works
+        the reader removed stay removed (``run_stocking`` seeds
+        with ``respect_declined``). A one-book (showcase) consent
+        never resumes this way -- reading that book is its own
+        door -- and a shelf with nothing missing starts nothing.
+        Any doubt answers nothing: the old Continue offer remains
+        exactly as it was. Returns the resumed job's state-page
+        name, or None when nothing was resumed.
+        """
+        try:
+            if self._running_stocking() is not None:
+                return None
+            if interrupted_stocking(self.node) is None \
+                    and stocking_consented(self.node) != "starter":
+                return None
+            if not starter_stocking_needed(
+                    self.node, self._own_curator_key()):
+                return None
+        except Exception:
+            return None
+        now = time.monotonic()
+        name = secrets.token_urlsafe(32)
+        with self._stocking_lock:
+            self._prune_stocking_jobs(now)
+            while len(self._stocking_steps) >= MAX_STOCKING_STEPS:
+                oldest = min(
+                    self._stocking_steps,
+                    key=lambda n: self._stocking_steps[n][1])
+                del self._stocking_steps[oldest]
+            self._stocking_steps[name] = (
+                "starter", now + STOCKING_STEP_SECONDS)
+        self.stocking_status(name)
+        return name if self._running_stocking() is not None else None
+
     def _prune_stocking_jobs(self, now: float) -> None:
         """Drop landings nobody came back for; caller holds the lock.
         A running stocking is never pruned, however slow the disk."""
@@ -25753,6 +25801,12 @@ def make_reader_server(
     threading.Thread(target=_warm_starter_works, daemon=True,
                      name="liv-warm-starter").start()
     server.reader = reader  # type: ignore[attr-defined]
+    # A starter stocking an earlier opening consented to and
+    # never finished resumes here, in the background, before the
+    # first page is served (see resume_interrupted_stocking):
+    # reopening is the person coming back to work they asked
+    # for, not a new decision to extract from them.
+    reader.resume_interrupted_stocking()
     _close = server.server_close
 
     def server_close() -> None:
@@ -25771,10 +25825,14 @@ def serve_reader(node: Node, host: str = "127.0.0.1", port: int = 8789,
     # silent terminal that looks hung.  The address shown is the one
     # that works from this machine (wildcard -> loopback, IPv6 in
     # brackets), with the port actually bound.
-    print(f"Reader at {display_url(host, server.server_address[1])} "
-          "— Ctrl+C to stop", flush=True)
-    print(f"Leitor aberto nesse endereço — para parar, volte a "
-          f"esta janela e aperte Ctrl+C.", flush=True)
+    # One line, in Portuguese, carrying the address: the reader
+    # this program serves reads Portuguese first, and an English
+    # line printed before its translation was the first thing
+    # they met (hidden clients on 0.42.51, common F3).
+    print(f"Leitor aberto em "
+          f"{display_url(host, server.server_address[1])} "
+          f"— para parar, volte a esta janela e aperte Ctrl+C.",
+          flush=True)
     if not _is_loopback_bind(host):
         print("Warning: bound beyond loopback — anyone who can reach this "
               "port can read every work held here. Use `serve` for peers.",

@@ -79,8 +79,12 @@ def test_read_prints_url_and_how_to_stop_when_piped(tmp_path):
         first = _read_line(proc)
         assert first == "Abrindo o leitor…"
         line = _read_line(proc)
-        assert f"Reader at http://127.0.0.1:{port}" in line
-        assert "Ctrl+C to stop" in line
+        # Since 0.42.52 the opening line is Portuguese only and
+        # carries the address itself (hidden clients on 0.42.51,
+        # common F3: an English line came before its translation).
+        assert f"Leitor aberto em http://127.0.0.1:{port}" in line
+        assert "aperte Ctrl+C" in line
+        assert "Reader at" not in line
         # The printed address is the one that actually answers, and
         # the empty shelf it serves stocks itself in one click —
         # no terminal command on the common path.

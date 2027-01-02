@@ -5373,6 +5373,26 @@ not code.
   materialising the whole work in memory (no
   streaming yet); slowloris inbound with no
   total bound.
+- [ ] Release 0.42.52 (staged, not yet
+  published): a starter stocking an earlier
+  opening consented to and never finished
+  now resumes by itself when the reader
+  opens -- in the background, under the
+  same job machinery as a fresh click,
+  with removals respected -- instead of
+  waiting forever for a Continue click on
+  the shelf (hidden clients on 0.42.51,
+  common F1: a shelf closed at 27 of 49
+  works stayed there; the seeding itself
+  measures ~2 s for all 49). The reader's
+  opening line is now Portuguese only and
+  carries the address itself (common F3).
+  Regressions:
+  tests/test_clients_04252_fixes.py.
+  Still open, named: the --help dump of
+  technical subcommands; the multi-client
+  slowloris and bomb battery still to be
+  completed by the hidden technician.
 - [x] Release 0.42.51 (2027-01-01): a HEAD
   answer from the byte doors now carries
   the honest ``Allow: GET, HEAD`` header
