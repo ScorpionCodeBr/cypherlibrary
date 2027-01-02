@@ -41,6 +41,35 @@ def test_report_counts_and_summary():
     assert "does not by itself declare v1.0 done" in summary
 
 
+def test_theme_markers_match_the_current_palette():
+    harness = load_harness()
+    current = (
+        "body{--paper:#f7f9f8;--mast:#06231a;--gold:#b08a2e;"
+        "font-family:Georgia,serif}"
+        "body.theme-dark{--paper:#050f0b;--gold:#c9a959}"
+    )
+    markers = harness.theme_markers(current)
+    assert all(markers.values()), markers
+
+
+def test_theme_markers_reject_the_old_dark_gold_palette():
+    harness = load_harness()
+    old = "body.theme-dark{--paper:#14100b;--gold:#c9a227;Georgia,serif}"
+    markers = harness.theme_markers(old)
+    assert not all(markers.values()), markers
+    assert markers["clean white paper"] is False
+    assert markers["brass accent"] is False
+
+
+def test_theme_markers_require_the_dark_swap():
+    harness = load_harness()
+    no_dark = (
+        "body{--paper:#f7f9f8;--mast:#06231a;--gold:#b08a2e;"
+        "font-family:Georgia,serif}"
+    )
+    assert harness.theme_markers(no_dark)["dark emerald swap"] is False
+
+
 def test_free_port_returns_a_port():
     harness = load_harness()
     port = harness.free_port()

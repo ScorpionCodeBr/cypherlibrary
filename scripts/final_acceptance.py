@@ -11,13 +11,14 @@ PASS/FAIL line per step with evidence:
   3. check visible friction: reader startup line with its URL, and a
      port-already-in-use message without a traceback;
   4. create shelf A, add a short original work embedded below, find
-     it by search, and read it in the browser reader (home, work
-     page, reading page) over HTTP;
+     it by search, and read it in the browser reader (shelf page,
+     work page, reading page) over HTTP;
   5. start a separate node B, sync it from A, switch A off, and
      confirm B still serves the work byte-identical and
      hash-verifiable (the work ID is the SHA-256 of the bytes);
-  6. check the served reader CSS carries the dark / old-gold /
-     serif theme markers.
+  6. check the served reader CSS carries the current theme
+     markers: clean white paper, a deep-emerald masthead, a brass
+     accent, the dark emerald swap, and serif type.
 
 This harness only reports. It does not declare v1.0 done: the final
 verdict belongs to a human/coordinator reviewing this report plus
@@ -129,6 +130,28 @@ def format_summary(checks: list[Check]) -> str:
         "it does not by itself declare v1.0 done."
     )
     return "\n".join(lines)
+
+
+def theme_markers(html: str) -> dict[str, bool]:
+    """The current reader palette, as served in the page's CSS.
+
+    The redesign replaced the old dark / old-gold theme (``#14100b``
+    paper, ``--gold:#c9a227``) with a clean white and deep-emerald
+    palette with a brass accent; a harness that keeps looking for
+    the old markers fails a healthy reader forever. The dark swap
+    is part of the palette, so it is checked too.
+    """
+    return {
+        "clean white paper": "--paper:#f7f9f8" in html,
+        "deep emerald masthead": "--mast:#06231a" in html,
+        "brass accent": "--gold:#b08a2e" in html,
+        "dark emerald swap": (
+            "body.theme-dark" in html
+            and "--paper:#050f0b" in html
+            and "--gold:#c9a959" in html
+        ),
+        "serif type": "Georgia" in html and "serif" in html,
+    }
 
 
 def free_port() -> int:
@@ -270,13 +293,10 @@ def main(argv: list[str] | None = None) -> int:
                    empty_url.rstrip("/") in startup,
                    startup.strip().splitlines()[0] if startup.strip()
                    else "no startup output")
-        # Visible aesthetics: dark background, old gold, serif type.
-        markers = {
-            "dark theme": "theme-dark" in home and "#14100b" in home,
-            "old gold": "--gold:#c9a227" in home,
-            "serif type": "Georgia" in home and "serif" in home,
-        }
-        report.add("reader CSS carries dark/gold/serif theme markers",
+        # Visible aesthetics: the current white / deep-emerald
+        # palette, brass accent, serif type (see theme_markers).
+        markers = theme_markers(home)
+        report.add("reader CSS carries the current theme markers",
                    all(markers.values()),
                    ", ".join(f"{k}={'yes' if v else 'NO'}"
                              for k, v in markers.items()))
@@ -335,15 +355,18 @@ def main(argv: list[str] | None = None) -> int:
         up = wait_http(base_a + "/")
         pages: dict[str, str] = {}
         if up:
-            for label, path in (("home", "/"), ("work", f"/work/{WORK_ID}"),
+            for label, path in (("home", "/"), ("shelf", "/shelf"),
+                                ("work", f"/work/{WORK_ID}"),
                                 ("read", f"/read/{WORK_ID}")):
                 try:
                     _, body = http_get(base_a + path)
                     pages[label] = body.decode("utf-8", "replace")
                 except (OSError, urllib.error.URLError) as error:
                     pages[label] = f"<{error}>"
-        report.add("reader home lists the work",
-                   WORK_TITLE in pages.get("home", ""), base_a + "/")
+        # Works live on the shelf page, not the home page: checking
+        # home for the title failed a healthy reader.
+        report.add("reader shelf lists the work",
+                   WORK_TITLE in pages.get("shelf", ""), base_a + "/shelf")
         report.add("reader work page shows the work",
                    WORK_TITLE in pages.get("work", ""), f"/work/{WORK_ID}")
         report.add("reader reading page shows the text",

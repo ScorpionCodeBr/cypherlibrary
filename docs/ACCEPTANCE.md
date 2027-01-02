@@ -88,7 +88,8 @@ Debian-family install path on this VM, not every platform.
 human-use acceptance above into a repeatable run. It installs from
 zero into a temporary venv, opens the reader on an empty shelf
 (first-run guidance, startup URL line, port-in-use message without a
-traceback, dark/gold/serif theme markers in the served CSS), adds a
+traceback, the current white/deep-emerald, brass and serif theme
+markers in the served CSS), adds a
 short original work to shelf A, searches and reads it in the browser
 reader, syncs a separate node B from A, switches A off, and confirms
 B still serves the work byte-identical and hash-verifiable. Each step
